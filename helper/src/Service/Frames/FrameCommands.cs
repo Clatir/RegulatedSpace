@@ -22,16 +22,28 @@ namespace RegulatedSpace
         {
             public Client Owner;
             public uint Session;
-            public MeasuringProgram Program;
-            public Thread Reader;
+            public Work Work;
+            public readonly ScreenProbe Probe = new ScreenProbe();
             public readonly FrameRing Ring = new FrameRing(Kept);
             public string Why;
-            /// <summary>No more frames will come. `Asked`: because somebody wanted it.</summary>
-            public bool Ended, Asked;
+            /// <summary>No more frames will come.</summary>
+            public bool Ended;
             public Stopwatch SinceTake = Stopwatch.StartNew(), SinceLook = Stopwatch.StartNew();
             /// <summary>The session of Windows each process belongs to, asked anew every now and then: a number may pass to another process.</summary>
             public readonly Dictionary<long, bool> Mine = new Dictionary<long, bool>();
             public Stopwatch SinceSessions = Stopwatch.StartNew();
+        }
+
+        /// <summary>PresentMon from one start to its end; a run may need more than one (ScreenProbe).</summary>
+        sealed class Work
+        {
+            public MeasuringProgram Program;
+            public Thread Reader;
+            public readonly Stopwatch Since = Stopwatch.StartNew();
+            /// <summary>It has written a frame, of whatever process.</summary>
+            public bool Frames;
+            /// <summary>Its end is our own doing.</summary>
+            public bool Asked;
         }
 
         /// <summary>Starting and ending, one after another; held for as long as the program takes to end.</summary>
@@ -68,26 +80,42 @@ namespace RegulatedSpace
                 Run next = new Run();
                 next.Owner = client;
                 next.Session = session.Value;
-                TraceSession.Close(Names.FramesSession);
                 AfterCrash.Start(true);
-                try
-                {
-                    // Checked and started under one handle: the file cannot change in between.
-                    using (FileStream file = PresentMonFile.Hold(Places.PresentMon)) next.Program = Programs.Frames(account.Token, Names.FramesSession);
-                }
-                catch (Exception e)
+                try { Launch(next); }
+                catch
                 {
                     AfterCrash.Start(false);
-                    Log.Error("PresentMon: " + e.Message);
-                    if (e is IOException) throw new Refusal(Codes.Refused, "Program mierzący klatki (PresentMon) brakuje albo został zmieniony, więc nie został uruchomiony. Zainstaluj pomocnika jeszcze raz w Ustawieniach.");
-                    throw new Refusal(Codes.Failed, "Windows nie uruchomił programu mierzącego klatki (PresentMon), więc klatki nie są nagrywane.");
+                    throw;
                 }
-                next.Reader = new Thread(delegate() { Read(next); });
-                next.Reader.IsBackground = true;
-                next.Reader.Start();
                 run = next;
-                Log.Info("klatki: start, proces " + next.Program.Pid);
             }
+        }
+
+        /// <summary>Under `turn`. Throws a Refusal with a sentence.</summary>
+        void Launch(Run r)
+        {
+            TraceSession.Close(Names.FramesSession);
+            Work w = new Work();
+            try
+            {
+                // Checked and started under one handle: the file cannot change in between.
+                using (FileStream file = PresentMonFile.Hold(Places.PresentMon)) w.Program = Programs.Frames(account.Token, Names.FramesSession, r.Probe.Screen);
+            }
+            catch (IOException e)
+            {
+                Log.Error("PresentMon: " + e.Message);
+                throw new Refusal(Codes.Refused, "Programu mierzącego klatki (PresentMon) nie ma albo został zmieniony, więc nie został uruchomiony. Zainstaluj pomocnika jeszcze raz w Ustawieniach.");
+            }
+            catch (System.ComponentModel.Win32Exception e)
+            {
+                Log.Error("PresentMon: " + e.Message);
+                throw new Refusal(Codes.Failed, "Windows nie uruchomił programu mierzącego klatki (PresentMon), więc klatki nie są nagrywane.");
+            }
+            r.Work = w;
+            w.Reader = new Thread(delegate() { Read(r, w); });
+            w.Reader.IsBackground = true;
+            w.Reader.Start();
+            Log.Info("klatki: start, proces " + w.Program.Pid + (r.Probe.Screen ? "" : ", bez śledzenia ekranu"));
         }
 
         public void Take(Client client, Dictionary<string, object> args, JObj r)
@@ -127,67 +155,89 @@ namespace RegulatedSpace
             try
             {
                 if (run == null) return;
-                bool silent;
-                lock (gate) silent = run.SinceTake.ElapsedMilliseconds > SilentMs;
-                if (!silent) return;
-                Log.Info("klatki: nikt o nie nie pyta");
-                End();
+                bool silent, frames;
+                lock (gate)
+                {
+                    silent = run.SinceTake.ElapsedMilliseconds > SilentMs;
+                    frames = run.Work.Frames;
+                    if (!silent && run.Ended) return;
+                }
+                if (silent)
+                {
+                    Log.Info("klatki: nikt o nie nie pyta");
+                    End();
+                }
+                else if (run.Probe.Turn(run.Work.Since.ElapsedMilliseconds, frames))
+                {
+                    Finish(run.Work);
+                    try { Launch(run); }
+                    catch (Refusal e) { lock (gate) { run.Ended = true; run.Why = e.Message; } }
+                }
             }
             catch (Exception e) { Log.Error("klatki: " + e); }
             finally { Monitor.Exit(turn); }
         }
 
-        /// <summary>
-        /// First the session: PresentMon ends by itself once it is closed. When it does not, it is ended, and the session it may
-        /// have opened meanwhile is closed too. Under `turn`.
-        /// </summary>
+        /// <summary>Under `turn`.</summary>
         void End()
         {
             Run old = run;
             run = null;
-            lock (gate) old.Asked = true;
-            TraceSession.Close(Names.FramesSession);
-            if (!old.Program.Wait(EndMs)) old.Program.Kill();
-            old.Program.Wait(EndMs);
-            TraceSession.Close(Names.FramesSession);
-            old.Reader.Join(EndMs);
-            old.Program.Dispose();
+            Finish(old.Work);
             AfterCrash.Start(false);
             Log.Info("klatki: koniec");
         }
 
-        void Read(Run r)
+        /// <summary>
+        /// First the session: PresentMon ends by itself once it is closed. When it does not, it is ended, and the session it may
+        /// have opened meanwhile is closed too.
+        /// </summary>
+        void Finish(Work w)
         {
-            FrameTable table = new FrameTable(Stopwatch.Frequency);
+            lock (gate) w.Asked = true;
+            TraceSession.Close(Names.FramesSession);
+            if (!w.Program.Wait(EndMs)) w.Program.Kill();
+            w.Program.Wait(EndMs);
+            TraceSession.Close(Names.FramesSession);
+            w.Reader.Join(EndMs);
+            w.Program.Dispose();
+        }
+
+        void Read(Run r, Work w)
+        {
+            FrameTable table = new FrameTable();
             FrameText text = new FrameText();
             byte[] chunk = new byte[64 * 1024];
             try
             {
                 int n;
-                while (table.Missing == null && (n = r.Program.Output.Read(chunk, 0, chunk.Length)) > 0)
+                while (table.Missing == null && (n = w.Program.Output.Read(chunk, 0, chunk.Length)) > 0)
                     foreach (string line in text.Take(chunk, n))
                     {
                         Frame f;
-                        if (!table.Read(line, out f) || !Mine(r, f.Pid)) continue;
-                        lock (gate) r.Ring.Add(f);
+                        if (!table.Read(line, out f)) continue;
+                        bool mine = Mine(r, f.Pid);
+                        lock (gate)
+                        {
+                            w.Frames = true;
+                            if (mine) r.Ring.Add(f);
+                        }
                     }
             }
             catch (IOException) { }
             catch (ObjectDisposedException) { }
             catch (Exception e) { Log.Error("klatki: " + e); }
-            bool asked;
             lock (gate)
             {
+                if (w.Asked) return;
                 r.Ended = true;
-                asked = r.Asked;
-                if (!asked) r.Why = table.Missing != null
+                r.Why = table.Missing != null
                     ? "Program mierzący klatki (PresentMon) zapisuje je w nieznany sposób, więc klatki nie są nagrywane."
                     : "Program mierzący klatki (PresentMon) przerwał pracę, więc od tej chwili klatek nie ma.";
             }
-            if (asked) return;
-            Log.Error("PresentMon: " + (table.Missing ?? "koniec bez polecenia, kod " + r.Program.Code) + (table.Said.Count > 0 ? "\r\n" + string.Join("\r\n", table.Said.ToArray()) : ""));
+            Log.Error("PresentMon: " + (table.Missing ?? "koniec bez polecenia, kod " + w.Program.Code) + (table.Said.Count > 0 ? "\r\n" + string.Join("\r\n", table.Said.ToArray()) : ""));
             // Nothing measures any more, also when nobody comes to say that he has read the last ones.
-            r.Program.Kill();
+            w.Program.Kill();
             TraceSession.Close(Names.FramesSession);
         }
 

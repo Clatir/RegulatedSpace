@@ -14,7 +14,7 @@ namespace RegulatedSpace
         public long Pid;
         /// <summary>ms since the program handed over the frame before.</summary>
         public double Between;
-        /// <summary>ms it stayed on the screen; −1 = never shown.</summary>
+        /// <summary>ms it stayed on the screen; −1 = never shown, −2 = Windows does not say here (ScreenProbe).</summary>
         public double Shown;
     }
 
@@ -22,13 +22,10 @@ namespace RegulatedSpace
     {
         const double LongestMs = 24.0 * 3600 * 1000;
 
-        readonly double ticksPerMs;
-        int columns, pid = -1, at = -1, busy = -1, between = -1, shown = -1;
+        int columns, pid = -1, at = -1, between = -1, shown = -1;
         bool started;
 
-        public FrameTable(long frequency) { ticksPerMs = frequency / 1000.0; }
-
-        /// <summary>Set when the header lacks a column that is needed: its names, for the log.</summary>
+        /// <summary>Set when the header lacks a column that is needed: what it was, for the log.</summary>
         public string Missing { get; private set; }
 
         /// <summary>Everything that was neither the header nor a frame: messages of the program itself.</summary>
@@ -59,12 +56,10 @@ namespace RegulatedSpace
                 started = true;
                 columns = cells.Length;
                 pid = Named(cells, "ProcessID");
-                at = Named(cells, "CPUStartQPC", "CPUStartTime", "TimeInQPC");
-                busy = Named(cells, "MsCPUBusy", "CPUBusy");
-                between = Named(cells, "MsBetweenPresents", "FrameTime");
+                at = Named(cells, "TimeInQPC");
+                between = Named(cells, "MsBetweenPresents");
                 shown = Named(cells, "DisplayedTime", "MsBetweenDisplayChange");
-                string lacks = (at < 0 ? " CPUStartQPC" : "") + (between < 0 ? " MsBetweenPresents" : "") + (shown < 0 ? " DisplayedTime" : "");
-                if (lacks.Length > 0) Missing = "brak kolumn:" + lacks + " w nagłówku: " + line;
+                if (at < 0 || between < 0) Missing = "nieznany nagłówek: " + line;
                 return false;
             }
             if (Missing != null) return false;
@@ -72,16 +67,15 @@ namespace RegulatedSpace
             int moved = cells.Length - columns;
             if (moved < 0) { Say(line); return false; }
             long id, start;
-            double b, s, work = 0;
+            double b, s = -2;
             if (!long.TryParse(cells[pid + moved].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out id) || id <= 0 || id > uint.MaxValue ||
                 !long.TryParse(cells[at + moved].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out start) || start <= 0 ||
                 !Ms(cells[between + moved], out b)) { Say(line); return false; }
-            if (busy >= 0 && Ms(cells[busy + moved], out work)) start += (long)(work * ticksPerMs);
-            if (!Ms(cells[shown + moved], out s)) s = -1;
+            if (shown >= 0 && !Ms(cells[shown + moved], out s)) s = -1;
             f.At = start;
             f.Pid = id;
             f.Between = Math.Round(b, 2);
-            f.Shown = s < 0 ? -1 : Math.Round(s, 2);
+            f.Shown = s < 0 ? s : Math.Round(s, 2);
             return true;
         }
 

@@ -224,9 +224,9 @@ namespace RegulatedSpace
         /// <summary>
         /// PresentMon on the account of `token`, without a window, its output in a pipe. It is born in a job that ends with the
         /// service, whatever happens to the service, and gets no handle of it but the pipe. Whoever calls this holds the checked
-        /// file (PresentMonFile.Hold).
+        /// file (PresentMonFile.Hold). `screen`: follow each frame until it is on the screen.
         /// </summary>
-        public static MeasuringProgram Frames(IntPtr token, string session)
+        public static MeasuringProgram Frames(IntPtr token, string session, bool screen)
         {
             const uint EXTENDED_STARTUPINFO = 0x80000, UNICODE_ENVIRONMENT = 0x400, DETACHED = 8, INHERIT = 1;
             const int USE_HANDLES = 0x100, ExtendedLimits = 9, PipeSize = 1024 * 1024;
@@ -235,7 +235,7 @@ namespace RegulatedSpace
 
             string file = Places.PresentMon;
             // Never the keyboard and the mouse, and nothing about the graphics card that is not needed.
-            StringBuilder command = new StringBuilder("\"" + file + "\" --output_stdout --no_console_stats --qpc_time --no_track_input --no_track_gpu --stop_existing_session --session_name " + session);
+            StringBuilder command = new StringBuilder("\"" + file + "\" --output_stdout --no_console_stats --qpc_time --no_track_input --no_track_gpu --stop_existing_session --session_name " + session + (screen ? "" : " --no_track_display"));
             string environment = "SystemDrive=" + Places.SystemDrive + "\0SystemRoot=" + Places.Windows + "\0TEMP=" + Places.Windows + "\\Temp\0TMP=" + Places.Windows + "\\Temp\0windir=" + Places.Windows + "\0\0";
             SafeFileHandle read = null, write = null;
             IntPtr job = IntPtr.Zero, list = IntPtr.Zero, values = IntPtr.Zero, env = IntPtr.Zero;

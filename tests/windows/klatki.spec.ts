@@ -1,51 +1,295 @@
-/** The frames of games in a recording (D55): PresentMon on the account LocalService, and nothing of it left behind. Windows CI only. */
+/**
+ * The frames of games in a recording (D55) on real Windows: PresentMon started by the service on the account LocalService, its
+ * frames up to the recording, and nothing of it left behind. The „game” is helper/tests/frames-windows/Okno.cs. Windows CI only.
+ */
 import { expect, test } from '@playwright/test'
-import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { ROOT, prepare, ps, run, sleep } from './tools'
+import type { Recording } from '../../src/shared/slow'
+import { Agent, PLACE, PROGRAMS, Pipe, REAL, ROOT, TEST, exe, holdService, prepare, ps, run, service, sleep, startService, stopService, untilState, versionOf, type Line, type Ran } from './tools'
 
-const PM = resolve('build/helper/PresentMon-2.6.1-x64.exe')
+test.skip(process.platform !== 'win32', 'tylko Windows')
+test.setTimeout(240_000)
+
+const { file: PM } = JSON.parse(readFileSync(resolve('helper/presentmon.json'), 'utf8')) as { file: string }
+const INSTALLED = `${TEST.programs}\\${PM}`
+const SESSION = 'RegulatedSpaceFramesTest'
 const WINDOW = join(ROOT, 'okno.exe')
+const NEXT = '9.9.9'
+
+let me: string
+const setup = (build: string, ...args: string[]): Ran => run(exe(build, 'rs-setup'), args)
+const install = (build = 'helper-test', ...more: string[]): Ran => setup(build, 'install', '--test-root', PLACE, '--test-owner', me, ...more)
 
 test.beforeAll(() => {
   prepare()
-  if (existsSync(WINDOW)) return
-  const r = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', `/out:${WINDOW}`, resolve('helper/tests/frames-windows/Okno.cs')])
-  if (r.code !== 0) throw new Error(r.out)
+  me = ps('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value')
+  if (!existsSync(WINDOW)) {
+    const r = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', `/out:${WINDOW}`, resolve('helper/tests/frames-windows/Okno.cs')])
+    if (r.code !== 0) throw new Error(r.out)
+  }
+  if (service(REAL).exists) setup('helper', 'remove')
+  if (service(TEST).exists) setup('helper-test-next', 'remove')
+  const r = install()
+  if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
+})
+test.afterAll(() => {
+  setup('helper-test-next', 'remove')
 })
 
-test('rozpoznanie: PresentMon na tej maszynie', async () => {
-  console.log(ps(`$f = Get-Item '${PM}'; "$($f.Length) bajtów, $($f.VersionInfo.FileVersion), $($f.VersionInfo.CompanyName)"; $s = Get-AuthenticodeSignature '${PM}'; "$($s.Status) $($s.SignerCertificate.Subject)"`))
-  console.log(run(PM, ['--help']).out)
-  console.log(run('query.exe', ['session']).out, `sesja testów: ${ps('(Get-Process -Id $PID).SessionId')}`)
-  const game = spawn(WINDOW, ['60', '70', '5000', '300'], { stdio: ['ignore', 'pipe', 'pipe'] })
-  const said: string[] = []
-  game.stdout.on('data', (b: Buffer) => said.push(b.toString()))
-  game.stderr.on('data', (b: Buffer) => said.push(b.toString()))
-  await sleep(4000)
-  console.log(`okno: ${said.join('')}`)
-  const base = ['--output_stdout', '--no_console_stats', '--qpc_time', '--session_name', 'RsProba', '--stop_existing_session', '--timed', '5', '--terminate_after_timed']
-  const some = ['--no_track_input', '--no_track_gpu']
-  let args = base
-  for (const more of [[], some, ['--no_track_input', '--no_track_gpu', '--no_track_display'], ['--v1_metrics'], ['--v1_metrics', '--no_track_input', '--no_track_gpu', '--no_track_display'], ['--v2_metrics', '--no_track_input', '--no_track_gpu', '--no_track_display']]) {
-    const admin = run(PM, [...base, ...more], {}, 60_000)
-    const lines = admin.out.replaceAll('\0', '').split(/\r?\n/)
-    console.log(`administrator ${more.join(' ')}: kod ${admin.code}, ${lines.length} linii\n${lines.slice(0, 5).join('\n')}\n…\n${lines.slice(-3).join('\n')}`)
-    if (lines.length > 10) args = [...base, ...more]
+const games: ChildProcess[] = []
+test.afterEach(async ({}, info) => {
+  for (const g of games.splice(0)) g.kill()
+  if (info.status === info.expectedStatus) return
+  const log = `${TEST.data}\\log`
+  for (const f of existsSync(log) ? readdirSync(log) : []) console.log(`${f}:\n${readFileSync(join(log, f), 'utf8').slice(-4000)}`)
+  console.log(`procesy: ${JSON.stringify(running())}, sesje: ${sessions()}`)
+})
+
+/** The small „game”; it stands still once when asked. */
+async function game(...args: (string | number)[]): Promise<number> {
+  const child = spawn(WINDOW, args.map(String), { stdio: ['ignore', 'pipe', 'inherit'] })
+  games.push(child)
+  let said = ''
+  child.stdout.on('data', (b: Buffer) => (said += b.toString()))
+  for (const end = Date.now() + 20_000; !said.includes('\n'); await sleep(100)) if (Date.now() > end) throw new Error('okno testowe się nie pokazało')
+  const first = JSON.parse(said.split('\n')[0]!) as { pid: number; front: boolean }
+  expect(first.front).toBe(true)
+  return first.pid
+}
+
+const running = (): { id: number; owner: string; line: string; parent: number }[] =>
+  JSON.parse(ps(`ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Filter "Name like 'PresentMon%'" | % { @{ id = $_.ProcessId; parent = $_.ParentProcessId; line = "$($_.CommandLine)"; owner = "$((Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User)" } })`)) as { id: number; owner: string; line: string; parent: number }[]
+const sessions = (): string => run('logman.exe', ['query', '-ets']).out
+/** Neither the process nor its trace session. */
+async function nothingLeft(ms: number): Promise<void> {
+  const end = Date.now() + ms
+  let left = ''
+  do {
+    left = `${running().map((p) => p.id).join()} ${/^RegulatedSpaceFrames.*$/m.exec(sessions())?.[0] ?? ''}`.trim()
+    if (!left) return
+    await sleep(500)
+  } while (Date.now() < end)
+  throw new Error(`po ${ms} ms zostało: ${left}`)
+}
+
+type Row = [number, number, number, number]
+/** Asks as the agent does until `enough` or the time is up. */
+async function frames(pipe: Pipe, ms: number, enough: (rows: Row[]) => boolean): Promise<{ rows: Row[]; last: Line }> {
+  const rows: Row[] = []
+  let from = 0
+  for (const end = Date.now() + ms; ; await sleep(500)) {
+    const last = await pipe.ask('frames.take', { from })
+    expect(last).toMatchObject({ ok: true })
+    from = last.next as number
+    rows.push(...(last.rows as Row[]))
+    if (last.ended || enough(rows) || Date.now() > end) return { rows, last }
   }
-  // The same on LocalService, through a task of Windows.
-  writeFileSync(`${ROOT}\\ls.cmd`, `"${PM}" ${args.map((a) => a.replace('RsProba', 'RsProbaLs')).join(' ')} > "${ROOT}\\ls.csv" 2> "${ROOT}\\ls.err"\r\necho %errorlevel% > "${ROOT}\\ls.code"\r\n`)
-  ps(`icacls '${ROOT}' /grant '*S-1-5-19:(OI)(CI)M' | Out-Null; icacls '${resolve('build/helper')}' /grant '*S-1-5-19:(OI)(CI)RX' | Out-Null
-    Register-ScheduledTask -TaskName RsKlatki -Action (New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c ${ROOT}\\ls.cmd') -Principal (New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\\LOCAL SERVICE' -LogonType ServiceAccount) -Force | Out-Null
-    Start-ScheduledTask RsKlatki`)
+}
+
+test('klatki: usługa uruchamia PresentMon na LocalService bez uprawnień i oddaje klatki okna, także zacięcie', async () => {
+  const pid = await game(60, 60, 28_000, 300)
+  const pipe = await holdService(TEST)
+  expect(await pipe.ask('frames.take', { from: 0 })).toMatchObject({ ok: false, code: 'brak' })
+  expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
+  const now = running()
+  expect(now).toHaveLength(1)
+  expect(now[0]).toMatchObject({ owner: 'LOCAL SERVICE', parent: service(TEST).pid })
+  expect(now[0]!.line).toContain(`"${INSTALLED}"`)
+  expect(now[0]!.line).toContain('--no_track_input')
+  expect(sessions()).toContain(SESSION)
+  // Nothing beyond what every program has.
+  const rights = ps(`
+    [Diagnostics.Process]::EnterDebugMode()
+    Add-Type -Namespace Rs -Name T -MemberDefinition '
+      [DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(int a, bool i, int p);
+      [DllImport("advapi32.dll", SetLastError=true)] public static extern bool OpenProcessToken(IntPtr p, int a, out IntPtr t);
+      [DllImport("advapi32.dll", SetLastError=true)] public static extern bool GetTokenInformation(IntPtr t, int c, byte[] b, int l, out int n);
+      [DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool LookupPrivilegeName(string s, byte[] l, System.Text.StringBuilder n, ref int c);'
+    $t = [IntPtr]::Zero; $n = 0; $b = New-Object byte[] 4096
+    if (-not [Rs.T]::OpenProcessToken([Rs.T]::OpenProcess(0x1000, $false, ${now[0]!.id}), 8, [ref]$t)) { throw "token: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+    if (-not [Rs.T]::GetTokenInformation($t, 3, $b, $b.Length, [ref]$n)) { throw 'uprawnienia' }
+    for ($i = 0; $i -lt [BitConverter]::ToInt32($b, 0); $i++) { $c = 200; $s = New-Object Text.StringBuilder 200; [Rs.T]::LookupPrivilegeName($null, [byte[]]$b[(4 + 12 * $i)..(11 + 12 * $i)], $s, [ref]$c) | Out-Null; "$s" }`)
+  expect(rights).toBe('SeChangeNotifyPrivilege')
+
+  // One at a time, whoever asks.
+  const other = await Pipe.open(TEST)
+  expect(await other.ask('frames.start')).toMatchObject({ ok: false, code: 'zajete' })
+  expect(await other.ask('frames.take', { from: 0 })).toMatchObject({ ok: false, code: 'brak' })
+  expect(await other.ask('frames.stop')).toMatchObject({ ok: true })
+  expect(running()).toHaveLength(1)
+
+  const { rows, last } = await frames(pipe, 45_000, (r) => r.some((x) => x[1] === pid && x[2] > 250))
+  const mine = rows.filter((r) => r[1] === pid)
+  const between = mine.map((r) => r[2]).sort((a, b) => a - b)
+  console.log(`${rows.length} klatek, okna ${mine.length}, mediana ${between[between.length >> 1]} ms, najdłuższa ${between.at(-1)} ms, ekran: ${[...new Set(mine.map((r) => Math.sign(r[3])))].join()}, why: ${String(last.why)}`)
+  expect(last).toMatchObject({ why: null, ended: false })
+  expect(mine.length).toBeGreaterThan(300)
+  expect(between[between.length >> 1]).toBeGreaterThan(14)
+  expect(between[between.length >> 1]).toBeLessThan(20)
+  expect(between.at(-1)).toBeGreaterThan(280)
+  expect(between.at(-1)).toBeLessThan(600)
+  for (let i = 1; i < mine.length; i++) expect(mine[i]![0]).toBeGreaterThan(mine[i - 1]![0])
+
+  expect(await pipe.ask('frames.stop')).toMatchObject({ ok: true })
+  await nothingLeft(0)
+  // The place is free again, also when the one who measured simply goes away.
+  expect(await other.ask('frames.start')).toMatchObject({ ok: true })
+  expect(running()).toHaveLength(1)
+  other.close()
+  await nothingLeft(10_000)
+  pipe.close()
+})
+
+test('klatki: program z innej sesji Windowsa nie dostaje klatek tej', async () => {
+  const pid = await game(60, 60)
+  const out = `${ROOT}\\sesja0.json`
+  writeFileSync(`${ROOT}\\sesja0.cjs`, `
+    const { connect } = require('node:net'), lines = require('node:readline'), fs = require('node:fs')
+    const s = connect('\\\\\\\\.\\\\pipe\\\\${TEST.pipe}'); let id = 0; const wait = {}, rows = []
+    lines.createInterface({ input: s }).on('line', (l) => { const r = JSON.parse(l); wait[r.re]?.(r) })
+    const ask = (cmd, a) => new Promise((r) => { wait[++id] = r; s.write(JSON.stringify({ ...a, cmd, id }) + '\\n') })
+    s.on('connect', async () => {
+      const start = await ask('frames.start'); let from = 0
+      for (let i = 0; i < 40; i++) { const r = await ask('frames.take', { from }); from = r.next; rows.push(...(r.rows ?? [])); await new Promise((d) => setTimeout(d, 500)) }
+      fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({ start, rows })); s.end()
+    })
+    s.on('error', (e) => fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({ error: String(e) })))`)
+  const hold = await holdService(TEST)
+  ps(`Register-ScheduledTask -TaskName RsSesja0 -Action (New-ScheduledTaskAction -Execute '${PROGRAMS}\\node.exe' -Argument '${ROOT}\\sesja0.cjs') -Principal (New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType S4U) -Force | Out-Null; Start-ScheduledTask RsSesja0`)
+  for (const end = Date.now() + 60_000; !existsSync(out) && Date.now() < end; ) await sleep(500)
+  ps('Unregister-ScheduledTask RsSesja0 -Confirm:$false')
+  const r = JSON.parse(readFileSync(out, 'utf8')) as { start: Line; rows: Row[]; error?: string }
+  expect(r).toMatchObject({ start: { ok: true } })
+  expect(r.rows.filter((x) => x[1] === pid)).toEqual([])
+  await nothingLeft(10_000)
+  // The same question from this session has them.
+  expect(await hold.ask('frames.start')).toMatchObject({ ok: true })
+  expect((await frames(hold, 25_000, (rows) => rows.some((x) => x[1] === pid))).rows.map((x) => x[1])).toContain(pid)
+  await hold.ask('frames.stop')
+  hold.close()
+})
+
+test('klatki: po ciszy, po zabiciu usługi i po zabiciu PresentMona nic nie zostaje', async () => {
+  let pipe = await holdService(TEST)
+  expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
+  await sleep(6000)
+  expect(running()).toHaveLength(1)
+  await nothingLeft(12_000)
+  expect(await pipe.ask('frames.take', { from: 0 })).toMatchObject({ ok: false, code: 'brak' })
+
+  // PresentMon itself ends: said with the last frames, and the service goes on.
+  expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
+  ps(`Stop-Process -Id ${running()[0]!.id} -Force`)
+  const { last } = await frames(pipe, 10_000, () => false)
+  expect(last).toMatchObject({ ended: true, why: expect.stringContaining('przerwał pracę') as unknown })
+  await nothingLeft(5000)
+  expect(await pipe.ask('hello')).toMatchObject({ ok: true })
+  expect(await pipe.ask('frames.stop')).toMatchObject({ ok: true })
+
+  // The service is killed: Windows ends the job with it, and starts the service once more to close the session.
+  expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
+  expect(running()).toHaveLength(1)
+  ps(`Stop-Process -Id ${service(TEST).pid} -Force`)
+  await nothingLeft(30_000)
+  expect(await pipe.gone()).toBe(true)
+  // Killed when nobody measures, it is not brought back.
+  pipe = await holdService(TEST)
+  expect(await pipe.ask('hello')).toMatchObject({ ok: true })
+  ps(`Stop-Process -Id ${service(TEST).pid} -Force`)
+  await sleep(6000)
+  expect(service(TEST).state).toBe(1)
+})
+
+test('klatki: podmieniony albo brakujący PresentMon nie rusza, a naprawa pomocnika go przywraca', async () => {
+  const pipe = await holdService(TEST)
+  const refused = { ok: false, code: 'odmowa', error: expect.stringContaining('PresentMon') as unknown }
+  const good = readFileSync(INSTALLED)
+  const other = Buffer.from(good)
+  other[other.length - 1]! ^= 1
+  writeFileSync(INSTALLED, other)
+  expect(await pipe.ask('frames.start')).toMatchObject(refused)
+  copyFileSync(`${PROGRAMS}\\node.exe`, INSTALLED)
+  expect(await pipe.ask('frames.start')).toMatchObject(refused)
+  ps(`Remove-Item '${INSTALLED}' -Force`)
+  expect(await pipe.ask('frames.start')).toMatchObject(refused)
+  expect(running()).toEqual([])
+  expect(sessions()).not.toContain(SESSION)
+  pipe.close()
+  const r = install()
+  expect(r.code, r.out).toBe(0)
+  expect(readFileSync(INSTALLED).equals(good)).toBe(true)
+  const again = await holdService(TEST)
+  expect(await again.ask('frames.start')).toMatchObject({ ok: true })
+  expect(await again.ask('frames.stop')).toMatchObject({ ok: true })
+  again.close()
+})
+
+test('klatki: aktualizacja pomocnika, który nie miał PresentMona, jej cofnięcie i usunięcie', async () => {
+  const files = (): string[] => readdirSync(TEST.programs).sort()
+  const old = versionOf(exe('helper-test', 'rs-service'))
+  await stopService(TEST)
+  // As in 1.0.0; and a file of another version, as after a later update.
+  ps(`Remove-Item '${INSTALLED}' -Force`)
+  const failed = install('helper-test-next', '--test-fail', 'trial')
+  expect(failed.code, failed.out).toBe(18)
+  expect(files()).toEqual(['rs-admin.exe', 'rs-service.exe'])
+  expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(old)
+  writeFileSync(`${TEST.programs}\\PresentMon-0.0.1-x64.exe`, 'x')
+  const r = install('helper-test-next')
+  expect(r.code, r.out).toBe(0)
+  expect(files()).toEqual([PM, 'rs-admin.exe', 'rs-service.exe'])
+  expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(NEXT)
+  await startService(TEST)
+  await untilState(TEST, 4)
+  const removed = setup('helper-test-next', 'remove')
+  expect(removed.code, removed.out).toBe(0)
+  expect(existsSync(TEST.programs)).toBe(false)
+  const back = install()
+  expect(back.code, back.out).toBe(0)
+})
+
+test('klatki: nagranie ma klatki okna na wierzchu na swojej osi czasu, a całość kosztuje najwyżej 2% sześciu rdzeni', async () => {
+  const agent = Agent.open('helper-test')
+  const pid = await game(60, 80, 45_000, 300)
+  expect(await agent.ask('rec.start', { frames: true })).toMatchObject({ ok: true })
+  await agent.until((l) => l.type === 'rec.frames' && l.on === true, 40_000)
+  // Until it is known how frames can be read on this machine.
+  await sleep(16_000)
+  const names = `Get-Process rs-service, PresentMon* -ErrorAction SilentlyContinue; Get-Process -Id ${agent.child.pid}`
+  const used = (): Record<string, number> => JSON.parse(ps(`$r = @{}; @(${names}) | % { $r["$($_.Name)"] += [math]::Round($_.TotalProcessorTime.TotalMilliseconds) }; ConvertTo-Json -Compress $r`)) as Record<string, number>
+  const [from, before] = [Date.now(), used()]
   await sleep(15_000)
-  const read = (f: string): string => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), 'utf8').replaceAll('\0', '') : 'brak pliku')
-  const ls = read('ls.csv').split(/\r?\n/)
-  console.log(`LocalService: kod ${read('ls.code').trim()}, ${ls.length} linii, błędy: ${read('ls.err')}\n${ls.slice(0, 12).join('\n')}\n…\n${ls.slice(-4).join('\n')}`)
-  console.log(run('logman.exe', ['query', '-ets']).out)
-  ps('Unregister-ScheduledTask RsKlatki -Confirm:$false')
-  console.log(`okno na końcu: ${said.join('')}`)
-  game.kill()
-  expect(args).not.toEqual([])
+  const [took, after] = [Date.now() - from, used()]
+  const spent = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, v - (before[k] ?? 0)]))
+  const share = Object.values(spent).reduce((a, b) => a + b, 0) / took / 6
+  console.log(`nagrywanie z klatkami: ${JSON.stringify(spent)} ms procesora na ${took} ms, czyli ${(100 * share).toFixed(2)}% z sześciu rdzeni`)
+  expect(Object.keys(spent)).toHaveLength(3)
+  expect(share).toBeLessThan(0.02)
+
+  await sleep(12_000)
+  const out = join(ROOT, 'klatki.json')
+  expect(await agent.ask('rec.mark', { out })).toMatchObject({ ok: true })
+  const rec = JSON.parse(readFileSync(out, 'utf8')) as Recording
+  const rows = rec.frames!.rows
+  console.log(`${rows.length} klatek, ${rec.samples.length} próbek, ${rec.samples[0]!.t}–${rec.samples.at(-1)!.t} ms, klatki ${rows[0]?.[0]}–${rows.at(-1)?.[0]} ms, why: ${String(rec.frames!.why)}`)
+  expect(rec.frames!.why).toBe(null)
+  expect(new Set(rows.map((r) => r[1]))).toEqual(new Set([pid]))
+  expect(rec.processes[pid]).toMatch(/okno/i)
+  // The last frames before the shortcut are there too.
+  expect(rec.samples.at(-1)!.t - rows.at(-1)![0]).toBeLessThan(1200)
+  const still = rows.filter((r) => r[2] > 250)
+  expect(still).toHaveLength(1)
+  expect(await agent.ask('rec.stop')).toMatchObject({ ok: true })
+  await nothingLeft(5000)
+
+  // Without them it is the recording it always was.
+  expect(await agent.ask('rec.start')).toMatchObject({ ok: true })
+  await sleep(3000)
+  expect(running()).toEqual([])
+  const plain = join(ROOT, 'bez-klatek.json')
+  expect(await agent.ask('rec.mark', { out: plain })).toMatchObject({ ok: true })
+  expect(JSON.parse(readFileSync(plain, 'utf8'))).not.toHaveProperty('frames')
+  await agent.close()
 })

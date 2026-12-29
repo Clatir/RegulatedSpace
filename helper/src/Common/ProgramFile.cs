@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace RegulatedSpace
 {
@@ -66,8 +67,8 @@ namespace RegulatedSpace
                 // itself, so only looking whether such a file is there would greet that server with the account of the computer.
                 string full = Path.GetFullPath(path);
                 if (full.Length < 4 || full[1] != ':' || (places != null && places.Of(full) == null)) return null;
-                if (File.Exists(full)) return full;
-                return File.Exists(full + ".exe") ? full + ".exe" : null;
+                if (File.Exists(full)) return Long(full);
+                return File.Exists(full + ".exe") ? Long(full + ".exe") : null;
             }
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }
@@ -108,7 +109,8 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// Windows tells the file of a process the way it was started: „C:\PROGRA~1\TAILSC~1\…” is in none of the folders the lists know.
+        /// Windows tells the file of a process the way it was started, and old programs write such names in the register:
+        /// „C:\PROGRA~1\TAILSC~1\…” is in none of the folders the lists know.
         /// Unchanged when it cannot be looked up.
         /// </summary>
         public static string Long(string path)
@@ -118,6 +120,17 @@ namespace RegulatedSpace
             StringBuilder sb = new StringBuilder(32768);
             int n = GetLongPathName(Any + path, sb, sb.Capacity);
             return n > Any.Length && n < sb.Capacity ? sb.ToString(Any.Length, n - Any.Length) : path;
+        }
+
+        static readonly Regex Paths = new Regex("(?<=\")[a-z]:\\\\[^\"]+|[a-z]:\\\\[^\"\\s]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>The same for the paths in a command that starts one program through another.</summary>
+        public static string LongIn(string command)
+        {
+            if (command == null || command.IndexOf('~') < 0) return command;
+            RealPlace places = new RealPlace();
+            // A link may lead to a network, and the service would greet it with the account of the computer.
+            return Paths.Replace(command, delegate(Match m) { return m.Value.IndexOf('~') < 0 || places.Of(m.Value) == null ? m.Value : Long(m.Value); });
         }
 
         static FileVersionInfo Info(string file)

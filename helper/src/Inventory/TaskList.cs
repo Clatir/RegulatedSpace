@@ -85,7 +85,7 @@ namespace RegulatedSpace
                 if ((type == TriggerBoot || type == TriggerLogon) && Convert.ToBoolean(Get(t, "Enabled"))) atStart = true;
             }
             Maker maker = ProgramFile.MakerOf(program);
-            Guarded guard = Guarded.Stricter(Guarded.Find(null, program, command, maker), Guarded.Find(null, null, path, Maker.Nobody));
+            Guarded guard = Guarded.Stricter(Guarded.Find(null, program, ProgramFile.LongIn(command), maker), Guarded.Find(null, null, path, Maker.Nobody));
             return new JObj().Set("id", "task:" + path).Set("name", (string)Get(task, "Name")).Set("program", program).Set("publisher", maker.Name)
                 .Set("protected", guard == null ? null : guard.ToJson()).Set("changeId", null)
                 .Set("path", path).Set("command", command).Set("enabled", Convert.ToBoolean(Get(task, "Enabled")))

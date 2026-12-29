@@ -450,6 +450,26 @@ test('krótka nazwa pliku w usłudze, autostarcie i zadaniu to nadal program chr
   }
 })
 
+test('krótka nazwa na drodze do sieci: usługa nie szuka jej, bo przedstawiłaby się tam kontem komputera', async () => {
+  // An address for documentation, where nobody answers: whoever asks there waits.
+  const far = '\\\\192.0.2.1\\dane', link = `${HERE}\\siec`, t = `task:${TASKS}\\daleko`
+  ps(`New-Item -ItemType SymbolicLink -Path '${link}' -Target '${far}' -Force | Out-Null`)
+  try {
+    for (const [file, args] of [[`${far}\\RSDANE~1\\rs.exe`, ''], [`${link}\\RSDANE~1\\rs.exe`, ''], [PROGRAM, `wait ${link}\\RSDANE~1\\rs.exe`]] as const) {
+      ps(`Register-ScheduledTask -TaskPath '${TASKS}\\' -TaskName 'daleko' -Action (New-ScheduledTaskAction -Execute '${file}'${args && ` -Argument '${args}'`}) -Force | Out-Null`)
+      const from = Date.now()
+      const c = await done('task.set', { target: t, enabled: false })
+      const ms = Date.now() - from
+      console.log(`${file} ${args}: ${ms} ms`)
+      expect.soft(ms, `${file} ${args}`).toBeLessThan(5000)
+      await done('change.undo', { changeId: c.id })
+    }
+  } finally {
+    raw('tasks-drop', TASKS)
+    run('cmd.exe', ['/c', 'rmdir', link])
+  }
+})
+
 // ------------------------------------------------------------------ processes
 
 const rows = async (): Promise<ProcessRow[]> => {

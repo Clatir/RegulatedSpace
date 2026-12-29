@@ -9,11 +9,12 @@
  *   --test              the test build (RS_TEST) into build/helper-test
  *   --version <x.y.z>   another number and --out <folder> another place; only with --test (an update of the helper in tests)
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { PROGRAMS } from './helper-programs.mjs'
+import { PLACE, PRESENTMON, fetched } from './presentmon.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const src = join(root, 'helper', 'src')
@@ -133,6 +134,12 @@ function withCsc(p, files) {
     ],
     p.name
   )
+}
+
+// Only for the programs that ship: Roslyn on Linux checks the sources, and nothing there installs the result.
+if (!roslyn) {
+  const presentmon = await fetched(PLACE).catch((e) => fail(e.message))
+  if (out !== resolve(PLACE)) copyFileSync(presentmon, join(out, PRESENTMON.file))
 }
 
 for (const p of PROGRAMS) {

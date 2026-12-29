@@ -152,13 +152,17 @@ export function oldTodos(disks: readonly OldTodoInput[]): TodoItem[] {
 
 const folderKey = (folder: string): string => folder.toLowerCase().replace(/\\+$/, '')
 
-/**
- * The programs called unused and what their folders take, for this list and for the page „Programy”. A folder counts
- * once, also when two programs share it or one lies inside another. `bytes` null = no size is known at all.
- */
-export function unusedTotal(rows: readonly ProgramRow[]): { count: number; bytes: number | null; unknown: number } {
-  const unused = rows.filter((r) => r.state === 'nieuzywany')
-  const known = unused.flatMap((r) => (r.bytes === null || r.folder === null ? [] : [{ at: folderKey(r.folder), bytes: r.bytes }]))
+export interface ProgramsTotal {
+  count: number
+  /** null = no size is known at all. */
+  bytes: number | null
+  /** How many of them have no size. */
+  unknown: number
+}
+
+/** What the folders of these programs take: one counts once, also when two programs share it or one lies inside another. */
+export function programsTotal(rows: readonly ProgramRow[]): ProgramsTotal {
+  const known = rows.flatMap((r) => (r.bytes === null || r.folder === null ? [] : [{ at: folderKey(r.folder), bytes: r.bytes }]))
   const counted: string[] = []
   let bytes = 0
   for (const k of known.sort((a, b) => a.at.length - b.at.length)) {
@@ -166,7 +170,12 @@ export function unusedTotal(rows: readonly ProgramRow[]): { count: number; bytes
     counted.push(k.at)
     bytes += k.bytes
   }
-  return { count: unused.length, bytes: known.length ? bytes : null, unknown: unused.length - known.length }
+  return { count: rows.length, bytes: known.length ? bytes : null, unknown: rows.length - known.length }
+}
+
+/** The programs called unused, for this list and for the page „Programy”. */
+export function unusedTotal(rows: readonly ProgramRow[]): ProgramsTotal {
+  return programsTotal(rows.filter((r) => r.state === 'nieuzywany'))
 }
 
 export function programTodos(list: ProgramsList): TodoItem[] {

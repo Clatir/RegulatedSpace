@@ -183,7 +183,7 @@ export function loadDisk(): void {
   started = true
   // The folder of a program that has been uninstalled is marked too.
   usePrograms.subscribe((now, was) => {
-    if (now.finished && now.finished !== was.finished) askAgain()
+    if ((now.finished && now.finished !== was.finished) || (now.queueResult && now.queueResult !== was.queueResult)) askAgain()
   })
   useBin.subscribe((now, was) => {
     const places = (items: typeof now.items): string => (items ?? []).map((i) => `${i.movedAt} ${i.path}`).join('\n')

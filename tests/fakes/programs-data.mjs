@@ -17,6 +17,8 @@
 //   RS_FAKE_BIN_FAIL=1        the quarantine cannot be read
 //   RS_FAKE_UNINSTALL_MS      how long an uninstaller takes (default 200)
 //   RS_FAKE_UNINSTALL=stays   the uninstaller ends and the program is still on the list
+//   RS_FAKE_UNINSTALL_FAIL=<text>    the uninstaller of a program with this text in its name does not start
+//   RS_FAKE_UNINSTALL_STAYS=<text>   it ends and this one program is still on the list
 //   RS_FAKE_CONSENT=deny      the consent window is refused
 //   RS_FAKE_CONSENT=part      the removal starts and stops half-way: some of it is gone, the rest lies in the quarantine
 import { randomBytes } from 'node:crypto'
@@ -254,7 +256,8 @@ export function createProgramsData(env) {
               if (env.RS_FAKE_UNINSTALL !== 'stays') setTimeout(() => (pc.entries = pc.entries.filter((e) => e !== entry)), 600)
               return ok({ gone: false, launcher: true })
             }
-            if (env.RS_FAKE_UNINSTALL === 'stays') return ok({ gone: false, launcher: false })
+            if (has(entry.name, env.RS_FAKE_UNINSTALL_FAIL)) return no('brak', 'Nie ma pliku, który odinstalowuje ten program. Zainstaluj go jeszcze raz i wtedy odinstaluj.')
+            if (env.RS_FAKE_UNINSTALL === 'stays' || has(entry.name, env.RS_FAKE_UNINSTALL_STAYS)) return ok({ gone: false, launcher: false })
             pc.entries = pc.entries.filter((e) => e !== entry)
             note('odinstalowanie', `Odinstalowano „${entry.name}”.`)
             return ok({ gone: true, launcher: false })

@@ -420,3 +420,22 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T625 | Plik otwarty w programie: pięć pierwszych w jednym poleceniu dostaje po sekundzie cierpliwości (antywirus zagląda na chwilę), następne dwie próby. Wcześniej każdy otwarty plik zatrzymywał wątek na sekundę. |
 | T626 | Wpis dziennika o usunięciu niesie chwilę przeniesienia. Skan pokazuje przez to rzecz jako usuniętą także wtedy, gdy wpisu o przeniesieniu już w dzienniku nie ma. |
 | T627 | Szukanie w kwarantannie: przyciski działają tylko na to, co widać. Zaznaczone i zasłonięte rzeczy są policzone osobno i żaden przycisk ich nie rusza. |
+| T640 | Lista programów ma jeden wspólny odczyt w toku: kto pyta w jego trakcie, dostaje ten sam wynik. Po deinstalatorze zawsze zaczyna się nowy, a wcześniejszy już nie odpowiada. |
+| T641 | „Zostaw…”, „Cofnij” i liczba miesięcy przeliczają ostatni odczyt, bez pytania pomocnika. |
+| T642 | O to, czy jeden program jest zainstalowany, pyta się po jego własnym wpisie, bez przeglądania folderów wszystkich programów. |
+| T643 | Gdy wpis zniknął, czekamy tylko na procesy z folderu programu, deinstalatora, Temp i Windowsa (bez explorer.exe). Przeglądarka otwarta na pożegnanie nie wstrzymuje już wyniku. Proces o nieznanej ścieżce liczy się jako deinstalator. |
+| T644 | „Nie czekaj dalej” kończy samo czekanie. Wynik to „nie wiadomo, czy skończył”, a reszta kolejki nie rusza. |
+| T645 | Folder po programie, którego nie udało się zmierzyć, jest pokazany z powodem, ale przenieść można tylko zmierzony. |
+| T646 | Wolne spisy „Co zamula” mają 120 s i jeden odczyt w toku. Zmiana, zgoda i odinstalowanie unieważniają odczyt zaczęty wcześniej. |
+| T647 | Po zmianie przyciski czekają tylko na jej listę i dziennik zmian; reszta czyta się w tle. |
+| T648 | Nieudane odświeżenie „Programów” i „Co zamula” zostawia ostatnie dane z godziną odczytu, powodem i „Spróbuj ponownie”. |
+| T649 | Program, który po deinstalatorze został na liście, jest sprawdzany po każdym powrocie do okna, dopóki RegulatedSpace działa. |
+| T660 | Ścieżek w skanie szuka się wszystkich naraz, jednym przejściem po każdym folderze. 30 000 rzeczy z kwarantanny oznacza się w 70 ms zamiast 56 s. |
+| T661 | Otwarte skany zajmują w pamięci do 600 MB, ale zawsze zostają co najmniej dwa. |
+| T662 | Wynik skanu jest do oglądania przed zapisem na dysk. Zamknięcie programu czeka na zapis najwyżej 5 s i uprzedza o nim. |
+| T663 | Start skanu, który nie dostał odpowiedzi na czas, jest odwoływany po pierwszym zdarzeniu z jego numerem, żeby nie skanował dalej bez okna. |
+| T664 | Skan i szukanie duplikatów wstrzymują uśpienie komputera do końca pracy, także na baterii. |
+| T665 | Czekanie na zmiany z ostatnich minut i drugi odczyt to osobna faza `changes`. Pasek nie wraca do zera. |
+| T666 | „Do zrobienia” układa listę raz, po wszystkich odczytach; to, co przyjdzie później, idzie na koniec. W nagłówku widać, co jeszcze czyta. |
+| T667 | Pomiary szybkości w „Do zrobienia” są świeże przez 3 minuty albo do pierwszej zmiany; w tym czasie pokazują się od razu. |
+| T668 | Z „Do zrobienia” od razu rusza tylko skan dysku lokalnego. Sieciowy trzeba zacząć na ekranie „Dysk”, bo może trwać godzinami. |

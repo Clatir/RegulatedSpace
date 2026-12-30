@@ -1,5 +1,24 @@
 # Zmiany
 
+## 1.1.3
+
+Trwałe usuwanie, które kończy się i mówi, co zrobiło, oraz krótsze czekanie w całym programie.
+
+- „Usuń trwale” nie zaczyna od nowa i nie oddaje wszystkiego z powrotem, gdy coś pójdzie nie tak. Jedna zajęta albo zmieniona rzecz zostaje w kwarantannie
+  z podanym powodem, a reszta znika. Wcześniej taka rzecz zatrzymywała całość, często dopiero po kilkunastu minutach.
+- W trakcie widać, co się dzieje i ile plików już zniknęło. Usuwanie da się przerwać, a okno schować i korzystać z reszty programu.
+- Gdy nikt nie odpowie w oknie zgody Windowsa (zamyka się samo po dwóch minutach), rzeczy czekają w kwarantannie. Program pyta wtedy, czy spróbować
+  jeszcze raz, czy odłożyć je na miejsce. Wcześniej przenosił wszystko tam i z powrotem i zgłaszał błąd.
+- Trwałe usuwanie idzie po kilka plików naraz, a pusty folder nie zatrzymuje go już bez końca.
+- „Kwarantanna”: szukanie i sortowanie. Przyciski ruszają tylko to, co widać. Po nieudanym odświeżeniu zostaje ostatnia lista z godziną odczytu.
+- Długie przenoszenie do kwarantanny nie wstrzymuje już „Co zamula”, „Programów” ani skanu.
+- Skan: duża kwarantanna nie blokuje już wyniku na minuty. Wynik widać, zanim zapisze się na dysk, pasek nie wraca do zera, a komputer nie zasypia w trakcie.
+- „Programy”: mniej czytania od nowa, więc „Zostaw…” i powrót na stronę działają od razu. Po odinstalowaniu program nie czeka na przeglądarkę otwartą
+  przez deinstalator, a „Nie czekaj dalej” kończy czekanie w każdej chwili. Foldery, których nie udało się zmierzyć, są pokazane z powodem.
+- „Co zamula”: przyciski wracają zaraz po zmianie, a wolny odczyt ma więcej czasu i pokazuje, ile już trwa.
+- „Do zrobienia”: widać, co program jeszcze czyta, lista układa się raz, a każda pozycja prowadzi od razu do właściwego miejsca. Bez pomocnika jest przycisk,
+  który go instaluje.
+
 ## 1.1.2
 
 Szybsze czyszczenie i kwarantanna.

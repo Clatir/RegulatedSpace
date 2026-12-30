@@ -126,17 +126,20 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | Polecenie | Argumenty | Odpowiedź i zdarzenia | Od |
 | --- | --- | --- | --- |
 | `hello` | – | `version`, `pid`, `test` | 0.1.0 |
-| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'waiting' \| 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
+| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'waiting' \| 'mft' \| 'names' \| 'changes' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
 | `scan.cancel`, `scan.release` | `scanId` | `release` usuwa plik wyniku z `scans` (tylko plik o nazwie nadanej przez usługę) | 0.1.0 |
 
 Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich falą.
 
 `scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwają najwyżej 3 skany, każdy innego
-dysku; ponad to `zajete`. Skan dysku z Windowsem i zapis wyniku innego dysku nigdy się nie nakładają (`phase: 'waiting'`), bo wyniki leżą
+dysku; ponad to `zajete`. Faza `changes` to czekanie na zmiany z czasu skanu i drugi odczyt (T665). `total: 0` = nie wiadomo, ile to potrwa, np. przy przechodzeniu folderów;
+`done` w jednej fazie nie maleje. Okno znosi fazę, której nie zna. Skan dysku z Windowsem i zapis wyniku innego dysku nigdy się nie nakładają (`phase: 'waiting'`), bo wyniki leżą
 na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa czyta wolumin tylko do odczytu.
 
 ## 4. Silnik wyniku i okno
 
+- Postęp w oknie (`ScanProgress`): fazy pomocnika oraz `starting`, `saving`, `cancelling`; `ready` = numer nowego skanu, który można już
+  oglądać, choć zapis na dysk jeszcze trwa (T662). `scan.rows(scanId, nodes[])` (≤ 100 000) = wiersze wielu miejsc jednym pytaniem.
 - `src/scan` (bez Electrona i bez Node poza typami): `openScan(buffer)`, sumy, bilans, strona drzewa, mapa, największe pliki, rodzaje,
   chmura, porównanie dwóch skanów. Każda liczba na ekranie pochodzi stąd (RS-3).
 - `NodeRow.outside`: ile z `alloc` folderu należy do plików, które mają nazwę także poza nim (brak pola = nic). Tyle nie wróci po usunięciu
@@ -462,7 +465,9 @@ Typy: `src/shared/programs.ts`.
 | `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy, `/uninstall`, `/passive`), więc pyta okno; `protected` = ostrzeżenie D22 przed deinstalatorem, `null` = zwykły program |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
 | `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje. Przerwę w zapisie Prefetch znajduje okno (T609) |
-| `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
+| `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów, a gdy wpis już zniknął, tylko na procesy deinstalatora i Windowsa (T643); `gone: boolean` = wpis zniknął; `waited: false` = nie wiadomo, czy skończył. Naraz jeden. Zaraz po uruchomieniu zdarzenie `{"type": "uninstall.started", "program": id}` |
+| `programs.uninstall.stop` | agent | `{program}`: kończy samo czekanie na deinstalator tego programu, niczego nie zamyka; `programs.uninstall` odpowiada wtedy `waited: false` |
+| `programs.there` | agent | `{program}` → `there: boolean`: jeden wpis, według tych samych reguł co lista, bez przeglądania folderów |
 
 - **Decyzja „nieużywany”** to czysta funkcja `src/shared/usage.ts`: wymaga daty z co najmniej jednego śladu, instalacji starszej niż próg i
   śladów, które obejmują cały próg. Inaczej „nie wiadomo”, bez propozycji.
@@ -474,7 +479,12 @@ Typy: `src/shared/programs.ts`.
 - **Pozostałe foldery** szuka czysta funkcja nad świeżą listą folderów i listą programów: folder instalacji oraz foldery o dokładnie tej
   samej nazwie (po uproszczeniu) w `AppData` i `ProgramData`. Folder instalacji tylko wtedy, gdy nazywa się jak program. Folder
   wydawcy z innym zainstalowanym programem (także z `hidden`) i wydawcy, którego nazwę nosi wiele programów, odpada. Przy `blind` nie
-  ma żadnych propozycji i okno o tym mówi. Gra usuwana w oknie Steama: `programs.leftovers(id)` po powrocie, gdy zniknęła z listy.
+  ma żadnych propozycji i okno o tym mówi. Program, który po deinstalatorze został na liście (np. gra usuwana w oknie Steama), i foldery,
+  których nie udało się zmierzyć: `programs.leftovers(id)` po powrocie do okna. `UninstallResult.unmeasured: {path, why, error?}[]` =
+  znalezione, ale bez pomiaru, więc bez przenoszenia; `recheck` = jest jeszcze coś do sprawdzenia.
+- **Okno** (`window.rs.programs`): `list()` ma jeden wspólny odczyt w toku (T640), `recount()` przelicza ostatni bez czytania od nowa (T641),
+  `stopWaiting()` kończy czekanie na deinstalator albo na pomiar, `onStep({id, at: 'przygotowanie' | 'deinstalator' | 'foldery'})`.
+  `ProgramsList.withoutHelper` = lista bez śladów, które czyta tylko pomocnik.
 
 ## 8. Czyszczenie (0.4.0)
 

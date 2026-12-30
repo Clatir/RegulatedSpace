@@ -336,3 +336,15 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Czyszczenie” → pliki tymczasowe (najlepiej kilka tysięcy plików) → „Wyczyść…”. Zmierz, ile trwa okno „Sprawdzam na dysku, ile tego jest teraz…”, a ile samo przenoszenie do kwarantanny. Potem otwórz „Kwarantannę” i przywróć jedną rzecz.
 - **Oczekiwany efekt:** Sprawdzanie trwa sekundy, nie minuty, także przy dziesiątkach tysięcy plików. Przenoszenie pokazuje postęp i daje się przerwać; trwa dłużej niż sprawdzanie, bo przy każdym pliku program czeka, aż dysk potwierdzi zapis.
 - **Co oznacza błąd:** Okno nadal stoi minutami: napisz, ile plików miała kategoria i który to dysk. Czas zmierzyła tylko maszyna testowa, z małą liczbą programów.
+
+### O63 Trwałe usuwanie (1.1.3)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Kwarantannie” zaznacz kilka rzeczy, w tym folder z tysiącami plików i plik otwarty w innym programie. „Usuń trwale”, a w oknie zgody „Tak”. W trakcie schowaj okno, przejdź na inny ekran i wróć. Drugi raz nie odpowiadaj w oknie zgody przez dwie minuty. Trzeci raz kliknij „Przerwij” w połowie.
+- **Oczekiwany efekt:** Widać, ile plików już zniknęło. Otwarty plik zostaje z podanym powodem, a reszta znika. Po dwóch minutach bez odpowiedzi nic nie znika, a program pyta, co dalej. Po „Przerwij” okno mówi, co zniknęło, a co zostało.
+- **Co oznacza błąd:** Pasek stoi minutami albo na końcu jest sam komunikat o błędzie: napisz, ile plików to było, jaki dysk i co było w komunikacie. Prawdziwego okna zgody maszyna testowa nie pokazuje.
+
+### O64 Odinstalowanie, które otwiera przeglądarkę (1.1.3)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Programach” odinstaluj program, który na końcu otwiera stronę w przeglądarce. Nie zamykaj jej. Przy innym programie kliknij „Nie czekaj dalej”, gdy jego okno jest jeszcze otwarte.
+- **Oczekiwany efekt:** Wynik pojawia się kilka sekund po zniknięciu programu z listy, choć przeglądarka działa. Po „Nie czekaj dalej” program pisze, że nie wie, czy deinstalator skończył, i niczego nie zamyka.
+- **Co oznacza błąd:** Lista folderów pojawia się, zanim deinstalator skończył: napisz, który to program.

@@ -183,7 +183,8 @@ async function showResult(id: string): Promise<void> {
   const on = currentDisk(get())
   await reloadScans()
   const scan = get().scans?.find((s) => s.id === id)
-  if (!scan) return
+  // The list could not be read: tried again when the end of the scan is told.
+  if (!scan) return void brought.delete(id)
   const key = diskKey(scan.volume)
   // Another disk looked at meanwhile stays on view with what is chosen on it.
   // Already on view: the list came with the end of the scan and may be in use by now.

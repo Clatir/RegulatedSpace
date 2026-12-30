@@ -275,7 +275,8 @@ async function scanDisk(volume: VolumeInfo): Promise<void> {
       toast(`Skan dysku ${diskName(volume)} jest gotowy.`)
     } else if (r.code === 'przerwane') toast(`Skan dysku ${diskName(volume)} przerwany. Niczego nie zapisano.`)
     else if (r.code === 'zajete') toast(r.error)
-    else setFailed(volume.path, r.error)
+    // Removed by the person while it was being written: there is nothing to say about it.
+    else if (r.code !== 'usuniety') setFailed(volume.path, r.error)
   } catch (e) {
     setFailed(volume.path, errorText(e))
   }

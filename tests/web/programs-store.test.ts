@@ -204,7 +204,7 @@ describe('odinstalowanie, które się nie kończy', () => {
     await act(async () => step({ id: 'a', at: 'deinstalator' }))
     expect(at('uninstalling')!.textContent).toContain('dokończ w oknie deinstalatora')
     await press(at('stop-waiting'))
-    expect(calls.stopWaiting).toHaveBeenCalledOnce()
+    expect(calls.stopWaiting).toHaveBeenCalledExactlyOnceWith('a')
     await act(async () => end(result({ gone: false, waited: false })))
     await settle()
     expect(at('uninstalling')).toBeNull()
@@ -223,7 +223,7 @@ describe('odinstalowanie, które się nie kończy', () => {
     await act(async () => step({ id: 'a', at: 'foldery' }))
     expect(at('uninstalling')!.textContent).toContain('Sprawdzam foldery')
     await press(at('stop-waiting'))
-    expect(calls.stopWaiting).toHaveBeenCalledOnce()
+    expect(calls.stopWaiting).toHaveBeenCalledExactlyOnceWith('a')
     // The next one has not told anything yet.
     await act(async () => tellQueue([{ id: 'a', name: 'Program a', source: 'windows', state: 'odinstalowany' }, { id: 'b', name: 'Program b', source: 'windows', state: 'trwa' }]))
     expect(at('uninstalling')!.textContent).not.toContain('Sprawdzam foldery')
@@ -250,6 +250,52 @@ describe('foldery, których nie zmierzono', () => {
     expect(at('leftovers-recheck')).toBeNull()
     expect(at('leftover')!.textContent).toContain('C:\\Dane\\a')
     expect(at('leftovers-move')).not.toBeNull()
+  })
+})
+
+describe('„Zmierz jeszcze raz”', () => {
+  const unmeasured = (id: string) => ({ path: `C:\\Dane\\${id}`, why: 'Nazywa się jak program.' })
+  const open = async (id: string, o: Partial<UninstallResult>) => {
+    calls.uninstall.mockResolvedValue(result(o))
+    await act(async () => void store.uninstall(row(id)))
+    await settle()
+  }
+
+  it('daje nowe liczby także wtedy, gdy ścieżki są te same', async () => {
+    store.loadPrograms()
+    await show()
+    await answer(listed([row('a')]))
+    await open('a', { leftovers: [left('C:\\Dane\\a')], unmeasured: [unmeasured('drugi')], recheck: true })
+    expect(at('leftover')!.textContent).toMatch(/4,0\sKB/)
+    calls.leftovers.mockResolvedValue(result({ leftovers: [{ ...left('C:\\Dane\\a'), bytes: 8192 }], unmeasured: [unmeasured('drugi')], recheck: true }))
+    await press(at('leftovers-recheck'))
+    expect(at('leftover')!.textContent).toMatch(/8,0\sKB/)
+  })
+
+  it('przerwane zostawia to, co było widać, a wynikowi innego programu nie zamyka przycisków', async () => {
+    store.loadPrograms()
+    await show()
+    await answer(listed([row('a'), row('b')]))
+    await open('a', { leftovers: [left('C:\\Dane\\a')], unmeasured: [unmeasured('drugi')], recheck: true })
+    let end!: (r: Outcome<UninstallResult>) => void
+    calls.leftovers.mockImplementation((id: string) => (id === 'a' ? new Promise((r) => (end = r)) : Promise.resolve(result({ gone: false }))))
+    await press(at('leftovers-recheck'))
+    expect(at('finished-dialog')!.textContent).toContain('Sprawdzam foldery.')
+    // The folders of this window are being measured, those of another one are not.
+    await act(async () => document.querySelector<HTMLInputElement>('[data-testid="leftover"] input')!.click())
+    expect(at('leftovers-move')).toHaveProperty('disabled', true)
+    await act(async () => store.closeResult())
+    await open('b', { leftovers: [left('C:\\Dane\\b')], unmeasured: [unmeasured('b2')], recheck: true })
+    await act(async () => document.querySelector<HTMLInputElement>('[data-testid="leftover"] input')!.click())
+    expect(at('leftovers-move')).toHaveProperty('disabled', false)
+    expect(at('leftovers-recheck')).toHaveProperty('disabled', true)
+    expect(at('finished-dialog')!.textContent).toContain('Trwa sprawdzanie folderów po „Program a”.')
+    await press(at('recheck-stop'))
+    expect(calls.stopWaiting).toHaveBeenCalledExactlyOnceWith('a')
+    await act(async () => end(result({ unmeasured: [unmeasured('a'), unmeasured('drugi')], gaps: ['Pomiar pozostałych folderów został przerwany.'], recheck: true })))
+    await settle()
+    expect(now().checking).toBeNull()
+    expect(at('leftovers-recheck')).toHaveProperty('disabled', false)
   })
 })
 
@@ -288,5 +334,50 @@ describe('program, który znika dopiero po chwili', () => {
     await answer(listed([row('a2', { name: 'Program a' }), row('b')]))
     expect(at('finished-dialog')).toBeNull()
     expect(now().stayed).toEqual([])
+  })
+
+  it('odinstalowany za drugim razem do końca nie jest już sprawdzany i nie zgłasza błędu', async () => {
+    await cancelled()
+    calls.leftovers.mockReset()
+    calls.leftovers.mockResolvedValue({ ok: false, code: 'brak', error: 'RegulatedSpace nie odinstalowywał tego programu od ostatniego uruchomienia.' })
+    calls.uninstall.mockResolvedValue(result({ leftovers: [left('C:\\Dane\\a')] }))
+    await act(async () => void store.uninstall(row('a')))
+    await answer(listed([row('b')]))
+    expect(at('finished-dialog')!.textContent).toContain('Odinstalowano „Program a”')
+    expect(useToasts.getState().toasts).toEqual([])
+    expect(calls.leftovers).not.toHaveBeenCalled()
+    expect(now()).toMatchObject({ waiting: [], stayed: [] })
+  })
+
+  it('jest sprawdzany raz, choć okno wraca na wierzch, gdy trwa sprawdzanie innego', async () => {
+    store.loadPrograms()
+    await show()
+    await answer(listed([row('a'), row('b')]))
+    for (const id of ['a', 'b']) {
+      calls.uninstall.mockResolvedValue(result({ gone: false }))
+      await act(async () => void store.uninstall(row(id)))
+      await answer(listed([row('a'), row('b')]))
+    }
+    const ends: Record<string, (r: Outcome<UninstallResult>) => void> = {}
+    calls.leftovers.mockImplementation((id: string) => new Promise((r) => (ends[id] = r)))
+    await act(async () => store.closeResult())
+    // The second look finds the first program taken and goes on to the next one.
+    await focus()
+    expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a', 'b'])
+    await act(async () => ends.b!(result()))
+    await answer(listed([row('a')]))
+    await act(async () => ends.a!(result({ gone: false })))
+    await settle()
+    expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a', 'b'])
+    expect(useToasts.getState().toasts).toEqual([])
+  })
+
+  it('po utracie pomocnika w kolejce jest sprawdzany tak samo jak odinstalowany osobno', async () => {
+    store.loadPrograms()
+    await answer(listed([row('a'), row('b')]))
+    const [a, b] = [{ id: 'a', name: 'Program a', source: 'windows' }, { id: 'b', name: 'Program b', source: 'windows' }] as const
+    await act(async () => tellQueue([{ ...a, state: 'trwa' }, { ...b, state: 'czeka' }]))
+    await act(async () => tellQueue([{ ...a, state: 'blad', code: 'agent', error: 'Program pomocniczy przestał działać.' }, { ...b, state: 'pominiety' }]))
+    expect(now().stayed.map((x) => x.id)).toEqual(['a'])
   })
 })

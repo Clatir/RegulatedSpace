@@ -135,6 +135,8 @@ export interface QueueRow {
   inLibrary?: true
   /** A full sentence: what went wrong, or why it was passed over. */
   error?: string
+  /** `agent`: the helper was lost while its uninstaller worked, so the program may still go. */
+  code?: 'agent'
   /** What it left, once it is gone. */
   result?: UninstallResult
 }
@@ -147,8 +149,8 @@ export interface ProgramsApi {
   keep(id: string, reason: KeepReason | null): Promise<Outcome>
   /** Resolves when the uninstaller and everything it opened have ended. */
   uninstall(id: string): Promise<Outcome<UninstallResult>>
-  /** Ends only the waiting for the uninstaller that works now, or for the sizes of what it left. It closes nobody's window. */
-  stopWaiting(): Promise<void>
+  /** Ends only the waiting for the uninstaller of this program, or for what it left, also when `leftovers` asked. It closes nobody's window. */
+  stopWaiting(id: string): Promise<void>
   onStep(cb: (step: UninstallStep) => void): () => void
   /** What a program left that was still listed after its uninstaller, or whose folders could not be measured. `gone`: false = it is still listed, which is cheap to ask. */
   leftovers(id: string): Promise<Outcome<UninstallResult>>

@@ -51,7 +51,7 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature & { fo
   return {
     ...calls,
     ...diagnosis,
-    ...createSystem({ link, service: calls, file: join(d.userData, 'display-changes.json'), now: Date.now, log: d.log }),
+    ...createSystem({ link: ask, service: calls, file: join(d.userData, 'display-changes.json'), now: Date.now, log: d.log }),
     ...createBootRun({ dir: join(d.userData, 'boot-run'), link, log: d.log }),
     ...recording,
     forget,

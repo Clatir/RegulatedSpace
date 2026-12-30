@@ -149,6 +149,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
       lastSign = Date.now()
       if (e.type === 'scan.progress') {
         show(g, e.phase, e.done, e.total)
+        if (g.cancelled && !told) cancel()
         // The list is whole; its agent writes it down when it is told to.
         if (!mft && e.phase === 'waiting') void write()
       }
@@ -172,9 +173,16 @@ export function registerScan(d: ScanDeps): ScanHandlers {
         () => finish(fail('Pomocnik przestał działać w trakcie skanu.'))
       )
     }, Math.min(quiet, 5000))
+    /** Whether the helper knows that it is called off, as far as anybody can tell. */
+    let told = false
     const cancel = (): void => {
       const id = scanId ?? (mft ? null : own)
-      if (id) void send(mft ? 'scan.cancel' : 'walk.cancel', { scanId: id }).catch(() => undefined)
+      if (!id) return
+      told = true
+      send(mft ? 'scan.cancel' : 'walk.cancel', { scanId: id }).then(
+        (r) => void (told = r.ok),
+        () => void (told = false)
+      )
     }
     g.cancel = cancel
     try {
@@ -224,15 +232,16 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     changed()
     show(g, 'saving')
     let released: Promise<void> | null = null
-    let summary = await d.engine.take(id, result.file).finally(() => void (released = release()))
+    let summary: ScanSummary | null = await d.engine.take(id, result.file).finally(() => void (released = release()))
     // Shown from here on; packing it and writing it down takes as long again.
     show(g, 'saving', 0, 0, id)
     summary = await d.engine.save(id)
-    if (summary.unsaved) {
+    if (summary?.unsaved) {
       // The helper's file gives back more than the kept one needs.
       await released
       summary = await d.engine.save(id)
     }
+    if (!summary) return fail('Ten skan został usunięty z historii, zanim skończył się jego zapis.', 'usuniety')
     d.log('info', `skan ${v.letter ?? 'sieć'}: ${summary.files} plików, ${Math.round((summary.finishedAt - summary.startedAt) / 1000)} s, ${summary.balance.complete ? 'pełny' : 'niepełny'}`)
     if (summary.unsaved) d.log('warn', `wynik skanu nie został zapisany. ${summary.unsaved}`)
     return { ok: true, value: summary }

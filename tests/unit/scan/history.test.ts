@@ -178,7 +178,7 @@ describe('a scan that is being written down', () => {
     expect(e.list().map((s) => [s.id, s.unsaved])).toEqual([[id(1), undefined]])
     expect(e.overview(id(1)).balance.files).toBe(5 * MB)
     written()
-    expect((await saved).id).toBe(id(1))
+    expect((await saved)!.id).toBe(id(1))
     expect(e.list().map((s) => s.id)).toEqual([id(1)])
     expect(new ScanEngine(dir).overview(id(1)).balance.files).toBe(5 * MB)
   })
@@ -189,9 +189,24 @@ describe('a scan that is being written down', () => {
     const saved = e.save(id(1))
     e.remove(id(1))
     written()
-    expect((await saved).unsaved).toBeUndefined()
+    expect(await saved).toBeNull()
     expect(e.list()).toEqual([])
     expect(readdirSync(dir).filter((f) => f.startsWith(id(1)))).toEqual([])
+    // Between two tries to write it: there is nothing to try again.
+    expect(await e.save(id(1))).toBeNull()
+  })
+  it('removed meanwhile, but held by another program, it is on the list again, which has to be said', async () => {
+    const e = new ScanEngine(dir)
+    const written = slowly()
+    take(e, 1, { tree: { a: 5 * MB } })
+    const saved = e.save(id(1))
+    e.remove(id(1))
+    vi.spyOn(ScanHistory.prototype, 'remove').mockImplementationOnce(() => {
+      throw new Error('EBUSY')
+    })
+    written()
+    await expect(saved).rejects.toThrow('EBUSY')
+    expect(e.list().map((s) => s.id)).toEqual([id(1)])
   })
 })
 
@@ -298,7 +313,7 @@ describe('a disk that does not take the result', () => {
     expect(readdirSync(dir).filter((f) => f.startsWith(id(2)) || f.endsWith('.tmp'))).toEqual([])
     e.overview(id(1))
     broken.write = ''
-    expect((await e.save(id(2))).unsaved).toBeUndefined()
+    expect((await e.save(id(2)))!.unsaved).toBeUndefined()
     expect(new ScanEngine(dir).list().map((s) => s.id)).toEqual([id(2), id(1)])
   })
 

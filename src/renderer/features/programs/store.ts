@@ -48,7 +48,7 @@ export interface ProgramsState {
   /** Still listed after an uninstaller that has ended: some take the program away a moment later, or with the next start of Windows. */
   stayed: Gone[]
   /** The program whose folders are looked for again from the window of the result. */
-  checking: string | null
+  checking: Pick<ProgramRow, 'id' | 'name'> | null
 }
 
 export const usePrograms = create<ProgramsState>(() => ({ data: null, readAt: null, error: null, loading: false, filter: 'wszystkie', query: '', sort: { key: 'bytes', desc: true }, selected: null, ticked: [], leftOut: 0, uninstalling: null, step: null, queue: [], asking: null, finished: null, queueResult: null, lastQueue: null, waiting: [], stayed: [], checking: null }))
@@ -135,14 +135,20 @@ const looking = new Set<string>()
 async function lookForGone(rows: readonly ProgramRow[] | null): Promise<void> {
   if (found.length && !taken()) tellFinished(...found.shift()!)
   const { waiting, stayed } = usePrograms.getState()
+  /** Another look, or another uninstall, may have dealt with it meanwhile. */
+  const followed = (id: string): boolean => {
+    const now = usePrograms.getState()
+    return [...now.waiting, ...now.stayed].some((w) => w.id === id)
+  }
   for (const program of [...waiting, ...stayed]) {
-    if (looking.has(program.id) || rows?.some((r) => r.id === program.id)) continue
+    if (looking.has(program.id) || !followed(program.id) || rows?.some((r) => r.id === program.id)) continue
     // This one waits for the next look.
     if (taken(program.id)) return
     looking.add(program.id)
     const forget = () => set((s) => ({ waiting: s.waiting.filter((w) => w.id !== program.id), stayed: s.stayed.filter((w) => w.id !== program.id) }))
     try {
       const r = await window.rs.programs.leftovers(program.id)
+      if (!followed(program.id)) continue
       if (r.ok && r.value.gone) {
         forget()
         const list = rows ? null : readAfterUninstall()
@@ -173,10 +179,13 @@ function setResult(id: string, result: UninstallResult): void {
 /** „Sprawdź foldery” and „Zmierz jeszcze raz” in the window of the result. */
 export async function checkFolders(id: string, name: string): Promise<void> {
   if (usePrograms.getState().checking) return
-  set({ checking: id })
+  set({ checking: { id, name } })
+  notChecked = false
   try {
     const r = await window.rs.programs.leftovers(id)
-    if (!r.ok) toastError(`Nie udało się sprawdzić, co zostało po „${name}”. ${r.error}`)
+    // What was known before the person gave it up is still more than nothing.
+    if (notChecked && (!r.ok || r.value.recheck)) toast(`Przerwano sprawdzanie folderów po „${name}”.`)
+    else if (!r.ok) toastError(`Nie udało się sprawdzić, co zostało po „${name}”. ${r.error}`)
     else if (!r.value.gone) toast(`„${name}” jest znowu na liście zainstalowanych, więc jego folderów nie sprawdzono.`)
     else {
       setResult(id, r.value)
@@ -189,6 +198,15 @@ export async function checkFolders(id: string, name: string): Promise<void> {
     toastError(e)
   }
   set({ checking: null })
+}
+
+/** „Przerwij” was pressed beside the check that goes on. */
+let notChecked = false
+export function stopChecking(): void {
+  const { checking } = usePrograms.getState()
+  if (!checking) return
+  notChecked = true
+  void window.rs.programs.stopWaiting(checking.id).catch(toastError)
 }
 
 /** The pages that show the window with the result. */
@@ -264,6 +282,7 @@ export async function uninstall(row: ProgramRow): Promise<void> {
       if (r.code === 'agent') follow('stayed', [row])
       toastError(r.code === 'agent' ? r.error : `Nie udało się odinstalować „${row.name}”. ${r.error}`)
     } else {
+      unfollow([row.id])
       if (!r.value.gone) follow(r.value.launcher || r.value.waited === false ? 'waiting' : 'stayed', [row])
       tellFinished(row, r.value)
     }
@@ -274,15 +293,24 @@ export async function uninstall(row: ProgramRow): Promise<void> {
   await readAfterUninstall()
 }
 
+/** What an uninstaller has just said of these is newer than anything found out about them before. */
+function unfollow(ids: readonly string[]): void {
+  const without = (all: readonly Gone[]): Gone[] => all.filter((w) => !ids.includes(w.id))
+  set((s) => ({ waiting: without(s.waiting), stayed: without(s.stayed) }))
+  for (let k = found.length - 1; k >= 0; k--) if (ids.includes(found[k]![0].id)) found.splice(k, 1)
+}
+
 /** Looked for whenever the person comes back, each in one of the two lists. */
 function follow(list: 'waiting' | 'stayed', programs: readonly Gone[]): void {
-  const without = (all: readonly Gone[]): Gone[] => all.filter((w) => !programs.some((p) => p.id === w.id))
-  set((s) => ({ waiting: without(s.waiting), stayed: without(s.stayed) }))
+  unfollow(programs.map((p) => p.id))
   set((s) => ({ [list]: [...s[list], ...programs] }))
 }
 
 /** Only the waiting ends: the window of the uninstaller stays as it is. */
-export const stopWaiting = (): void => void window.rs.programs.stopWaiting().catch(toastError)
+export function stopWaiting(): void {
+  const { uninstalling } = usePrograms.getState()
+  if (uninstalling) void window.rs.programs.stopWaiting(uninstalling.id).catch(toastError)
+}
 
 const done = (rows: readonly QueueRow[]): number => rows.filter((r) => r.state === 'odinstalowany').length
 
@@ -298,9 +326,10 @@ function takeQueue(rows: QueueRow[], before = false): void {
   }
   const known = (r: QueueRow): Gone => was.data?.rows.find((p) => p.id === r.id) ?? { id: r.id, name: r.name, publisher: null, source: r.source ?? 'windows', builtIn: false }
   const elsewhere = (r: QueueRow): boolean => r.state === 'biblioteka' || (r.state === 'zostal' && r.result?.waited === false)
-  set({ lastQueue: rows, waiting: was.waiting.filter((w) => !rows.some((r) => r.id === w.id)), stayed: was.stayed.filter((w) => !rows.some((r) => r.id === w.id)) })
+  set({ lastQueue: rows })
+  unfollow(rows.map((r) => r.id))
   follow('waiting', rows.filter(elsewhere).map(known))
-  follow('stayed', rows.filter((r) => r.state === 'zostal' && !elsewhere(r)).map(known))
+  follow('stayed', rows.filter((r) => (r.state === 'zostal' && !elsewhere(r)) || r.code === 'agent').map(known))
   if (before) return
   set({ queue: [], uninstalling: null, step: null, finished: null, queueResult: rows })
   if (!showsResult()) toast('Kolejka odinstalowania się skończyła. Wynik jest na ekranie „Programy”.')

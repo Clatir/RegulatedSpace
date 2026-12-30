@@ -11,6 +11,8 @@ export interface Speed {
   todos: TodoItem[]
   /** A reading that fails gives no item, so the page has to say what was not checked, and why. */
   unchecked: string[]
+  /** Whether every reading gave something. */
+  whole: boolean
 }
 
 /** The page only collects: one reading that breaks must not take what the others found. */
@@ -21,7 +23,7 @@ export async function speed(): Promise<Speed> {
   const [boots, impact, startup, sensors, facts, troubles, disks] = await Promise.all([settled(slow.boots()), settled(slow.impact()), settled(slow.startup()), settled(slow.sensors()), settled(slow.diagnosis()), settled(slow.troubles()), settled(slow.disks())])
   const old = slowTodos({ boots: boots.ok ? boots.value : [], impact: impact.ok ? impact.value : [], startup: startup.ok ? startup.value.entries : [], sensors: sensors.ok ? sensors.value : [] })
   const more = diagnosisTodos({ facts: facts.ok ? facts.value : null, troubles: troubles.ok ? troubles.value : null, disks: disks.ok ? disks.value : null, now: Date.now() })
-  return { todos: speedTodos(old, more), unchecked: uncheckedWords({ boots, impact, startup, sensors, facts, troubles, disks }) }
+  return { todos: speedTodos(old, more), unchecked: uncheckedWords({ boots, impact, startup, sensors, facts, troubles, disks }), whole: [boots, impact, startup, sensors, facts, troubles, disks].every((r) => r.ok) }
 }
 
 /** The answer outlives the page: it is on view at once on the next visit, while a newer one is on its way. */
@@ -44,7 +46,9 @@ export async function loadSpeed(of: string): Promise<void> {
   useSpeed.setState({ loading: true })
   try {
     const data = await speed()
-    if (mine === round) useSpeed.setState({ data, error: null, loading: false })
+    if (mine !== round) return
+    if (!data.whole) last = null
+    useSpeed.setState({ data, error: null, loading: false })
   } catch (e) {
     if (mine !== round) return
     last = null

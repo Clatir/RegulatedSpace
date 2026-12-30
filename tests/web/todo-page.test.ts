@@ -100,6 +100,21 @@ describe('„Do zrobienia”: odczyty, które przychodzą po kolei', () => {
     expect(at('todo-reading')).toBeNull()
   })
 
+  it('póki pomocnik dopiero wstaje, nie ustala jeszcze kolejności na dobre', async () => {
+    const bin = later<unknown>()
+    gives.bin = bin.promise
+    const { show, useApp } = await page()
+    const agent = (state: string) => act(async () => useApp.setState({ helper: { agent: state, helper: { state: 'ready', installed: '1', bundled: '1', detail: null } } as never }))
+    await agent('starting')
+    await show()
+    await wait()
+    expect(at('todo-reading')!.textContent).toBe('Jeszcze czytam: kwarantannę, pomiary szybkości…')
+    await agent('running')
+    bin.done(ok({ ...binned, items: [{ ...binned.items[0]!, bytes: 90 * GB }] }))
+    await wait()
+    expect(titles()[0]).toMatch(/^Kwarantanna/)
+  })
+
   it('nieudany odczyt „Czyszczenia” jest powiedziany, a pusta lista nie udaje, że wszystko sprawdzono', async () => {
     const clean = later<unknown>()
     gives.list = [overview([])]

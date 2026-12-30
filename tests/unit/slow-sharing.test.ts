@@ -86,6 +86,18 @@ describe('a slow list', () => {
     void t.slow.services()
     expect(t.of('services.list')).toHaveLength(3)
   })
+
+  it('nor does one begun before the monitor was given another refresh rate', async () => {
+    const t = helper()
+    void t.diagnosis.diagnosis()
+    for (const [k, cmd] of ['display.try', 'display.keep', 'display.set', 'display.drop'].entries()) {
+      const change = t.link.agent(cmd)
+      t.of(cmd)[0]!.answer({})
+      await change
+      void t.diagnosis.diagnosis()
+      expect(t.of('diagnosis.read')).toHaveLength(k + 2)
+    }
+  })
 })
 
 it('what is not such a reading is sent every time', () => {

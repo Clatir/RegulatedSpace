@@ -126,23 +126,26 @@ export class ScanEngine {
 
   /**
    * Writes a scan just taken down. On a full disk it cannot, and that disk is the one whose owner needs the answer most: the scan
-   * is then shown from memory and says so.
+   * is then shown from memory and says so. null = „Usuń z historii” came first, so there is no such scan.
    */
-  async save(id: string): Promise<ScanSummary> {
+  async save(id: string): Promise<ScanSummary | null> {
     const last = this.unsaved.find((u) => u.summary.id === id)
-    if (!last) throw new Error('Nie ma czego zapisać.')
+    if (!last) return null
     const { unsaved: _, ...summary } = last.summary
     try {
       await this.history.save(summary, last.bytes)
-      // „Usuń z historii” while it was being written.
-      if (!this.unsaved.includes(last)) this.history.remove(id)
-      this.unsaved = this.unsaved.filter((u) => u !== last)
-      return summary
     } catch (e) {
-      if (!this.unsaved.includes(last)) return summary
+      if (!this.unsaved.includes(last)) return null
       last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : errorSentence(e) }
       return last.summary
     }
+    if (!this.unsaved.includes(last)) {
+      // When it cannot go, it is on the list after all, and the one who asked has to hear it.
+      this.history.remove(id)
+      return null
+    }
+    this.unsaved = this.unsaved.filter((u) => u !== last)
+    return summary
   }
 
   list(): ScanSummary[] {

@@ -27,6 +27,8 @@ type Reply = HelperReply | Promise<HelperReply>
 function computer(o: { ids?: string[]; answer?: (cmd: string, args: Record<string, unknown>, ms?: number) => Reply | null; dataFolders?: string[]; now?: () => number } = {}) {
   const there = new Map((o.ids ?? ['Edytor', 'Kosmos']).map((id) => [id, entry(id)]))
   const asked: string[] = []
+  const measureIds: unknown[] = []
+  const stopped: unknown[] = []
   /** How many times the rest of the program was told that what starts with Windows may have changed. */
   let ended = 0
   const events = new Set<(e: HelperEvent) => void>()
@@ -35,6 +37,7 @@ function computer(o: { ids?: string[]; answer?: (cmd: string, args: Record<strin
     link: {
       agent: async (cmd, args = {}, ms) => {
         asked.push(cmd)
+        if (cmd === 'files.measure') measureIds.push(args.measureId)
         const own = o.answer?.(cmd, args, ms)
         if (own) return own
         if (cmd === 'programs.list') return ok({ entries: [...there.values()], gaps: ['Jedna luka.'] })
@@ -44,7 +47,7 @@ function computer(o: { ids?: string[]; answer?: (cmd: string, args: Record<strin
         if (cmd === 'files.measure') return ok({ items: (args.paths as string[]).map((path) => ({ path, dir: true, record: 7, seq: 1, bytes: 4096, files: 2 })) })
         return ok({ volumes: [] })
       },
-      service: async (cmd) => (asked.push(cmd), ok({ traces: [], coverage: [{ source: 'prefetch', since: NOW - 12 * MONTH }], gaps: [] })),
+      service: async (cmd, args) => (cmd === 'files.measureStop' ? stopped.push(args?.measureId) : asked.push(cmd), ok({ traces: [], coverage: [{ source: 'prefetch', since: NOW - 12 * MONTH }], gaps: [] })),
       onEvent: (cb) => (events.add(cb), () => events.delete(cb))
     },
     engine: { places: async (paths) => paths.map(() => null) },
@@ -59,7 +62,7 @@ function computer(o: { ids?: string[]; answer?: (cmd: string, args: Record<strin
   })
   const steps: UninstallStep[] = []
   api.onStep((s) => steps.push(s))
-  return { api, asked, there, steps, tell: (e: HelperEvent) => events.forEach((cb) => cb(e)), times: (cmd: string) => asked.filter((c) => c === cmd).length, settings: () => settings, ended: () => ended }
+  return { api, asked, measureIds, stopped, there, steps, tell: (e: HelperEvent) => events.forEach((cb) => cb(e)), times: (cmd: string) => asked.filter((c) => c === cmd).length, settings: () => settings, ended: () => ended }
 }
 
 /** An answer that comes when the test says so. */
@@ -232,7 +235,9 @@ describe('„Nie czekaj dalej”', () => {
     expect(t.api.busy()).toMatchObject({ what: 'Działa deinstalator programu „Kosmos”.' })
     t.tell({ type: 'uninstall.started', program: 'Edytor' })
     t.tell({ type: 'uninstall.started', program: 'Kosmos' })
-    await t.api.stopWaiting()
+    await t.api.stopWaiting('Edytor')
+    expect(t.asked).not.toContain('programs.uninstall.stop')
+    await t.api.stopWaiting('Kosmos')
     const r = await all
     expect(r).toMatchObject({ ok: true, value: { gone: true, waited: false, leftovers: [], gaps: [expect.stringMatching(/^Nie wiadomo, czy deinstalator programu „Kosmos” skończył\./)], recheck: true } })
     expect(t.steps.map((s) => s.at)).toEqual(['przygotowanie', 'deinstalator'])
@@ -246,7 +251,7 @@ describe('„Nie czekaj dalej”', () => {
     const t = computer({ ids: ['a', 'b'], answer: (cmd) => (cmd === 'programs.uninstall' ? uninstaller.promise : cmd === 'programs.uninstall.stop' ? (uninstaller.give(ok({ gone: false, launcher: false, waited: false })), ok()) : null) })
     const all = t.api.uninstallMany(['a', 'b'])
     await vi.waitFor(() => expect(t.steps).toHaveLength(1))
-    await t.api.stopWaiting()
+    await t.api.stopWaiting('a')
     expect(await all).toMatchObject({ ok: true, value: [{ id: 'a', state: 'zostal' }, { id: 'b', state: 'pominiety' }] })
     expect(t.times('programs.uninstall')).toBe(1)
   })
@@ -259,12 +264,79 @@ describe('„Nie czekaj dalej”', () => {
     expect(t.steps.at(-1)).toEqual({ id: 'Kosmos', at: 'foldery' })
     // The folders take minutes, and its services are gone already.
     expect(t.ended()).toBe(1)
-    await t.api.stopWaiting()
+    await t.api.stopWaiting('Kosmos')
     expect(await all).toMatchObject({ ok: true, value: { gone: true, leftovers: [], unmeasured: [{ path }], recheck: true } })
     expect(t.asked).not.toContain('programs.uninstall.stop')
+    // Nobody waits for the numbers any more, so the helper does not go on counting them.
+    expect(t.stopped).toEqual([t.measureIds[0]])
     // Nothing goes on: there is nothing to stop.
     t.asked.length = 0
-    await t.api.stopWaiting()
+    await t.api.stopWaiting('Kosmos')
     expect(t.asked).toEqual([])
+  })
+
+  it('works also while the list is being read, before there is anything to measure', async () => {
+    const { data } = leftBehind('Kosmos')
+    const slow = later<HelperReply>()
+    let held = false
+    const t = computer({ dataFolders: [data], answer: (cmd) => (cmd === 'programs.list' && held ? slow.promise : null) })
+    await t.api.list()
+    held = true
+    const all = t.api.uninstall('Kosmos')
+    await vi.waitFor(() => expect(t.steps.at(-1)).toEqual({ id: 'Kosmos', at: 'foldery' }))
+    await t.api.stopWaiting('Kosmos')
+    expect(await all).toMatchObject({ ok: true, value: { gone: true, leftovers: [], gaps: [expect.stringMatching(/^Szukanie pozostałych folderów zostało przerwane/)], recheck: true } })
+    held = false
+    slow.give(ok({ entries: [entry('Edytor')], gaps: [] }))
+    await new Promise((r) => setTimeout(r, 5))
+    expect(t.times('files.measure')).toBe(0)
+    expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: true, leftovers: [{ bytes: 4096 }] } })
+  })
+
+  it('of one program does not depend on the end of another one', async () => {
+    const { data } = leftBehind('Edytor')
+    leftBehind('Kosmos')
+    const measured: ((r: HelperReply) => void)[] = []
+    let works = false
+    const t = computer({ dataFolders: [data], answer: (cmd) => (cmd !== 'files.measure' ? null : works ? new Promise<HelperReply>((r) => measured.push(r)) : no('Dysk nie odpowiada.')) })
+    await t.api.uninstall('Edytor')
+    works = true
+    const again = t.api.leftovers('Edytor')
+    await vi.waitFor(() => expect(measured).toHaveLength(1))
+    const other = t.api.uninstall('Kosmos')
+    await vi.waitFor(() => expect(measured).toHaveLength(2))
+    measured[0]!(no('Dysk nie odpowiada.'))
+    await again
+    await t.api.stopWaiting('Kosmos')
+    expect(await other).toMatchObject({ ok: true, value: { gone: true, unmeasured: [{}], recheck: true } })
+    // „Zmierz jeszcze raz” can be given up as well.
+    const third = t.api.leftovers('Edytor')
+    await vi.waitFor(() => expect(measured).toHaveLength(3))
+    await t.api.stopWaiting('Edytor')
+    expect(await third).toMatchObject({ ok: true, value: { gone: true, unmeasured: [{}], recheck: true } })
+  })
+
+  it('leaves the folders alone also when the program goes from the list later: its uninstaller may still be at them', async () => {
+    const { data, path } = leftBehind('Kosmos')
+    const t = computer({ dataFolders: [data], answer: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: false, waited: false }) : null) })
+    expect(await t.api.uninstall('Kosmos')).toMatchObject({ ok: true, value: { gone: false, waited: false } })
+    expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: false } })
+    t.there.delete('Kosmos')
+    expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: true, waited: false, leftovers: [], gaps: [expect.stringMatching(/^Nie wiadomo, czy deinstalator programu „Kosmos” skończył\./)], recheck: true } })
+    expect(t.times('files.measure')).toBe(0)
+    // „Sprawdź foldery”: now somebody has asked.
+    expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: true, leftovers: [{ path }] } })
+  })
+
+  it('and so it is when the helper was lost while the uninstaller worked, also in a queue', async () => {
+    const { data } = leftBehind('Kosmos')
+    const t = computer({ dataFolders: [data], answer: (cmd) => (cmd === 'programs.uninstall' ? { ...no('Program pomocniczy przestał działać.'), lost: true } : null) })
+    expect(await t.api.uninstallMany(['Kosmos', 'Edytor'])).toMatchObject({ ok: true, value: [{ id: 'Kosmos', state: 'blad', code: 'agent' }, { id: 'Edytor', state: 'pominiety' }] })
+    t.there.delete('Kosmos')
+    expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: true, waited: false, leftovers: [], recheck: true } })
+    expect(t.times('files.measure')).toBe(0)
+    const [row] = await t.api.queue()
+    expect(row).toMatchObject({ id: 'Kosmos', state: 'odinstalowany' })
+    expect(row).not.toHaveProperty('code')
   })
 })

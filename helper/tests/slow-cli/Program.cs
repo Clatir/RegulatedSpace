@@ -231,6 +231,19 @@ namespace RegulatedSpace.SlowCli
                 case "pipe":
                     FakeService.Ask(q, r);
                     break;
+                case "tree":
+                    List<long> strangers = ((List<object>)q["foreign"]).ConvertAll<long>(delegate(object x) { return Convert.ToInt64(x, CultureInfo.InvariantCulture); });
+                    ProcessTree tree = new ProcessTree(Json.Long(q, "first", 0), false, Json.Long(q, "started", 0), delegate(long n) { return strangers.Contains(n); });
+                    List<object> looks = new List<object>();
+                    foreach (object look in (List<object>)q["looks"])
+                    {
+                        Dictionary<long, ProcessState> there = new Dictionary<long, ProcessState>();
+                        foreach (long[] x in Rows(look)) there[x[0]] = new ProcessState { Pid = x[0], Parent = x[1], Created = x[2] };
+                        tree.Look(there);
+                        looks.Add(tree.Alive(there, false) ? tree.Alive(there, true) ? "own" : "foreign" : "none");
+                    }
+                    r.Set("looks", looks);
+                    break;
                 case "follow":
                     Computer.Answer(q, r);
                     break;

@@ -129,7 +129,7 @@ export function TodoPage() {
     { name: 'pomiary szybkości', here: fast.data !== null || fast.error !== null, again: fast.loading }
   ]
   // Without the agent nothing more is coming.
-  const off = agent !== undefined && agent !== 'running'
+  const off = agent !== undefined && agent !== 'running' && agent !== 'starting'
   const missing = off ? [] : sources.filter((s) => !s.here).map((s) => s.name)
   const again = off ? [] : sources.filter((s) => s.here && s.again).map((s) => s.name)
   const settled = missing.length === 0
@@ -172,7 +172,7 @@ export function TodoPage() {
       <LeftCopies />
       {items === null ? (
         <p className="text-muted">Czytam listę dysków i ostatnie skany…</p>
-      ) : error || (agent && agent !== 'running' && agent !== 'starting') ? (
+      ) : error || off ? (
         <EmptyState why={`Nie udało się odczytać listy dysków, więc nie wiadomo, co jest do zrobienia. ${error ?? ''}`} action={toDisk} />
       ) : lost ? (
         <EmptyState why={`Nie udało się odczytać historii skanów, więc nie wiadomo, co jest do zrobienia. ${lost}`} action={{ label: 'Spróbuj ponownie', run: () => void reloadScans() }} />

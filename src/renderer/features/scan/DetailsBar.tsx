@@ -3,6 +3,7 @@ import type { NodeRow, ScanOverview } from '@shared/api'
 import { categoryOf } from '@shared/catalog'
 import { cleanedIn } from '@shared/catalog/places'
 import { counted, formatDate, shownName, formatSize } from '@shared/format'
+import { diskKey } from '@shared/scanFormat'
 import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
 import { useToastLift } from '../../lib/useToastLift'
@@ -31,7 +32,9 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
   const running = usePrograms((s) => s.uninstalling)
   const crowds = useDisk((s) => s.view === 'crowds')
   const crowd = useCrowdCategories(crowds ? scanId : null).get(row.id)
-  const place = row.keep || row.inBin || row.gone ? null : cleanedIn(row.path, volume)
+  // An old scan may be of a disk that is not here: the cleaning has nothing about it.
+  const here = useDisk((s) => s.volumes?.some((v) => v.letter !== null && diskKey(v) === diskKey(volume)) ?? false)
+  const place = !here || row.keep || row.inBin || row.gone ? null : cleanedIn(row.path, volume)
   const category = crowd ?? (place ? categoryOf(place) : undefined)
   // Several programs in one folder are told apart in the menu.
   const program = owner?.programs.length === 1 ? owner.programs[0]! : null

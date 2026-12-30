@@ -1,4 +1,5 @@
 /** `window.rs.programs`: installed programs, when they were last used, their own uninstallers and what these leave (D26–D31). */
+import { randomBytes } from 'node:crypto'
 import { lstat, readdir } from 'node:fs/promises'
 import type { Outcome, Settings, VolumeInfo } from '@shared/api'
 import { builtInNote } from '@shared/builtin'
@@ -84,6 +85,18 @@ export async function foldersOf(roots: readonly string[], installation: string |
   return out
 }
 
+/** One search for what a program left, and the way to end the waiting for it. */
+interface Look {
+  /** Resolves when it is given up. */
+  given: Promise<null>
+  giveUp(): void
+}
+function lookOf(): Look {
+  let giveUp!: () => void
+  const given = new Promise<null>((done) => (giveUp = () => done(null)))
+  return { given, giveUp }
+}
+
 export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null; dispose(): void; folders(): Promise<ProgramFolders> } {
   /** As the newest reading gave them. */
   let folders: ProgramFolders | null = null
@@ -99,10 +112,12 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
   let epoch = 0
   /** The program whose own uninstaller works now, or whose folders are measured. */
   let going: (UninstallStep & { name: string }) | null = null
-  /** Ends the waiting for the sizes. */
-  let letGo: (() => void) | null = null
+  /** By program, those whose folders are looked for now: any of them can be given up, whatever the others do. */
+  const looks = new Map<string, Look>()
   /** Programs whose uninstaller was opened here and about which there is still something to find out; as the list had them. */
   const open = new Map<string, ProgramEntry>()
+  /** Those of them whose uninstaller nobody has seen the end of: it may take the entry away first and work on the folders for long. */
+  const unended = new Set<string>()
   const steps = new Set<(step: UninstallStep) => void>()
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.lost === true ? { code: 'agent' } : r.code && { code: r.code }) })
 
@@ -215,23 +230,28 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     return { ok: true, value: rowsOf(all) }
   }
 
-  /** null = nobody waits for it any more. */
-  const measured = (paths: string[]): Promise<HelperReply | null> => {
-    const given = new Promise<null>((done) => (letGo = () => done(null)))
-    return Promise.race([d.link.agent('files.measure', { paths }, MEASURE_MS), given]).finally(() => (letGo = null))
+  /** null = nobody waits for it any more, so the helper does not go on either. */
+  const measured = async (paths: string[], mine: Look): Promise<HelperReply | null> => {
+    const measureId = randomBytes(16).toString('hex')
+    const r = await Promise.race([d.link.agent('files.measure', { paths, measureId }, MEASURE_MS), mine.given])
+    if (!r?.ok) void d.link.service('files.measureStop', { measureId })
+    return r
   }
 
-  const look = async (gone: ProgramEntry): Promise<Left> => {
+  const GIVEN_UP: Left = { leftovers: [], gaps: ['Szukanie pozostałych folderów zostało przerwane, więc nie wiadomo, czy coś zostało.'], recheck: true }
+
+  const look = async (gone: ProgramEntry, mine: Look): Promise<Left> => {
     // Only „there is no such folder” counts: one that cannot be looked at may still be there.
     if (gone.folder && !tooWide(fold(gone.folder)) && (await lstat(gone.folder).then(() => false, (e: NodeJS.ErrnoException) => e.code === 'ENOENT'))) await d.removed(gone.folder)
-    const left = await installed()
+    const left = await Promise.race([installed(), mine.given])
+    if (!left) return GIVEN_UP
     // Without the list, or with a hole in it, nobody knows whose the folders are.
     if (!left.ok) return { leftovers: [], gaps: [`Nie udało się sprawdzić, czy coś zostało. ${left.error}`], recheck: true }
     fresh = { value: left.value, at: d.now() }
     if (left.value.blind) return { leftovers: [], gaps: [`Lista programów jest niepełna, więc nie wiadomo, do kogo należą pozostałe foldery. ${left.value.gaps.join(' ')}`], recheck: true }
     const found = leftoversOf(gone, left.value.entries, await foldersOf(d.dataFolders, gone.folder), left.value.hidden)
     if (!found.length) return { leftovers: [], gaps: [] }
-    const r = await measured(found.map((f) => f.path))
+    const r = await measured(found.map((f) => f.path), mine)
     if (!r?.ok || !Array.isArray(r.items)) {
       const why = r ? `Nie udało się zmierzyć pozostałych folderów. ${r.error ?? ''}`.trim() : 'Pomiar pozostałych folderów został przerwany, więc nie wiadomo, ile zajmują.'
       return { leftovers: [], unmeasured: found.map(({ path, why }) => ({ path, why })), gaps: [why], recheck: true }
@@ -250,11 +270,25 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
   }
 
   const leftoversAfter = async (gone: ProgramEntry): Promise<Left> => {
-    const left = await look(gone)
-    if (left.recheck) open.set(gone.id, gone)
-    else open.delete(gone.id)
-    return left
+    const mine = lookOf()
+    looks.set(gone.id, mine)
+    try {
+      const left = await look(gone, mine)
+      if (left.recheck) open.set(gone.id, gone)
+      else open.delete(gone.id)
+      return left
+    } finally {
+      if (looks.get(gone.id) === mine) looks.delete(gone.id)
+    }
   }
+
+  /** None of the folders is offered until somebody asks. */
+  const unendedOf = (program: ProgramEntry): Pick<UninstallResult, 'waited' | 'leftovers' | 'gaps' | 'recheck'> => ({
+    waited: false,
+    leftovers: [],
+    gaps: [`Nie wiadomo, czy deinstalator programu „${program.name}” skończył. Może nadal działać, więc foldery, które po nim zostały, nie były jeszcze sprawdzane.`],
+    recheck: true
+  })
 
   const uninstall = async (id: string): Promise<Outcome<UninstallResult>> => {
     // The agent reads the entry itself before it starts anything, so here the list on view is enough.
@@ -273,6 +307,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
         const no = said(r, 'Nie udało się uruchomić deinstalatora.')
         if (no.code !== 'agent') return no
         open.set(id, program)
+        unended.add(id)
         return { ...no, error: `${no.error} Nie wiadomo, czy deinstalator programu „${program.name}” się skończył. Jego okno może być nadal otwarte.` }
       }
       const gone = r.gone === true
@@ -281,9 +316,12 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       const launcher = r.launcher === true || (!gone && !unsure && isGame(program))
       // Also one that was given up: an uninstaller may take the program away a moment after its window is closed.
       open.set(id, program)
-      if (!gone) return { ok: true, value: { gone, launcher, ...(unsure && { waited: false }), leftovers: [], gaps: [] } }
-      // It may still be working on its folders, so none of them is offered until somebody asks.
-      if (unsure) return { ok: true, value: { gone, launcher, waited: false, leftovers: [], gaps: [`Nie wiadomo, czy deinstalator programu „${program.name}” skończył. Może nadal działać, więc foldery, które po nim zostały, nie były jeszcze sprawdzane.`], recheck: true } }
+      unended.delete(id)
+      if (!gone) {
+        if (unsure) unended.add(id)
+        return { ok: true, value: { gone, launcher, ...(unsure && { waited: false }), leftovers: [], gaps: [] } }
+      }
+      if (unsure) return { ok: true, value: { gone, launcher, ...unendedOf(program) } }
       step(program, 'foldery')
       return { ok: true, value: { gone, launcher, ...(await leftoversAfter(program)) } }
     } finally {
@@ -306,6 +344,8 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     if (!there.ok) return there
     if (there.value) return { ok: true, value: { gone: false, launcher: isGame(program), leftovers: [], gaps: [] } }
     forget()
+    // Said once: whoever asks again does it knowing that.
+    if (unended.delete(id)) return { ok: true, value: { gone: true, launcher: isGame(program), ...unendedOf(program) } }
     return { ok: true, value: { gone: true, launcher: isGame(program), ...(await leftoversAfter(program)) } }
   }
 
@@ -341,10 +381,11 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       return { ok: true, value: undefined }
     },
     ...queue,
-    stopWaiting: async () => {
-      if (going?.at === 'foldery') return letGo?.()
-      if (!going) return
-      const r = await d.link.agent('programs.uninstall.stop', { program: going.id })
+    stopWaiting: async (id) => {
+      const mine = looks.get(id)
+      if (mine) return mine.giveUp()
+      if (going?.id !== id || going.at === 'foldery') return
+      const r = await d.link.agent('programs.uninstall.stop', { program: id })
       if (!r.ok) d.log('warn', 'nie udało się przerwać czekania na deinstalator', r.error)
     },
     onStep: (cb) => {

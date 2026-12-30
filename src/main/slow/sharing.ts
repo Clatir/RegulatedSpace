@@ -14,10 +14,10 @@ const READS: readonly string[] = [
   ...['startup.list', 'startup.other', 'tasks.list', 'services.list', 'addons.list', 'sensors.read', 'system.facts', 'diagnosis.read', 'troubles.list'],
   ...['changes.list', 'startup.impact', 'boot.history', 'boot.delays', 'disks.health']
 ]
-const CHANGES: readonly string[] = ['startup.set', 'task.set', 'service.set', 'service.stop', 'system.set', 'addon.set', 'change.undo']
+const CHANGES: readonly string[] = ['startup.set', 'task.set', 'service.set', 'service.stop', 'system.set', 'addon.set', 'change.undo', 'display.try', 'display.keep', 'display.set', 'display.drop']
 
 /** `forget`: something else has changed what is read, so the next question is not answered by a reading that began before. */
-export function sharing(link: ReadingLink): Omit<ReadingLink, 'agent'> & { agent(cmd: string, args?: CommandArgs): Promise<HelperReply>; forget(): void } {
+export function sharing(link: ReadingLink): Omit<ReadingLink, 'agent'> & { agent(cmd: string, args?: CommandArgs, ms?: number): Promise<HelperReply>; forget(): void } {
   const under = new Map<string, Promise<HelperReply>>()
   const forget = (): void => under.clear()
   const ask = (cmd: string, args: CommandArgs | undefined, send: () => Promise<HelperReply>): Promise<HelperReply> => {
@@ -33,7 +33,7 @@ export function sharing(link: ReadingLink): Omit<ReadingLink, 'agent'> & { agent
     return mine
   }
   return {
-    agent: (cmd, args) => ask(cmd, args, () => (READS.includes(cmd) ? link.agent(cmd, args, READ_MS) : link.agent(cmd, args))),
+    agent: (cmd, args, ms) => ask(cmd, args, () => link.agent(cmd, args, READS.includes(cmd) ? READ_MS : ms)),
     service: (cmd, args) => ask(cmd, args, () => link.service(cmd, args)),
     consent: (ticketId, summary) => link.consent(ticketId, summary).finally(forget),
     forget

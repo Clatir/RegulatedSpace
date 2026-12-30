@@ -424,12 +424,13 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T641 | „Zostaw…”, „Cofnij” i liczba miesięcy przeliczają ostatni odczyt, bez pytania pomocnika. |
 | T642 | O to, czy jeden program jest zainstalowany, pyta się po jego własnym wpisie, bez przeglądania folderów wszystkich programów. |
 | T643 | Gdy wpis zniknął, czekamy tylko na procesy z folderu programu, deinstalatora, Temp i Windowsa (bez explorer.exe). Przeglądarka otwarta na pożegnanie nie wstrzymuje już wyniku. Proces o nieznanej ścieżce liczy się jako deinstalator. |
-| T644 | „Nie czekaj dalej” kończy samo czekanie. Wynik to „nie wiadomo, czy skończył”, a reszta kolejki nie rusza. |
+| T644 | „Nie czekaj dalej” kończy samo czekanie. Wynik to „nie wiadomo, czy skończył”, a reszta kolejki nie rusza. Foldery po takim programie są mierzone dopiero po kliknięciu „Sprawdź foldery”, także gdy wpis znika później. |
 | T645 | Folder po programie, którego nie udało się zmierzyć, jest pokazany z powodem, ale przenieść można tylko zmierzony. |
 | T646 | Wolne spisy „Co zamula” mają 120 s i jeden odczyt w toku. Zmiana, zgoda i odinstalowanie unieważniają odczyt zaczęty wcześniej. |
 | T647 | Po zmianie przyciski czekają tylko na jej listę i dziennik zmian; reszta czyta się w tle. |
 | T648 | Nieudane odświeżenie „Programów” i „Co zamula” zostawia ostatnie dane z godziną odczytu, powodem i „Spróbuj ponownie”. |
 | T649 | Program, który po deinstalatorze został na liście, jest sprawdzany po każdym powrocie do okna, dopóki RegulatedSpace działa. |
+| T650 | Proces deinstalatora poznaje się po numerze i chwili powstania. Program, który dostał numer po zakończonym procesie, nie przedłuża czekania. |
 | T660 | Ścieżek w skanie szuka się wszystkich naraz, jednym przejściem po każdym folderze. 30 000 rzeczy z kwarantanny oznacza się w 70 ms zamiast 56 s. |
 | T661 | Otwarte skany zajmują w pamięci do 600 MB, ale zawsze zostają co najmniej dwa. |
 | T662 | Wynik skanu jest do oglądania przed zapisem na dysk. Zamknięcie programu czeka na zapis najwyżej 5 s i uprzedza o nim. |

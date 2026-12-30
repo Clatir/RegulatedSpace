@@ -4,6 +4,7 @@ import type { DamagedScan, NodeRow, Outcome, ScanProgress, ScanSummary, VolumeIn
 import { diskKey } from '@shared/scanFormat'
 import { useBin } from '../../src/renderer/features/quarantine/store'
 import { usePrograms } from '../../src/renderer/features/programs/store'
+import { useToasts } from '../../src/renderer/store/toasts'
 import { askRemoval, chooseDisk, currentScan, loadDisk, openMenu, reloadScans, reloadVolumes, setView, showOnMap, startScan, startScans, tableMarks, useDisk } from '../../src/renderer/features/scan/store'
 
 const volume = (letter: string): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial: letter, clusterBytes: 4096, totalBytes: 100, usedBytes: 50, freeBytes: 50, kind: 'internal', system: letter === 'C', method: 'mft', drives: [letter === 'C' ? 0 : 1] })
@@ -304,6 +305,14 @@ describe('strona „Dysk” a programy i kwarantanna', () => {
     await end
     expect(on()).toBe('c1')
     expect(useDisk.getState().selected).toEqual({ node: 5 })
+  })
+
+  it('skan usunięty w trakcie zapisu nie jest ogłaszany ani jako gotowy, ani jako nieudany', async () => {
+    useToasts.setState({ toasts: [] })
+    engine.start = async () => ({ ok: false, code: 'usuniety', error: 'Ten skan został usunięty z historii, zanim skończył się jego zapis.' })
+    await startScan(volume('C'))
+    expect(useToasts.getState().toasts).toEqual([])
+    expect(useDisk.getState().failed).toEqual(useDisk.getInitialState().failed)
   })
 
   it('o wyniku, którego nie udało się zapisać, mówi także ekran otwarty przed końcem zapisu', async () => {

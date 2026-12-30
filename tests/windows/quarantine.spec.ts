@@ -2775,7 +2775,7 @@ test('„Przerwij” przy ostatnim pliku folderu: folder zniknął cały, więc 
 })
 
 test('odpowiedź o tysiącach rzeczy, które nie mogą zniknąć, mieści się w jednej linii protokołu i nazywa każdą', async () => {
-  const ids = Array.from({ length: 20_000 }, (_, i) => i.toString(16).padStart(32, 'e'))
+  const ids = Array.from({ length: 20_000 }, (_, i) => i.toString(16).padStart(32, '0'))
   const r = await good('q.ticket', { ids, more: true })
   expect(Buffer.byteLength(JSON.stringify(r))).toBeLessThan(1000 * 1024)
   const left = r.left as { id: string; error?: string }[]

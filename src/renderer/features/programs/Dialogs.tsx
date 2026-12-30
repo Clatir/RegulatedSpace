@@ -16,7 +16,7 @@ import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { toastMoved, apartFromStopped, removedWords } from '../quarantine/store'
 import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
-import { checkFolders, closeResult, forgetLeftovers, keepProgram, skipInQueue, stopQueue, stopWaiting, uninstall, uninstallMany, usePrograms } from './store'
+import { checkFolders, closeResult, forgetLeftovers, keepProgram, skipInQueue, stopChecking, stopQueue, stopWaiting, uninstall, uninstallMany, usePrograms } from './store'
 import { ESSENTIAL_WORDS, libraryWindow, queueWords, SOURCE_LABEL, totalWords } from './words'
 
 export const BUILT_IN_WORDS = 'Jest wbudowany w Windowsa. Po odinstalowaniu można go w każdej chwili pobrać ponownie ze Sklepu Microsoft.'
@@ -301,7 +301,7 @@ interface Recheck {
 }
 
 /** Another list of folders is another window: what was ticked in the last one was of other sizes. */
-const listKey = (rows: readonly { result?: { leftovers: readonly Leftover[] } }[]): string => rows.flatMap((r) => r.result?.leftovers.map((l) => l.path) ?? []).join('\n')
+const listKey = (rows: readonly { result?: { leftovers: readonly Leftover[] } }[]): string => rows.flatMap((r) => r.result?.leftovers.map((l) => `${l.path} ${l.bytes} ${l.files} ${l.stamp ?? ''}`) ?? []).join('\n')
 
 export function FinishedDialog() {
   const finished = usePrograms((s) => s.finished)
@@ -374,6 +374,8 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
 function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, onClose, children }: { title: string; leftovers: LeftOf[]; unmeasured: UnmeasuredOf[]; recheck: Recheck[]; gaps: readonly string[]; several?: boolean; note?: string; onClose: () => void; children: ReactNode }) {
   const kept = useApp((s) => s.settings?.keep ?? [])
   const checking = usePrograms((s) => s.checking)
+  /** The sizes on view are being read again; those of another program are not in the way. */
+  const measuring = checking !== null && recheck.some((p) => p.id === checking.id)
   // Nothing is ticked: what stays behind is only a proposal to look at.
   const [ticked, setTicked] = useState<string[]>([])
   const [left, setLeft] = useState<LeftOf[]>(leftovers)
@@ -445,10 +447,10 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           </button>
           {left.length > 0 && (
             <>
-              <button type="button" className="btn" onClick={() => void remove(true)} disabled={busy || checking !== null || !chosen.length} data-testid="leftovers-erase">
+              <button type="button" className="btn" onClick={() => void remove(true)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-erase">
                 {chosen.length ? `Usuń trwale: ${formatSize(sum)}` : 'Usuń trwale'}
               </button>
-              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || checking !== null || !chosen.length} data-testid="leftovers-move">
+              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-move">
                 {chosen.length ? `Przenieś do kwarantanny: ${formatSize(sum)}` : 'Przenieś do kwarantanny'}
               </button>
             </>
@@ -525,17 +527,30 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
       )}
       {recheck.map((p) => (
         <div key={p.id} className="flex flex-wrap items-center gap-3">
-          <button type="button" className="btn" disabled={busy || checking !== null} aria-busy={checking === p.id} onClick={() => void checkFolders(p.id, p.name)} data-testid="leftovers-recheck">
+          <button type="button" className="btn" disabled={busy || checking !== null} aria-busy={checking?.id === p.id} onClick={() => void checkFolders(p.id, p.name)} data-testid="leftovers-recheck">
             {p.found ? 'Zmierz jeszcze raz' : 'Sprawdź foldery'}
             {several && `: „${shownName(p.name)}”`}
           </button>
-          {checking === p.id && (
-            <span className="text-[12px] text-muted" role="status">
-              Sprawdzam foldery. Przy bardzo wielu plikach potrwa to kilka minut.
-            </span>
-          )}
         </div>
       ))}
+      {checking && recheck.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[12px] text-muted" role="status">
+            {measuring ? 'Sprawdzam foldery. Przy bardzo wielu plikach potrwa to kilka minut.' : `Trwa sprawdzanie folderów po „${shownName(checking.name)}”. Następne ruszy, gdy to się skończy.`}
+          </span>
+          <button
+            type="button"
+            className="btn"
+            onClick={(e) => {
+              keepFocus(e.currentTarget)
+              stopChecking()
+            }}
+            data-testid="recheck-stop"
+          >
+            Przerwij
+          </button>
+        </div>
+      )}
       {busy && <BinProgress or="przeniesienie" steps={erasing} />}
       {note && <p className="text-muted">{note}</p>}
       {error && (

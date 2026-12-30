@@ -15,7 +15,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 const disk = (o: Partial<VolumeInfo>): VolumeInfo => ({ letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: '1', clusterBytes: 4096, totalBytes: 100, kind: 'internal', system: true, usedBytes: 50, freeBytes: 50, method: 'mft', drives: [0], ...o })
 
-function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<string, unknown>) => HelperReply; hello?: HelperReply; silentMs?: number; /** When the helper answers that its file is gone. */ release?: Promise<unknown>; /** Before the write of a result; `unsaved`: whether that write finds no room. */ save?: () => Promise<void>; unsaved?: () => boolean } = {}) {
+function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<string, unknown>) => HelperReply; onCancel?: () => HelperReply; hello?: HelperReply; silentMs?: number; /** When the helper answers that its file is gone. */ release?: Promise<unknown>; /** Before the write of a result; `unsaved`: whether that write finds no room. */ save?: () => Promise<void>; unsaved?: () => boolean } = {}) {
   const events = new Set<(e: HelperEvent) => void>()
   const gone = new Set<() => void>()
   const calls: [string, Record<string, unknown> | undefined][] = []
@@ -30,6 +30,7 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
     calls.push([cmd, args])
     if (cmd === 'volumes') return { re: 1, ok: true, volumes: [disk({}), disk({ letter: 'N', path: '\\\\serwer\\dane\\', kind: 'network', method: 'walk' })], silent: [{ path: 'E:\\', detail: 'Dysk nie odpowiada albo jest zablokowany.' }] }
     if (cmd === 'scan.start' || cmd === 'walk.start') return start(emit, args!)
+    if (cmd === 'scan.cancel' && o.onCancel) return o.onCancel()
     if (cmd === 'hello') return o.hello ?? { re: 1, ok: true }
     if (cmd === 'scan.release') await o.release
     return { re: 1, ok: true }
@@ -147,6 +148,35 @@ describe('a scan', () => {
     expect(await service.scan.start('C:\\')).toMatchObject({ ok: false, error: 'Usługa nie działa.' })
   })
 
+  it('is called off again when the helper did not hear it the first time', async () => {
+    let send: (e: HelperEvent) => void = () => undefined
+    const deaf: HelperReply[] = [{ re: 1, ok: false, code: 'blad', error: 'Usługa pomocnika nie odpowiada.' }]
+    const t = setup({ onStart: (emit) => ((send = emit), { re: 1, ok: true, scanId: 's' }), onCancel: () => deaf.shift() ?? { re: 1, ok: true } })
+    const p = t.scan.start('C:\\')
+    await new Promise((r) => setTimeout(r, 10))
+    await t.scan.cancel()
+    const cancels = () => t.calls.filter(([c]) => c === 'scan.cancel').length
+    expect(cancels()).toBe(1)
+    await new Promise((r) => setTimeout(r, 5))
+    send({ type: 'scan.progress', scanId: 's', phase: 'mft', done: 1, total: 4 })
+    send({ type: 'scan.progress', scanId: 's', phase: 'mft', done: 2, total: 4 })
+    await new Promise((r) => setTimeout(r, 5))
+    send({ type: 'scan.progress', scanId: 's', phase: 'mft', done: 3, total: 4 })
+    expect(cancels()).toBe(2)
+    send({ type: 'scan.cancelled', scanId: 's' })
+    expect(await p).toMatchObject({ ok: false, code: 'przerwane' })
+  })
+  it('removed from the history while it is written is neither ready nor failed', async () => {
+    let write = (): void => undefined
+    const slow = new Promise<void>((r) => (write = r))
+    const t = setup({ save: () => slow })
+    const p = t.scan.start('C:\\')
+    await vi.waitFor(async () => expect(await t.scan.progress()).toMatchObject([{ phase: 'saving', ready: expect.any(String) }]))
+    await t.scan.remove((await t.scan.progress())[0]!.ready!)
+    write()
+    expect(await p).toMatchObject({ ok: false, code: 'usuniety' })
+    expect(await t.scan.list()).toEqual([])
+  })
   it('can be cancelled, and only one runs at a time', async () => {
     let send: (e: HelperEvent) => void = () => undefined
     const t = setup({ onStart: (emit) => ((send = emit), { re: 1, ok: true, scanId: 's' }) })

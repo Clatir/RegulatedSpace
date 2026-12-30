@@ -107,7 +107,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       // „Nie” in the window of consent is the person's choice, not a fault.
       if (r.code === 'zgoda') return { state: 'zostal', error: r.error }
       // Nobody watches the uninstaller any more, and the next one would only fail too.
-      if (r.code === 'agent') return { state: 'blad', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator może być nadal otwarty. ${UNTOUCHED}` }
+      if (r.code === 'agent') return { state: 'blad', code: 'agent', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator może być nadal otwarty. ${UNTOUCHED}` }
       if (r.code === 'brak') {
         const now = await d.names()
         // It was there when the queue began: another uninstaller took it along.
@@ -136,6 +136,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       const row = taken === 'kolejka' ? undefined : rows.find((x) => x.id === id)
       if (row && r.ok && r.value.gone) {
         delete row.error
+        delete row.code
         Object.assign(row, { state: 'odinstalowany', result: r.value })
       }
       return r

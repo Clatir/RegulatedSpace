@@ -104,40 +104,22 @@ namespace RegulatedSpace
         /// </summary>
         static bool Wait(Installed p, long pid, DateTime from, long longest)
         {
-            // Process → whether it is somebody else's program.
-            Dictionary<long, bool> tree = new Dictionary<long, bool>();
             string[] own = OwnFolders(p);
-            tree[pid] = OfLibrary(p) && Foreign(ProcessTable.PathOf(pid), own);
+            // A number is used again by Windows: none of the tree is older than the uninstallation.
+            ProcessTree tree = new ProcessTree(pid, OfLibrary(p) && Foreign(ProcessTable.PathOf(pid), own), from.AddSeconds(-2).ToFileTimeUtc(), delegate(long n) { return Foreign(ProcessTable.PathOf(n), own); });
             long begun = Awake(), quiet = begun, looked = begun;
-            long started = from.AddSeconds(-2).ToFileTimeUtc();
             bool gone = false;
             while (true)
             {
-                bool alive = false, more = true;
                 Dictionary<long, ProcessState> all = ProcessTable.Read();
-                while (more)
-                {
-                    more = false;
-                    foreach (ProcessState s in all.Values)
-                    {
-                        bool foreign;
-                        // A number is used again by Windows: a parent's child is younger than the uninstallation.
-                        if (s.Created < started || tree.ContainsKey(s.Pid) || !tree.TryGetValue(s.Parent, out foreign)) continue;
-                        tree[s.Pid] = foreign || Foreign(ProcessTable.PathOf(s.Pid), own);
-                        more = true;
-                    }
-                }
+                tree.Look(all);
                 long now = Awake();
                 if (!gone && now - looked >= LookMs)
                 {
                     gone = !ProgramList.There(p.Id);
                     looked = now;
                 }
-                foreach (KeyValuePair<long, bool> t in tree)
-                {
-                    ProcessState s;
-                    if (all.TryGetValue(t.Key, out s) && s.Created >= started && !(gone && t.Value)) alive = true;
-                }
+                bool alive = tree.Alive(all, gone);
                 if (alive) quiet = now;
                 else if (now - quiet >= QuietMs) return true;
                 if (alive && (GivenUp || now - begun >= longest)) return false;
@@ -148,12 +130,15 @@ namespace RegulatedSpace
         /// <summary>A game of these is removed by the window of its library, which then stays open for the next game.</summary>
         static bool OfLibrary(Installed p) { return p.Source == "ubisoft" || p.Source == "riot"; }
 
-        /// <summary>Where the program and its uninstaller lie; the second is often kept in a cache far from the first.</summary>
+        /// <summary>
+        /// Where the program and its uninstaller lie; the second is often kept in a cache far from the first, and copies itself to the
+        /// temporary folder of the account, which may have been moved to a folder of any name. A wrong one could only make the wait longer.
+        /// </summary>
         static string[] OwnFolders(Installed p)
         {
             List<string> r = new List<string>();
             string file = p.Id.StartsWith("store:", StringComparison.Ordinal) || OfLibrary(p) ? null : ProgramFile.Of(p.Uninstall);
-            foreach (string f in new[] { p.Folder, p.Through, file == null || ServiceList.InWindows(file) ? null : Path.GetDirectoryName(file) })
+            foreach (string f in new[] { p.Folder, p.Through, file == null || ServiceList.InWindows(file) ? null : Path.GetDirectoryName(file), ProgramFile.Long(Path.GetTempPath()) })
                 if (!string.IsNullOrEmpty(f)) r.Add(f.TrimEnd('\\') + "\\");
             return r.ToArray();
         }

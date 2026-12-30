@@ -20,8 +20,44 @@ namespace RegulatedSpace.MoveCli
                 case "net": return Net();
                 case "rules": return Rules();
                 case "journal": return Journal(args[1]);
+                case "again": return Again(args[1], int.Parse(args[2]));
                 default: return 2;
             }
+        }
+
+        /// <summary>
+        /// A hundred files, one of which is written to so many times: just before the copying, in the middle of its own reading, after
+        /// the copying, or in the last look. How it ended, how many times that file and the others were read, and what is left.
+        /// </summary>
+        static int Again(string when, int times)
+        {
+            World w = new World();
+            Made top = new Made { Folder = true, Id = 1, Links = 1, Created = 5, Written = 6, Accessed = 7, Attributes = ItemFacts.Directory }, inside = new Made { Folder = true, Id = 2, Links = 1, Created = 5, Written = 6, Accessed = 7, Attributes = ItemFacts.Directory };
+            top.Inside["b"] = inside;
+            for (int i = 0; i < 100; i++) (i % 2 == 0 ? top : inside).Inside["plik " + i.ToString("00")] = new Made { Id = 10 + i, Links = 1, Created = 5, Written = 6, Accessed = 7, Attributes = ItemFacts.Archive, Data = { { "", new MadeData { Bytes = Enumerable.Repeat((byte)i, 1000).ToArray() } } } };
+            Made file = inside.Inside["plik 51"];
+            MadeTarget target = new MadeTarget(w);
+            Mover mover = new Mover(new MadeSource(top, w), target, new PlainMemory(), new Listed { Name = "Cel", Folder = true, Attributes = top.Attributes }, "~temp", "Cel");
+            int counted = 0;
+            Action change = delegate
+            {
+                if (times-- <= 0) return;
+                MadeData d = file.Data[""];
+                d.Bytes = Enumerable.Repeat((byte)(200 + times), when == "krótszy" ? d.Bytes.Length / 2 : 1500).ToArray();
+                w.Touch(file, true);
+            };
+            mover.At = delegate(string point) { if (point == when || (when == "zawsze" && point == "copied")) change(); };
+            mover.Recount = delegate { counted++; if (when == "zawsze") change(); };
+            // In the first reading of it, so what was to be read is not there any more.
+            if (when == "krótszy") w.Each = delegate { if (w.Reading == file) change(); };
+            string code = "przeniesione";
+            try { mover.Run(); }
+            catch (Refusal e) { code = e.Code + (e.Message.EndsWith("(Cel\\b\\plik 51)") ? " z nazwą" : " " + e.Message); }
+            Made moved;
+            bool same = target.Root.Inside.TryGetValue("Cel", out moved) && moved.Inside["b"].Inside["plik 51"].Data[""].Bytes.SequenceEqual(file.Data[""].Bytes) && moved.Written == 6 && moved.Inside["b"].Written == 6;
+            long others = top.Inside.Values.Concat(inside.Inside.Values).Where(m => !m.Folder && m != file).Max(m => m.Data[""].Got);
+            Console.WriteLine(code + ", taka sama: " + (same ? "tak" : "nie") + ", inne czytane razy " + others / 1000 + ", policzone od nowa " + counted + ", resztek " + target.Root.Inside.Keys.Count(k => k != "Cel"));
+            return 0;
         }
 
         static int Rules()
@@ -223,6 +259,23 @@ namespace RegulatedSpace.MoveCli
             return into;
         }
 
+        /// <summary>A file is written to, and a moment later, when it may be just being copied again, the new disk fails or somebody calls it off.</summary>
+        void Disrupt(World w, Made top, bool fails, Action cancel)
+        {
+            List<Made> files = All(top, new List<Made>()).Where(m => !m.Folder && m != top && m.Links == 1).ToList();
+            if (files.Count > 0)
+            {
+                Made m = files[random.Next(files.Count)];
+                m.Data[""].Bytes = Bytes(random.Next(400));
+                w.Touch(m, true);
+            }
+            int moment = w.Operations + random.Next(40 + 12 * All(top, new List<Made>()).Count);
+            if (fails) w.FailAt = moment;
+            else { w.ActAt = moment; w.Act = cancel; }
+        }
+
+        static bool Early(string changedAt) { return changedAt == "" || changedAt == "checked" || changedAt == "copied"; }
+
         /// <summary>One change somebody makes to the original while it is being moved.</summary>
         void Disturb(World w, Made top)
         {
@@ -257,15 +310,17 @@ namespace RegulatedSpace.MoveCli
             int whole = dry.Operations, moment = random.Next(whole);
 
             string before = Picture(top, true), expected = Picture(top, false);
-            string fault = new[] { "nic", "zabicie", "błąd dysku", "dysk zniknął", "brak miejsca", "zmiana oryginału", "uszkodzona kopia", "anulowanie", "zajęta nazwa", "otwarty plik", "obcy plik w kopii", "zmieniony plik w kopii", "ciasny dysk", "bez kompresji", "brak daty", "anulowanie przy opornym dysku", "kopia otwarta przez chwilę", "kopia otwarta", "plik maszyny", "zabrany oryginał", "oryginał bez odpowiedzi", "anulowanie tuż przed nazwą" }[random.Next(22)];
+            string fault = new[] { "nic", "zabicie", "błąd dysku", "dysk zniknął", "brak miejsca", "zmiana oryginału", "uszkodzona kopia", "anulowanie", "zajęta nazwa", "otwarty plik", "obcy plik w kopii", "zmieniony plik w kopii", "ciasny dysk", "bez kompresji", "brak daty", "anulowanie przy opornym dysku", "kopia otwarta przez chwilę", "kopia otwarta", "plik maszyny", "zabrany oryginał", "oryginał bez odpowiedzi", "anulowanie tuż przed nazwą", "zmiana i błąd dysku", "zmiana i anulowanie" }[random.Next(24)];
             string at = "";
             // What of the copy is not this program's to remove, or cannot be removed.
             Made stays = null;
             bool cancel = false;
+            string late = Chance(2) ? "copied" : "compared";
             mover.At = delegate(string point)
             {
                 at = point;
                 if (point == "ready" && fault == "anulowanie tuż przed nazwą") cancel = true;
+                if (point == late && fault.StartsWith("zmiana i ")) Disrupt(w, top, fault == "zmiana i błąd dysku", delegate { cancel = true; });
                 if (point != "copied") return;
                 Made half = target.Root.Inside[temporary];
                 if (fault == "uszkodzona kopia") Damage(half);
@@ -277,7 +332,8 @@ namespace RegulatedSpace.MoveCli
             target.Removing = delegate(string path) { if (w.Operations - 1 != w.ActAt && !There(source, top, path)) only = only ?? path; };
             int pauses = 0;
             mover.Pause = delegate { pauses++; };
-            string changedAt = null;
+            string changedAt = null, counted = null;
+            mover.Recount = delegate { counted = Picture(top, true); };
             mover.Cancelled = delegate { return cancel; };
             switch (fault)
             {
@@ -315,7 +371,7 @@ namespace RegulatedSpace.MoveCli
             Saw(fault + " → " + code);
 
             if (only != null) return fault + ": skasowana jedyna kopia „" + only + "” (" + code + ")";
-            bool changed = fault == "zmiana oryginału" || fault == "zabrany oryginał";
+            bool changed = fault == "zmiana oryginału" || fault == "zabrany oryginał" || fault.StartsWith("zmiana i ");
             if (!changed && Picture(top, true) != before) return fault + ": oryginał się zmienił";
             Made moved, left;
             target.Root.Inside.TryGetValue(name, out moved);
@@ -327,9 +383,10 @@ namespace RegulatedSpace.MoveCli
                 if (moved == null || left != null) return fault + ": nie ma kopii pod nową nazwą";
                 if (Picture(top, true) != before)
                 {
-                    // During the first look the change may still come in time to be copied; after the last one nobody can see it.
-                    if (changedAt == "") expected = Picture(top, false);
-                    else if (changedAt == "checked" || changedAt == "copied") return "zmiana w chwili „" + changedAt + "” przeszła niezauważona";
+                    // Whatever comes before the last look is in the copy; in the middle of it, or in neither, and after it nobody can see it.
+                    if (fault.StartsWith("zmiana i ")) changedAt = "copied";
+                    if (Early(changedAt) || counted != null) expected = Picture(top, false);
+                    if (counted == null ? changedAt == "checked" || changedAt == "copied" : counted != Picture(top, true)) return "zmiana w chwili „" + changedAt + "”: liczby sprzed niej";
                 }
                 if (Picture(moved, false) != expected) return fault + ": kopia różni się\n" + expected + "---\n" + Picture(moved, false);
                 if (changedAt == null && (result.Reference != top.Id || result.Files != All(top, new List<Made>()).Where(m => !m.Folder).Distinct().Count())) return "liczby w wyniku";
@@ -444,7 +501,8 @@ namespace RegulatedSpace.MoveCli
             mover.Pause = delegate { };
             List<Made> folders = all.Where(m => m.Folder).ToList();
             Made wanted = folders.Count == 0 ? null : folders[random.Next(folders.Count)], stays = null;
-            string at = "", changedAt = null, only = null;
+            string at = "", changedAt = null, only = null, counted = null;
+            mover.Recount = delegate { counted = Picture(top, true); };
             damaged = false;
             mover.At = delegate(string point)
             {
@@ -500,9 +558,9 @@ namespace RegulatedSpace.MoveCli
             target.Root.Inside.TryGetValue(name, out moved);
             target.Root.Inside.TryGetValue(temporary, out left);
             if (code == "odmowa" && w.NextId != 5000 && fault != "kopia tylko tutaj" && fault != "stara kopia oryginału") return bad("odmowa dopiero po zapisie");
-            // During the first look the change may still come in time; after the last one nobody can see it.
-            if (changed && code == "przeniesione" && (changedAt == "checked" || changedAt == "copied")) return bad("zmiana w chwili „" + changedAt + "” przeszła niezauważona");
-            if (moved != null && (!changed || changedAt == ""))
+            if (changed && code == "przeniesione" && (counted == null ? changedAt == "checked" || changedAt == "copied" : counted != Picture(top, true))) return bad("zmiana w chwili „" + changedAt + "”: liczby sprzed niej");
+            // Whatever comes before the last look is in the copy; after it nobody can see it.
+            if (moved != null && (!changed || changedAt == "" || (code == "przeniesione" && (Early(changedAt) || counted != null))))
             {
                 // The new name marks a file as not archived, and a silence right after it leaves the mark there.
                 uint kept = l.Attributes;

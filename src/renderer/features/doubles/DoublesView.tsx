@@ -9,8 +9,8 @@ import { diskKey, diskList, diskName } from '../scan/disks'
 import { folderOf } from '../scan/parts'
 import { revealInExplorer, useDisk } from '../scan/store'
 import { LeftDialog } from './LeftDialog'
-import { chooseCopies, chosenSum, locked, open, STAY_NAME, type Stay } from './model'
-import { choose, findDoubles, listenToDoubles, MB, useDoubles } from './store'
+import { chooseCopies, chosenSum, copiesIn, locked, open, passedOver, STAY_NAME, type Stay } from './model'
+import { askDoubles, choose, findDoubles, listenToDoubles, MB, useDoubles, type DoublesState } from './store'
 
 type Line = { group: DoubleGroup; file?: DoubleFile }
 
@@ -23,24 +23,32 @@ const SIZES: [number, string][] = [
 const WORDS: Record<DoublesProgress['phase'], string> = {
   lista: 'Szukam plików o tej samej długości…',
   poczatek: 'Porównuję początki i końce plików',
-  tresc: 'Porównuję całą treść'
+  sprawdzanie: 'Sprawdzam pliki o takich samych początkach i końcach',
+  tresc: 'Porównuję całą treść',
+  zostaja: 'Sprawdzam pliki, które zostają'
 }
 /** The quarantine works on the disks of this computer that keep files the way Windows does, and on network disks. */
 const can = (v: ScanSummary['volume']): boolean => v.kind === 'network' || v.fs === 'NTFS'
+/** Everything of the same length was compared to the end. */
+const all = (f: DoublesFound): boolean => f.unreadTotal === 0 && !f.unfinished
 const emptyWords = (f: DoublesFound, disk: string): string => {
   const away = [...new Set(open(f.groups).flatMap(present).map((x) => x.path.slice(0, 2)))].sort()
   if (!away.length) return noneWords(f)
-  const here = f.unreadTotal === 0 ? `Na dysku ${disk} nie ma duplikatów.` : `Wśród porównanych plików z dysku ${disk} nie ma duplikatów. O reszcie nie wiadomo.`
+  const here = all(f) ? `Na dysku ${disk} nie ma duplikatów.` : `Wśród porównanych plików z dysku ${disk} nie ma duplikatów. O reszcie nie wiadomo.`
   return `${here} Takie same pliki są na: ${away.join(', ')}. Zobaczysz je po wybraniu ${away.length > 1 ? 'jednego z tych dysków' : 'tego dysku'}.`
 }
 const noneWords = (f: DoublesFound): string =>
-  f.unreadTotal === 0
+  all(f)
     ? f.compared === 0
       ? 'Nie ma duplikatów: żadne dwa pliki nie mają tej samej długości.'
       : `Nie ma duplikatów. Porównane pliki: ${formatNumber(f.compared)}.`
     : f.compared === 0
       ? 'Nie wiadomo, czy są duplikaty: żadnego pliku nie udało się porównać.'
       : `Wśród porównanych plików (${formatNumber(f.compared)}) nie ma duplikatów. O reszcie nie wiadomo.`
+const passedWords = (p: NonNullable<DoublesState['passed']>): string => {
+  const what = [p.wlasne && counted(p.wlasne, 'dokument lub zdjęcie', 'dokumenty i zdjęcia', 'dokumentów i zdjęć'), p['obok-programu'] && counted(p['obok-programu'], 'plik obok programu', 'pliki obok programów', 'plików obok programów')].filter(Boolean).join(', ')
+  return `Nie zaznaczono: ${what}. ${p.wlasne ? `Takie pliki zaznaczasz pojedynczo albo całym folderem: wybierz wiersz i kliknij „Zaznacz kopie z tego folderu”.${p['obok-programu'] ? ' Pliki obok programów tylko pojedynczo.' : ''}` : 'Zaznaczasz je tylko pojedynczo, bo program może ich potrzebować.'}`
+}
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('\\') + 1)
 
 function Progress({ progress }: { progress: DoublesProgress | null }) {
@@ -53,7 +61,7 @@ function Progress({ progress }: { progress: DoublesProgress | null }) {
         <ProgressBar value={known ? (100 * progress.done) / progress.total : null} label={text} />
         <p className="num mt-1 text-[12px] text-muted">
           <span role="status">{stopping ? 'Przerywam…' : text}</span>
-          {known && !stopping && `: ${formatPercent(progress.done, progress.total)}, ${formatSize(progress.done)} z ${formatSize(progress.total)}`}
+          {known && !stopping && `: ${progress.phase === 'sprawdzanie' ? `${formatNumber(progress.done)} z ${formatNumber(progress.total)}` : `${formatPercent(progress.done, progress.total)}, ${formatSize(progress.done)} z ${formatSize(progress.total)}`}`}
         </p>
       </div>
       <button
@@ -73,7 +81,8 @@ function Progress({ progress }: { progress: DoublesProgress | null }) {
 }
 
 export function DoublesView({ overview, scans }: { overview: ScanOverview; scans: ScanSummary[] }) {
-  const { found, progress, searching, error, chosen, minBytes, others, leftOpen } = useDoubles()
+  const { found, progress, searching, error, chosen, minBytes, others, leftOpen, step, passed } = useDoubles()
+  const moving = step.at === 'move'
   const volumes = useDisk((s) => s.volumes)
   const [cursor, setCursor] = useState(-1)
   const [stay, setStay] = useState<Stay>('starszy')
@@ -89,6 +98,9 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
   const lines: Line[] = groups.flatMap((group) => [{ group }, ...present(group).map((file) => ({ group, file }))])
   const gain = groups.reduce((s, g) => s + gainOf(g), 0)
   const sum = chosenSum(groups, chosen)
+  const pointed = lines[cursor]?.file
+  const folder = pointed ? folderOf(pointed.path, nameOf(pointed.path)) : null
+  const inFolder = folder && !searching ? copiesIn(groups, folder, chosen, stay) : []
 
   const toggle = ({ group, file }: Line): void => {
     if (file && !locked(group, file, chosen)) choose([file.id], !chosen.has(file.id))
@@ -109,7 +121,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
         const why = locked(group, file, chosen)
         return (
           <span className="flex min-w-0 items-center gap-2.5 pl-3" title={shortPath(file.path)}>
-            <input type="checkbox" className="accent-accent" tabIndex={-1} checked={chosen.has(file.id)} disabled={why !== null || searching} title={why ?? undefined} aria-label={`Zaznacz ${shownName(nameOf(file.path))}`} onChange={() => toggle({ group, file })} onClick={(e) => e.stopPropagation()} />
+            <input type="checkbox" className="accent-accent" tabIndex={-1} checked={chosen.has(file.id)} disabled={why !== null || searching || moving} title={why ?? undefined} aria-label={`Zaznacz ${shownName(nameOf(file.path))}`} onChange={() => toggle({ group, file })} onClick={(e) => e.stopPropagation()} />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="min-w-0 truncate" data-testid="row-name">
@@ -161,7 +173,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
             Także na: {elsewhere.map((s) => diskName(s.volume)).join(', ')}
           </label>
         )}
-        <button type="button" className={shown ? 'btn' : 'btn btn-accent'} disabled={searching} onClick={() => void findDoubles([overview.id, ...(others ? elsewhere.map((s) => s.id) : [])])} data-testid="doubles-find">
+        <button type="button" className={shown ? 'btn' : 'btn btn-accent'} disabled={searching || moving} onClick={() => void findDoubles([overview.id, ...(others ? elsewhere.map((s) => s.id) : [])])} data-testid="doubles-find">
           {shown ? 'Szukaj od nowa' : 'Szukaj duplikatów'}
         </button>
         {groups.length > 0 && !searching && (
@@ -176,7 +188,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
                 ))}
               </select>
             </label>
-            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz ręcznie." onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
+            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz ręcznie." disabled={moving} onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)), passed: passedOver(groups, stay, disk) })} data-testid="doubles-choose">
               Zaznacz resztę
             </button>
           </span>
@@ -186,6 +198,11 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
       {error && (
         <p className="shrink-0 border-b border-line px-5 py-2 text-danger" role="alert" data-testid="doubles-error">
           {error}
+        </p>
+      )}
+      {!!shown?.unfinished && !searching && (
+        <p className="num shrink-0 border-b border-line px-5 py-2 leading-snug" role="status" data-testid="doubles-unfinished">
+          Szukanie przerwane: {counted(shown.unfinished, 'pliku', 'plików', 'plików')} nie porównano do końca, więc duplikatów może być więcej. Następne szukanie nie przeczyta drugi raz plików z dysków tego komputera, które już porównano, dopóki nie zamkniesz programu.
         </p>
       )}
       {shown && !searching && (
@@ -198,6 +215,11 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           </button>{' '}
           {!shown.programsKnown && 'Lista programów jest niepełna, więc mogą tu być też pliki programów. '}
         </div>
+      )}
+      {passed && !searching && groups.length > 0 && passed.wlasne + passed['obok-programu'] > 0 && (
+        <p className="num shrink-0 border-b border-line px-5 py-1.5 text-[12px] leading-snug" role="status" data-testid="doubles-passed">
+          {passedWords(passed)}
+        </p>
       )}
       {!shown ? (
         !searching && <EmptyState why={`Program przeczyta pliki o tej samej długości i pokaże te, które mają identyczną treść. Pomija Windowsa, programy, gry i kod. Niczego nie zaznacza ani nie usuwa sam.${overview.volume.kind === 'network' ? ' Pliki z dysku sieciowego idą przez sieć, więc to potrwa dłużej.' : ''}`} />
@@ -225,15 +247,20 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           }}
         />
       )}
-      {sum.files.length > 0 && !searching && (
+      {(sum.files.length > 0 || pointed) && !searching && (
         <div className="flex shrink-0 items-center gap-3 border-t border-line bg-panel px-5 py-2">
           <span className="num min-w-0 flex-1" data-testid="doubles-chosen">
-            Zaznaczone: {counted(sum.files.length, 'plik', 'pliki', 'plików')}, {formatSize(sum.bytes)}
+            {sum.files.length > 0 && `Zaznaczone: ${counted(sum.files.length, 'plik', 'pliki', 'plików')}, ${formatSize(sum.bytes)}`}
           </span>
-          <button type="button" className="btn" onClick={() => useDoubles.setState({ chosen: new Set() })}>
+          {folder && (
+            <button type="button" className="btn" disabled={moving || !inFolder.length} title={`Kopie leżące w: ${shortPath(folder)}. Z każdej grupy zostaje co najmniej jeden plik.`} onClick={() => choose(inFolder, true)} data-testid="doubles-folder">
+              Zaznacz kopie z tego folderu{inFolder.length > 0 && `: ${formatNumber(inFolder.length)}`}
+            </button>
+          )}
+          <button type="button" className="btn" disabled={moving || !sum.files.length} onClick={() => useDoubles.setState({ chosen: new Set(), passed: null })}>
             Odznacz
           </button>
-          <button type="button" className="btn btn-accent" onClick={() => useDoubles.setState({ asking: { run: shown!.run, files: sum.files, bytes: sum.bytes, disk, net: sum.files.filter((f) => scans.some((s) => s.id === f.scanId && s.volume.kind === 'network')).length } })} data-testid="doubles-take">
+          <button type="button" className="btn btn-accent" disabled={moving || !sum.files.length} onClick={() => askDoubles({ run: shown!.run, files: sum.files, bytes: sum.bytes, disk, net: sum.files.filter((f) => scans.some((s) => s.id === f.scanId && s.volume.kind === 'network')).length })} data-testid="doubles-take">
             Usuń zaznaczone…
           </button>
         </div>

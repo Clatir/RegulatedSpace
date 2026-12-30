@@ -1,6 +1,7 @@
 /** Moving to another disk and „only in the cloud”: what rs-agent answers and says meanwhile (docs/kontrakty.md 9). */
 
 import type { Outcome } from './api'
+import type { PutItem } from './quarantine'
 
 /** Codes the agent adds to those of every command (src/shared/protocol.ts). */
 export const MOVE_CODES = {
@@ -54,6 +55,11 @@ export interface MoveDone {
   files: number
   /** A file in it has another name elsewhere on the disk, so its space does not come back. */
   shared: boolean
+  /**
+   * The answer of `files.measure` for the original after its last change on the way: a file written to meanwhile was copied again, so
+   * the numbers from before the move are not those of what has a copy.
+   */
+  fresh?: PutItem
 }
 export interface MoveFailed {
   type: 'move.failed'

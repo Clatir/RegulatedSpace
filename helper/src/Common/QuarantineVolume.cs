@@ -16,6 +16,8 @@ namespace RegulatedSpace
         public readonly VolumeFacts Volume;
         /// <summary>Where a path in the quarantine of this disk came from (QuarantineStore.Origin); null = nobody asks.</summary>
         public Func<string, string> Origin;
+        /// <summary>Asked before each file; what it throws ends the counting.</summary>
+        public Action Going = delegate { };
         readonly SafeFileHandle handle;
         readonly RecordReader reader;
         readonly byte[] wanted = new byte[8];
@@ -83,6 +85,7 @@ namespace RegulatedSpace
         /// <summary>The file with this number and sequence; null = it is gone, or its number belongs to another file now.</summary>
         public RecordFacts Facts(long reference)
         {
+            Going();
             for (int attempt = 0; ; attempt++)
             {
                 try

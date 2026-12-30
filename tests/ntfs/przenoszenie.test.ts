@@ -23,9 +23,16 @@ describe('moving to another disk', () => {
     expect(r.stdout + r.stderr, `ziarno ${seed}`).toMatch(/^anulowanie/)
     const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
     // Every way of failing really happened, and a way without trouble ends with a copy.
-    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'zabrany oryginał → zmienione', 'oryginał bez odpowiedzi → anulowane', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'anulowanie tuż przed nazwą → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
+    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'zmiana oryginału → przeniesione', 'zmiana i błąd dysku → blad', 'zmiana i anulowanie → anulowane', 'zabrany oryginał → zmienione', 'oryginał bez odpowiedzi → anulowane', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'anulowanie tuż przed nazwą → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
       'anulowanie przy opornym dysku → anulowane', 'kopia otwarta przez chwilę → przeniesione', 'kopia otwarta → uzywane'])
       expect(Number(seen[what] ?? 0), what).toBeGreaterThan(50)
+  })
+
+  it('copies again only the file somebody wrote to meanwhile, and gives up on one that never rests', () => {
+    const again = (when: string, times: number): string => execFileSync('dotnet', [program, 'again', when, String(times)], { encoding: 'utf8' }).trim()
+    expect(again('nic', 0)).toBe('przeniesione, taka sama: tak, inne czytane razy 2, policzone od nowa 0, resztek 0')
+    for (const when of ['checked', 'krótszy', 'copied', 'compared']) expect(again(when, 1), when).toBe('przeniesione, taka sama: tak, inne czytane razy 2, policzone od nowa 1, resztek 0')
+    expect(again('zawsze', 1000)).toBe('zmienione z nazwą, taka sama: nie, inne czytane razy 2, policzone od nowa 3, resztek 0')
   })
 
   it('does the same with a server on one side or on both, and says what the server left out or did not answer', () => {
@@ -33,7 +40,7 @@ describe('moving to another disk', () => {
     const r = spawnSync('dotnet', [program, 'server', String(seed), '4000'], { encoding: 'utf8' })
     expect(r.stdout + r.stderr, `ziarno ${seed}`).toMatch(/^atrybuty rozszerzone/)
     const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
-    for (const what of ['nic → przeniesione', 'zerwane → blad', 'zerwane źródło → blad', 'cisza przy nazwie → blad', 'cisza przy tworzeniu → blad', 'przerwane w ciszy → anulowane', 'zła nazwa → odmowa', 'to samo miejsce → odmowa', 'dwie wielkości liter → odmowa', 'strumienie → odmowa', 'atrybuty rozszerzone → odmowa', 'fałszywa druga nazwa → przeniesione', 'uszkodzona kopia → blad', 'zmiana oryginału → zmienione', 'obcy plik w kopii → blad', 'zmyślone dziury → przeniesione', 'kopia tylko tutaj → odmowa', 'stara kopia oryginału → odmowa', 'za długi plik → odmowa', 'za długi plik bez zapowiedzi → blad', 'serwer zmienia numery → przeniesione', 'nowy numer na dokładnym dysku → zmienione', 'drugie nazwy', 'drugie nazwy jako osobne pliki'])
+    for (const what of ['nic → przeniesione', 'zerwane → blad', 'zerwane źródło → blad', 'cisza przy nazwie → blad', 'cisza przy tworzeniu → blad', 'przerwane w ciszy → anulowane', 'zła nazwa → odmowa', 'to samo miejsce → odmowa', 'dwie wielkości liter → odmowa', 'strumienie → odmowa', 'atrybuty rozszerzone → odmowa', 'fałszywa druga nazwa → przeniesione', 'uszkodzona kopia → blad', 'zmiana oryginału → zmienione', 'zmiana oryginału → przeniesione', 'obcy plik w kopii → blad', 'zmyślone dziury → przeniesione', 'kopia tylko tutaj → odmowa', 'stara kopia oryginału → odmowa', 'za długi plik → odmowa', 'za długi plik bez zapowiedzi → blad', 'serwer zmienia numery → przeniesione', 'nowy numer na dokładnym dysku → zmienione', 'drugie nazwy', 'drugie nazwy jako osobne pliki'])
       expect(Number(seen[what] ?? 0), what).toBeGreaterThan(25)
     // A server that follows its own links: seen where its numbers are true, and never followed round and round.
     for (const what of ['w górę, prawdziwe numery → odmowa', 'w górę, zmyślone numery → odmowa', 'w górę, bez numerów → odmowa', 'gdzie indziej, prawdziwe numery → odmowa', 'gdzie indziej, zmyślone numery → przeniesione', 'nic, zmyślone numery → przeniesione', 'nic, prawdziwe numery → przeniesione', 'obok siebie, prawdziwe numery → odmowa', 'nic, zmienne numery → przeniesione', 'w górę, zmienne numery → odmowa', 'gdzie indziej, zmienne numery → odmowa'])

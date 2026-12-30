@@ -348,7 +348,7 @@ export function createProgramsData(env, tell = () => undefined) {
       case 'files.measure':
         if (env.RS_FAKE_DOUBLES) return ok({ items: m.paths.map((path) => ({ path, dir: false, record: 1000 + [...path].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1e9, 7), seq: 1, bytes: doublesOf().get(path) ?? 0, files: 1, stamp: 'p' })) })
         if (unmeasured-- > 0) return no('blad', 'Dysk nie odpowiada.')
-        return ok({ items: m.paths.map((path, k) => ({ path, dir: true, record: 100 + k, seq: 1, bytes: (k + 1) * 150 * MB, files: (k + 1) * 42, stamp: String(k + 1) })) })
+        return ok({ ...(m.beside && { beside: m.beside.map((path) => ({ path, names: [] })) }), items: m.paths.map((path, k) => ({ path, dir: true, record: 100 + k, seq: 1, bytes: (k + 1) * 150 * MB, files: (k + 1) * 42, stamp: String(k + 1) })) })
       case 'admin.run':
         return admin(m)
       default:

@@ -7,6 +7,7 @@ import type { NodeRow } from '@shared/api'
 import type { Relocated } from '@shared/files'
 import type { TaskEntry } from '@shared/slow'
 import { DoublesDialog } from '../../src/renderer/features/doubles/DoublesDialog'
+import { askDoubles } from '../../src/renderer/features/doubles/store'
 import { RemoveDialog } from '../../src/renderer/features/scan/RemoveDialog'
 import { useDisk } from '../../src/renderer/features/scan/store'
 import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
@@ -18,7 +19,7 @@ import { reloadScans, reloadVolumes } from '../../src/renderer/features/scan/sto
 import { JournalTab } from '../../src/renderer/features/quarantine/JournalTab'
 import { useBin } from '../../src/renderer/features/quarantine/store'
 import { ConfirmDialog, DoneDialog } from '../../src/renderer/features/clean/Dialogs'
-import { useClean } from '../../src/renderer/features/clean/store'
+import { askClean, useClean } from '../../src/renderer/features/clean/store'
 import { FinishedDialog } from '../../src/renderer/features/programs/Dialogs'
 import { usePrograms } from '../../src/renderer/features/programs/store'
 import { useSlow } from '../../src/renderer/features/slow/store'
@@ -133,7 +134,10 @@ describe('okna przed przeniesieniem', () => {
     await show(h(RemoveDialog))
     const taken = { scanId: 'C', node: 1, path: 'C:\\a', alloc: 1, id: 1, mtime: 1, ctime: 1, kind: 'inne' as const, keep: false, byHand: null, shared: false, away: false }
     for (const [id, main] of [['remove-dialog', 'remove-move'], ['doubles-dialog', 'doubles-move']] as const) {
-      if (id === 'doubles-dialog') await show(h(DoublesDialog, { asked: { run: 1, files: [taken], bytes: 1, disk: 'C:\\' } }))
+      if (id === 'doubles-dialog') {
+        askDoubles({ run: 1, files: [taken], bytes: 1, disk: 'C:\\' })
+        await show(h(DoublesDialog))
+      }
       expect(buttons(id)[0]!.textContent).toBe('Anuluj')
       // `mr-auto` would push it to the other end of the window.
       expect(at(id)!.querySelector('button.mr-auto')).toBeNull()
@@ -172,7 +176,8 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
   it('duplikaty: pyta o to samo, co przy kwarantannie, i mówi, ile zniknęło', async () => {
     const take = vi.fn(async () => ({ ok: true, value: { results: [{ path: taken.path, id: 'q1' }], lost: [], removed: { files: 1, bytes: 2048, places: 1 }, notRemoved: null } }))
     answers({ doubles: rest({ take, last: async () => null }) })
-    await show(h(DoublesDialog, { asked: { run: 7, files: [taken], bytes: 2048, disk: 'C:\\' } }))
+    askDoubles({ run: 7, files: [taken], bytes: 2048, disk: 'C:\\' })
+    await show(h(DoublesDialog))
     expect(at('doubles-erase')!.textContent).toMatch(/^Usuń trwale: 2,0\sKB$/)
     expect(at('doubles-dialog')!.textContent).toContain('nie da się tego cofnąć')
     await click(at('doubles-erase'))
@@ -183,7 +188,8 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
 
   it('duplikaty bez zgody Windowsa: okno mówi, gdzie są pliki, i nie ma mowy o kwarantannie', async () => {
     answers({ doubles: rest({ take: async () => ({ ok: true, value: { results: [{ path: taken.path, id: 'q1' }], lost: [], removed: null, notRemoved: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.' } }), last: async () => null }) })
-    await show(h(DoublesDialog, { asked: { run: 7, files: [taken], bytes: 2048, disk: 'C:\\' } }))
+    askDoubles({ run: 7, files: [taken], bytes: 2048, disk: 'C:\\' })
+    await show(h(DoublesDialog))
     await click(at('doubles-erase'))
     await settle()
     expect(at('doubles-failed')!.textContent).toBe('Nie wyrażono zgody. Pliki wróciły na swoje miejsce.')
@@ -231,12 +237,11 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
   })
 
   it('czyszczenie, które się cofa, mówi, że przywraca, a nie że przenosi', async () => {
-    answers({ clean: rest({ measure: () => new Promise(() => undefined) }) })
-    useClean.setState({ running: true, step: { id: 'temp', what: 'przeniesienie', since: 1 } })
+    useClean.setState({ running: true, question: { asks: [{ id: 'temp' }], ready: null, error: null, hidden: false, unasked: false, stopping: false }, step: { id: 'temp', what: 'przeniesienie', since: 1 } })
     useBin.setState({ progress: { what: 'przywrocenie', done: 1, total: 5 } })
-    await show(h(ConfirmDialog, { asks: [{ id: 'temp' }], onClose: () => undefined }))
+    await show(h(ConfirmDialog))
     expect(at('clean-progress')!.textContent).toBe('Przywracam pliki na swoje miejsce…')
-    useClean.setState({ running: false, step: null })
+    useClean.setState({ running: false, question: null, step: null })
     useBin.setState({ progress: null })
   })
 
@@ -246,7 +251,8 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
     const run = vi.fn(async () => ({ ok: true, value: [] }))
     for (const [rows, buttons] of [[[ready({})], ['Usuń trwale: 2,0 KB', 'Wyczyść: 2,0 KB']], [[thrown], ['Usuń trwale: 2,0 KB']], [[ready({}), thrown], ['Usuń trwale: 4,0 KB', 'Wyczyść: 4,0 KB']]] as const) {
       answers({ clean: rest({ measure: async () => ({ ok: true, value: rows }), run }) })
-      await show(h(ConfirmDialog, { asks: rows.map((r) => ({ id: r.id })), onClose: () => undefined }))
+      await show(h(ConfirmDialog))
+      await act(async () => askClean(rows.map((r) => ({ id: r.id }))))
       await settle()
       expect(Array.from(at('clean-confirm')!.querySelectorAll('button'), (b) => b.textContent!.replace(/\u00a0/g, ' ')).filter((t) => t !== 'Anuluj')).toEqual(buttons)
       if (rows.some((r) => r.id === 'temp')) expect(plain(at('clean-confirm-where'))).toBe('C:\\Windows\\Temp1 200 rzeczy w tym folderze2,0 KBC:\\Temp\\b1,0 KB')
@@ -270,7 +276,8 @@ describe('powód odmowy', () => {
   it('po przeniesieniu duplikatów mówi, który program trzyma plik', async () => {
     answers({ doubles: rest({ take: async () => ({ ok: true, value: { results: [held], lost: [], removed: null, notRemoved: null } }), last: async () => null }) })
     const taken = { scanId: 'C', node: 1, path: held.path, alloc: 1, id: 1, mtime: 1, ctime: 1, kind: 'inne' as const, keep: false, byHand: null, shared: false, away: false }
-    await show(h(DoublesDialog, { asked: { run: 1, files: [taken], bytes: 1, disk: 'C:\\' } }))
+    askDoubles({ run: 1, files: [taken], bytes: 1, disk: 'C:\\' })
+    await show(h(DoublesDialog))
     await click(at('doubles-move'))
     await settle()
     expect(at('doubles-refused')!.textContent).toContain(said)

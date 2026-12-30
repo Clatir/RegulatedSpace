@@ -70,6 +70,9 @@ namespace RegulatedSpace
         /// </summary>
         readonly Dictionary<string, string> renamed = new Dictionary<string, string>();
 
+        /// <summary>Asked before each file that is counted; what it throws ends that.</summary>
+        public Action Going = delegate { };
+
         public QuarantineMover(Config config) : this(config, QuarantineLook.Closed(config.Owner), new Patience()) { }
 
         QuarantineMover(Config config, QuarantineFacts facts, Patience patience)
@@ -93,6 +96,7 @@ namespace RegulatedSpace
         {
             QuarantineMover m = new QuarantineMover(config, facts, patience);
             m.uses = uses;
+            m.Going = Going;
             foreach (KeyValuePair<string, VolumeFacts> d in disks) m.disks[d.Key] = d.Value;
             return m;
         }
@@ -111,6 +115,7 @@ namespace RegulatedSpace
             QuarantineVolume q;
             if (volumes.TryGetValue(v.Letter, out q)) return q;
             volumes[v.Letter] = q = new QuarantineVolume(v);
+            q.Going = delegate() { Going(); };
             q.Origin = delegate(string path)
             {
                 QuarantineStore s = path.Contains(QuarantineRules.FolderName) ? StoreOf(v, false) : null;
@@ -162,6 +167,19 @@ namespace RegulatedSpace
                 if (rulesOnly) return new JObj().Set("path", path).Set("dir", g.Directory);
                 QuarantineContent c = Count(g, leaving);
                 return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.NewestDate - UnixEpoch) / 10000);
+            }
+        }
+
+        /// <summary>The names in the folder of this thing, which itself may be gone. No link is followed and nothing in it is opened.</summary>
+        public List<string> Around(string path)
+        {
+            Going();
+            if (path != null && path.StartsWith("\\\\", StringComparison.Ordinal)) throw No("To adres w sieci albo ścieżka urządzenia, a nie dysk tego komputera.");
+            using (SafeFileHandle folder = guard.OpenAround(path))
+            {
+                string why = QuarantineRules.PlaceReason(path, facts);
+                if (why != null) throw No(why);
+                return QuarantineContent.List(folder).ConvertAll<string>(delegate(FolderItem i) { return i.Name; });
             }
         }
 

@@ -124,6 +124,23 @@ test('pytanie mierzy miejsca na dysku od nowa: świeża liczba, a to, co zmieni�
   await app.close()
 })
 
+test('długie liczenie przed pytaniem ma licznik i da się schować', async () => {
+  const { app, page, errors } = await cleaning({ RS_FAKE_MEASURE_MS: '2500' })
+  await page.getByTestId('clean-chrome-cache-box').check()
+  await page.getByTestId('clean-temp-box').check()
+  await page.getByTestId('clean-go').click()
+  await expect(page.getByTestId('clean-measuring')).toContainText(/Sprawdzam na dysku, ile tego jest teraz: \d+ z \d+\./)
+  await shot(page, 'czyszczenie-liczenie')
+  await page.getByTestId('clean-hide').click()
+  await expect(page.getByTestId('clean-strip')).toContainText('Sprawdzam na dysku')
+  await shot(page, 'czyszczenie-liczenie-schowane')
+  await expect(page.getByTestId('clean-confirm-go')).toHaveText(/^Wyczyść: /, { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Anuluj' }).click()
+  await expect(page.getByTestId('clean-confirm')).toHaveCount(0)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('Pobrane: nie da się zaznaczyć całości, a pytanie pokazuje każdy zaznaczony plik', async () => {
   const { app, page, errors } = await cleaning()
   await expect(page.getByTestId('clean-downloads-box')).toHaveCount(0)
@@ -276,6 +293,12 @@ test('miejsca administratora w kilku kategoriach: jedno pytanie Windowsa, zapowi
       await expect(page.getByTestId('clean-progress')).toContainText('Miejsca administratora: przenoszę do kwarantanny', { timeout: 15_000 })
       await expect(page.getByTestId('clean-stop')).toBeDisabled()
       await shot(page, 'czyszczenie-zgoda-trwa')
+      // The work goes on while the person looks at another page, and its end comes there.
+      await page.getByTestId('clean-hide').click()
+      await expect(page.getByTestId('clean-strip')).toContainText(/przenoszę do kwarantanny|Windows pyta/)
+      await shot(page, 'czyszczenie-schowane')
+      await page.getByTestId('nav-disk').click()
+      await expect(page.getByTestId('disk-C')).toBeVisible()
     }
     const rows = page.getByTestId('clean-done-rows').getByTestId('path-row')
     await expect(rows).toHaveCount(3, { timeout: 20_000 })
@@ -300,12 +323,21 @@ test('„Usuń trwale” w czyszczeniu: jedna zgoda na wszystkie kategorie, a be
     await page.getByTestId('clean-confirm-erase').click()
     const rows = page.getByTestId('clean-done-rows').getByTestId('path-row')
     await expect(rows).toHaveCount(2, { timeout: 20_000 })
-    if (deny) await expect(rows.filter({ hasText: 'Pliki wróciły na swoje miejsce.' })).toHaveCount(2)
+    if (deny) {
+      await expect(rows.filter({ hasText: 'Pliki wróciły na swoje miejsce.' })).toHaveCount(2)
+      // A „Nie” is an answer, not a failure.
+      await expect(page.getByTestId('clean-done').getByRole('heading')).toHaveText('Nic nie zostało usunięte')
+      await expect(page.getByTestId('clean-done').locator('.text-danger')).toHaveCount(0)
+      await expect(page.getByTestId('clean-again')).toBeVisible()
+    }
     else await expect(rows.filter({ hasText: /Usunięto trwale: \d+\s/ })).toHaveCount(2)
     await expect(page.getByTestId('clean-undo')).toHaveCount(0)
     await shot(page, deny ? 'czyszczenie-trwale-odmowa' : 'czyszczenie-trwale-wynik')
     await page.getByTestId('clean-done').getByRole('button', { name: 'Zamknij' }).click()
-    if (deny) await expect(page.getByTestId('clean-chrome-cache-size')).toHaveText(/3,0\sGB/)
+    if (deny) {
+      await expect(page.getByTestId('clean-chrome-cache-size')).toHaveText(/3,0\sGB/)
+      for (const id of ['chrome-cache', 'temp']) await expect(page.getByTestId(`clean-${id}-box`)).toBeChecked()
+    }
     else await expect(page.getByTestId('clean-chrome-cache-box')).toHaveCount(0)
     await page.getByTestId('nav-quarantine').click()
     await expect(page.getByTestId('bin-table')).toHaveCount(0)

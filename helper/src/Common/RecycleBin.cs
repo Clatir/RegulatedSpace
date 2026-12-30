@@ -29,10 +29,11 @@ namespace RegulatedSpace
         /// </summary>
         public static bool Newer(BinOfDisk bin, string sid)
         {
-            string folder = Folder(bin.Letter, sid);
-            if (!Directory.Exists(folder)) return false;
-            foreach (string f in Directory.GetFiles(folder, "$I*"))
-                if ((File.GetCreationTimeUtc(f).Ticks - 621355968000000000L) / 10000 >= bin.SeenAt) return true;
+            DirectoryInfo folder = new DirectoryInfo(Folder(bin.Letter, sid));
+            if (!folder.Exists) return false;
+            // The dates come with the listing: a question about each of thousands of files would take minutes on an old disk.
+            foreach (FileInfo f in folder.EnumerateFiles("$I*"))
+                if ((f.CreationTimeUtc.Ticks - 621355968000000000L) / 10000 >= bin.SeenAt) return true;
             return false;
         }
 

@@ -374,36 +374,97 @@ namespace RegulatedSpace
             return keep;
         }
 
-        public Action Measure(Client c, Dictionary<string, object> args, JObj r)
+        static List<string> Paths(Dictionary<string, object> args, string key)
         {
             List<string> paths = new List<string>();
-            foreach (object o in ListOf(args, "paths", MostPaths))
+            foreach (object o in ListOf(args, key, MostPaths))
             {
-                if (!(o is string)) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka na liście „paths”.");
+                if (!(o is string)) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka na liście „" + key + "”.");
                 paths.Add((string)o);
             }
             Fits(paths);
-            bool leaving = Json.Bool(args, "leaving", false), rulesOnly = Json.Bool(args, "rulesOnly", false);
-            object[] items = new object[paths.Count];
-            using (QuarantineCrew crew = new QuarantineCrew(config))
+            return paths;
+        }
+
+        sealed class Counting { public volatile bool Off; }
+
+        /// <summary>
+        /// The measurements by the numbers the window gave them, the last ones. The word to stop comes another way and may be here
+        /// first, so it makes an entry too.
+        /// </summary>
+        readonly Dictionary<string, Counting> counting = new Dictionary<string, Counting>(StringComparer.Ordinal);
+        readonly Queue<string> countingOrder = new Queue<string>();
+        const int MostCounting = 64, MostSeconds = 3600;
+
+        Counting CountingOf(string id)
+        {
+            if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer pomiaru.");
+            lock (counting)
             {
-                if (leaving) crew.Mover.Learn();
-                for (int i = 0; i < items.Length; i++)
-                {
-                    int at = i;
-                    string p = paths[i];
-                    // Nothing is changed, so nothing of one depends on another.
-                    crew.Do(p, true, delegate(QuarantineMover mover)
-                    {
-                        JObj measured = null;
-                        JObj failed = Each(new JObj().Set("path", p), delegate() { measured = mover.Measure(p, leaving, rulesOnly); });
-                        items[at] = measured ?? failed;
-                    });
-                }
-                crew.Finish();
+                Counting it;
+                if (counting.TryGetValue(id, out it)) return it;
+                if (countingOrder.Count >= MostCounting) counting.Remove(countingOrder.Dequeue());
+                countingOrder.Enqueue(id);
+                return counting[id] = new Counting();
             }
-            r.Set("items", new List<object>(items));
+        }
+
+        public Action MeasureStop(Client c, Dictionary<string, object> args, JObj r)
+        {
+            CountingOf(Json.Str(args, "measureId")).Off = true;
             return null;
+        }
+
+        /// <summary>Long, and nothing is changed by it: the other commands of this window do not wait for it.</summary>
+        public Action<JObj> Measure(Client c, Dictionary<string, object> args)
+        {
+            List<string> paths = Paths(args, "paths"), beside = args.ContainsKey("beside") ? Paths(args, "beside") : null;
+            bool leaving = Json.Bool(args, "leaving", false), rulesOnly = Json.Bool(args, "rulesOnly", false);
+            Counting it = args.ContainsKey("measureId") ? CountingOf(Json.Str(args, "measureId")) : new Counting();
+            long seconds = Json.Long(args, "seconds", MostSeconds);
+            if (seconds < 1 || seconds > MostSeconds) throw new Refusal(Codes.Argument, "Nieprawidłowy limit czasu.");
+            return delegate(JObj r)
+            {
+                Stopwatch clock = Stopwatch.StartNew();
+                Action going = delegate()
+                {
+                    if (it.Off) throw new Refusal(QuarantineExit.Ended, "Przerwano liczenie.");
+                    if (clock.ElapsedMilliseconds > seconds * 1000) throw new Refusal(Codes.Failed, "Liczenie trwało za długo, więc program je przerwał i to zostaje na miejscu.");
+                };
+                object[] items = new object[paths.Count];
+                using (QuarantineCrew crew = new QuarantineCrew(config))
+                {
+                    crew.Mover.Going = going;
+                    if (beside != null)
+                    {
+                        DatabaseFiles files = new DatabaseFiles();
+                        r.Set("beside", beside.ConvertAll<object>(delegate(string p)
+                        {
+                            JObj one = new JObj().Set("path", p);
+                            return Each(one, delegate() { one.Set("names", files.Of(crew.Mover.Around(p))); });
+                        }));
+                    }
+                    if (leaving) crew.Mover.Learn();
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        int at = i;
+                        string p = paths[i];
+                        // Nothing is changed, so nothing of one depends on another.
+                        crew.Do(p, true, delegate(QuarantineMover mover)
+                        {
+                            JObj measured = null;
+                            JObj failed = Each(new JObj().Set("path", p), delegate()
+                            {
+                                going();
+                                measured = mover.Measure(p, leaving, rulesOnly);
+                            });
+                            items[at] = measured ?? failed;
+                        });
+                    }
+                    crew.Finish();
+                }
+                r.Set("items", new List<object>(items));
+            };
         }
 
         // ------------------------------------------------------------ q.list

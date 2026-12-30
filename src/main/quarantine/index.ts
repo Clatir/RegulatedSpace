@@ -4,7 +4,7 @@
  * they are one list, one journal and one operation.
  */
 import type { Outcome, Settings } from '@shared/api'
-import { LEFT, NOTED, STOPPED, UNANSWERED, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erasure, type LeftBehind, type Purged, type Purging, type RemovedTotals, type Waiting } from '@shared/bin'
+import { ALLOWED, LEFT, NOTED, STOPPED, UNANSWERED, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erasure, type LeftBehind, type Purged, type Purging, type RemovedTotals, type Waiting } from '@shared/bin'
 import { counted, formatNumber, formatSize } from '@shared/format'
 import { onNetwork, type NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
@@ -37,7 +37,6 @@ const JOURNAL_READ = 2000
 const FAR_MS = 3000
 const MARKS_MS = 1500
 /** One consent for all that needs it, unless there are more things or bytes than one message to the helper may have (contract 4: 1 MB). */
-const ALLOWED = 2000
 const MESSAGE = 900_000
 const bytesOf = (o: unknown): number => Buffer.byteLength(JSON.stringify(o)) + 1
 /** One consent takes so many things (QuarantineCommands.cs). */

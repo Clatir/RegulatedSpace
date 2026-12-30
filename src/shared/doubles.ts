@@ -43,6 +43,8 @@ export interface DoublesFound {
   /** Not compared, with the reason; `total` counts also those not listed. */
   unread: { path: string; error: string }[]
   unreadTotal: number
+  /** „Przerwij” ended the reading: so many files have not been read whole yet, so there may be more groups. Missing = all were. */
+  unfinished?: number
   /** False = where programs are installed could not be read in full, so a file of theirs may be on the list. */
   programsKnown: boolean
   scans: { id: string; path: string; finishedAt: number }[]
@@ -67,6 +69,8 @@ export interface DoublesTaken {
   removed: ErasedTotals | null
   /** Why nothing was removed for good, and where everything is now. */
   notRemoved: string | null
+  /** Its code: `zgoda` and `przerwane` are the person's own answers, not failures. */
+  code?: string
   /** What lies in the quarantine only because nobody answered Windows: it can be asked about again. */
   waiting?: Waiting[]
 }
@@ -85,9 +89,9 @@ export function gainOf(g: DoubleGroup): number {
   return free.length < here.length || here.length === 0 || here.some((f) => f.shared) ? all : all - Math.max(...here.map(freedBy))
 }
 
-/** `poczatek`: the beginnings and ends of files; `tresc`: whole files. Both in bytes. */
+/** `poczatek`: the beginnings and ends of files; `tresc`: whole files; both in bytes. `sprawdzanie`: files that are sealed before that, by their number. `zostaja` is no search: before a move, the files that stay. */
 export interface DoublesProgress {
-  phase: 'lista' | 'poczatek' | 'tresc'
+  phase: 'lista' | 'poczatek' | 'sprawdzanie' | 'tresc' | 'zostaja'
   done: number
   total: number
 }
@@ -100,6 +104,9 @@ export interface DoublesApi {
   onProgress(cb: (p: DoublesProgress | null) => void): () => void
   /** The last answer, while the program runs. */
   last(): Promise<DoublesFound | null>
-  /** To the quarantine, or with `forGood` through it and away; refuses when not a single file of a group would stay. */
+  /**
+   * To the quarantine, or with `forGood` through it and away. A group of which nothing sure would stay is left where it is, and its
+   * copies come back in `results` without an `id` and with the reason; a refusal is when nothing at all could go.
+   */
   take(run: number, ids: number[], forGood: boolean): Promise<Outcome<DoublesTaken>>
 }

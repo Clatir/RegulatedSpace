@@ -31,8 +31,8 @@ namespace RegulatedSpace.MoveCli
     {
         public byte[] Bytes = new byte[0];
         public bool Sparse, Compressed;
-        /// <summary>How much was written to it.</summary>
-        public long Put;
+        /// <summary>How much was written to it, and read from it.</summary>
+        public long Put, Got;
     }
 
     /// <summary>Both disks with one clock and one count of operations.</summary>
@@ -42,6 +42,9 @@ namespace RegulatedSpace.MoveCli
         public int Operations, KillAt = -1, FailAt = -1, ActAt = -1;
         public bool Dead;
         public Action Act;
+        /// <summary>Before every operation, with the one whose data is being read from the original just then.</summary>
+        public Action Each = delegate { };
+        public Made Reading;
         public int FailWith = 1117;
         public bool FailRemoving;
         /// <summary>From this operation on the disk with the original does not answer.</summary>
@@ -62,6 +65,7 @@ namespace RegulatedSpace.MoveCli
         {
             if (Dead) throw new Killed();
             int now = Operations++;
+            Each();
             if (now == KillAt) { Dead = true; throw new Killed(); }
             if (now == ActAt && Act != null) Act();
             if (!copy && GoneAt >= 0 && now >= GoneAt) throw new DiskProblem(false, 59, "Cisza.");
@@ -124,6 +128,7 @@ namespace RegulatedSpace.MoveCli
         {
             Change();
             Must(limits.Rights);
+            if (!M.Unfinished) throw new InvalidOperationException("uprawnienia nadane drugi raz");
             world.Touch(M, false);
             M.Rights = rights;
             M.Unfinished = false;
@@ -204,10 +209,13 @@ namespace RegulatedSpace.MoveCli
 
         public int Read(long at, Block into, int count)
         {
+            world.Reading = copy ? null : item.M;
             Op();
+            world.Reading = null;
             if (copy) item.M.Accessed = world.Now += 10;
             int n = (int)Math.Max(0, Math.Min(count, d.Bytes.Length - at));
             Buffer.BlockCopy(d.Bytes, (int)at, into.Bytes, into.At, n);
+            d.Got += n;
             return n;
         }
 

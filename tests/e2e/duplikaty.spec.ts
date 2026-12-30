@@ -53,7 +53,7 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   }
   const readable = { ...paths('C', C), ...paths('D', D) }
   delete readable['C:\\Users\\Test\\Downloads\\zajety.mp4']
-  const { app, page, errors } = await launch({ userData, env: { RS_FAKE_DOUBLES: JSON.stringify(readable), RS_FAKE_DIGEST_MS: '300' } })
+  const { app, page, errors } = await launch({ userData, env: { RS_FAKE_DOUBLES: JSON.stringify(readable), RS_FAKE_DIGEST_MS: '300', RS_FAKE_BIN_MS: '1500' } })
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 680))
   await page.getByTestId('nav-disk').click()
   await page.getByTestId('disk-C').click()
@@ -80,6 +80,9 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   await expect(row('Wakacje.mp4', 'Videos').getByRole('checkbox')).toBeDisabled()
   await expect(row('Koncert.mp4', 'Kopia zapasowa').getByRole('checkbox')).not.toBeChecked()
   await shot(page, 'duplikaty')
+  await row('inny film.mp4', 'Downloads').or(row('Wakacje (1).mp4', 'Downloads')).first().getByTestId('row-name').click()
+  await expect(page.getByTestId('doubles-folder')).toBeVisible()
+  await shot(page, 'duplikaty-folder')
   await row('Koncert.mp4', 'Kopia zapasowa').getByRole('checkbox').check()
   await page.getByTestId('doubles-take').click()
   await expect(page.getByTestId('doubles-dialog')).toContainText('może być kopią zapasową')
@@ -88,7 +91,15 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   await row('Koncert.mp4', 'Kopia zapasowa').getByRole('checkbox').uncheck()
   await page.getByTestId('doubles-take').click()
   await page.getByTestId('doubles-move').click()
+  // The work goes on beside the page.
+  await expect(page.getByTestId('doubles-dialog')).toContainText('Trwa usuwanie duplikatów')
+  await shot(page, 'duplikaty-trwa')
+  await page.getByTestId('doubles-hide').click()
   await expect(page.getByTestId('doubles-dialog')).toHaveCount(0)
+  await expect(page.getByTestId('doubles-strip')).toContainText('Przenoszę do kwarantanny')
+  await expect(page.getByTestId('doubles-find')).toBeDisabled()
+  await shot(page, 'duplikaty-schowane')
+  await expect(page.getByTestId('doubles-strip')).toHaveCount(0, { timeout: 15_000 })
   await expect(page.getByTestId('doubles-sum')).toContainText('1 grupa, do odzyskania 3,0 GB')
   await page.getByTestId('nav-quarantine').click()
   await expect(page.getByTestId('bin-table')).toContainText('Wakacje (1).mp4')

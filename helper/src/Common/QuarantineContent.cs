@@ -448,16 +448,21 @@ namespace RegulatedSpace
             lock (gate) if (stayed == null) stayed = path == "" ? why : path.TrimStart('\\') + ": " + why;
         }
 
+        /// <summary>One with nothing in it is done at once: no thread ever takes anything of it.</summary>
         void Open(Folder f)
         {
             f.Left = f.Items.Count;
+            bool empty = f.Left == 0;
             lock (gate)
             {
                 open.Add(f);
-                if (f.Left == 0) return;
-                ready.Add(f);
-                Monitor.PulseAll(gate);
+                if (!empty)
+                {
+                    ready.Add(f);
+                    Monitor.PulseAll(gate);
+                }
             }
+            if (empty) Finish(f);
         }
 
         void Guarded()
@@ -508,7 +513,7 @@ namespace RegulatedSpace
                     Folder below = Enter(f, f.Handle, item.Name, item.Reference, (item.Attributes & Native.ATTR_DIRECTORY) != 0);
                     // Not done before everything in it is.
                     if (below == null) done++;
-                    else { Open(below); if (below.Items.Count == 0) Finish(below); }
+                    else Open(below);
                 }
                 Done(f, done);
             }

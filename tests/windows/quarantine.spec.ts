@@ -2690,6 +2690,21 @@ test('jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zosta
   expect(await list()).toEqual([])
 })
 
+test('puste foldery usuwają się tak samo jak pełne, także jeden w drugim', async () => {
+  const dir = fresh('Puste')
+  mkdirSync(`${dir}\\pusty`)
+  mkdirSync(`${dir}\\pełen pustych\\a\\b`, { recursive: true })
+  mkdirSync(`${dir}\\pełen pustych\\c`)
+  const [one, many] = await put(`${dir}\\pusty`, `${dir}\\pełen pustych`)
+  // A removal that waits for a file that is not there would wait for ever.
+  const from = Date.now()
+  expect(purge(await ticket(one!.id!))).toBe(0)
+  expect(purge(await ticket(many!.id!))).toBe(0)
+  expect(Date.now() - from).toBeLessThan(20_000)
+  expect(await list()).toEqual([])
+  expect(held()).toEqual([])
+})
+
 test('usuwanie mówi, ile już zniknęło, i daje się przerwać: reszta leży dalej i da się dokończyć', async () => {
   const dir = fresh('Postęp')
   const big = `${dir}\\Duży`

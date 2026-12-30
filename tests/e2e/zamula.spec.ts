@@ -100,6 +100,29 @@ test('autostart: wyłącz, opóźnij, cofnij', async () => {
   await done(run)
 })
 
+test('wolny spis usług nie trzyma przycisków autostartu, a gdy się nie odświeży, zostaje z godziną', async () => {
+  const run = await slow({ RS_FAKE_SERVICES_MS: '6500', RS_FAKE_SERVICES_FAIL: '1' })
+  const { page } = run
+  await page.getByTestId('slow-tabs').getByText('Usługi').click()
+  await expect(page.getByTestId('tab-services')).toContainText(/Czytam… \d\s?s\. Zaraz po włączeniu komputera trwa to dłużej\./, { timeout: 7000 })
+  await shot(run, 'uslugi-dlugi-odczyt')
+  await expect(page.getByTestId('services-table')).toBeVisible()
+
+  await page.getByTestId('slow-tabs').getByText('Autostart').click()
+  const game = await find(page, 'startup-table', 'Gwiazdozbiór – klient gier')
+  await game.click()
+  await page.getByTestId('startup-off').click()
+  await expect(game).toContainText('wyłączony przez RegulatedSpace')
+  // Well before the services have been read again.
+  await expect(page.getByTestId('slow-undo')).toBeEnabled({ timeout: 3000 })
+
+  await page.getByTestId('slow-tabs').getByText('Usługi').click()
+  await expect(page.getByTestId('slow-stale')).toContainText(/Nie udało się odświeżyć\. Windows nie podał listy usług\. Widzisz stan z .+\d\d:\d\d\./, { timeout: 15_000 })
+  await expect(page.getByTestId('services-table').getByTestId('table-row').first()).toBeVisible()
+  await shot(run, 'uslugi-nieodswiezone')
+  await done(run)
+})
+
 test('pasek z przyciskami zostaje przy tym samym programie, gdy lista zmieni kolejność', async () => {
   const run = await slow()
   const { page } = run

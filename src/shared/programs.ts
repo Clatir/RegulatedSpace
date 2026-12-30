@@ -80,6 +80,8 @@ export interface ProgramsList {
   historySince: number | null
   /** The folder of the account the list was read for; null = nie wiadomo. */
   profile: string | null
+  /** The helper gave no traces of use: worth reading again once it is there. */
+  withoutHelper?: true
 }
 
 /** A folder a program left behind: a proposal to look at, never taken by itself. */
@@ -94,16 +96,31 @@ export interface Leftover {
   stamp?: string
 }
 
+/** A folder left behind that is not measured. Only shown: what is moved or removed has to be the very thing that was measured. */
+export interface Unmeasured extends Pick<Leftover, 'path' | 'why'> {
+  /** Why, when it is about this folder alone: a full sentence. */
+  error?: string
+}
+
+/** What goes on from the click to the answer: `przygotowanie` = the window of the uninstaller is not open yet, `foldery` = it has ended and what it left is looked for. */
+export interface UninstallStep {
+  id: string
+  at: 'przygotowanie' | 'deinstalator' | 'foldery'
+}
+
 export interface UninstallResult {
   /** The program is no longer on Windows' list. */
   gone: boolean
   /** The rest happens in the window of a library of games. */
   launcher: boolean
-  /** false = the uninstaller still works, only the waiting for it is over. */
+  /** false = nobody knows whether the uninstaller has ended: only the waiting for it is over. */
   waited?: boolean
   leftovers: Leftover[]
-  /** Folders that could not be measured. */
+  unmeasured?: Unmeasured[]
+  /** What is not known about the folders: full sentences. */
   gaps: string[]
+  /** The folders were not looked for or not measured, and `leftovers` can be asked for them again. */
+  recheck?: true
 }
 
 /** One program of the queue; they go one after another, in the order of `queueOrder`. */
@@ -124,11 +141,16 @@ export interface QueueRow {
 
 export interface ProgramsApi {
   list(): Promise<Outcome<ProgramsList>>
+  /** The rows of the last reading with the settings of now: after `keep` or another number of months nothing has to be read again. */
+  recount(): Promise<Outcome<ProgramsList>>
   /** null takes the mark off. */
   keep(id: string, reason: KeepReason | null): Promise<Outcome>
   /** Resolves when the uninstaller and everything it opened have ended. */
   uninstall(id: string): Promise<Outcome<UninstallResult>>
-  /** What a game left whose removal was finished in the window of its library: asked once it is off the list. */
+  /** Ends only the waiting for the uninstaller that works now, or for the sizes of what it left. It closes nobody's window. */
+  stopWaiting(): Promise<void>
+  onStep(cb: (step: UninstallStep) => void): () => void
+  /** What a program left that was still listed after its uninstaller, or whose folders could not be measured. `gone`: false = it is still listed, which is cheap to ask. */
   leftovers(id: string): Promise<Outcome<UninstallResult>>
   /** Their own uninstallers, one after another; resolves when the last one has ended. One that fails or is given up does not stop the rest; one that may still be working does. */
   uninstallMany(ids: string[]): Promise<Outcome<QueueRow[]>>

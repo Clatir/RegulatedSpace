@@ -16,6 +16,9 @@
 //                             back (q.restore) Windows has to be asked (q.allow, q.allowBack)
 //   RS_FAKE_BIN_FAIL=1        the quarantine cannot be read
 //   RS_FAKE_UNINSTALL_MS      how long an uninstaller takes (default 200)
+//   RS_FAKE_UNINSTALL_START_MS  how long until its window is open (default 0)
+//   RS_FAKE_MEASURE_FAIL=<n>  the first n times the folders left behind cannot be measured
+//   RS_FAKE_PROGRAMS_MS       how long the list of programs is read
 //   RS_FAKE_UNINSTALL=stays   the uninstaller ends and the program is still on the list
 //   RS_FAKE_UNINSTALL_FAIL=<text>    the uninstaller of a program with this text in its name does not start
 //   RS_FAKE_UNINSTALL_STAYS=<text>   it ends and this one program is still on the list
@@ -91,7 +94,8 @@ const slowComputer = () => ({
   coverage: []
 })
 
-export function createProgramsData(env) {
+/** `tell` sends an event of the agent. */
+export function createProgramsData(env, tell = () => undefined) {
   const started = Date.now()
   const ago = (days) => started - days * DAY
   const full = env.RS_FAKE_PROGRAMS === '1'
@@ -104,6 +108,9 @@ export function createProgramsData(env) {
   const journal = []
   const tickets = new Map()
   let number = 0
+  let unmeasured = Number(env.RS_FAKE_MEASURE_FAIL ?? 0)
+  /** Ends the waiting for the uninstaller that works now; it is left working. */
+  let giveUp = null
 
   const has = (path, what) => !!what && path.toLowerCase().includes(what.toLowerCase())
   const note = (what, summary, o = {}) => journal.unshift({ id: `j${++number}`, at: Date.now(), what, summary, path: null, files: 0, bytes: 0, ok: true, undo: null, ...o })
@@ -132,6 +139,7 @@ export function createProgramsData(env) {
   const ok = (extra = {}) => ({ ok: true, ...extra })
   const no = (code, error) => ({ ok: false, code, error })
 
+  const slowlyBy = (ms, reply) => (ms ? { delay: Number(ms), reply } : reply())
   const slowly = (reply) => (env.RS_FAKE_BIN_MS ? { delay: Number(env.RS_FAKE_BIN_MS), reply } : reply())
 
   const theirs = (path) => has(path, env.RS_FAKE_ADMIN)
@@ -302,15 +310,18 @@ export function createProgramsData(env) {
     switch (m.cmd) {
       case 'programs.list':
         if (env.RS_FAKE_PROGRAMS === 'fail') return no('blad', 'Lista programów Windowsa nie odpowiada.')
-        return ok({ entries: pc.entries, gaps: full ? ['Nie udało się odczytać listy gier z jednej biblioteki.'] : [] })
+        return slowlyBy(env.RS_FAKE_PROGRAMS_MS, () => ok({ entries: pc.entries, gaps: full ? ['Nie udało się odczytać listy gier z jednej biblioteki.'] : [] }))
       case 'usage.user':
         return ok({ traces: pc.traces.user })
       case 'programs.uninstall': {
         const entry = pc.entries.find((e) => e.id === m.program)
         if (!entry) return no('brak', 'Tego programu nie ma na liście.')
+        setTimeout(() => tell({ type: 'uninstall.started', program: entry.id }), Number(env.RS_FAKE_UNINSTALL_START_MS ?? 0))
         return {
           delay: Number(env.RS_FAKE_UNINSTALL_MS ?? 200),
+          early: (done) => (giveUp = { id: entry.id, end: () => done(ok({ gone: !pc.entries.includes(entry), launcher: false, waited: false })) }),
           reply: () => {
+            giveUp = null
             if (entry.source === 'steam') {
               // The person removes it there a moment later.
               if (env.RS_FAKE_UNINSTALL !== 'stays') setTimeout(() => (pc.entries = pc.entries.filter((e) => e !== entry)), 600)
@@ -324,6 +335,11 @@ export function createProgramsData(env) {
           }
         }
       }
+      case 'programs.uninstall.stop':
+        if (giveUp?.id === m.program) giveUp.end()
+        return ok()
+      case 'programs.there':
+        return ok({ there: pc.entries.some((e) => e.id === m.program) })
       // „film (1).mp4” and „film - kopia.mp4” have the content of „film.mp4”.
       case 'files.digest':
         return { delay: Number(env.RS_FAKE_DIGEST_MS ?? 20), reply: () => ok({ items: m.paths.map((path) => ({ path, ...digests(path) })) }) }
@@ -331,6 +347,7 @@ export function createProgramsData(env) {
         return ok()
       case 'files.measure':
         if (env.RS_FAKE_DOUBLES) return ok({ items: m.paths.map((path) => ({ path, dir: false, record: 1000 + [...path].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1e9, 7), seq: 1, bytes: doublesOf().get(path) ?? 0, files: 1, stamp: 'p' })) })
+        if (unmeasured-- > 0) return no('blad', 'Dysk nie odpowiada.')
         return ok({ items: m.paths.map((path, k) => ({ path, dir: true, record: 100 + k, seq: 1, bytes: (k + 1) * 150 * MB, files: (k + 1) * 42, stamp: String(k + 1) })) })
       case 'admin.run':
         return admin(m)

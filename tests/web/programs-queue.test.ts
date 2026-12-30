@@ -55,7 +55,7 @@ beforeEach(async () => {
   for (const f of Object.values(calls)) f.mockClear()
   calls.leftovers.mockImplementation(async (id: string) => ({ ok: true, value: gone(`C:\\Dane\\${id}`) }))
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} })
-  window.rs = { programs: { list, ...calls, queue: async () => kept, onQueue: (cb: typeof tell) => ((tell = cb), () => undefined) }, scan: other, slow: other, bin: other, clean: other, files: other, doubles: other } as never
+  window.rs = { programs: { list, ...calls, queue: async () => kept, onQueue: (cb: typeof tell) => ((tell = cb), () => undefined), onStep: () => () => undefined }, scan: other, slow: other, bin: other, clean: other, files: other, doubles: other } as never
   usePrograms.setState(usePrograms.getInitialState(), true)
   useApp.setState({ settings: { keep: [], programs: { months: 6, keep: {} }, zoom: 1 } as never })
   useNav.setState({ page: 'programs' })

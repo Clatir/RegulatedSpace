@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import type { AddonEntry } from '@shared/slow'
 import { addonOffer } from './offers'
-import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
+import { EntryBar, EntryList, Name, rowMenu, StaleReading, useNow, Waiting } from './parts'
 import { load, useSlow } from './store'
 import { ADDON_PAGE } from './words'
 
@@ -23,6 +23,7 @@ export function AddonsTab() {
   const unknown = read.data.changesUnknown
   return (
     <>
+      <StaleReading id="addons" />
       <EntryList
         tab="addons"
         label="Dodatki przeglądarek i Eksploratora"

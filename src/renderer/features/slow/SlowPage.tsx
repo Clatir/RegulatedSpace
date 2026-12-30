@@ -9,7 +9,7 @@ import { AddonsTab } from './AddonsTab'
 import { ChangesTab } from './ChangesTab'
 import { DiagnosisTab } from './DiagnosisTab'
 import { LiveTab } from './LiveTab'
-import { WarnDialog } from './parts'
+import { useChanging, WarnDialog } from './parts'
 import { ForceDialog, StartersDialog } from './ProcessCard'
 import { RecordingTab, RemoveDialog } from './RecordingTab'
 import { SensorsTab } from './SensorsTab'
@@ -18,7 +18,7 @@ import { StartupTab } from './StartupTab'
 import { load, useSlow, type TabId } from './store'
 import { TrialDialog } from './SystemSection'
 import { TasksTab } from './TasksTab'
-import { bootWords, factWords } from './words'
+import { bootWords, factWords, staleWords } from './words'
 
 const TABS: { value: TabId; label: string }[] = [
   { value: 'startup', label: 'Autostart' },
@@ -44,18 +44,28 @@ const VIEW: Record<TabId, () => React.ReactNode> = {
   changes: () => <ChangesTab />
 }
 
+const NO_BAR: readonly TabId[] = ['diagnosis', 'changes']
+
 function Top() {
   const boots = useSlow((s) => s.read.boots)
   const facts = useSlow((s) => s.read.facts)
-  const told = facts.data ? factWords(facts.data) : []
+  const tab = useSlow((s) => s.tab)
+  const changing = useChanging()
+  const told = [staleWords(boots), ...(facts.data ? factWords(facts.data) : [facts.error]), staleWords(facts)].filter(Boolean)
   return (
     <div className="shrink-0 px-5 pt-2 pb-1">
-      <p className="num font-medium" data-testid="slow-boot">
-        {boots.data || boots.error ? bootWords(boots.data, boots.error) : 'Czytam czas ostatniego startu Windowsa…'}
-      </p>
-      {(told.length > 0 || facts.error) && (
+      <div className="flex items-baseline gap-4">
+        <p className="num font-medium" data-testid="slow-boot">
+          {boots.data || boots.error ? bootWords(boots.data, boots.error) : 'Czytam czas ostatniego startu Windowsa…'}
+        </p>
+        {/* The other tabs say it in the bar with the buttons. Here the line is there already, so nothing on the page moves. */}
+        <p className="ml-auto min-w-0 truncate text-[12px] text-muted" role="status" title={changing ?? undefined} data-testid="slow-changing">
+          {NO_BAR.includes(tab) && changing}
+        </p>
+      </div>
+      {told.length > 0 && (
         <p className="text-[12px] leading-snug text-muted" data-testid="slow-facts">
-          {facts.error ?? told.join(' ')}
+          {told.join(' ')}
         </p>
       )}
     </div>

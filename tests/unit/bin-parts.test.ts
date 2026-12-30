@@ -458,7 +458,8 @@ describe('programs', () => {
           if (cmd === 'files.measure') return ok({ items: (args.paths as string[]).map((path) => ({ path, dir: true, record: 7, seq: 1, bytes: 4096, files: 2 })) })
           return ok()
         },
-        service: async () => o.service?.() ?? ok({ traces: [], coverage: [{ source: 'prefetch', since: NOW - 12 * MONTH_MS }], gaps: [] })
+        service: async () => o.service?.() ?? ok({ traces: [], coverage: [{ source: 'prefetch', since: NOW - 12 * MONTH_MS }], gaps: [] }),
+        onEvent: () => () => undefined
       },
       engine: later(engine),
       history: createHistory({ file: join(dir, 'usage.json'), log: () => undefined }),
@@ -466,6 +467,7 @@ describe('programs', () => {
       dataFolders: o.dataFolders ?? [],
       profile: 'C:\\Users\\Test',
       removed: async (path) => void went.push(path),
+      ended: () => undefined,
       now: () => NOW,
       log: () => undefined
     })
@@ -605,7 +607,8 @@ describe('programs', () => {
       return [r.ok && r.value.launcher, (await t.api.leftovers('hklm64:A')).ok]
     }
     for (const source of ['ubisoft', 'riot', 'ea', 'gog'] as const) expect(await launcher(source), source).toEqual([true, true])
-    for (const source of ['windows', 'store'] as const) expect(await launcher(source), source).toEqual([false, false])
+    // An ordinary one opens no library, but its program may still go a moment later.
+    for (const source of ['windows', 'store'] as const) expect(await launcher(source), source).toEqual([false, true])
   })
 })
 

@@ -101,6 +101,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     link: helper.link,
     engine,
     removed: (path) => gone([path]),
+    ended: () => forget(),
     history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
     settings: deps.settings,
     dataFolders: dataFolders(process.env),
@@ -125,7 +126,7 @@ export function createFeatures(deps: FeatureDeps): Features {
   })
   const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
   const doubles = createDoubles({ link: helper.link, engine, programs: folders, together, noErase, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
-  const slow = createSlow(deps, helper.link)
+  const { forget, ...slow } = createSlow(deps, helper.link)
   const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs, clean, files }) })
   return { helper, updates, scan, slow, bin, doubles, programs, clean, files }
 }

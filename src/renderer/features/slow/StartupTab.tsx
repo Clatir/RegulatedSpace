@@ -5,9 +5,9 @@ import { formatDate, formatNumber, shownName } from '@shared/format'
 import { impactOf, impactWords } from '@shared/slowTodo'
 import type { StartupEntry, StartupList } from '@shared/slow'
 import { startupOffer } from './offers'
-import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
+import { EntryBar, EntryList, Name, rowMenu, StaleReading, useNow, Waiting } from './parts'
 import { load, useSlow } from './store'
-import { guardTag, sourceWords, startupState } from './words'
+import { guardTag, sourceWords, staleWords, startupState } from './words'
 
 function Details({ entry, delayed, unknown }: { entry: StartupEntry; delayed: string | null; unknown?: string }) {
   const now = useNow()
@@ -98,13 +98,14 @@ export function StartupTab() {
   const used = (e: StartupEntry) => impactOf(e.program, impact.data ?? [])
   return (
     <>
+      <StaleReading id="startup" />
       <News list={read.data} delays={delays.data?.rows ?? null} />
       <EntryList
         tab="startup"
         label="Programy, które ruszają z Windowsem"
         noun={['wpis', 'wpisy', 'wpisów']}
         entries={read.data.entries}
-        gaps={[...read.data.gaps, ...(impact.error ? [`Nie wiadomo, ile co zajmuje przy starcie. ${impact.error}`] : [])]}
+        gaps={[...read.data.gaps, ...(impact.error ? [staleWords(impact) ?? `Nie wiadomo, ile co zajmuje przy starcie. ${impact.error}`] : [])]}
         text={(e) => `${e.name} ${e.publisher ?? ''} ${e.command}`}
         first={{ key: 'name', desc: false }}
         by={{

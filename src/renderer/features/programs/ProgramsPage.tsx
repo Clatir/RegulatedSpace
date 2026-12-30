@@ -9,6 +9,7 @@ import { DEFAULT_UNUSED_MONTHS, SOURCE_NAME } from '@shared/usage'
 import { ContextMenu, menuPoint, type MenuEntry, type Point } from '../../components/ContextMenu'
 import { cx, EmptyState, PageFrame, Segmented } from '../../components/ui'
 import { SaveList } from '../../components/SaveList'
+import { Stale } from '../../components/Stale'
 import { keepFocus } from '../../lib/focus'
 import { useToastLift } from '../../lib/useToastLift'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
@@ -394,6 +395,7 @@ export function ProgramsPage() {
   const data = usePrograms((s) => s.data)
   const error = usePrograms((s) => s.error)
   const loading = usePrograms((s) => s.loading)
+  const readAt = usePrograms((s) => s.readAt)
   const last = usePrograms((s) => s.lastQueue !== null)
   return (
     <PageFrame
@@ -415,6 +417,7 @@ export function ProgramsPage() {
     >
       {/* Over the list and what scrolls with it, also when it could not be read: the queue goes on, and so does its „Zatrzymaj”. */}
       <Uninstalling />
+      {data && error && <Stale error={error} at={readAt} reading={loading} onRetry={() => void reloadPrograms()} data-testid="programs-error" />}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {data ? (
           data.rows.length ? (

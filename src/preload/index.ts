@@ -154,9 +154,12 @@ const api: RsApi = {
   },
   programs: {
     list: call(CH.programsList),
+    recount: call(CH.programsRecount),
     keep: call(CH.programsKeep),
     uninstall: call(CH.programsUninstall),
     leftovers: call(CH.programsLeftovers),
+    stopWaiting: call(CH.programsStopWaiting),
+    onStep: listen(CH.programsStep),
     uninstallMany: call(CH.programsUninstallMany),
     stopQueue: call(CH.programsStopQueue),
     skipInQueue: call(CH.programsSkipInQueue),

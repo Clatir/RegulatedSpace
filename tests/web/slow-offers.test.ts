@@ -7,7 +7,7 @@ import type { Moment } from '@shared/recording'
 import { addonOffer, offerMenu, processOffer, nothingToChange, serviceOffer, startersAction, startupOffer, taskOffer, uninstallActions, type Offer } from '../../src/renderer/features/slow/offers'
 import { culpritNow, culpritsOf, startersWords, switchBlock, unreadWords, type Blamed } from '../../src/renderer/features/slow/words'
 
-const free = { block: null, told: null }
+const free = { block: null }
 const base = { program: 'C:\\Gra\\gra.exe', publisher: null, protected: null, changeId: null }
 const startup = (o: Partial<StartupEntry> = {}): StartupEntry => ({ ...base, id: 's', name: 'Gra', source: 'run-user', command: 'gra', enabled: true, delayMinutes: null, gone: false, ...o })
 const task = (o: Partial<TaskEntry> = {}): TaskEntry => ({ ...base, id: 't', name: 'Gra', path: '\\Gra', command: 'gra', enabled: true, running: false, hidden: false, microsoft: false, atStart: true, lastRun: null, nextRun: null, ...o })
@@ -43,7 +43,7 @@ describe('every thing has an action or a reason', () => {
     ['część Windowsa', live({ endable: 'nie', why: 'To część Windowsa.' })],
     ['zabezpieczenia', live({ endable: 'nie', protected: security })],
     ['proces, którego już nie ma', processOffer({ running: null, service: null }, null)],
-    ['bez pomocnika', startupOffer(startup(), { block: 'Nie ma pomocnika.', told: 'Nie ma pomocnika.' }, 3)]
+    ['bez pomocnika', startupOffer(startup(), { block: 'Nie ma pomocnika.' }, 3)]
   ]
   it.each(offers)('%s', (_, offer) => {
     expect(can(offer)).toEqual([])

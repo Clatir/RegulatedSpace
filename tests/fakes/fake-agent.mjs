@@ -59,13 +59,25 @@ let helper = env.RS_FAKE_HELPER ?? 'ready'
 let measures = env.RS_FAKE_PRESENTMON !== 'brak'
 const slow = createSlowData(env, (o) => out(o))
 const boot = createBootData(env)
-const programs = createProgramsData(env)
+const programs = createProgramsData(env, out)
 const clean = createCleanData(env)
 const net = createNetData(env, volumes)
 const files = createMoveData(env, (o) => out(o), programs.holds)
 /** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */
 function answer(id, result) {
-  if (result.delay !== undefined) return void setTimeout(() => answer(id, result.reply()), result.delay)
+  if (result.delay !== undefined) {
+    let given = false
+    setTimeout(() => {
+      const r = result.reply()
+      if (!given) answer(id, r)
+    }, result.delay)
+    // Given up before its time: the answer goes at once, and the work itself goes on to its end.
+    result.early?.((r) => {
+      given = true
+      answer(id, r)
+    })
+    return
+  }
   out({ re: id, ...result })
 }
 const results = env.RS_FAKE_DIR ?? mkdtempSync(join(tmpdir(), 'rs-fake-agent-'))

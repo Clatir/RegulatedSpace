@@ -19,6 +19,15 @@ export function bootWords(boots: readonly BootRow[] | null, error: string | null
   return `${head} ${formatDuration(last.ms)} (${last.kind ? `${KIND[last.kind]}, ` : ''}${formatDateTime(last.at)}).`
 }
 
+/** Beside the buttons that wait. The second also when Windows refused: the list says what is there now. */
+export function changingWords(changing: { name: string | null; done: boolean } | null): string {
+  const name = changing?.name ? `: „${shownName(changing.name)}”` : ''
+  return `${changing?.done ? 'Sprawdzam stan po zmianie' : 'Trwa zmiana'}${name}.`
+}
+
+/** Of a part of a page that could not be read again; null = what is on view is the newest. */
+export const staleWords = (of: { data: unknown; error: string | null; readAt?: number }): string | null => (of.data && of.error ? `Nie udało się odświeżyć. ${of.error} Widzisz stan z ${formatDateTime(of.readAt ?? null)}.` : null)
+
 /** Memory fuller than this explains a slow computer by itself. */
 const FULL_MEMORY = 0.85
 

@@ -6,12 +6,13 @@
 import type { Outcome, ScanSummary } from '@shared/api'
 import { STOPPED, type AwayPlace } from '@shared/bin'
 import { gainOf, type DoubleFile, type DoubleGroup, type DoublesApi, type DoublesFound, type DoublesProgress, type DoublesTaken, type LeftOut } from '@shared/doubles'
-import type { PutItem } from '@shared/quarantine'
+import type { PutItem, PutResult } from '@shared/quarantine'
 import { behind, letterOf, netLetters, type NetLetter } from '@shared/shares'
 import type { DoubleCandidate } from '@scan/doubles'
 import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
 import type { Bin, BinSteps } from '../quarantine'
+import type { Fail } from '../quarantine/pages'
 import type { HelperLink } from '../helper'
 
 export interface DoublesDeps {
@@ -403,48 +404,58 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     return { ...found, groups: found.groups.map((g) => ({ ...g, files: g.files.map((f) => ({ ...f, away: gone(f.path), keep: kept(f.path) })) })) }
   }
 
-  /** Those of the files that are there now exactly as they were when they were read. */
-  const unchanged = async (files: DoubleFile[]): Promise<Outcome<Set<number>>> => {
+  /**
+   * Those of the files that are there now exactly as they were when they were read. `unknown`: about these nobody answered, with the
+   * reason; after some failures in a row nobody is asked any more.
+   */
+  const unchanged = async (files: DoubleFile[]): Promise<{ same: Set<number>; unknown: Map<number, Pick<PutResult, 'code' | 'error'>> }> => {
     const same = new Set<number>()
+    const unknown = new Map<number, Pick<PutResult, 'code' | 'error'>>()
+    let failed = 0
+    let bad: Pick<PutResult, 'code' | 'error'> = {}
     for (let at = 0; at < files.length; at += PART) {
       const part = files.slice(at, at + PART)
-      const r = await d.link.agent('files.measure', { paths: part.map((f) => f.path) }, 20 * 60_000)
-      if (!r.ok || !Array.isArray(r.items)) return { ok: false, ...(r.code && { code: r.code }), error: r.error ?? 'Nie udało się sprawdzić plików, które zostają.' }
-      const items = new Map((r.items as Measured[]).map((i) => [i.path, i]))
-      for (const f of part) if (items.get(f.path)?.stamp === sealed.get(f.id)!.stamp) same.add(f.id)
+      tell({ phase: 'zostaja', done: at, total: files.length })
+      const r = failed < GIVE_UP ? await d.link.agent('files.measure', { paths: part.map((f) => f.path) }, 20 * 60_000) : null
+      if (r?.ok && Array.isArray(r.items)) {
+        failed = 0
+        const items = new Map((r.items as Measured[]).map((i) => [i.path, i]))
+        for (const f of part) if (items.get(f.path)?.stamp === sealed.get(f.id)!.stamp) same.add(f.id)
+      } else {
+        failed++
+        if (r) bad = { ...(r.code && { code: r.code }), error: r.error ?? 'Pomocnik nie sprawdził plików.' }
+        for (const f of part) unknown.set(f.id, bad)
+      }
     }
-    return { ok: true, value: same }
+    if (files.length) tell({ phase: 'zostaja', done: files.length, total: files.length })
+    return { same, unknown }
   }
 
   /** Of each group the files that stay and surely are not one of those that go, asked of the disks themselves just before the move. */
-  const others = async <T extends { go: DoubleFile[]; stay: DoubleFile[] }>(groups: T[]): Promise<Outcome<T[]>> => {
+  const others = async <T extends { go: DoubleFile[]; stay: DoubleFile[] }>(groups: T[], aside: (g: T, why: string) => void): Promise<T[]> => {
     const asked = groups.filter((g) => [...g.go, ...g.stay].some((f) => far.has(f.id))).flatMap((g) => [...g.go, ...g.stay])
     const now = new Map<string, Digest>()
     const letters = asked.length ? (netLetters(await d.link.agent('volumes')) ?? []) : []
     for (let at = 0; at < asked.length; at += PART) {
       const part = asked.slice(at, at + PART)
       const r = await d.link.agent('files.digest', { runId: `przeniesienie-${Date.now()}`, paths: part.map((f) => f.path), whole: false }, waitFor(part.length * 2 * END))
-      if (!r.ok || !Array.isArray(r.items)) return { ok: false, ...(r.code && { code: r.code }), error: `${r.error ?? 'Program pomocniczy nie odczytał plików.'} Nic nie zostało przeniesione.` }
-      for (const i of r.items as Digest[]) now.set(i.path, i)
+      const items = r.ok && Array.isArray(r.items) ? (r.items as Digest[]) : part.map((f): Digest => ({ path: f.path, error: r.error ?? 'Program pomocniczy nie odczytał pliku.' }))
+      for (const i of items) now.set(i.path, i)
     }
-    const NOTHING = 'Nic nie zostało przeniesione. Poszukaj jeszcze raz.'
     const is = (f: DoubleFile, stays: DoubleFile): ReturnType<typeof sameFile> => {
       if (!far.has(f.id) && !far.has(stays.id)) return 'nie'
       const [a, b] = [now.get(f.path), now.get(stays.path)]
       return !a?.digest || !b?.digest ? 'nie wiadomo' : sameFile(wayOf(f.path, far.has(f.id), letters, a.mark), wayOf(stays.path, far.has(stays.id), letters, b.mark))
     }
-    const out: T[] = []
-    for (const g of groups) {
+    return groups.flatMap((g) => {
       const stay = g.stay.filter((s) => g.go.every((f) => is(f, s) === 'nie'))
-      if (!stay.length) {
-        const s = g.stay[0]!
-        const f = g.go.find((x) => is(x, s) !== 'nie')!
-        const bad = [f, s].map((x) => now.get(x.path)).find((i) => i?.error)
-        return { ok: false, code: 'odmowa', error: bad ? `${bad.path}: ${bad.error} ${NOTHING}` : is(f, s) === 'tak' ? `${f.path} i ${s.path} to ten sam plik, widziany dwiema drogami. ${NOTHING}` : `Nie wiadomo, czy ${f.path} i ${s.path} to nie ten sam plik. ${NOTHING}` }
-      }
-      out.push({ ...g, stay })
-    }
-    return { ok: true, value: out }
+      if (stay.length) return [{ ...g, stay }]
+      const s = g.stay[0]!
+      const f = g.go.find((x) => is(x, s) !== 'nie')!
+      const bad = [f, s].map((x) => now.get(x.path)).find((i) => i?.error)
+      aside(g, bad ? `${bad.path}: ${bad.error}` : is(f, s) === 'tak' ? `${f.path} i ${s.path} to ten sam plik, widziany dwiema drogami.` : `Nie wiadomo, czy ${f.path} i ${s.path} to nie ten sam plik.`)
+      return []
+    })
   }
 
   const take = async (run: number, ids: number[], forGood: boolean, bin: BinSteps): Promise<Outcome<DoublesTaken>> => {
@@ -453,31 +464,47 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     const now = current()
     if (!now || now.run !== run || searching) return { ok: false, code: 'zmienione', error: 'To wynik starszego szukania. Poszukaj jeszcze raz.' }
     const want = new Set(ids)
-    const groups = now.groups.map((g) => ({ go: g.files.filter((f) => want.has(f.id)), stay: g.files.filter((f) => !want.has(f.id) && !f.away) })).filter((g) => g.go.length)
+    let groups = now.groups.map((g) => ({ go: g.files.filter((f) => want.has(f.id)), stay: g.files.filter((f) => !want.has(f.id) && !f.away) })).filter((g) => g.go.length)
     if (groups.reduce((s, g) => s + g.go.length, 0) !== want.size || !want.size) return { ok: false, code: 'argument', error: 'Nie ma takiego pliku w wyniku szukania.' }
     if (groups.some((g) => !g.stay.length)) return { ok: false, code: 'odmowa', error: 'Z każdej grupy musi zostać co najmniej jeden plik. Nic nie zostało przeniesione.' }
-    const forbidden = groups.flatMap((g) => g.go).find((f) => f.keep)
-    if (forbidden) return { ok: false, code: 'odmowa', error: `${forbidden.path} jest oznaczony „nie ruszać”. Nic nie zostało przeniesione.` }
+    /** Each group stands for itself: what is wrong with one keeps only its own copies where they are. */
+    const left: PutResult[] = []
+    /** What to say when nothing at all can go. */
+    let nothing: Fail | null = null
+    const aside = (files: DoubleFile[], code: string, error: string, said = `${error} Nic nie zostało przeniesione. Poszukaj jeszcze raz.`): void => {
+      left.push(...files.map((f) => ({ path: f.path, code, error })))
+      nothing ??= { ok: false, code, error: said }
+    }
+    for (const f of groups.flatMap((g) => g.go)) if (f.keep) aside([f], 'odmowa', 'Oznaczony „nie ruszać”.', `${f.path} jest oznaczony „nie ruszać”. Nic nie zostało przeniesione.`)
+    groups = groups.map((g) => ({ ...g, go: g.go.filter((f) => !f.keep) })).filter((g) => g.go.length)
     // The one that stays has to be there now, exactly as it was when it was read.
     const before = await unchanged(groups.flatMap((g) => g.stay))
-    if (!before.ok) return before
-    const missing = groups.find((g) => !g.stay.some((f) => before.value.has(f.id)))
-    if (missing) return { ok: false, code: 'zmienione', error: `${missing.stay[0]!.path}: plik, który miał zostać, zmienił się albo zniknął. Nic nie zostało przeniesione. Poszukaj jeszcze raz.` }
-    const kept = await others(groups.map((g) => ({ ...g, stay: g.stay.filter((f) => before.value.has(f.id)) })))
-    if (!kept.ok) return kept
-    const put = await bin.put(groups.flatMap((g) => g.go.map((f) => sealed.get(f.id)!)), 'Duplikat')
+    groups = groups.flatMap((g) => {
+      const stay = g.stay.filter((f) => before.same.has(f.id))
+      if (stay.length) return [{ ...g, stay }]
+      const bad = g.stay.find((f) => before.unknown.has(f.id))
+      const why = bad && before.unknown.get(bad.id)!
+      if (why) {
+        const said = `Nie udało się sprawdzić pliku, który miał zostać: ${bad.path}. ${why.error}`
+        aside(g.go, why.code ?? 'blad', said, `${said} Nic nie zostało przeniesione.`)
+      }
+      else aside(g.go, 'zmienione', `Plik, który miał zostać, zmienił się albo zniknął: ${g.stay[0]!.path}.`)
+      return []
+    })
+    const kept = await others(groups, (g, why) => aside(g.go, 'odmowa', why))
+    tell(null)
+    if (!kept.length) return nothing!
+    const put = await bin.put(kept.flatMap((g) => g.go.map((f) => sealed.get(f.id)!)), 'Duplikat')
     if (!put.ok) return put
     // Moving many files takes minutes, and nothing holds the one that stays.
     const moved = new Set(put.value.filter((r) => r.id && !r.error).map((r) => r.path))
-    const touched = kept.value.map((g) => ({ stay: g.stay, gone: g.go.filter((f) => moved.has(f.path)) })).filter((g) => g.gone.length)
-    const after = await unchanged(touched.flatMap((g) => g.stay)).catch((e: unknown): Outcome<Set<number>> => {
-      d.log('error', 'pliki, które zostają, nie zostały sprawdzone po przeniesieniu', e)
-      return { ok: false, error: String(e) }
-    })
+    const touched = kept.map((g) => ({ stay: g.stay, gone: g.go.filter((f) => moved.has(f.path)) })).filter((g) => g.gone.length)
+    const after = await unchanged(touched.flatMap((g) => g.stay))
+    tell(null)
     const lost = touched
-      .filter((g) => !after.ok || !g.stay.some((f) => after.value.has(f.id)))
-      .flatMap((g) => g.gone.map((f) => ({ path: f.path, why: after.ok ? `Plik, który miał zostać, zmienił się albo zniknął: ${g.stay[0]!.path}` : `Nie udało się sprawdzić, czy został: ${g.stay[0]!.path}` })))
-    const done: DoublesTaken = { results: put.value, lost, removed: null, notRemoved: null }
+      .filter((g) => !g.stay.some((f) => after.same.has(f.id)))
+      .flatMap((g) => g.gone.map((f) => ({ path: f.path, why: !g.stay.some((s) => after.unknown.has(s.id)) ? `Plik, który miał zostać, zmienił się albo zniknął: ${g.stay[0]!.path}` : `Nie udało się sprawdzić, czy został: ${g.stay[0]!.path}` })))
+    const done: DoublesTaken = { results: [...put.value, ...left], lost, removed: null, notRemoved: null }
     if (!forGood) return { ok: true, value: done }
     // A copy that may be the only one now stays in the quarantine, whatever the button said.
     const only = new Set(lost.map((l) => l.path))

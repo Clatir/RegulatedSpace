@@ -87,9 +87,9 @@ export function gainOf(g: DoubleGroup): number {
   return free.length < here.length || here.length === 0 || here.some((f) => f.shared) ? all : all - Math.max(...here.map(freedBy))
 }
 
-/** `poczatek`: the beginnings and ends of files; `tresc`: whole files; both in bytes. `sprawdzanie`: files that are sealed before that, by their number. */
+/** `poczatek`: the beginnings and ends of files; `tresc`: whole files; both in bytes. `sprawdzanie`: files that are sealed before that, by their number. `zostaja` is no search: before a move, the files that stay. */
 export interface DoublesProgress {
-  phase: 'lista' | 'poczatek' | 'sprawdzanie' | 'tresc'
+  phase: 'lista' | 'poczatek' | 'sprawdzanie' | 'tresc' | 'zostaja'
   done: number
   total: number
 }
@@ -102,6 +102,9 @@ export interface DoublesApi {
   onProgress(cb: (p: DoublesProgress | null) => void): () => void
   /** The last answer, while the program runs. */
   last(): Promise<DoublesFound | null>
-  /** To the quarantine, or with `forGood` through it and away; refuses when not a single file of a group would stay. */
+  /**
+   * To the quarantine, or with `forGood` through it and away. A group of which nothing sure would stay is left where it is, and its
+   * copies come back in `results` without an `id` and with the reason; a refusal is when nothing at all could go.
+   */
   take(run: number, ids: number[], forGood: boolean): Promise<Outcome<DoublesTaken>>
 }

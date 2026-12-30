@@ -24,7 +24,8 @@ const WORDS: Record<DoublesProgress['phase'], string> = {
   lista: 'Szukam plików o tej samej długości…',
   poczatek: 'Porównuję początki i końce plików',
   sprawdzanie: 'Sprawdzam pliki o takich samych początkach i końcach',
-  tresc: 'Porównuję całą treść'
+  tresc: 'Porównuję całą treść',
+  zostaja: 'Sprawdzam pliki, które zostają'
 }
 /** The quarantine works on the disks of this computer that keep files the way Windows does, and on network disks. */
 const can = (v: ScanSummary['volume']): boolean => v.kind === 'network' || v.fs === 'NTFS'

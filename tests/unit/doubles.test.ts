@@ -450,6 +450,77 @@ describe('taking duplicates', () => {
   })
 })
 
+describe('one bad group among many', () => {
+  /** Groups 0..n-1, each of an original and a copy. */
+  const groups = (n: number): Disk => Object.fromEntries(Array.from({ length: n }, (_, i) => [[`C:\\${i}\\oryginal`, { text: `t${i}` }], [`C:\\${i}\\kopia`, { text: `t${i}` }]]).flat())
+  const copies = (r: Awaited<ReturnType<typeof find>>): number[] => r.groups.flatMap((g) => g.files).filter((f) => f.path.endsWith('kopia')).map((f) => f.id)
+
+  it('stays with its reason, and the others go', async () => {
+    const w = world(groups(300))
+    const r = await find(w)
+    w.disk['C:\\7\\oryginal']!.stamp = 'inna'
+    delete w.disk['C:\\9\\oryginal']
+    const got = await w.doubles.take(r.run, copies(r), false)
+    if (!got.ok) throw new Error(got.error)
+    expect(w.put[0]).toHaveLength(298)
+    expect(got.value.results.filter((x) => x.id)).toHaveLength(298)
+    expect(got.value.results.filter((x) => !x.id)).toEqual([7, 9].map((k) => ({ path: `C:\\${k}\\kopia`, code: 'zmienione', error: `Plik, który miał zostać, zmienił się albo zniknął: C:\\${k}\\oryginal.` })))
+    expect(got.value.lost).toEqual([])
+  })
+
+  it('a check that failed keeps only the copies it was about, and a silent helper is not asked on and on', async () => {
+    const w = world(groups(1000), { fails: (c, a) => (c === 'files.measure' && armed && (a.paths as string[]).includes('C:\\0\\oryginal') ? 'Usługa nie odpowiedziała.' : null) })
+    let armed = false
+    const r = await find(w)
+    armed = true
+    const got = await w.doubles.take(r.run, copies(r), false)
+    if (!got.ok) throw new Error(got.error)
+    const stayed = got.value.results.filter((x) => !x.id)
+    expect(stayed).toHaveLength(200)
+    expect(stayed[0]).toMatchObject({ error: expect.stringMatching(/^Nie udało się sprawdzić pliku, który miał zostać: C:.*Usługa nie odpowiedziała\.$/) })
+    expect(w.put[0]).toHaveLength(800)
+    let silent = false
+    const s = world(groups(1000), { fails: (c) => (c === 'files.measure' && silent ? 'Usługa nie odpowiedziała.' : null) })
+    const again = await find(s)
+    silent = true
+    s.calls.length = 0
+    expect(await s.doubles.take(again.run, copies(again), false)).toMatchObject({ ok: false, error: expect.stringMatching(/Usługa nie odpowiedziała\. Nic nie zostało przeniesione\./) })
+    expect(s.calls.length).toBeLessThanOrEqual(2)
+    expect(s.put).toEqual([])
+  })
+
+  it('„nie ruszać” holds only the file it is on', async () => {
+    const keep: string[] = []
+    const w = world({ ...groups(2), 'C:\\0\\kopia 2': { text: 't0' } }, { keep })
+    const r = await find(w)
+    keep.push('C:\\0\\kopia')
+    const ids = r.groups.flatMap((g) => g.files).filter((f) => !f.path.endsWith('oryginal')).map((f) => f.id)
+    const got = await w.doubles.take(r.run, ids, true)
+    expect(got).toMatchObject({ ok: true, value: { removed: { files: 2 } } })
+    expect(w.put[0]!.map((i) => i.path).sort()).toEqual(['C:\\0\\kopia 2', 'C:\\1\\kopia'])
+    expect(got.ok && got.value.results.filter((x) => !x.id)).toEqual([{ path: 'C:\\0\\kopia', code: 'odmowa', error: 'Oznaczony „nie ruszać”.' }])
+  })
+
+  it('of a network disk that no longer says which file it is, only that one stays', async () => {
+    const w = world({ 'C:\\a': { text: 'x', record: 5 }, 'Z:\\a': { text: 'x', record: 0, seq: 0 }, 'C:\\b': { text: 'y', record: 6 }, 'Z:\\b': { text: 'y', record: 0, seq: 0 } }, { volumes: [{ letter: 'C', serial: 'C', kind: 'internal' }, { letter: 'Z', serial: '', kind: 'network' }] })
+    const r = await w.doubles.find({ scanIds: ['C', 'Z'], minBytes: MB })
+    if (!r.ok) throw new Error(r.error)
+    w.disk['Z:\\a']!.mark = null
+    const got = await w.doubles.take(r.value.run, r.value.groups.flatMap((g) => g.files).filter((f) => f.path.startsWith('Z')).map((f) => f.id), false)
+    expect(w.put[0]!.map((i) => i.path)).toEqual(['Z:\\b'])
+    expect(got.ok && got.value.results.find((x) => !x.id)).toEqual({ path: 'Z:\\a', code: 'odmowa', error: 'Nie wiadomo, czy Z:\\a i C:\\a to nie ten sam plik.' })
+  })
+
+  it('tells how far the check before the move is, and the search is not said to be going on', async () => {
+    const w = world(groups(450))
+    const r = await find(w)
+    const said: unknown[] = []
+    w.doubles.onProgress((p) => said.push(p && `${p.phase} ${p.done}/${p.total}`))
+    await w.doubles.take(r.run, copies(r), false)
+    expect(said.slice(0, said.indexOf(null) + 1)).toEqual(['zostaja 0/450', 'zostaja 200/450', 'zostaja 400/450', 'zostaja 450/450', null])
+  })
+})
+
 describe('duplicates removed for good', () => {
   const three = { 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' }, 'C:\\c': { text: 'xyz' } }
   const others = (r: { groups: { files: { id: number; path: string }[] }[] }, ...want: string[]): number[] => r.groups.flatMap((g) => g.files).filter((f) => want.includes(f.path)).map((f) => f.id)

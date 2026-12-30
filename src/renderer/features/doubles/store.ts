@@ -38,7 +38,7 @@ export function listenToDoubles(): void {
   if (started) return
   started = true
   window.rs.doubles.onProgress((progress) => {
-    useDoubles.setState({ progress, searching: progress !== null })
+    useDoubles.setState({ progress, searching: progress !== null && progress.phase !== 'zostaja' })
     // A search begun before the window was loaded again ends without a question of this one.
     if (!progress) void reloadDoubles()
   })
@@ -47,7 +47,7 @@ export function listenToDoubles(): void {
   useApp.subscribe((now, was) => {
     if (was.settings && now.settings?.keep.join('\n') !== was.settings.keep.join('\n')) void reloadDoubles()
   })
-  void window.rs.doubles.progress().then((progress) => progress && useDoubles.setState({ progress, searching: true }))
+  void window.rs.doubles.progress().then((progress) => progress && useDoubles.setState({ progress, searching: progress.phase !== 'zostaja' }))
 }
 
 export async function reloadDoubles(): Promise<void> {

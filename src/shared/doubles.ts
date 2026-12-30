@@ -69,6 +69,8 @@ export interface DoublesTaken {
   removed: ErasedTotals | null
   /** Why nothing was removed for good, and where everything is now. */
   notRemoved: string | null
+  /** Its code: `zgoda` and `przerwane` are the person's own answers, not failures. */
+  code?: string
   /** What lies in the quarantine only because nobody answered Windows: it can be asked about again. */
   waiting?: Waiting[]
 }

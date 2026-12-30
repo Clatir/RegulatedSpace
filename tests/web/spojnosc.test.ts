@@ -7,6 +7,7 @@ import type { NodeRow } from '@shared/api'
 import type { Relocated } from '@shared/files'
 import type { TaskEntry } from '@shared/slow'
 import { DoublesDialog } from '../../src/renderer/features/doubles/DoublesDialog'
+import { askDoubles } from '../../src/renderer/features/doubles/store'
 import { RemoveDialog } from '../../src/renderer/features/scan/RemoveDialog'
 import { useDisk } from '../../src/renderer/features/scan/store'
 import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
@@ -133,7 +134,10 @@ describe('okna przed przeniesieniem', () => {
     await show(h(RemoveDialog))
     const taken = { scanId: 'C', node: 1, path: 'C:\\a', alloc: 1, id: 1, mtime: 1, ctime: 1, kind: 'inne' as const, keep: false, byHand: null, shared: false, away: false }
     for (const [id, main] of [['remove-dialog', 'remove-move'], ['doubles-dialog', 'doubles-move']] as const) {
-      if (id === 'doubles-dialog') await show(h(DoublesDialog, { asked: { run: 1, files: [taken], bytes: 1, disk: 'C:\\' } }))
+      if (id === 'doubles-dialog') {
+        askDoubles({ run: 1, files: [taken], bytes: 1, disk: 'C:\\' })
+        await show(h(DoublesDialog))
+      }
       expect(buttons(id)[0]!.textContent).toBe('Anuluj')
       // `mr-auto` would push it to the other end of the window.
       expect(at(id)!.querySelector('button.mr-auto')).toBeNull()
@@ -172,7 +176,8 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
   it('duplikaty: pyta o to samo, co przy kwarantannie, i mówi, ile zniknęło', async () => {
     const take = vi.fn(async () => ({ ok: true, value: { results: [{ path: taken.path, id: 'q1' }], lost: [], removed: { files: 1, bytes: 2048, places: 1 }, notRemoved: null } }))
     answers({ doubles: rest({ take, last: async () => null }) })
-    await show(h(DoublesDialog, { asked: { run: 7, files: [taken], bytes: 2048, disk: 'C:\\' } }))
+    askDoubles({ run: 7, files: [taken], bytes: 2048, disk: 'C:\\' })
+    await show(h(DoublesDialog))
     expect(at('doubles-erase')!.textContent).toMatch(/^Usuń trwale: 2,0\sKB$/)
     expect(at('doubles-dialog')!.textContent).toContain('nie da się tego cofnąć')
     await click(at('doubles-erase'))
@@ -183,7 +188,8 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
 
   it('duplikaty bez zgody Windowsa: okno mówi, gdzie są pliki, i nie ma mowy o kwarantannie', async () => {
     answers({ doubles: rest({ take: async () => ({ ok: true, value: { results: [{ path: taken.path, id: 'q1' }], lost: [], removed: null, notRemoved: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.' } }), last: async () => null }) })
-    await show(h(DoublesDialog, { asked: { run: 7, files: [taken], bytes: 2048, disk: 'C:\\' } }))
+    askDoubles({ run: 7, files: [taken], bytes: 2048, disk: 'C:\\' })
+    await show(h(DoublesDialog))
     await click(at('doubles-erase'))
     await settle()
     expect(at('doubles-failed')!.textContent).toBe('Nie wyrażono zgody. Pliki wróciły na swoje miejsce.')
@@ -270,7 +276,8 @@ describe('powód odmowy', () => {
   it('po przeniesieniu duplikatów mówi, który program trzyma plik', async () => {
     answers({ doubles: rest({ take: async () => ({ ok: true, value: { results: [held], lost: [], removed: null, notRemoved: null } }), last: async () => null }) })
     const taken = { scanId: 'C', node: 1, path: held.path, alloc: 1, id: 1, mtime: 1, ctime: 1, kind: 'inne' as const, keep: false, byHand: null, shared: false, away: false }
-    await show(h(DoublesDialog, { asked: { run: 1, files: [taken], bytes: 1, disk: 'C:\\' } }))
+    askDoubles({ run: 1, files: [taken], bytes: 1, disk: 'C:\\' })
+    await show(h(DoublesDialog))
     await click(at('doubles-move'))
     await settle()
     expect(at('doubles-refused')!.textContent).toContain(said)

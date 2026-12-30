@@ -357,7 +357,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
   }
 
   const find = async ({ scanIds, minBytes }: { scanIds: string[]; minBytes: number }): Promise<Outcome<DoublesFound>> => {
-    if (searching || taking) return { ok: false, code: 'zajete', error: 'Szukanie duplikatów już trwa.' }
+    if (searching || taking) return { ok: false, code: 'zajete', error: taking ? 'Trwa przenoszenie duplikatów. Poczekaj, aż się skończy.' : 'Szukanie duplikatów już trwa.' }
     const run = ++runs
     searching = reading = `${run}-${Date.now()}`
     stopping = false
@@ -509,7 +509,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     // A copy that may be the only one now stays in the quarantine, whatever the button said.
     const only = new Set(lost.map((l) => l.path))
     const r = await bin.eraseMoved(put.value.filter((p) => !only.has(p.path)))
-    if (!r.ok) return { ok: true, value: { ...done, notRemoved: r.error, ...(r.waiting && { waiting: r.waiting }) } }
+    if (!r.ok) return { ok: true, value: { ...done, notRemoved: r.error, ...(r.code && { code: r.code }), ...(r.waiting && { waiting: r.waiting }) } }
     const lies = new Map(r.value.refused.flatMap((p) => (p.id ? [[p.id, p] as const] : [])))
     return { ok: true, value: { ...done, results: done.results.map((p) => (p.id && lies.get(p.id)) || p), removed: r.value.removed } }
   }

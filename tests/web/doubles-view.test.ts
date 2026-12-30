@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /** „Duplikaty” on the page: what is chosen belongs to one answer, and Delete never takes a thing chosen somewhere else. */
-import { act, createElement as h } from 'react'
+import { act, createElement as h, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Settings } from '@shared/api'
 import type { DoubleFile, DoublesFound } from '@shared/doubles'
 import { DoublesDialog } from '../../src/renderer/features/doubles/DoublesDialog'
 import { DoublesView } from '../../src/renderer/features/doubles/DoublesView'
-import { choose, findDoubles, useDoubles } from '../../src/renderer/features/doubles/store'
+import { askDoubles, choose, findDoubles, useDoubles } from '../../src/renderer/features/doubles/store'
 import { diskKey } from '../../src/renderer/features/scan/disks'
 import { DiskPage } from '../../src/renderer/features/scan/DiskPage'
 import { reloadScans, reloadVolumes, select, setView, useDisk } from '../../src/renderer/features/scan/store'
@@ -81,7 +81,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
-  useDoubles.setState({ found: null, chosen: new Set(), searching: false, asking: null, leftOpen: false })
+  useDoubles.setState({ found: null, chosen: new Set(), searching: false, progress: null, asking: null, step: { at: 'ask' }, hidden: false, unasked: false, leftOpen: false })
   useDisk.setState({ removal: null, all: false, volumes: null, scans: null })
   useApp.setState({ settings: null })
   useToasts.setState({ toasts: [] })
@@ -89,7 +89,7 @@ afterEach(async () => {
 
 /** The whole page of the disk C: with the duplicates on view. */
 const openPage = async (): Promise<void> => {
-  await act(async () => root.render(h(DiskPage)))
+  await act(async () => root.render(h(Fragment, null, h(DiskPage), h(DoublesDialog))))
   await act(async () => void (await Promise.all([reloadVolumes(), reloadScans()])))
   await act(async () => useDisk.setState({ disk: diskKey(C.summary().volume), view: 'doubles' }))
   await settle(60)
@@ -146,11 +146,48 @@ describe('what is chosen among duplicates', () => {
         await act(async () => reloadScans())
         await settle(60)
       }
-      expect.soft([scanned, (at('doubles-move') as HTMLButtonElement | null)?.disabled]).toEqual([scanned, true])
+      expect.soft([scanned, at('doubles-hide') !== null]).toEqual([scanned, true])
       await act(async () => finish())
       await settle()
       expect.soft([scanned, at('doubles-lost')?.textContent]).toEqual([scanned, expect.stringContaining(why)])
-      await act(async () => useDoubles.setState({ asking: null }))
+      await act(async () => useDoubles.setState({ asking: null, step: { at: 'ask' } }))
+    }
+  })
+
+  it('the window of a long work can be hidden: the strip says how far it is, the search waits, and the end brings it back', async () => {
+    last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
+    let finish: (r: unknown) => void = () => undefined
+    ;(window.rs.doubles as { take: unknown }).take = () => new Promise((r) => (finish = r))
+    await openPage()
+    await act(async () => choose([2], true))
+    await click(at('doubles-take'))
+    await click(at('doubles-move'))
+    // Not „Przenoszę do kwarantanny” while only the ones that stay are looked at, and no search.
+    await act(async () => useDoubles.setState({ progress: { phase: 'zostaja', done: 200, total: 450 } }))
+    expect(at('doubles-checking')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Sprawdzam pliki, które zostają: 200 z 450')
+    expect(at('doubles-progress')).toBeNull()
+    await click(at('doubles-hide'))
+    expect(at('doubles-dialog')).toBeNull()
+    expect(at('doubles-strip')!.textContent).toContain('Sprawdzam pliki, które zostają')
+    expect((at('doubles-find') as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => finish({ ok: true, value: { results: [{ path: 'C:\\b', code: 'zmienione', error: 'Plik, który miał zostać, zmienił się albo zniknął: C:\\a.' }], lost: [], removed: null, notRemoved: null } }))
+    await settle()
+    expect(at('doubles-strip')).toBeNull()
+    expect(at('doubles-refused')!.textContent).toContain('C:\\a')
+    expect(document.activeElement?.tagName).not.toBe('BUTTON')
+  })
+
+  it('a „Nie” in the window of Windows is an answer, not a failure', async () => {
+    last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
+    for (const [code, red] of [['zgoda', false], ['blad', true]] as const) {
+      ;(window.rs.doubles as { take: unknown }).take = async () => ({ ok: true, value: { results: [{ path: 'C:\\b', id: 'q1' }], lost: [], removed: null, notRemoved: 'Pliki wróciły na swoje miejsce.', code } })
+      await openPage()
+      await act(async () => choose([2], true))
+      await click(at('doubles-take'))
+      await click(at('doubles-erase'))
+      await settle()
+      expect(at('doubles-failed')!.classList.contains('text-danger'), code).toBe(red)
+      await act(async () => useDoubles.setState({ asking: null, step: { at: 'ask' } }))
     }
   })
 
@@ -276,7 +313,10 @@ describe('what is chosen among duplicates', () => {
     expect(at('doubles-find')).not.toBeNull()
     expect(host.textContent).toContain('idą przez sieć')
     const note = async (files: DoubleFile[], net?: number): Promise<string> => {
-      await act(async () => root.render(h(DoublesDialog, { asked: { run: 1, files, bytes: GB, disk: 'Z:\\', net } })))
+      await act(async () => {
+        askDoubles({ run: 1, files, bytes: GB, disk: 'Z:\\', net })
+        root.render(h(DoublesDialog))
+      })
       return document.body.textContent!
     }
     const [near, far] = [file(1, 'C:\\a'), file(2, 'Z:\\a', { scanId: 'Z' })]

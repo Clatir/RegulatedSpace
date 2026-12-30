@@ -10,7 +10,7 @@ import { folderOf } from '../scan/parts'
 import { revealInExplorer, useDisk } from '../scan/store'
 import { LeftDialog } from './LeftDialog'
 import { chooseCopies, chosenSum, locked, open, STAY_NAME, type Stay } from './model'
-import { choose, findDoubles, listenToDoubles, MB, useDoubles } from './store'
+import { askDoubles, choose, findDoubles, listenToDoubles, MB, useDoubles } from './store'
 
 type Line = { group: DoubleGroup; file?: DoubleFile }
 
@@ -77,7 +77,8 @@ function Progress({ progress }: { progress: DoublesProgress | null }) {
 }
 
 export function DoublesView({ overview, scans }: { overview: ScanOverview; scans: ScanSummary[] }) {
-  const { found, progress, searching, error, chosen, minBytes, others, leftOpen } = useDoubles()
+  const { found, progress, searching, error, chosen, minBytes, others, leftOpen, step } = useDoubles()
+  const moving = step.at === 'move'
   const volumes = useDisk((s) => s.volumes)
   const [cursor, setCursor] = useState(-1)
   const [stay, setStay] = useState<Stay>('starszy')
@@ -113,7 +114,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
         const why = locked(group, file, chosen)
         return (
           <span className="flex min-w-0 items-center gap-2.5 pl-3" title={shortPath(file.path)}>
-            <input type="checkbox" className="accent-accent" tabIndex={-1} checked={chosen.has(file.id)} disabled={why !== null || searching} title={why ?? undefined} aria-label={`Zaznacz ${shownName(nameOf(file.path))}`} onChange={() => toggle({ group, file })} onClick={(e) => e.stopPropagation()} />
+            <input type="checkbox" className="accent-accent" tabIndex={-1} checked={chosen.has(file.id)} disabled={why !== null || searching || moving} title={why ?? undefined} aria-label={`Zaznacz ${shownName(nameOf(file.path))}`} onChange={() => toggle({ group, file })} onClick={(e) => e.stopPropagation()} />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="min-w-0 truncate" data-testid="row-name">
@@ -165,7 +166,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
             Także na: {elsewhere.map((s) => diskName(s.volume)).join(', ')}
           </label>
         )}
-        <button type="button" className={shown ? 'btn' : 'btn btn-accent'} disabled={searching} onClick={() => void findDoubles([overview.id, ...(others ? elsewhere.map((s) => s.id) : [])])} data-testid="doubles-find">
+        <button type="button" className={shown ? 'btn' : 'btn btn-accent'} disabled={searching || moving} onClick={() => void findDoubles([overview.id, ...(others ? elsewhere.map((s) => s.id) : [])])} data-testid="doubles-find">
           {shown ? 'Szukaj od nowa' : 'Szukaj duplikatów'}
         </button>
         {groups.length > 0 && !searching && (
@@ -180,7 +181,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
                 ))}
               </select>
             </label>
-            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz ręcznie." onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
+            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz ręcznie." disabled={moving} onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
               Zaznacz resztę
             </button>
           </span>
@@ -242,7 +243,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           <button type="button" className="btn" onClick={() => useDoubles.setState({ chosen: new Set() })}>
             Odznacz
           </button>
-          <button type="button" className="btn btn-accent" onClick={() => useDoubles.setState({ asking: { run: shown!.run, files: sum.files, bytes: sum.bytes, disk, net: sum.files.filter((f) => scans.some((s) => s.id === f.scanId && s.volume.kind === 'network')).length } })} data-testid="doubles-take">
+          <button type="button" className="btn btn-accent" disabled={moving} onClick={() => askDoubles({ run: shown!.run, files: sum.files, bytes: sum.bytes, disk, net: sum.files.filter((f) => scans.some((s) => s.id === f.scanId && s.volume.kind === 'network')).length })} data-testid="doubles-take">
             Usuń zaznaczone…
           </button>
         </div>

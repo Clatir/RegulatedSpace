@@ -783,13 +783,13 @@ export function createBin(d: BinDeps): Bin {
       const there = new Set(after.ok ? after.value.items.map((q) => q.id) : [])
       // A silent server shows nothing of what lies on it: that is no sign that it is gone.
       const blind = (id: string): boolean => !last[sideOf(id)]?.ok || (onNetwork(id) && net.unsure(id))
-      if (!after.ok || ids.some((id) => !there.has(id) && !gone.has(id) && blind(id))) return { ok: false, code, error: `${error} Nie wiadomo, czy coś zostało usunięte. Sprawdź to na ekranie „Kwarantanna”.` }
+      if (!after.ok || ids.some((id) => !there.has(id) && !gone.has(id) && blind(id))) return { ok: false, code, error: `${error} Nie wiadomo, czy coś zostało usunięte. Sprawdź to na ekranie „Kwarantanna”.`, unsure: true }
       const rest = after.value.items.filter((q) => all.has(q.id))
       const away = ids.length - rest.length
       if (!rest.length) return over({ ...counted_, note }, [])
       if (away || rest.some((q) => q.partial)) {
         d.log('warn', 'usunięto trwale tylko część', error)
-        return { ok: false, code: 'czesciowo', error: `Nie wszystko dało się usunąć. ${away ? `Usunięto trwale: ${positions(away)} z ${ids.length}. ` : 'Część plików jest już usunięta trwale. '}Reszta leży w kwarantannie: stamtąd możesz ją usunąć jeszcze raz albo przywrócić.` }
+        return { ok: false, code: 'czesciowo', error: `Nie wszystko dało się usunąć. ${away ? `Usunięto trwale: ${positions(away)} z ${ids.length}. ` : 'Część plików jest już usunięta trwale. '}Reszta leży w kwarantannie: stamtąd możesz ją usunąć jeszcze raz albo przywrócić.`, unsure: true }
       }
     }
     // Nobody has said „Nie”: to carry it all back would undo work that only wants another question.

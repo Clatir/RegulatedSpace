@@ -121,6 +121,8 @@ export interface UninstallResult {
   gaps: string[]
   /** The folders were not looked for or not measured, and `leftovers` can be asked for them again. */
   recheck?: true
+  /** The person gave the looking up, so what was known before is worth more than this. */
+  stopped?: true
 }
 
 /** One program of the queue; they go one after another, in the order of `queueOrder`. */

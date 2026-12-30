@@ -54,7 +54,7 @@ function Window({ asked }: { asked: Asked }) {
 
   return (
     <Dialog
-      title={step.at === 'left' ? (step.lost.length ? 'Sprawdź, czego brakuje' : 'Nie wszystko udało się usunąć') : step.at === 'move' ? 'Trwa usuwanie duplikatów' : `Usunąć ${counted(asked.files.length, 'duplikat', 'duplikaty', 'duplikatów')}?`}
+      title={step.at === 'left' ? (step.lost.length ? 'Sprawdź, czego brakuje' : step.unsure ? 'Sprawdź, co zostało usunięte' : 'Nie wszystko udało się usunąć') : step.at === 'move' ? 'Trwa usuwanie duplikatów' : `Usunąć ${counted(asked.files.length, 'duplikat', 'duplikaty', 'duplikatów')}?`}
       wide
       unasked={unasked}
       onClose={closeDoubles}

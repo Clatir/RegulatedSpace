@@ -465,8 +465,9 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       if (r.ok) o.removed = { files: o.moved.files - left.files, bytes: o.moved.bytes - left.bytes, places: o.ids.length - ids.length, ...(r.value.removed.note && o.ids.some(onNetwork) && { note: r.value.removed.note }) }
       // Where all of it lies in the quarantine, nothing of this one came back.
       else if (ids.length < o.ids.length) {
-        if (!o.skipped && (r.code === 'zgoda' || r.code === STOPPED)) o.why = r.code
+        if (!o.skipped && !r.unsure && (r.code === 'zgoda' || r.code === STOPPED)) o.why = r.code
         else delete o.why
+        if (r.unsure) o.unsure = true
         o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
       }
       o.moved = { files: 0, bytes: 0 }

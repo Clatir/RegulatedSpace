@@ -205,6 +205,7 @@ describe('po „Nie” w oknie Windowsa', () => {
   it('awaria zostaje czerwona, zaznaczone zostaje tylko to, co jest na miejscu, a z pojedynczych rzeczy te, które nie poszły', async () => {
     const place = (path: string) => ({ scanId: 's', node: 1, path, dir: false, bytes: 1, files: 1, used: null })
     Object.assign(window.rs.clean, {
+      measure: async () => ({ ok: true, value: [ready, { ...ready, id: 'chrome-cache' }, { ...ready, id: 'downloads', items: ['C:\\a', 'C:\\b'].map((path) => ({ path, bytes: 1, files: 1 })) }] }),
       run: async () => ({ ok: true, value: [done('temp', { moved: { files: 1, bytes: 5 }, ids: ['q1'] }), done('chrome-cache', { skipped: 'Kwarantanna nie odpowiada.' }), done('downloads', { moved: { files: 1, bytes: 1 }, ids: ['q2'], refused: [{ path: 'C:\\b', code: 'przerwane', error: 'Przerwano, zanim przyszła na to kolej.' }] })] })
     })
     useClean.setState({ ticked: new Set(['temp', 'chrome-cache']), picked: new Map(['C:\\a', 'C:\\b'].map((p) => [p, place(p)])) })
@@ -218,6 +219,55 @@ describe('po „Nie” w oknie Windowsa', () => {
     const measure = vi.spyOn(window.rs.clean, 'measure')
     await press('clean-again')
     expect(measure.mock.calls[0]![0]).toEqual([{ id: 'downloads', only: ['C:\\b'] }])
+  })
+})
+
+describe('co zostaje do zrobienia', () => {
+  const place = (path: string) => ({ scanId: 's', node: 1, path, dir: false, bytes: 1, files: 1, used: null })
+  const [A, B, C] = ['C:\\a', 'C:\\b', 'C:\\c']
+  /** „Usuń trwale” for the files a, b and c of „Pobrane”, with this answer. */
+  const erase = async (result: Partial<CleanDone>, measured: Partial<CleanReady> = {}): Promise<void> => {
+    Object.assign(window.rs.clean, { measure: async () => ({ ok: true, value: [{ ...ready, id: 'downloads', items: [A, B, C].map((path) => ({ path, bytes: 1, files: 1 })), ...measured }] }), run: async () => ({ ok: true, value: [done('downloads', result)] }) })
+    useClean.setState({ picked: new Map([A, B, C].map((p) => [p, place(p)])) })
+    await render(h(Fragment, null, h(ConfirmDialog), h(DoneDialog)))
+    await act(async () => void askClean([{ id: 'downloads', only: [A, B, C] }]))
+    await press('clean-confirm-erase')
+  }
+  const again = async (): Promise<unknown> => {
+    const measure = vi.spyOn(window.rs.clean, 'measure')
+    await press('clean-again')
+    return measure.mock.calls[0]![0]
+  }
+  const back = { skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.', why: 'zgoda' } as const
+
+  it('po „Nie” są to wszystkie pliki na swoim miejscu, nie tylko ten, którego nie dało się ruszyć', async () => {
+    await erase({ ...back, refused: [{ path: A, code: 'zajete', error: 'Plik jest otwarty.' }] })
+    expect([...useClean.getState().picked.keys()]).toEqual([A, B, C])
+    expect(await again()).toEqual([{ id: 'downloads', only: [A, B, C] }])
+  })
+
+  it('a bez tego, co zmieniło się po drodze i leży w kwarantannie', async () => {
+    await erase({ ...back, ids: ['q1'], refused: [{ path: A, id: 'q1', code: 'zmienione', error: 'Zmienił się po drodze.' }] })
+    expect([...useClean.getState().picked.keys()]).toEqual([B, C])
+    expect(await again()).toEqual([{ id: 'downloads', only: [B, C] }])
+  })
+
+  it('gdy wszystko leży w kwarantannie, nie ma o co pytać drugi raz', async () => {
+    await erase({ ...back, ids: ['q1', 'q2', 'q3'], refused: [A, B, C].map((path, i) => ({ path, id: `q${i + 1}`, code: 'zmienione', error: 'Zmienił się po drodze.' })) })
+    expect(button('clean-again')).toBeNull()
+  })
+
+  it('plik pominięty przy sprawdzaniu zostaje zaznaczony, bo dalej tam leży', async () => {
+    await erase({ removed: { files: 2, bytes: 2, places: 2 } }, { items: [A, C].map((path) => ({ path, bytes: 1, files: 1 })), dropped: [{ path: B, why: 'Nie udało się zmierzyć.' }], droppedCount: 1 })
+    expect([...useClean.getState().picked.keys()]).toEqual([B])
+  })
+
+  it('po usuwaniu urwanym w połowie okno nie mówi, że nic nie zniknęło, i prowadzi do Kwarantanny', async () => {
+    await erase({ unsure: true, skipped: 'Nie wszystko dało się usunąć. Usunięto trwale: 1 pozycja z 3. Reszta leży w kwarantannie.' })
+    expect(document.querySelector('[data-testid="clean-done"] h2')!.textContent).toBe('Sprawdź, co zostało usunięte')
+    expect(button('clean-to-bin')).not.toBeNull()
+    expect(button('clean-again')).toBeNull()
+    expect(useClean.getState().picked.size).toBe(0)
   })
 })
 

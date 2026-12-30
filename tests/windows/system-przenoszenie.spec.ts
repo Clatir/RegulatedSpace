@@ -451,10 +451,12 @@ test('a file written to on the way is copied again alone, and any other change o
   const secretly = (): void => {
     ps(`$t = [IO.File]::GetLastWriteTimeUtc('${file}'); $s = [IO.File]::OpenWrite('${file}'); $s.Position = 100; $s.WriteByte(7); $s.WriteByte(8); $s.Close(); [IO.File]::SetLastWriteTimeUtc('${file}', $t)`)
   }
+  // Whoever writes to the file opens the folder it lies in, and Windows notes that on the folder after the program has read its dates.
+  const opened = (text: string): string => text.replace(/^(\. \|.*?) \| otw \d+/m, '$1')
   for (const at of ['checked', 'copied', 'compared'] as const) {
     const r = await move(path, `${DISK}Zmieniany`, { at, then: secretly })
     expect(r, `${at}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done' })
-    same(picture(`${DISK}Zmieniany`), picture(path), `kopia po zmianie w chwili „${at}”`)
+    same(opened(picture(`${DISK}Zmieniany`)), opened(picture(path)), `kopia po zmianie w chwili „${at}”`)
     expect(leftovers()).toEqual([])
     wipe(`${DISK}Zmieniany`)
   }

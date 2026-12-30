@@ -71,6 +71,8 @@ export interface DoublesTaken {
   notRemoved: string | null
   /** Its code: `zgoda` and `przerwane` are the person's own answers, not failures. */
   code?: string
+  /** The removal for good broke off: a part may be gone, the rest lies in the quarantine. */
+  unsure?: true
   /** What lies in the quarantine only because nobody answered Windows: it can be asked about again. */
   waiting?: Waiting[]
 }

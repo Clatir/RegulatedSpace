@@ -487,7 +487,7 @@ Typy: `src/shared/programs.ts`.
   wydawcy z innym zainstalowanym programem (także z `hidden`) i wydawcy, którego nazwę nosi wiele programów, odpada. Przy `blind` nie
   ma żadnych propozycji i okno o tym mówi. Program, który po deinstalatorze został na liście (np. gra usuwana w oknie Steama), i foldery,
   których nie udało się zmierzyć: `programs.leftovers(id)` po powrocie do okna. `UninstallResult.unmeasured: {path, why, error?}[]` =
-  znalezione, ale bez pomiaru, więc bez przenoszenia; `recheck` = jest jeszcze coś do sprawdzenia.
+  znalezione, ale bez pomiaru, więc bez przenoszenia; `recheck` = jest jeszcze coś do sprawdzenia, `stopped` = przerwane, więc ważniejszy jest wcześniejszy wynik.
 - **Okno** (`window.rs.programs`): `list()` ma jeden wspólny odczyt w toku (T640), `recount()` przelicza ostatni bez czytania od nowa (T641),
   `stopWaiting(id)` kończy czekanie na deinstalator albo na foldery tego programu, `onStep({id, at: 'przygotowanie' | 'deinstalator' | 'foldery'})`.
   `ProgramsList.withoutHelper` = lista bez śladów, które czyta tylko pomocnik.
@@ -518,7 +518,7 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
   przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez `bin.putMeasured` ze znacznikiem `stamp`. Kod `brak` =
   rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'sprawdzanie' | 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows', since, done?, total?}`; `measure([])` przerywa sprawdzanie. Po „Przerwij”
   dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `removed` (`forGood`), `ids` (dla „Cofnij”), `refused`,
-  `skipped`, `why` (`zgoda`, `przerwane`, `pominiete`), `freed`. `CleanReady.noErase` = powód, dla którego nie da się usunąć trwale. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
+  `skipped`, `why` (`zgoda`, `przerwane`, `pominiete`), `freed`, `unsure` (usuwanie urwane: część mogła zniknąć, reszta jest w kwarantannie; tak samo w `Erasure` i `DoublesTaken`). `CleanReady.noErase` = powód, dla którego nie da się usunąć trwale. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
 - **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
   znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
   reszty = reszta wraca od razu, przed pytaniem o zgodę, bez własnego pytania (`bin.restore(ids, false)`), a wynik mówi to przy każdym pliku

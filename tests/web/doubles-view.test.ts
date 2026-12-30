@@ -191,6 +191,20 @@ describe('what is chosen among duplicates', () => {
     }
   })
 
+  it('a removal that broke off half-way does not ask „Usunąć?” above the word that a part is gone', async () => {
+    last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
+    ;(window.rs.doubles as { take: unknown }).take = async () => ({ ok: true, value: { results: [{ path: 'C:\\b', id: 'q1' }], lost: [], removed: null, notRemoved: 'Część plików jest już usunięta trwale.', code: 'czesciowo', unsure: true } })
+    await openPage()
+    await act(async () => choose([2], true))
+    await click(at('doubles-take'))
+    await click(at('doubles-erase'))
+    await settle()
+    expect(at('doubles-dialog')!.querySelector('h2')!.textContent).toBe('Sprawdź, co zostało usunięte')
+    expect(at('doubles-not-removed')!.textContent).toBe('Część plików jest już usunięta trwale.')
+    expect(at('doubles-dialog')!.textContent).not.toContain('wszystko da się przywrócić')
+    await act(async () => useDoubles.setState({ asking: null, step: { at: 'ask' } }))
+  })
+
   it('„nie ruszać” taken back while the duplicates are on view counts at once', async () => {
     const answerWith = (keep: boolean): DoublesFound => answer(1, 'C', [file(1, 'C:\\a', { keep }), file(2, 'C:\\b', { keep })])
     const settings = (keep: string[]): void => useApp.setState({ settings: { keep } as unknown as Settings })

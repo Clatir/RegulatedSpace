@@ -235,6 +235,8 @@ namespace RegulatedSpace.Files
         {
             List<string> paths = Paths(m, "paths"), beside = m.ContainsKey("beside") ? Paths(m, "beside") : new List<string>();
             bool leaving = Json.Bool(m, "leaving", false);
+            long seconds = Json.Long(m, "seconds", LocalSeconds);
+            if (seconds < 1 || seconds > MostSeconds) throw new Refusal(Codes.Argument, "Nieprawidłowy limit czasu.");
             NetDisks all = new NetDisks(Account(), new string[0]);
             List<int> localPaths = new List<int>(), localBeside = new List<int>();
             DatabaseFiles files = new DatabaseFiles();
@@ -259,9 +261,10 @@ namespace RegulatedSpace.Files
             List<object> said = new List<object>(items), named = new List<object>(names);
             if (localPaths.Count > 0)
             {
-                JObj call = new JObj().Set("cmd", "files.measure").Set("paths", localPaths.ConvertAll<object>(delegate(int i) { return paths[i]; })).Set("leaving", leaving).Set("seconds", LocalSeconds);
+                JObj call = new JObj().Set("cmd", "files.measure").Set("paths", localPaths.ConvertAll<object>(delegate(int i) { return paths[i]; })).Set("leaving", leaving).Set("seconds", seconds);
+                if (m.ContainsKey("measureId")) call.Set("measureId", Json.Str(m, "measureId"));
                 if (localBeside.Count > 0) call.Set("beside", localBeside.ConvertAll<object>(delegate(int i) { return beside[i]; }));
-                Dictionary<string, object> answer = NetService.Ask(call);
+                Dictionary<string, object> answer = NetService.Ask(call, (int)seconds * 1000 + NetService.AnswerMs - LocalSeconds * 1000);
                 Put(answer, "items", localPaths, said);
                 // A service from before this question says nothing of it, and neither does this answer then.
                 if (localBeside.Count > 0 && !answer.ContainsKey("beside")) named = null;
@@ -274,6 +277,7 @@ namespace RegulatedSpace.Files
 
         /// <summary>Less than NetService waits, so what was counted by then is not lost with the rest.</summary>
         const int LocalSeconds = 100;
+        public const int MostSeconds = 3600;
 
         /// <summary>The work for each path on a network disk, disk after disk; the places of the others go to `local`.</summary>
         static JObj[] Far(NetDisks all, List<string> paths, bool leaving, List<int> local, Action<NetDisk, string, JObj> work)

@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { lstat, readdir } from 'node:fs/promises'
 import type { Outcome, Settings, VolumeInfo } from '@shared/api'
+import { STOPPED } from '@shared/bin'
 import { builtInNote } from '@shared/builtin'
 import { fold, type FolderAt, leftoversOf } from '@shared/leftovers'
 import type { NetMeasured } from '@shared/net'
@@ -48,7 +49,7 @@ interface Reading extends Asked {
 }
 
 /** What is told of the folders of a program that is gone. */
-type Left = Pick<UninstallResult, 'leftovers' | 'gaps' | 'unmeasured' | 'recheck'>
+type Left = Pick<UninstallResult, 'leftovers' | 'gaps' | 'unmeasured' | 'recheck' | 'stopped'>
 
 export interface ProgramsDeps {
   link: {
@@ -238,7 +239,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     return r
   }
 
-  const GIVEN_UP: Left = { leftovers: [], gaps: ['Szukanie pozostałych folderów zostało przerwane, więc nie wiadomo, czy coś zostało.'], recheck: true }
+  const GIVEN_UP: Left = { leftovers: [], gaps: ['Szukanie pozostałych folderów zostało przerwane, więc nie wiadomo, czy coś zostało.'], recheck: true, stopped: true }
 
   const look = async (gone: ProgramEntry, mine: Look): Promise<Left> => {
     // Only „there is no such folder” counts: one that cannot be looked at may still be there.
@@ -254,7 +255,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     const r = await measured(found.map((f) => f.path), mine)
     if (!r?.ok || !Array.isArray(r.items)) {
       const why = r ? `Nie udało się zmierzyć pozostałych folderów. ${r.error ?? ''}`.trim() : 'Pomiar pozostałych folderów został przerwany, więc nie wiadomo, ile zajmują.'
-      return { leftovers: [], unmeasured: found.map(({ path, why }) => ({ path, why })), gaps: [why], recheck: true }
+      return { leftovers: [], unmeasured: found.map(({ path, why }) => ({ path, why })), gaps: [why], recheck: true, ...(!r && { stopped: true }) }
     }
     const items = r.items as (Omit<Leftover, 'why'> & NetMeasured & { error?: string })[]
     const out: Leftover[] = []
@@ -269,18 +270,23 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     return { leftovers: out, gaps, ...(unmeasured.length && { unmeasured, recheck: true }) }
   }
 
-  const leftoversAfter = async (gone: ProgramEntry): Promise<Left> => {
+  /** „Przerwij” counts from the first question on. */
+  const watched = async <T>(id: string, work: (mine: Look) => Promise<T>): Promise<T> => {
     const mine = lookOf()
-    looks.set(gone.id, mine)
+    looks.set(id, mine)
     try {
-      const left = await look(gone, mine)
-      if (left.recheck) open.set(gone.id, gone)
-      else open.delete(gone.id)
-      return left
+      return await work(mine)
     } finally {
-      if (looks.get(gone.id) === mine) looks.delete(gone.id)
+      if (looks.get(id) === mine) looks.delete(id)
     }
   }
+  const lookAfter = async (gone: ProgramEntry, mine: Look): Promise<Left> => {
+    const left = await look(gone, mine)
+    if (left.recheck) open.set(gone.id, gone)
+    else open.delete(gone.id)
+    return left
+  }
+  const leftoversAfter = (gone: ProgramEntry): Promise<Left> => watched(gone.id, (mine) => lookAfter(gone, mine))
 
   /** None of the folders is offered until somebody asks. */
   const unendedOf = (program: ProgramEntry): Pick<UninstallResult, 'waited' | 'leftovers' | 'gaps' | 'recheck'> => ({
@@ -340,13 +346,16 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
   const leftovers = async (id: string): Promise<Outcome<UninstallResult>> => {
     const program = open.get(id)
     if (!program) return { ok: false, code: 'brak', error: 'RegulatedSpace nie odinstalowywał tego programu od ostatniego uruchomienia.' }
-    const there = await listed(id)
-    if (!there.ok) return there
-    if (there.value) return { ok: true, value: { gone: false, launcher: isGame(program), leftovers: [], gaps: [] } }
-    forget()
-    // Said once: whoever asks again does it knowing that.
-    if (unended.delete(id)) return { ok: true, value: { gone: true, launcher: isGame(program), ...unendedOf(program) } }
-    return { ok: true, value: { gone: true, launcher: isGame(program), ...(await leftoversAfter(program)) } }
+    return watched(id, async (mine) => {
+      const there = await Promise.race([listed(id), mine.given])
+      if (!there) return { ok: false, code: STOPPED, error: 'Sprawdzanie folderów zostało przerwane.' }
+      if (!there.ok) return there
+      if (there.value) return { ok: true, value: { gone: false, launcher: isGame(program), leftovers: [], gaps: [] } }
+      forget()
+      // Said once: whoever asks again does it knowing that.
+      if (unended.delete(id)) return { ok: true, value: { gone: true, launcher: isGame(program), ...unendedOf(program) } }
+      return { ok: true, value: { gone: true, launcher: isGame(program), ...(await lookAfter(program, mine)) } }
+    })
   }
 
   const { busy: queued, ...queue } = createQueue({

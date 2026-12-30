@@ -456,3 +456,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T692 | „Zaznacz kopie z tego folderu” obejmuje zdjęcia i dokumenty, bo folder wskazał człowiek. Z każdej grupy zostaje co najmniej jeden plik. |
 | T693 | Plik dopisany w trakcie przenoszenia na inny dysk jest kopiowany i porównywany od nowa sam, najwyżej 3 razy. |
 | T694 | Liczby oryginału dla kwarantanny pochodzą sprzed ostatniego pełnego przeglądu, więc późniejsza zmiana go zatrzymuje. |
+| T695 | Usuwanie trwałe urwane w połowie ma w wyniku `unsure`, więc żadne okno nie pisze wtedy, że nic nie zniknęło, i prowadzi do „Kwarantanny”. |
+| T696 | Okno otwarte ostatnie leży nad pozostałymi (`onModal().layer`): klawisze, Esc i to, co widać, dotyczą zawsze tego samego okna. |
+| T697 | Po „Nie” zaznaczone zostaje wszystko, co wróciło, a „Spróbuj jeszcze raz…” pyta o to samo. Plik pominięty przy sprawdzaniu też zostaje zaznaczony. |
+| T698 | „Przerwij” przy szukaniu folderów po programie i duplikatów działa od pierwszego pytania, a przerwany wynik nie zastępuje wcześniejszego. |
+| T699 | Oryginał po ponownej kopii liczony jest do godziny, jak za pierwszym razem, a „Przerwij” kończy to liczenie. |

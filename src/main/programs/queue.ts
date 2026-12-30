@@ -15,7 +15,7 @@ export interface QueueDeps {
   /** What a game removed in the window of its library left behind. */
   leftovers: ProgramsApi['leftovers']
   /** What a program left that is gone from the list already. */
-  after(program: ProgramEntry): Promise<Pick<UninstallResult, 'leftovers' | 'gaps' | 'unmeasured' | 'recheck'>>
+  after(program: ProgramEntry): Promise<Pick<UninstallResult, 'leftovers' | 'gaps' | 'unmeasured' | 'recheck' | 'stopped'>>
   /** These programs as they were last read, or read now when one of them is new: each is looked up again before its uninstaller starts. */
   known(ids: readonly string[]): Promise<Outcome<ProgramEntry[]>>
   /** The programs installed now. */
@@ -137,7 +137,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       if (row && r.ok && r.value.gone) {
         delete row.error
         delete row.code
-        Object.assign(row, { state: 'odinstalowany', result: r.value })
+        Object.assign(row, { state: 'odinstalowany', result: r.value.stopped && row.result?.gone ? row.result : r.value })
       }
       return r
     },

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { gainOf } from '@shared/doubles'
 import type { PutItem, PutResult } from '@shared/quarantine'
@@ -14,7 +14,7 @@ interface Disk {
 
 interface Volume { letter: string; serial: string; kind: 'internal' | 'network'; share?: string; own?: boolean | null; ownFolder?: string | null }
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; waits?: string; keeps?: string; volumes?: Volume[]; fails?: (cmd: string, args: Record<string, unknown>) => string | null } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; waits?: string; breaks?: string; keeps?: string; volumes?: Volume[]; fails?: (cmd: string, args: Record<string, unknown>) => string | null; hangs?: (cmd: string) => Promise<unknown> | null } = {}) {
   const erased: string[][] = []
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
@@ -25,6 +25,8 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
   const agent = async (cmd: string, args: Record<string, unknown> = {}): Promise<Omit<HelperReply, 're'>> => {
     calls.push({ cmd, args })
     o.during?.(cmd, args)
+    const later = o.hangs?.(cmd)
+    if (later) return (await later) as HelperReply
     const failed = o.fails?.(cmd, args)
     if (failed) return { ok: false, code: 'polaczenie', error: failed }
     const paths = (args.paths ?? []) as string[]
@@ -46,7 +48,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
   const scanOf = (path: string): string => (o.volumes ? path[0]! : 's')
   const candidates = Object.keys(disk).map((path, node) => ({ scanId: scanOf(path), row: { id: node, path, name: path, size: disk[path]!.size ?? 5 * MB, alloc: 5 * MB, mtime: 1, kind: 'inne', keep: keep.some((k) => path.startsWith(k)), otherNames: disk[path]!.otherNames ?? 0 }, ctime: 1, byHand: null }) as unknown as DoubleCandidate)
   const doubles = createDoubles({
-    link: { agent: agent as never, onEvent: (cb) => (events.add(cb), () => void events.delete(cb)) },
+    link: { agent: agent as never, service: agent as never, onEvent: (cb) => (events.add(cb), () => void events.delete(cb)) },
     engine: { doubles: async () => ({ files: candidates, left: { away: 4, owned: 1, cloud: 2, small: 3 } }), list: async () => (o.volumes?.map((v) => ({ id: v.letter, volume: { ...v, path: `${v.letter}:\\` }, finishedAt: 5 })) ?? [{ id: 's', volume: { path: 'C:\\', kind: 'internal' }, finishedAt: 5 }]) as never },
     programs: async () => ({ folders: [], whole: true }),
     together: (work) =>
@@ -60,6 +62,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
         restore: async () => ({ ok: true, value: [] }),
         eraseMoved: async (moved) => {
           erased.push(moved.map((m) => m.path))
+          if (o.breaks) return { ok: false, code: 'czesciowo', error: o.breaks, unsure: true }
           if (o.waits) return { ok: false, code: 'bez-odpowiedzi', error: o.waits, waiting: moved.map((m) => ({ id: m.id!, path: m.path, files: 1, bytes: 5 * MB })) }
           if (o.keeps) return { ok: true, value: { removed: { files: moved.length - 1, bytes: (moved.length - 1) * 5 * MB, places: moved.length - 1 }, refused: moved.filter((m) => m.path === o.keeps).map((m) => ({ ...m, code: 'zostalo', error: 'Plik jest używany.' })) } }
           return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB, places: moved.length }, refused: [] } }
@@ -300,6 +303,20 @@ describe('duplicates by content', () => {
     expect(w.calls.some((c) => c.args.whole)).toBe(false)
     expect(await w.doubles.last()).toBeNull()
     expect(await w.doubles.progress()).toBeNull()
+  })
+})
+
+describe('„Przerwij” while the files are being checked', () => {
+  it('ends the counting in the helper too, and does not wait for a disk that is silent', async () => {
+    let silent: ((r: unknown) => void) | null = null
+    const w: ReturnType<typeof world> = world({ 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' } }, { hangs: (cmd) => (cmd === 'files.measure' ? new Promise((r) => (silent = r)) : null) })
+    const search = w.doubles.find({ scanIds: ['s'], minBytes: MB })
+    await vi.waitFor(() => expect(silent).not.toBeNull())
+    const asked = w.calls.find((c) => c.cmd === 'files.measure')!.args
+    expect(asked.measureId).toMatch(/^[0-9a-f]{32}$/)
+    await w.doubles.stop()
+    expect(await search).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(w.calls.filter((c) => c.cmd === 'files.measureStop').map((c) => c.args)).toEqual([{ measureId: asked.measureId }])
   })
 })
 
@@ -547,6 +564,8 @@ describe('duplicates removed for good', () => {
     const w = world({ ...three }, { waits: 'Nikt nie odpowiedział.' })
     const r = await find(w)
     expect(await w.doubles.take(r.run, others(r, 'C:\\b'), true)).toMatchObject({ ok: true, value: { removed: null, notRemoved: 'Nikt nie odpowiedział.', waiting: [{ id: 'q-C:\\b', path: 'C:\\b' }] } })
+    const b = world({ ...three }, { breaks: 'Część plików jest już usunięta trwale.' })
+    expect(await b.doubles.take((await find(b)).run, others((await b.doubles.last())!, 'C:\\b'), true)).toMatchObject({ ok: true, value: { removed: null, code: 'czesciowo', unsure: true } })
     const k = world({ ...three }, { keeps: 'C:\\b' })
     const again = await find(k)
     expect(await k.doubles.take(again.run, others(again, 'C:\\b', 'C:\\c'), true)).toMatchObject({ ok: true, value: { removed: { files: 1 }, notRemoved: null, results: [{ path: 'C:\\b', id: 'q-C:\\b', code: 'zostalo', error: 'Plik jest używany.' }, { path: 'C:\\c', id: 'q-C:\\c' }] } })

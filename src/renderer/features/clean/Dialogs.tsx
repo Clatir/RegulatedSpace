@@ -213,6 +213,7 @@ export function DoneDialog() {
   if (!done) return null
   const close = () => useClean.setState({ finished: null })
   const again = leftToAsk(done, asked)
+  const unsure = done.some((d) => d.unsure)
   const nothing = done.every((d) => !d.moved.files && !d.removed.places && !d.removed.files && !d.ids.length && !d.going && (d.why || categoryOf(d.id)!.how === 'kwarantanna'))
   const ids = done.flatMap((d) => d.ids)
   const waiting = done.flatMap((d) => d.waiting ?? [])
@@ -222,7 +223,7 @@ export function DoneDialog() {
   const [lying, refused] = apart(done.flatMap((d) => d.refused))
   return (
     <Dialog
-      title={moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `${goneWord(note)} ${formatSize(removed)}` : nothing ? 'Nic nie zostało usunięte' : 'Czyszczenie skończone'}
+      title={unsure ? 'Sprawdź, co zostało usunięte' : moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `${goneWord(note)} ${formatSize(removed)}` : nothing ? 'Nic nie zostało usunięte' : 'Czyszczenie skończone'}
       wide
       unasked={away}
       onClose={close}
@@ -271,7 +272,7 @@ export function DoneDialog() {
               Usuń trwale: {formatSize(waiting.reduce((a, w) => a + w.bytes, 0))}…
             </button>
           )}
-          {ids.length > 0 && (
+          {(ids.length > 0 || unsure) && (
             <button
               type="button"
               className="btn btn-accent"

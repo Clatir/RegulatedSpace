@@ -19,7 +19,7 @@ export interface Asked {
 }
 
 /** `calm`: the person's own answer, not a failure. */
-export type Step = { at: 'ask' } | { at: 'move'; forGood: boolean } | { at: 'failed'; error: string; calm: boolean } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost']; error: string | null }
+export type Step = { at: 'ask' } | { at: 'move'; forGood: boolean } | { at: 'failed'; error: string; calm: boolean } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost']; error: string | null; unsure?: true }
 
 export interface DoublesState {
   found: DoublesFound | null
@@ -110,7 +110,7 @@ export async function takeDoubles(forGood: boolean): Promise<void> {
   try {
     const r = await window.rs.doubles.take(asked.run, asked.files.map((f) => f.id), forGood)
     if (!r.ok) return failed(r.error, r.code)
-    const { results, lost, removed, notRemoved, code, waiting } = r.value
+    const { results, lost, removed, notRemoved, code, waiting, unsure } = r.value
     const sizes = new Map(asked.files.map((f) => [f.path, freedBy(f)]))
     if (!forGood) toastMoved(results, (path) => sizes.get(path) ?? 0)
     useDoubles.setState({ chosen: new Set() })
@@ -118,7 +118,7 @@ export async function takeDoubles(forGood: boolean): Promise<void> {
     const stayed = results.filter((x) => !x.id || x.error)
     const refused = apartFromStopped(forGood ? apartFromLeft(stayed, removed?.places ? removedWords(removed, asked.files.some((f) => f.shared)) : null) : stayed)
     if (waiting) askAgain(waiting, notRemoved ?? '')
-    if (refused.length || lost.length) over({ at: 'left', refused, lost, error: waiting ? null : notRemoved })
+    if (refused.length || lost.length || unsure) over({ at: 'left', refused, lost, error: waiting ? null : notRemoved, ...(unsure && { unsure }) })
     else if (notRemoved && !waiting) failed(notRemoved, code)
     else over(null)
   } catch (e) {

@@ -3,6 +3,7 @@
  * saved scans; then the ends of the files are read, and only files whose ends agree are read whole. The service seals each
  * file before it is read (`files.measure`), so a file changed later never goes as a double of what it was.
  */
+import { randomBytes } from 'node:crypto'
 import type { Outcome, ScanSummary } from '@shared/api'
 import { STOPPED, type AwayPlace } from '@shared/bin'
 import { gainOf, type DoubleFile, type DoubleGroup, type DoublesApi, type DoublesFound, type DoublesProgress, type DoublesTaken, type LeftOut } from '@shared/doubles'
@@ -16,7 +17,7 @@ import type { Fail } from '../quarantine/pages'
 import type { HelperLink } from '../helper'
 
 export interface DoublesDeps {
-  link: Pick<HelperLink, 'agent' | 'onEvent'>
+  link: Pick<HelperLink, 'agent' | 'service' | 'onEvent'>
   engine: {
     doubles(ids: string[], minBytes: number, programs: ProgramFolders): Promise<{ files: DoubleCandidate[]; left: LeftOut }>
     list(): Promise<ScanSummary[]>
@@ -127,6 +128,10 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
   let parted = 0
   let taking = false
   let stopping = false
+  /** The files are being counted under this number, until `given`: null once the person has given the search up. */
+  let measuring: string | null = null
+  let given = new Promise<null>(() => undefined)
+  let giveUp: () => void = () => undefined
   let runs = 0
   let found: DoublesFound | null = null
   let foundAt = 0
@@ -327,7 +332,10 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     let checked = 0
     tell({ phase: 'sprawdzanie', done: 0, total: maybe.length })
     const measure = async (part: DoubleCandidate[]): Promise<Measured[] | string> => {
-      const r = await d.link.agent('files.measure', { paths: part.map((c) => c.row.path) }, 20 * 60_000)
+      measuring = randomBytes(16).toString('hex')
+      const r = await Promise.race([d.link.agent('files.measure', { paths: part.map((c) => c.row.path), measureId: measuring }, 20 * 60_000), given])
+      if (!r) return STOPPED
+      measuring = null
       tell({ phase: 'sprawdzanie', done: (checked += part.length), total: maybe.length })
       return r.ok && Array.isArray(r.items) ? (r.items as Measured[]) : (r.error ?? 'Pomocnik nie sprawdził plików.')
     }
@@ -361,6 +369,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     const run = ++runs
     searching = reading = `${run}-${Date.now()}`
     stopping = false
+    given = new Promise((r) => (giveUp = () => r(null)))
     const since = Date.now()
     try {
       const scans = (await d.engine.list()).filter((s) => scanIds.includes(s.id))
@@ -393,7 +402,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       d.log('error', 'szukanie duplikatów nie udało się', e)
       return { ok: false, error: e instanceof Error ? e.message : String(e) }
     } finally {
-      searching = reading = null
+      searching = reading = measuring = null
       tell(null)
     }
   }
@@ -509,7 +518,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     // A copy that may be the only one now stays in the quarantine, whatever the button said.
     const only = new Set(lost.map((l) => l.path))
     const r = await bin.eraseMoved(put.value.filter((p) => !only.has(p.path)))
-    if (!r.ok) return { ok: true, value: { ...done, notRemoved: r.error, ...(r.code && { code: r.code }), ...(r.waiting && { waiting: r.waiting }) } }
+    if (!r.ok) return { ok: true, value: { ...done, notRemoved: r.error, ...(r.code && { code: r.code }), ...(r.unsure && { unsure: true }), ...(r.waiting && { waiting: r.waiting }) } }
     const lies = new Map(r.value.refused.flatMap((p) => (p.id ? [[p.id, p] as const] : [])))
     return { ok: true, value: { ...done, results: done.results.map((p) => (p.id && lies.get(p.id)) || p), removed: r.value.removed } }
   }
@@ -517,6 +526,9 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
   const stop = async (): Promise<void> => {
     if (!searching) return
     stopping = true
+    // A disk that is silent is not waited for.
+    giveUp()
+    if (measuring) void d.link.service('files.measureStop', { measureId: measuring })
     await d.link.agent('files.digest.stop', { runId: reading ?? searching })
   }
 

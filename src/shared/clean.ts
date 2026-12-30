@@ -154,6 +154,8 @@ export interface CleanDone {
    * before anything began (`pominiete`). Missing = it did not succeed.
    */
   why?: 'zgoda' | 'przerwane' | 'pominiete'
+  /** The removal for good broke off: a part may be gone, and what is left of it lies in the quarantine. `removed` does not count it. */
+  unsure?: true
   /** Windows took it over and is still at it: a full sentence, and no failure. */
   going: string | null
   /** Free space won by a tool of Windows, measured before and after; null = nie wiadomo or nothing of the kind. */

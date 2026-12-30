@@ -293,6 +293,29 @@ describe('„Nie czekaj dalej”', () => {
     expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: true, leftovers: [{ bytes: 4096 }] } })
   })
 
+  it('counts also when it comes before the program is known to be gone, and never takes away what was known before', async () => {
+    const { data, path } = leftBehind('Kosmos')
+    const never = new Promise<HelperReply>(() => undefined)
+    let hangs = ''
+    const t = computer({ dataFolders: [data], answer: (cmd) => (cmd === hangs ? never : cmd === 'files.measure' && !hangs ? ok({ items: [{ path, code: 'blad', error: 'Dysk nie odpowiada.' }] }) : null) })
+    const known = [{ state: 'odinstalowany', result: { unmeasured: [{ path, error: 'Dysk nie odpowiada.' }] } }]
+    expect(await t.api.uninstallMany(['Kosmos'])).toMatchObject({ ok: true, value: known })
+    const measured = t.times('files.measure')
+    hangs = 'programs.there'
+    const early = t.api.leftovers('Kosmos')
+    await vi.waitFor(() => expect(t.asked).toContain('programs.there'))
+    await t.api.stopWaiting('Kosmos')
+    expect(await early).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.times('files.measure')).toBe(measured)
+    hangs = 'files.measure'
+    const late = t.api.leftovers('Kosmos')
+    await vi.waitFor(() => expect(t.times('files.measure')).toBe(measured + 1))
+    await t.api.stopWaiting('Kosmos')
+    expect(await late).toMatchObject({ ok: true, value: { gone: true, stopped: true, recheck: true } })
+    // What a page loaded anew shows.
+    expect(await t.api.queue()).toMatchObject(known)
+  })
+
   it('of one program does not depend on the end of another one', async () => {
     const { data } = leftBehind('Edytor')
     leftBehind('Kosmos')

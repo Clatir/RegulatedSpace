@@ -868,6 +868,16 @@ describe('„Usuń trwale” instead of the quarantine', () => {
     expect(t.lying.length).toBeGreaterThan(2)
   })
 
+  it('a removal that broke off half-way is not told as one that did nothing', async () => {
+    const t: ReturnType<typeof setup> = setup({ consent: () => (t.lying.splice(0, 1), no('blad', 'Program pomocniczy przestał działać.')) })
+    const done = await t.forGood('temp', 'chrome-cache')
+    for (const d of done) expect(d).toMatchObject({ unsure: true, removed: { files: 0 }, moved: { files: 0 }, skipped: expect.stringMatching(/^Nie wszystko dało się usunąć\. Usunięto trwale: 1/) })
+    for (const d of done) expect(d.why).toBeUndefined()
+    // After „Nie” everybody knows: nothing is gone.
+    const refused = setup({ consent: () => no('zgoda', 'Nie wyrażono zgody.') })
+    for (const d of await refused.forGood('temp')) expect(d.unsure).toBeUndefined()
+  })
+
   it('one thing that could not be removed stays in its category with the reason, and takes only its own size away', async () => {
     const t = setup({
       consent: () => no('czesciowo', 'Części rzeczy nie udało się usunąć.'),

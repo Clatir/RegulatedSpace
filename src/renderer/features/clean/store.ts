@@ -157,12 +157,17 @@ export const stopQuestion = (): void => {
 }
 
 /** Whether something of the category is still at its place; what waits in the quarantine is not. */
-const stays = (d: CleanDone): boolean => d.refused.some((r) => !r.id) || (d.skipped !== null && !d.waiting?.length)
+const stays = (d: CleanDone): boolean => d.refused.some((r) => !r.id) || (d.skipped !== null && !d.waiting?.length && !d.unsure)
 /** Of the things ticked one by one, those that are still there. */
 function left(done: readonly CleanDone[], picked: readonly string[]): string[] {
   const d = done.find((x) => categoryOf(x.id)?.pick)
   if (!d) return [...picked]
   if (!stays(d)) return []
+  // After „Nie” everything is back, except what lies in the quarantine for a reason of its own.
+  if (ownChoice(d.why)) {
+    const lying = new Set(d.refused.filter((r) => r.id).map((r) => r.path))
+    return picked.filter((p) => !lying.has(p))
+  }
   const refused = new Set(d.refused.filter((r) => !r.id).map((r) => r.path))
   return refused.size || d.ids.length ? picked.filter((p) => refused.has(p)) : [...picked]
 }
@@ -173,7 +178,7 @@ export const ownChoice = (code: string | undefined): boolean => OWN.includes(cod
 /** What the last cleaning left because of the person's own „Nie” or „Przerwij”: the same question again. */
 export function leftToAsk(done: readonly CleanDone[], asked: readonly CleanAsk[]): CleanAsk[] {
   const ids = new Set(done.filter((d) => stays(d) && (ownChoice(d.why) || d.refused.some((r) => !r.id && ownChoice(r.code)))).map((d) => d.id))
-  return asked.flatMap((a) => (!ids.has(a.id) ? [] : a.only ? [{ ...a, only: left(done, a.only) }] : [a]))
+  return asked.flatMap((a) => (!ids.has(a.id) ? [] : a.only ? [{ ...a, only: left(done, a.only) }] : [a])).filter((a) => !a.only || a.only.length)
 }
 
 /** The numbers go along: when one is no longer true, nothing moves. */
@@ -187,16 +192,21 @@ export async function runClean(seen: CleanSeen[], forGood = false): Promise<void
     if (!r.ok) return answer({ error: r.error })
     const done = r.value
     const gone = new Set(done.filter((d) => !stays(d)).map((d) => d.id))
-    set((s) => ({
-      question: null,
-      finished: done,
-      asked: question?.asks ?? [],
-      away: s.question?.hidden ?? false,
-      // What has stayed is still what the person wanted to clean.
-      ticked: new Set([...s.ticked].filter((id) => !gone.has(id))),
-      picked: new Map(left(done, [...s.picked.keys()]).map((path) => [path, s.picked.get(path)!])),
-      led: null
-    }))
+    // What the measurement left out was not touched, so it stays ticked.
+    const went = new Set((question?.ready ?? []).flatMap((q) => q.items.map((i) => i.path)))
+    set((s) => {
+      const still = new Set(left(done, [...s.picked.keys()]))
+      return {
+        question: null,
+        finished: done,
+        asked: question?.asks ?? [],
+        away: s.question?.hidden ?? false,
+        // What has stayed is still what the person wanted to clean.
+        ticked: new Set([...s.ticked].filter((id) => !gone.has(id))),
+        picked: new Map([...s.picked].filter(([path]) => !went.has(path) || still.has(path))),
+        led: null
+      }
+    })
     // What Windows removed for good is marked in the rows of the disk page too.
     askAgain()
   } catch (e) {

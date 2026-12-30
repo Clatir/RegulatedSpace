@@ -173,7 +173,9 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
   numerach; dwie nazwy jednego pliku nie są duplikatem.
 - Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza ten, który zostaje, przed przeniesieniem i po nim (`lost`: kopie, których
   oryginał zniknął w trakcie), i odmawia, gdy w grupie nie zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
-  Trzeci argument `forGood` usuwa trwale wszystko oprócz `lost`: `removed` albo `notRemoved` z powodem.
+  Trzeci argument `forGood` usuwa trwale wszystko oprócz `lost`: `removed` albo `notRemoved` z powodem. Odmowa dotyczy grupy: jej pliki są
+  w `results` bez `id` i z powodem, a całość odmawia tylko wtedy, gdy nic nie może iść.
+- `DoublesFound.unfinished`: ilu plików przerwane albo nieudane szukanie nie porównało do końca. Skróty są w pamięci do zamknięcia programu.
 
 **Lista do pliku**: `app.saveCsv(nazwa, tekst)` pokazuje okno Windowsa „Zapisz jako”; okno programu nie wskazuje miejsca. Średniki, UTF-8, liczby
 w bajtach; tekst zaczynający się jak formuła dostaje apostrof.
@@ -429,6 +431,10 @@ nie ma w `items` ani w `total`.
 kwarantannie albo nie da się tego sprawdzić. Sprawdza drugi raz po zatrzymaniu usługi: gdy coś doszło, uruchamia ją z powrotem. Deinstalator
 okna przy niepustej kwarantannie pyta „Tak/Nie”, domyślnie „Nie”; w trybie cichym (`/S`) nie pyta.
 
+**`files.measureStop {measureId}`** (usługa) przerywa liczenie. `files.measure` przyjmuje też `measureId` (32 znaki szesnastkowe), `seconds` (1–3600)
+i `beside` (≤ 200 ścieżek) → `beside: {path, names, code?, error?}[]`: pliki `-wal`, `-shm` i `-journal` z folderu tej ścieżki. Bez `beside`
+w odpowiedzi = starszy pomocnik. Przerwana pozycja ma kod `przerwane`, a po czasie `blad`. Liczenie nie wstrzymuje innych poleceń.
+
 **Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]`: ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
 Samo liczenie zna tylko zakazane miejsca. Z `leaving: true` odmawia wszystkiego, czego dla tego miejsca, folderów nad nim i jego zawartości
@@ -510,9 +516,9 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen, forGood)`, `close(app, force)`,
   `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`), a `run`
   przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez `bin.putMeasured` ze znacznikiem `stamp`. Kod `brak` =
-  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows', since}`. Po „Przerwij”
+  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'sprawdzanie' | 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows', since, done?, total?}`; `measure([])` przerywa sprawdzanie. Po „Przerwij”
   dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `removed` (`forGood`), `ids` (dla „Cofnij”), `refused`,
-  `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
+  `skipped`, `why` (`zgoda`, `przerwane`, `pominiete`), `freed`. `CleanReady.noErase` = powód, dla którego nie da się usunąć trwale. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
 - **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
   znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
   reszty = reszta wraca od razu, przed pytaniem o zgodę, bez własnego pytania (`bin.restore(ids, false)`), a wynik mówi to przy każdym pliku
@@ -548,7 +554,7 @@ Typy: `src/shared/files.ts`.
   i foldery z `programs.list`. Dysk maszyny wirtualnej jest na liście wszędzie poza Windowsem i Koszem. `programsKnown: false` = tej listy nie znamy w całości i ekran o tym mówi. Bez plików z atrybutem systemowym.
 - **`move.start {path, to}`** (agent, prawa użytkownika; `to` = pełna nowa ścieżka, folder musi istnieć, nazwa musi być wolna) → `moveId`, potem
   zdarzenia `move.progress {phase: check·copy·compare, done, total}` (`total` liczy każdy bajt dwa razy), a na końcu jedno z: `move.done
-  {path, to, record, seq, bytes, files, shared}`, `move.failed {code, error}`, `move.cancelled`. `move.cancel {moveId}` przerywa. Kopia ma daty,
+  {path, to, record, seq, bytes, files, shared, fresh?}`, `move.failed {code, error}`, `move.cancelled`. `move.cancel {moveId}` przerywa. Kopia ma daty,
   uprawnienia i strumienie. Naraz jedno. Nazwę dostaje dopiero po porównaniu; gdy coś ją trzyma, agent czeka do minuty, a potem zostawia ją
   i mówi, gdzie leży. Po błędzie i po przerwaniu znika tylko to, co agent sam utworzył, czego nikt nie zmienił i czego
   oryginał jest na swoim miejscu; inaczej kopia zostaje, a `error` podaje brakujący oryginał i ścieżkę kopii (T500). Start agenta niczego nie usuwa (`move.json` pamięta resztki). Pusta data i plik maszyny wirtualnej (`vhd`, `vhdx`,
@@ -559,7 +565,8 @@ Typy: `src/shared/files.ts`.
   (`from` = miejsce oryginału, brak w starszych wpisach); w trakcie przenoszenia `zajete`, a wpis
   z odłączonego dysku zostaje, ale nie jest pokazany.
 - **Oryginał** zabiera okno: `files.measure` **przed** kopiowaniem, a po `move.done` `q.put` z tamtym `stamp`. Inny `record` albo `seq`
-  niż w skanie = `zmienione` przed kopiowaniem. Zmieniony w trakcie zostaje, i okno mówi, że są dwie kopie. `Relocated.original`: `bin`, `place`,
+  niż w skanie = `zmienione` przed kopiowaniem. Plik zmieniony w trakcie (ten sam, z jedną nazwą, w folderze) agent kopiuje i porównuje od nowa, najwyżej 3 razy; inna zmiana = `zmienione`.
+  `fresh` = pomiar oryginału po ostatniej zmianie, i te liczby dostaje `q.put`; bez `fresh` zmieniony oryginał zostaje, a okno mówi, że są dwie kopie. `Relocated.original`: `bin`, `place`,
   `changed`, `unknown` i `why` (`brak` z `q.put` = `unknown`, a wynik bez `id` i bez `error` = pytanie do `q.list`); liczby wyniku pochodzą z `files.measure`. Zajęta kwarantanna = czekanie, kopia jest gotowa.
 - **`cloud.free {path}`** (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez `UNPINNED` →
   `freed`, `already`, `skipped`, `unpinned` (straciły „Zawsze zachowuj na tym urządzeniu”), `bytes`, `reasons: {reason, count, example}[]`. Repozytorium,

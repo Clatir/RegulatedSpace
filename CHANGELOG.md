@@ -15,6 +15,11 @@ Trwałe usuwanie, które kończy się i mówi, co zrobiło, oraz krótsze czekan
 - Skan: duża kwarantanna nie blokuje już wyniku na minuty. Wynik widać, zanim zapisze się na dysk, pasek nie wraca do zera, a komputer nie zasypia w trakcie.
 - „Programy”: mniej czytania od nowa, więc „Zostaw…” i powrót na stronę działają od razu. Po odinstalowaniu program nie czeka na przeglądarkę otwartą
   przez deinstalator, a „Nie czekaj dalej” kończy czekanie w każdej chwili. Foldery, których nie udało się zmierzyć, są pokazane z powodem.
+- „Czyszczenie”: widać, ile rzeczy już sprawdzono, a okno da się schować i wrócić do niego. „Nie” w oknie Windowsa nie wygląda jak awaria, zaznaczenia
+  zostają i można spróbować jeszcze raz. Gdy czegoś nie da się usunąć trwale, program mówi to przed kliknięciem.
+- Duplikaty: jedna zmieniona grupa nie blokuje reszty, przerwane szukanie pokazuje to, co znalazło, a następne nie czyta od nowa tych samych plików.
+  Kopie z całego folderu zaznacza jedno kliknięcie.
+- Przenoszenie na inny dysk: plik dopisany w trakcie jest kopiowany jeszcze raz, sam. Wcześniej przepadała cała kopia.
 - „Co zamula”: przyciski wracają zaraz po zmianie, a wolny odczyt ma więcej czasu i pokazuje, ile już trwa.
 - „Do zrobienia”: widać, co program jeszcze czyta, lista układa się raz, a każda pozycja prowadzi od razu do właściwego miejsca. Bez pomocnika jest przycisk,
   który go instaluje.

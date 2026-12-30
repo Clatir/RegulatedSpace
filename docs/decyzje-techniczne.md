@@ -440,3 +440,19 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T666 | „Do zrobienia” układa listę raz, po wszystkich odczytach; to, co przyjdzie później, idzie na koniec. W nagłówku widać, co jeszcze czyta. |
 | T667 | Pomiary szybkości w „Do zrobienia” są świeże przez 3 minuty albo do pierwszej zmiany; w tym czasie pokazują się od razu. |
 | T668 | Z „Do zrobienia” od razu rusza tylko skan dysku lokalnego. Sieciowy trzeba zacząć na ekranie „Dysk”, bo może trwać godzinami. |
+| T669 | Skan usunięty z historii w trakcie zapisu nie wraca i nie jest ogłaszany. Przerwanie, którego pomocnik nie usłyszał, jest ponawiane przy następnym postępie. |
+| T680 | Pomiar przed czyszczeniem idzie częściami po 25–200 rzeczy, zależnie od czasu odpowiedzi. Nieudana część zabiera tylko swoje rzeczy. |
+| T681 | Pliki obok bazy danych poznaje się po spisie jej folderu. Nieczytelny folder = baza zostaje. |
+| T682 | Liczenie (`files.measure`) nie wstrzymuje innych poleceń, ma limit czasu i przerwanie. |
+| T683 | Skróty duplikatów są w pamięci do zamknięcia programu, z kluczem ze ścieżki i znacznika pliku. |
+| T684 | Przerwane szukanie duplikatów pokazuje to, co znalazło, ale nie zastępuje pełnego wyniku tych samych skanów. |
+| T685 | Odmowa przy duplikatach dotyczy grupy, nie całości. |
+| T686 | Kosz czyta daty ze spisu folderu, bez otwierania wpisów; limit czekania 120 s. |
+| T687 | Skrót treści liczy `SHA256Cng`, czyli szybsza wersja z Windowsa. |
+| T688 | O tym, że „Usuń trwale” jest niedostępne, okno mówi przed kliknięciem, z powodem i wyjściem. |
+| T689 | Przy wielu rzeczach administratora okno podaje najmniejszą liczbę pytań Windowsa zamiast obiecywać jedno. |
+| T690 | Okna czyszczenia i duplikatów żyją obok stron: da się je schować, a pytanie i wynik wracają same. |
+| T691 | Po nieudanym odświeżeniu „Czyszczenia” zostaje poprzednia lista z datą i powodem. |
+| T692 | „Zaznacz kopie z tego folderu” obejmuje zdjęcia i dokumenty, bo folder wskazał człowiek. Z każdej grupy zostaje co najmniej jeden plik. |
+| T693 | Plik dopisany w trakcie przenoszenia na inny dysk jest kopiowany i porównywany od nowa sam, najwyżej 3 razy. |
+| T694 | Liczby oryginału dla kwarantanny pochodzą sprzed ostatniego pełnego przeglądu, więc późniejsza zmiana go zatrzymuje. |

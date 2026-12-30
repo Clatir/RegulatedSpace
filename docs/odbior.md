@@ -348,3 +348,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** W „Programach” odinstaluj program, który na końcu otwiera stronę w przeglądarce. Nie zamykaj jej. Przy innym programie kliknij „Nie czekaj dalej”, gdy jego okno jest jeszcze otwarte.
 - **Oczekiwany efekt:** Wynik pojawia się kilka sekund po zniknięciu programu z listy, choć przeglądarka działa. Po „Nie czekaj dalej” program pisze, że nie wie, czy deinstalator skończył, i niczego nie zamyka.
 - **Co oznacza błąd:** Lista folderów pojawia się, zanim deinstalator skończył: napisz, który to program.
+
+### O65 Czyszczenie i przenoszenie z oknem schowanym (1.1.3)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Czyszczeniu” zaznacz kilka kategorii, kliknij „Wyczyść…” i schowaj okno w trakcie sprawdzania. Gdy wróci, uruchom czyszczenie i na jedno pytanie Windowsa odpowiedz „Nie”. Osobno przenieś na inny dysk duży folder, do którego jakiś program właśnie coś dopisuje.
+- **Oczekiwany efekt:** Okno wraca samo z pytaniem i z wynikiem. Po „Nie” zaznaczenia zostają i jest „Spróbuj jeszcze raz…”. Przenoszenie kończy się mimo dopisywania, a na nowym dysku jest najnowsza treść.
+- **Co oznacza błąd:** Pytanie nie wraca albo przenoszenie kończy się słowem „zmienione”: napisz, jaki program pisał do folderu.

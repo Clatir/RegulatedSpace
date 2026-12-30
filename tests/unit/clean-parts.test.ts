@@ -8,7 +8,7 @@ import type { CleanAsk, CleanDone, CleanReady, CleanRow, CleanStep, RunningApp }
 import type { HelperReply } from '@shared/protocol'
 import type { PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import { F } from '@shared/scanFormat'
-import { createClean } from '../../src/main/clean'
+import { createClean, type CleanDeps } from '../../src/main/clean'
 import { createBin } from '../../src/main/quarantine'
 import { createNetBooks } from '../../src/main/quarantine/netBooks'
 import { ScanEngine } from '../../src/main/scan/engine'
@@ -60,6 +60,7 @@ interface Options {
   back?: (path: string) => Partial<RestoreResult> | undefined
   settings?: () => { keep: string[]; problem?: 'damaged' | 'unreadable' }
   removedFails?: boolean
+  noErase?: CleanDeps['noErase']
   onPut?: (n: number, stop: () => void) => void
   consent?: () => HelperReply
   /** How rs-admin ended, of the things on its ticket. */
@@ -180,7 +181,7 @@ function setup(o: Options = {}) {
   const settings = o.settings ?? (() => ({ keep: [] }))
   const bin = createBin({ link: { service, consent, agent: async () => ok({ items: [], total: 0, version: 1, gaps: [] }) }, books: createNetBooks({ journal: join(dir, 'net-journal.json'), bins: join(dir, 'net-bins.json'), purges: join(dir, 'net-purges.json'), moves: join(dir, 'net-moves.json'), log: () => undefined }), engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
   const removed: string[] = []
-  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: bin.together, noErase: bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
+  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: bin.together, noErase: o.noErase ?? bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {
     const r = await clean.list(days)
     if (!r.ok) throw new Error(r.error)
@@ -568,12 +569,12 @@ describe('the cleaning', () => {
     const theirs = { put: (path: string, allowed: boolean) => (path.endsWith('admin') && !allowed ? { code: 'uprawnienia', error: 'Przeniesienie wymaga zgody Windowsa.' } : undefined) }
     const t = setup({ disks, ...theirs })
     const steps: string[] = []
-    t.clean.onStep((s) => s && s.what !== 'sprawdzanie' && steps.push(s.what))
+    t.clean.onStep((s) => s && s.what !== 'sprawdzanie' && steps.push([s.what, s.total].filter(Boolean).join(' ')))
     const done = await t.go(...own)
     expect(done.map((d) => [d.id, d.moved.files, d.refused.length]).sort()).toEqual(own.map((id) => [id, id === 'temp' ? 2 : 1, 0]).sort())
     expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(1)
     expect(t.calls.filter((c) => c.startsWith('q.allow'))).toEqual([expect.stringMatching(/^q\.allow 6 Czyszczenie: .*Pliki tymczasowe/)])
-    expect(steps).toEqual([...own.map(() => 'przeniesienie'), 'pozwolenie'])
+    expect(steps).toEqual([...own.map(() => 'przeniesienie'), 'pozwolenie 6'])
 
     const refused = setup({ disks, ...theirs, consent: () => no('zgoda', 'Nie.') })
     const left = await refused.go(...own)
@@ -733,8 +734,12 @@ describe('the tools of Windows', () => {
     // A scan from before says so in its rows; without the consent, or with a part left, nobody claims it.
     expect(t.removed).toEqual([`C:\\$Recycle.Bin\\${SID}`])
     const kept = setup({ consent: () => no('zgoda', 'Nie.') })
-    await kept.go('recycle-bin')
+    // The person's own answer is no failure, and the window has to tell the two apart.
+    expect(await kept.go('recycle-bin')).toMatchObject([{ skipped: 'Nie.', why: 'zgoda' }])
     expect(kept.removed).toEqual([])
+    const broken = await setup({ consent: () => no('blad', 'Windows nie dokończył sprzątania.') }).go('recycle-bin')
+    expect(broken).toMatchObject([{ skipped: 'Windows nie dokończył sprzątania.' }])
+    expect(broken[0]!.why).toBeUndefined()
     const newer = setup({ bin: no('odmowa', 'Od skanu do Kosza trafiły nowe rzeczy.') })
     expect(await newer.measure('recycle-bin')).toMatchObject([{ skipped: 'Od skanu do Kosza trafiły nowe rzeczy.' }])
     // Thousands of things on an old disk take their time.
@@ -847,7 +852,7 @@ describe('„Usuń trwale” instead of the quarantine', () => {
   it('without the consent everything is back at its place, and each category says so', async () => {
     const t = setup({ consent: () => no('zgoda', 'Nie wyrażono zgody.') })
     const done = await t.forGood('temp', 'chrome-cache')
-    for (const d of done) expect(d).toMatchObject({ removed: { files: 0, bytes: 0 }, moved: { files: 0, bytes: 0 }, ids: [], skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.' })
+    for (const d of done) expect(d).toMatchObject({ removed: { files: 0, bytes: 0 }, moved: { files: 0, bytes: 0 }, ids: [], skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.', why: 'zgoda' })
     expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(1)
     expect(t.lying).toEqual([])
   })
@@ -881,7 +886,8 @@ describe('„Usuń trwale” instead of the quarantine', () => {
   it('„Przerwij” on the way: nobody is asked and everything goes back', async () => {
     const t = setup({ onPut: (n, stop) => void (n === 1 && stop()) })
     const done = await t.forGood('temp', 'chrome-cache')
-    expect(done[0]).toMatchObject({ removed: { files: 0 }, moved: { files: 0 }, ids: [], skipped: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.' })
+    expect(done[0]).toMatchObject({ removed: { files: 0 }, moved: { files: 0 }, ids: [], skipped: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.', why: 'przerwane' })
+    expect(done[1]).toMatchObject({ skipped: 'Przerwano, zanim przyszła na to kolej.', why: 'przerwane' })
     expect(t.calls).not.toContain('ZGODA')
     expect(t.lying).toEqual([])
   })
@@ -889,8 +895,24 @@ describe('„Usuń trwale” instead of the quarantine', () => {
   it('a damaged list „nie ruszać” stops it before anything moves', async () => {
     const t = setup({ settings: () => ({ keep: [], problem: 'damaged' }) })
     const ready = await t.measure('temp')
-    expect(await t.clean.run(t.seenOf(ready), true)).toMatchObject({ ok: false, code: 'odmowa' })
+    // Said before the click, with the way out.
+    expect(ready[0]!.noErase).toContain('nie ruszać')
+    const no = await t.clean.run(t.seenOf(ready), true)
+    expect(no).toEqual({ ok: false, code: 'odmowa', error: ready[0]!.noErase })
     expect(t.puts).toEqual([])
+    // What has been counted is not lost with it: the other button still works.
+    expect(await t.clean.run(t.seenOf(ready), false)).toMatchObject({ ok: true, value: [{ moved: { files: 2 } }] })
+  })
+
+  it('more things than one removal takes: that is said with the measurement, and they can still go to the quarantine', async () => {
+    let most = 2
+    const t = setup({ noErase: (n) => (n > most ? { ok: false, code: 'odmowa', error: `Najwyżej ${most}, a jest ${n}.` } : null) })
+    const ready = await t.measure('temp', 'chrome-cache', 'recycle-bin')
+    // Of all the categories together, and what Windows empties itself is not among them.
+    const places = ready[0]!.places + ready[1]!.places
+    expect(ready.map((r) => r.noErase)).toEqual([`Najwyżej 2, a jest ${places}.`, `Najwyżej 2, a jest ${places}.`, undefined])
+    most = places
+    expect((await t.measure('temp', 'chrome-cache')).map((r) => r.noErase)).toEqual([undefined, undefined])
   })
 
   it('what changed on its way is not removed: it alone stays in the quarantine', async () => {

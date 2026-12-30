@@ -5,6 +5,7 @@
  */
 import { useEffect, useLayoutEffect } from 'react'
 import { Toasts } from '../components/Toasts'
+import { ConfirmDialog, DoneDialog } from '../features/clean/Dialogs'
 import { NewsDialog, tellAboutUpdate } from '../features/news/News'
 import { ForeignDialog } from '../features/quarantine/ForeignDialog'
 import { PurgeDialog } from '../features/quarantine/PurgeDialog'
@@ -56,6 +57,8 @@ export function App() {
         </ErrorBoundary>
       </main>
       <NewsDialog />
+      <ConfirmDialog />
+      <DoneDialog />
       <PurgeDialog />
       <ForeignDialog />
       <StayedDialog />

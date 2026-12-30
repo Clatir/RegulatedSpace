@@ -1,6 +1,7 @@
 /** The categories with their numbers, shared by „Czyszczenie” and „Do zrobienia” so that both count the same. */
 import { create } from 'zustand'
-import { PICK_DAYS, programName } from '@shared/catalog'
+import { STOPPED } from '@shared/bin'
+import { categoryOf, PICK_DAYS, programName } from '@shared/catalog'
 import type { CleanAsk, CleanDone, CleanList, CleanPlace, CleanReady, CleanSeen, CleanStep, RunningApp } from '@shared/clean'
 import { errorText } from '../../lib/errors'
 import { remember } from '../../lib/remember'
@@ -10,8 +11,23 @@ import { toast, toastError } from '../../store/toasts'
 import { useBin } from '../quarantine/store'
 import { askAgain, type DiskState, useDisk } from '../scan/store'
 
+/** The question before a cleaning and the work after it. It lives beside the pages, because either may take minutes: its window can be hidden. */
+export interface Question {
+  asks: CleanAsk[]
+  /** null = being measured. */
+  ready: CleanReady[] | null
+  error: string | null
+  hidden: boolean
+  /** The window came back by itself, so no key of somebody who is typing may press anything in it. */
+  unasked: boolean
+  stopping: boolean
+}
+
 export interface CleanState {
   data: CleanList | null
+  /** When `data` were read, and for what age: a later `error` takes nothing from the page but the certainty. */
+  readAt: number
+  readDays: number
   error: string | null
   loading: boolean
   ticked: ReadonlySet<string>
@@ -22,10 +38,14 @@ export interface CleanState {
   /** The categories whose details are open. */
   open: ReadonlySet<string>
   showEmpty: boolean
+  question: Question | null
   running: boolean
   step: CleanStep | null
   /** The answer of the last cleaning until its window is closed. */
   finished: CleanDone[] | null
+  /** What that cleaning was asked for, and whether its window was hidden when it ended. */
+  asked: CleanAsk[]
+  away: boolean
   /** Asked to close and still here: the next step costs unsaved work, so it is asked about. */
   force: RunningApp | null
   /** Asked for from another page: its row is brought into view once. */
@@ -34,23 +54,27 @@ export interface CleanState {
   led: string | null
 }
 
-export const useClean = create<CleanState>(() => ({ data: null, error: null, loading: false, ticked: new Set(), picked: new Map(), days: PICK_DAYS.first, open: new Set(), showEmpty: false, running: false, step: null, finished: null, force: null, shown: null, led: null }))
+export const useClean = create<CleanState>(() => ({ data: null, readAt: 0, readDays: 0, error: null, loading: false, ticked: new Set(), picked: new Map(), days: PICK_DAYS.first, open: new Set(), showEmpty: false, question: null, running: false, step: null, finished: null, asked: [], away: false, force: null, shown: null, led: null }))
 const set = useClean.setState
 remember(useClean, 'clean', { days: (v) => Number.isInteger(v) && (v as number) >= PICK_DAYS.least && (v as number) <= PICK_DAYS.most })
 
 let round = 0
-/** The rows on view stay while they are read again. */
+/** The rows on view stay while they are read again, and also when that fails; only those of another age than the chosen one do not. */
 export async function reloadClean(): Promise<void> {
   const mine = ++round
+  const { days } = useClean.getState()
   set({ loading: true })
-  let next: Partial<CleanState>
+  const failed = (error: string) => (s: CleanState): Partial<CleanState> => ({ error, ...(s.readDays !== days && { data: null }) })
+  let next: Partial<CleanState> | ((s: CleanState) => Partial<CleanState>)
   try {
-    const r = await window.rs.clean.list(useClean.getState().days)
-    next = r.ok ? { data: r.value, error: null } : { data: null, error: r.error }
+    const r = await window.rs.clean.list(days)
+    next = r.ok ? { data: r.value, readAt: Date.now(), readDays: days, error: null } : failed(r.error)
   } catch (e) {
-    next = { data: null, error: errorText(e) }
+    next = failed(errorText(e))
   }
-  if (mine === round) set({ ...next, loading: false })
+  if (mine !== round) return
+  set(next)
+  set({ loading: false })
 }
 
 let started = false
@@ -97,29 +121,86 @@ export function showCategory(id: string): void {
 }
 export const toggleOpen = (id: string): void => set((s) => ({ open: flip(s.open, id) }))
 
-/** The same places on the disk, now; a sentence when that failed. An empty list forgets the last measurement. */
-export async function measureClean(asks: CleanAsk[]): Promise<CleanReady[] | string> {
-  try {
-    const r = await window.rs.clean.measure(asks, useClean.getState().days)
-    return r.ok ? r.value : r.error
-  } catch (e) {
-    return errorText(e)
-  }
+const change = (next: Partial<Question>): void => set((s) => (s.question ? { question: { ...s.question, ...next } } : s))
+/** Whatever there is to answer brings the window back. */
+const answer = (next: Partial<Question>): void => set((s) => (s.question ? { question: { ...s.question, ...next, hidden: false, unasked: s.question.unasked || s.question.hidden, stopping: false } } : s))
+
+export const hideQuestion = (): void => change({ hidden: true })
+export const showQuestion = (): void => change({ hidden: false, unasked: false })
+
+let questions = 0
+/** Asks the disk itself first: the button then says what is there now, and the cleaning is held to that. One question at a time. */
+export async function askClean(asks: CleanAsk[]): Promise<void> {
+  const { question, running, days } = useClean.getState()
+  if (question || running) return showQuestion()
+  const mine = ++questions
+  set({ question: { asks, ready: null, error: null, hidden: false, unasked: false, stopping: false } })
+  const next = await window.rs.clean.measure(asks, days).then(
+    (r): Partial<Question> => (r.ok ? { ready: r.value } : { error: r.error }),
+    (e: unknown): Partial<Question> => ({ error: errorText(e) })
+  )
+  if (mine === questions && useClean.getState().question) answer(next)
+}
+
+/** Work that goes on is only hidden. */
+export function closeQuestion(): void {
+  if (useClean.getState().running) return hideQuestion()
+  questions++
+  set({ question: null })
+  // An empty list ends the measuring and forgets what it had.
+  void window.rs.clean.measure([], useClean.getState().days).catch(() => undefined)
+}
+
+export const stopQuestion = (): void => {
+  change({ stopping: true })
+  void window.rs.bin.stop()
+}
+
+/** Whether something of the category is still at its place; what waits in the quarantine is not. */
+const stays = (d: CleanDone): boolean => d.refused.some((r) => !r.id) || (d.skipped !== null && !d.waiting?.length)
+/** Of the things ticked one by one, those that are still there. */
+function left(done: readonly CleanDone[], picked: readonly string[]): string[] {
+  const d = done.find((x) => categoryOf(x.id)?.pick)
+  if (!d) return [...picked]
+  if (!stays(d)) return []
+  const refused = new Set(d.refused.filter((r) => !r.id).map((r) => r.path))
+  return refused.size || d.ids.length ? picked.filter((p) => refused.has(p)) : [...picked]
+}
+const OWN: readonly (string | undefined)[] = ['zgoda', STOPPED]
+/** The person's own „Nie” or „Przerwij” is no failure (ui.md). */
+export const ownChoice = (code: string | undefined): boolean => OWN.includes(code)
+
+/** What the last cleaning left because of the person's own „Nie” or „Przerwij”: the same question again. */
+export function leftToAsk(done: readonly CleanDone[], asked: readonly CleanAsk[]): CleanAsk[] {
+  const ids = new Set(done.filter((d) => stays(d) && (ownChoice(d.why) || d.refused.some((r) => !r.id && ownChoice(r.code)))).map((d) => d.id))
+  return asked.flatMap((a) => (!ids.has(a.id) ? [] : a.only ? [{ ...a, only: left(done, a.only) }] : [a]))
 }
 
 /** The numbers go along: when one is no longer true, nothing moves. */
-export async function runClean(seen: CleanSeen[], forGood = false): Promise<string | null> {
-  if (useClean.getState().running) return null
+export async function runClean(seen: CleanSeen[], forGood = false): Promise<void> {
+  const { running, question } = useClean.getState()
+  if (running) return
   set({ running: true })
+  change({ error: null, stopping: false })
   try {
     const r = await window.rs.clean.run(seen, forGood)
-    if (!r.ok) return r.error
-    set({ finished: r.value, ticked: new Set(), picked: new Map(), led: null })
+    if (!r.ok) return answer({ error: r.error })
+    const done = r.value
+    const gone = new Set(done.filter((d) => !stays(d)).map((d) => d.id))
+    set((s) => ({
+      question: null,
+      finished: done,
+      asked: question?.asks ?? [],
+      away: s.question?.hidden ?? false,
+      // What has stayed is still what the person wanted to clean.
+      ticked: new Set([...s.ticked].filter((id) => !gone.has(id))),
+      picked: new Map(left(done, [...s.picked.keys()]).map((path) => [path, s.picked.get(path)!])),
+      led: null
+    }))
     // What Windows removed for good is marked in the rows of the disk page too.
     askAgain()
-    return null
   } catch (e) {
-    return errorText(e)
+    answer({ error: errorText(e) })
   } finally {
     set({ running: false })
     void reloadClean()

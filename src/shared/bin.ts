@@ -80,6 +80,8 @@ export interface BinProgress {
   note?: string
 }
 
+/** One consent for a move is about so many things at most, and about fewer when their folders do not fit into its text. */
+export const ALLOWED = 2000
 /** The code of what „Przerwij” left alone. */
 export const STOPPED = 'przerwane'
 /** The code of a consent that nobody answered: Windows closes its window after two minutes, and it is not a „Nie”. */

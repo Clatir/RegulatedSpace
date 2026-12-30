@@ -18,7 +18,7 @@ import { reloadScans, reloadVolumes } from '../../src/renderer/features/scan/sto
 import { JournalTab } from '../../src/renderer/features/quarantine/JournalTab'
 import { useBin } from '../../src/renderer/features/quarantine/store'
 import { ConfirmDialog, DoneDialog } from '../../src/renderer/features/clean/Dialogs'
-import { useClean } from '../../src/renderer/features/clean/store'
+import { askClean, useClean } from '../../src/renderer/features/clean/store'
 import { FinishedDialog } from '../../src/renderer/features/programs/Dialogs'
 import { usePrograms } from '../../src/renderer/features/programs/store'
 import { useSlow } from '../../src/renderer/features/slow/store'
@@ -231,12 +231,11 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
   })
 
   it('czyszczenie, które się cofa, mówi, że przywraca, a nie że przenosi', async () => {
-    answers({ clean: rest({ measure: () => new Promise(() => undefined) }) })
-    useClean.setState({ running: true, step: { id: 'temp', what: 'przeniesienie', since: 1 } })
+    useClean.setState({ running: true, question: { asks: [{ id: 'temp' }], ready: null, error: null, hidden: false, unasked: false, stopping: false }, step: { id: 'temp', what: 'przeniesienie', since: 1 } })
     useBin.setState({ progress: { what: 'przywrocenie', done: 1, total: 5 } })
-    await show(h(ConfirmDialog, { asks: [{ id: 'temp' }], onClose: () => undefined }))
+    await show(h(ConfirmDialog))
     expect(at('clean-progress')!.textContent).toBe('Przywracam pliki na swoje miejsce…')
-    useClean.setState({ running: false, step: null })
+    useClean.setState({ running: false, question: null, step: null })
     useBin.setState({ progress: null })
   })
 
@@ -246,7 +245,8 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
     const run = vi.fn(async () => ({ ok: true, value: [] }))
     for (const [rows, buttons] of [[[ready({})], ['Usuń trwale: 2,0 KB', 'Wyczyść: 2,0 KB']], [[thrown], ['Usuń trwale: 2,0 KB']], [[ready({}), thrown], ['Usuń trwale: 4,0 KB', 'Wyczyść: 4,0 KB']]] as const) {
       answers({ clean: rest({ measure: async () => ({ ok: true, value: rows }), run }) })
-      await show(h(ConfirmDialog, { asks: rows.map((r) => ({ id: r.id })), onClose: () => undefined }))
+      await show(h(ConfirmDialog))
+      await act(async () => askClean(rows.map((r) => ({ id: r.id }))))
       await settle()
       expect(Array.from(at('clean-confirm')!.querySelectorAll('button'), (b) => b.textContent!.replace(/\u00a0/g, ' ')).filter((t) => t !== 'Anuluj')).toEqual(buttons)
       if (rows.some((r) => r.id === 'temp')) expect(plain(at('clean-confirm-where'))).toBe('C:\\Windows\\Temp1 200 rzeczy w tym folderze2,0 KBC:\\Temp\\b1,0 KB')

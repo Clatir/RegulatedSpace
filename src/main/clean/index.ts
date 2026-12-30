@@ -103,6 +103,7 @@ interface Moving {
   items: Item[]
   went: Map<string, PutResult>
   skipped: string | null
+  why?: CleanDone['why']
 }
 
 const low = (s: string): string => s.toLowerCase()
@@ -343,6 +344,9 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     }
     if (going() && total) tell(null)
     if (mine !== round) return { ok: false, code: STOPPED, error: 'Przerwano.' }
+    const ours = out.filter((p) => p.category.how === 'kwarantanna')
+    const no = d.noErase(placesOf(ours))
+    if (no) for (const p of ours) p.ready.noErase = no.error
     prepared = out
     return { ok: true, value: out.map((p) => p.ready) }
   }
@@ -354,10 +358,10 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   /** What goes without a consent; the rest waits for one question about all the categories. */
   const move = async (bin: BinSteps, { category: c, items: all }: Prepared, apps: RunningApp[] | null): Promise<Moving> => {
     const items = all.filter((i) => !isHeld(c, i.pattern, apps))
-    const m: Moving = { category: c, items, went: new Map(), skipped: items.length < all.length ? `Pominięte, bo ${heldWords(ofCategory(c, apps))}` : null }
+    const m: Moving = { category: c, items, went: new Map(), ...(items.length < all.length ? { skipped: `Pominięte, bo ${heldWords(ofCategory(c, apps))}`, why: 'pominiete' } : { skipped: null }) }
     if (!items.length) return m
     const r = await bin.put(wishes(items), `Czyszczenie: ${c.name}`, false)
-    if (!r.ok) return { ...m, items: [], skipped: r.error }
+    if (!r.ok) return { category: c, items: [], went: m.went, skipped: r.error }
     for (const p of r.value) m.went.set(p.path, p)
     return m
   }
@@ -384,7 +388,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     asked = asked.filter((x) => !held.includes(x))
     if (stopped) return stay(asked, STOPPED, STOP)
     if (!asked.length) return
-    tell({ id: asked[0]!.m.category.id, what: 'pozwolenie', since: d.now() })
+    tell({ id: asked[0]!.m.category.id, what: 'pozwolenie', since: d.now(), total: asked.length })
     const about = [...new Set(asked.map(({ m }) => m.category.name))].join(', ')
     const r = await bin.put(wishes(asked.map(({ i }) => i)), `Czyszczenie: ${about}`.slice(0, REASON))
     if (!r.ok) return stay(asked, r.code ?? 'blad', r.error)
@@ -421,8 +425,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     }
   }
 
-  const doneFrom = ({ category, items, went, skipped }: Moving): CleanDone => {
-    const done: CleanDone = { ...doneOf(category.id), skipped }
+  const doneFrom = ({ category, items, went, skipped, why }: Moving): CleanDone => {
+    const done: CleanDone = { ...doneOf(category.id), skipped, ...(why && { why }) }
     for (const i of items) {
       const p = went.get(i.path) ?? { path: i.path, code: 'blad', error: 'Kwarantanna nie powiedziała, co się z tym stało.' }
       if (p.id) done.ids.push(p.id)
@@ -460,7 +464,11 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       const left = kept.reduce((s, id) => ({ files: s.files + sizes.get(id)!.files, bytes: s.bytes + sizes.get(id)!.bytes }), { files: 0, bytes: 0 })
       if (r.ok) o.removed = { files: o.moved.files - left.files, bytes: o.moved.bytes - left.bytes, places: o.ids.length - ids.length, ...(r.value.removed.note && o.ids.some(onNetwork) && { note: r.value.removed.note }) }
       // Where all of it lies in the quarantine, nothing of this one came back.
-      else if (ids.length < o.ids.length) o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
+      else if (ids.length < o.ids.length) {
+        if (!o.skipped && (r.code === 'zgoda' || r.code === STOPPED)) o.why = r.code
+        else delete o.why
+        o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
+      }
       o.moved = { files: 0, bytes: 0 }
       o.ids = ids
     }
@@ -470,16 +478,16 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const done = doneOf(c.id)
     // Asked before the consent: rs-admin checks the same again after it.
     const changed = c.how === 'recycle-bin' ? await checkBin(at) : null
-    if (changed) return { ...done, skipped: changed }
-    if (stopped) return { ...done, skipped: STOP }
+    if (changed) return { ...done, skipped: changed, why: 'pominiete' }
+    if (stopped) return { ...done, skipped: STOP, why: 'przerwane' }
     const problem = d.settings().problem
-    if (problem && c.how !== 'component-cleanup') return { ...done, skipped: UNSURE[problem] }
+    if (problem && c.how !== 'component-cleanup') return { ...done, skipped: UNSURE[problem], why: 'pominiete' }
     const t = await d.link.service('clean.ticket', { what: c.how, ...(c.how === 'recycle-bin' ? { bins: at } : { waitSeconds: TOOL_SECONDS }), ...(c.how === 'windows-old' && at[0]) })
-    if (!t.ok || typeof t.ticketId !== 'string' || typeof t.summary !== 'string') return { ...done, skipped: t.error ?? 'Nie udało się przygotować sprzątania.' }
-    if (stopped) return { ...done, skipped: STOP }
+    if (!t.ok || typeof t.ticketId !== 'string' || typeof t.summary !== 'string') return { ...done, skipped: t.error ?? 'Nie udało się przygotować sprzątania.', why: 'pominiete' }
+    if (stopped) return { ...done, skipped: STOP, why: 'przerwane' }
     const r = await d.link.consent(t.ticketId, t.summary, TOOL_MS)
     // Without the consent nothing ran and there is nothing to read.
-    if (!r.ok && r.code === 'zgoda') return { ...done, skipped: r.error ?? 'Nie wyrażono zgody.' }
+    if (!r.ok && r.code === 'zgoda') return { ...done, skipped: r.error ?? 'Nie wyrażono zgody.', why: 'zgoda' }
     // A failed question takes only the number away, not the cleaning.
     const won = await d.link.service('clean.result', { ticketId: t.ticketId })
     if (won.ok && typeof won.freed === 'number' && won.freed >= 0) done.freed = won.freed
@@ -522,20 +530,24 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     },
     run: (seen, forGood) => alone(async () => {
       const mine = prepared
-      prepared = null
       const chosen = seen.flatMap((s) => mine?.filter(({ ready: r }) => r.id === s.id && !r.skipped && r.files === s.files && (r.bytes ?? 0) === s.bytes) ?? [])
-      if (!seen.length || chosen.length !== seen.length || new Set(chosen).size !== seen.length) return { ok: false, code: 'zmienione', error: 'Lista zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź ją jeszcze raz.' }
+      if (!seen.length || chosen.length !== seen.length || new Set(chosen).size !== seen.length) {
+        prepared = null
+        return { ok: false, code: 'zmienione', error: 'Lista zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź ją jeszcze raz.' }
+      }
       // Asked again for each: a browser can be opened while the ones before are being moved.
       const appsFor = async (c: CleanCategory): Promise<RunningApp[] | null> => (stopped ? [] : ofCategory(c, await open([c])))
       const ours = chosen.filter((x) => x.category.how === 'kwarantanna')
-      const no = forGood ? d.noErase(ours.reduce((a, p) => a + p.items.length, 0)) : null
+      const no = forGood ? d.noErase(placesOf(ours)) : null
+      // Nothing has moved, so what was measured still holds for the other button.
       if (no) return no
+      prepared = null
       const first = !ours.length ? null : await d.together<CleanDone[]>(async (bin) => {
         const moving: Moving[] = []
         for (const p of ours) {
           const apps = await appsFor(p.category)
           if (!stopped) tell({ id: p.category.id, what: 'przeniesienie', since: d.now() })
-          moving.push(stopped ? { category: p.category, items: [], went: new Map(), skipped: STOP } : await move(bin, p, apps))
+          moving.push(stopped ? { category: p.category, items: [], went: new Map(), skipped: STOP, why: 'przerwane' } : await move(bin, p, apps))
         }
         // What asks for Windows' consent comes last, so its window does not hold the rest up.
         // What is torn already does not wait for the consent, nor is a consent asked for the rest of it.
@@ -553,7 +565,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
         const { id } = p.category
         const apps = await appsFor(p.category)
         if (!stopped) tell({ id, what: 'windows', since: d.now() })
-        out.push(stopped ? { ...doneOf(id), skipped: STOP } : apps === null || apps.length ? { ...doneOf(id), skipped: `Pominięte, bo ${heldWords(apps)}` } : await byWindows(p))
+        out.push(stopped ? { ...doneOf(id), skipped: STOP, why: 'przerwane' } : apps === null || apps.length ? { ...doneOf(id), skipped: `Pominięte, bo ${heldWords(apps)}`, why: 'pominiete' } : await byWindows(p))
       }
       d.log('info', `czyszczenie: ${out.map((o) => `${o.id} ${o.skipped ? 'pominięte' : 'zrobione'}`).join(', ')}`)
       return { ok: true, value: out }
@@ -576,4 +588,5 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   }
 }
 
+const placesOf = (all: readonly Prepared[]): number => all.reduce((a, p) => a + p.items.length, 0)
 const doneOf = (id: string): CleanDone => ({ id, moved: { files: 0, bytes: 0 }, removed: { files: 0, bytes: 0, places: 0 }, ids: [], refused: [], skipped: null, going: null, freed: null, shared: false })

@@ -469,6 +469,7 @@ describe('programs', () => {
       dataFolders: o.dataFolders ?? [],
       profile: 'C:\\Users\\Test',
       removed: async (path) => void went.push(path),
+      ended: () => undefined,
       now: () => NOW,
       log: () => undefined
     })

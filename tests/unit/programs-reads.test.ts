@@ -27,6 +27,8 @@ type Reply = HelperReply | Promise<HelperReply>
 function computer(o: { ids?: string[]; answer?: (cmd: string, args: Record<string, unknown>, ms?: number) => Reply | null; dataFolders?: string[]; now?: () => number } = {}) {
   const there = new Map((o.ids ?? ['Edytor', 'Kosmos']).map((id) => [id, entry(id)]))
   const asked: string[] = []
+  /** How many times the rest of the program was told that what starts with Windows may have changed. */
+  let ended = 0
   const events = new Set<(e: HelperEvent) => void>()
   let settings = { programs: { months: 6, keep: {} } } as unknown as Settings
   const api = createPrograms({
@@ -51,12 +53,13 @@ function computer(o: { ids?: string[]; answer?: (cmd: string, args: Record<strin
     dataFolders: o.dataFolders ?? [],
     profile: 'C:\\Users\\Test',
     removed: async () => undefined,
+    ended: () => void ended++,
     now: o.now ?? (() => NOW),
     log: () => undefined
   })
   const steps: UninstallStep[] = []
   api.onStep((s) => steps.push(s))
-  return { api, asked, there, steps, tell: (e: HelperEvent) => events.forEach((cb) => cb(e)), times: (cmd: string) => asked.filter((c) => c === cmd).length, settings: () => settings }
+  return { api, asked, there, steps, tell: (e: HelperEvent) => events.forEach((cb) => cb(e)), times: (cmd: string) => asked.filter((c) => c === cmd).length, settings: () => settings, ended: () => ended }
 }
 
 /** An answer that comes when the test says so. */
@@ -141,7 +144,7 @@ describe('reading the list', () => {
   it('says that the helper gave no traces, so that the page asks again once it is there', async () => {
     const t = computer()
     expect((await t.api.list()) as { value: object }).not.toHaveProperty('value.withoutHelper')
-    const without = createPrograms({ ...({} as Parameters<typeof createPrograms>[0]), link: { agent: async (cmd) => (cmd === 'programs.list' ? ok({ entries: [], gaps: [] }) : ok()), service: async () => no('Nie ma pomocnika.'), onEvent: () => () => undefined }, engine: { places: async () => [] }, history: createHistory({ file: join(dir, 'u.json'), log: () => undefined }), settings: { get: t.settings, update: async () => t.settings() }, dataFolders: [], profile: null, removed: async () => undefined, now: () => NOW, log: () => undefined })
+    const without = createPrograms({ ...({} as Parameters<typeof createPrograms>[0]), link: { agent: async (cmd) => (cmd === 'programs.list' ? ok({ entries: [], gaps: [] }) : ok()), service: async () => no('Nie ma pomocnika.'), onEvent: () => () => undefined }, engine: { places: async () => [] }, history: createHistory({ file: join(dir, 'u.json'), log: () => undefined }), settings: { get: t.settings, update: async () => t.settings() }, dataFolders: [], profile: null, removed: async () => undefined, ended: () => undefined, now: () => NOW, log: () => undefined })
     expect(await without.list()).toMatchObject({ ok: true, value: { withoutHelper: true } })
   })
 })
@@ -254,6 +257,8 @@ describe('„Nie czekaj dalej”', () => {
     const all = t.api.uninstall('Kosmos')
     await vi.waitFor(() => expect(t.asked).toContain('files.measure'))
     expect(t.steps.at(-1)).toEqual({ id: 'Kosmos', at: 'foldery' })
+    // The folders take minutes, and its services are gone already.
+    expect(t.ended()).toBe(1)
     await t.api.stopWaiting()
     expect(await all).toMatchObject({ ok: true, value: { gone: true, leftovers: [], unmeasured: [{ path }], recheck: true } })
     expect(t.asked).not.toContain('programs.uninstall.stop')

@@ -59,6 +59,8 @@ export interface ProgramsDeps {
   history: ReturnType<typeof createHistory>
   /** The folder of a program went with it. */
   removed(path: string): Promise<unknown>
+  /** An uninstaller has worked: its program may have taken entries of the autostart, tasks and services along. */
+  ended(): void
   settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings> }
   /** Where programs keep their data: AppData\Local, LocalLow, Roaming and ProgramData. */
   dataFolders: string[]
@@ -142,6 +144,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     asking = null
     fresh = null
     raw = null
+    d.ended()
   }
 
   const rowsOf = (r: Reading): ProgramsList => {

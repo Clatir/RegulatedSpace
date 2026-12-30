@@ -5,6 +5,8 @@
 //   RS_FAKE_BOOT=brak     Windows wrote no measurement of the newest start
 //   RS_FAKE_TROUBLE=<text>  every change in force has this trouble
 //   RS_FAKE_BUSY=<name>   the services, tasks and startup entries of this name answer a change with „zmienione”
+//   RS_FAKE_SERVICES_MS=<n>  how long the list of services is read
+//   RS_FAKE_SERVICES_FAIL=<n>  only the first n readings of it succeed
 //   RS_FAKE_FRAMES=<text>  the frames of games are not recorded, and this is why
 //   RS_FAKE_FREEZE=1      the game stands still while the recording is saved
 //   The rest of „Diagnoza” has its own switches: tests/fakes/diagnosis-data.mjs, and Windows' own settings: system-data.mjs.
@@ -423,6 +425,7 @@ export function createSlowData(env = process.env, event = () => undefined) {
 
   const system = createSystemData(env, { changes, made, undo: (changeId) => commands['change.undo']({ changeId }), fail, facts })
 
+  let servicesRead = 0
   let recordingSince = null
   let withFrames = false
   return {
@@ -436,7 +439,8 @@ export function createSlowData(env = process.env, event = () => undefined) {
         case 'tasks.list':
           return { ok: true, entries: tasks, gaps: ['Windows nie pozwala odczytać zadań w folderze „\\Zmyślony dostawca”.'] }
         case 'services.list':
-          return { ok: true, entries: services, gaps: [] }
+          servicesRead++
+          return { delay: Number(env.RS_FAKE_SERVICES_MS ?? 0), reply: () => (servicesRead > Number(env.RS_FAKE_SERVICES_FAIL ?? Infinity) ? fail('blad', 'Windows nie podał listy usług.') : { ok: true, entries: services, gaps: [] }) }
         case 'addons.list':
           return { ok: true, entries: addons, gaps: [] }
         case 'processes.sample':

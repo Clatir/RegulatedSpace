@@ -2,6 +2,7 @@
 import type { BinProgress, BinTotals, Waiting } from '@shared/bin'
 import { counted, formatNumber, formatSize, plural, UNKNOWN } from '@shared/format'
 import { QUARANTINE_DAYS, type JournalEntry, type PutResult, type QuarantineItem } from '@shared/quarantine'
+import { matches, ordered, type By, type Order } from '../../lib/lists'
 
 const DAY = 24 * 60 * 60_000
 export const NOT_APPLICABLE = 'nie dotyczy'
@@ -15,8 +16,18 @@ export function leftWords(item: QuarantineItem, now: number): string {
   return `${plural(days, 'został', 'zostały', 'zostało')} ${counted(days, 'dzień', 'dni', 'dni')}`
 }
 
+export const BIN_COLUMNS: Readonly<Record<string, By<QuarantineItem>>> = {
+  path: { by: (r) => r.path },
+  when: { by: (r) => r.movedAt, desc: true },
+  bytes: { by: (r) => r.bytes, desc: true },
+  // What is ready comes before everything that is not, and in both the longest waiting first.
+  left: { by: (r) => (r.expired ? r.movedAt - Number.MAX_SAFE_INTEGER / 2 : r.movedAt) }
+}
 /** What is ready on top, the longest waiting first; then what ends soonest. */
-export const sortQuarantine = (items: readonly QuarantineItem[]): QuarantineItem[] => [...items].sort((a, b) => Number(b.expired) - Number(a.expired) || a.movedAt - b.movedAt)
+export const BIN_ORDER: Order = { key: 'left', desc: false }
+export const sortQuarantine = (items: readonly QuarantineItem[], order: Order = BIN_ORDER): QuarantineItem[] => ordered(items, order, BIN_COLUMNS)
+/** By where it was and by what it is there for. */
+export const findInQuarantine = (items: readonly QuarantineItem[], search: string): readonly QuarantineItem[] => (search.trim() ? items.filter((r) => matches(`${r.path} ${r.reason}`, search)) : items)
 
 export const totalsOf = (items: readonly BinTotals[]): BinTotals => items.reduce((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
 

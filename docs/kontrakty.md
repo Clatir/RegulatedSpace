@@ -383,8 +383,14 @@ Typy: `src/shared/quarantine.ts`.
 | `q.restore` | `ids` (≤ 2000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
 | `q.allowBack` | `ids` (≤ 2000) | `ticketId`, `ids` (całe foldery, o ile odpowiedź je zmieści; reszta w następnej zgodzie), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości; niezgodna pieczęć: `odmowa` |
 | `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą. Niezgodna pieczęć także po zgodzie: `odmowa`; nazwa zajęta po zgodzie: `zmienione` |
-| `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
-| `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
+| `q.ticket` | `ids` (≤ 20 000 w części, 200 000 w bilecie), `more?`, `draft?` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian), `left: {id, path?, code, error}[]`: czego bilet nie obejmie i dlaczego. Gdy nie zostało nic, odmową jest pierwszy z tych powodów. Z `more: true` to tylko część: zamiast biletu wraca `draft`, który podaje następna; `files` i `bytes` są narastające. Obcy albo stary `draft`: `zmienione` |
+| `q.purging` | `ticketId` | Jak daleko jest `rs-admin` z tym biletem: `state` = `zgoda` (jeszcze nie pracuje albo już nie), `kolejka` (czeka na blokadę), `sprawdzanie`, `usuwanie`, a przy nich `things`, `ofThings`, `files`, `ofFiles`. Po końcu `state: "koniec"`, `gone`, `files`, `bytes`, `left: {id, path, error}[]`, `moreLeft?`. Bez blokady; tylko dla konta, które prosiło o bilet |
+| `q.purgeStop` | `ticketId` | `stopping: boolean`. To, czego `rs-admin` jeszcze nie ruszył, zostaje |
+| `journal.list` | `offset`, `limit` (≤ 2000) | `entries: JournalEntry[]`, `total`. Wpis `usuniecie` ma `movedAt`: kiedy rzecz trafiła do kwarantanny |
+
+**Dwa połączenia agenta z usługą**: usługa odpowiada na jednym po kolei, więc `q.put`, `q.allow`, `q.list`, `q.restore`, `q.allowBack`, `q.ticket`,
+`files.measure` i `journal.list` idą osobnym, a reszta (skan, „Co zamula”, `q.purging`, `q.purgeStop`) nie czeka na nie. `usage.system` idzie
+na własnym wątku. Skan ma całą swoją kolejkę na jednym połączeniu, żeby `scan.cancel` nie wyprzedził `scan.start`.
 
 **Znacznik `stamp`** (nieobowiązkowy): skrót z tablicy plików dla każdej rzeczy w środku: nazwa, numer, daty (bez daty otwarcia), atrybuty,
 rozmiar na dysku i miejsce ostatniej zmiany w dzienniku dysku. `q.put` ze znacznikiem z `files.measure` przenosi tylko to, w czym od
@@ -401,11 +407,12 @@ pierwszej stronie `q.list`, przed `q.allowBack` i `q.ticket`, gdy blokadę `quar
 tego, kto ją miał) i gdy jej własna praca się nie skończyła albo przerwał ją błąd dysku. Poza tym najwyżej raz na minutę: `q.put`, `q.restore` i `journal.list` nie
 robią tego w każdej części. `q.restore` sprawdza wtedy uprawnienia tylko tych wpisów, o które proszono.
 
-**Kilka rzeczy naraz**: `q.put`, `q.restore` i `rs-admin purge` od 8 rzeczy pracują nad ośmioma naraz; `results` zostaje w kolejności
+**Kilka rzeczy naraz**: `q.put`, `q.restore`, `q.ticket` i `rs-admin purge` od 8 rzeczy pracują nad ośmioma naraz; `results` zostaje w kolejności
 listy. Same i po kolei idą: plik z kilkoma nazwami, folder z ponad 1000 plików, rzecz leżąca w innej z tej listy, ta sama ścieżka drugi
 raz, ścieżka dłuższa niż 500 znaków i powrót do folderu, którego nie ma. Kolejność zapisów jednej rzeczy się nie zmienia, z jednym
 wyjątkiem: `rs-admin purge` usuwa wpisy (`meta.json` i znaki) dopiero, gdy wiersze dziennika o wszystkich rzeczach z biletu są na dysku.
-Na zapis `purge.json` czeka tylko przy folderze (T617).
+Na zapis `purge.json` czeka tylko przy folderze (T617). `rs-admin purge` bierze folder z ponad 2000 plików sam, a jego pliki po osiem
+naraz (T620). Na plik otwarty w innym programie `q.put` czeka do sekundy, a po pięciu takich w jednym poleceniu już tylko chwilę (T625).
 
 **Strony `q.list`**: odpowiedź ma tyle pozycji, ile mieści się w jednej linii protokołu; `total` = ile jest ich razem. Kolejność jest stała: od
 ostatnio przeniesionej, przy tej samej chwili po `id`. Kwarantannę czyta tylko pierwsza strona; następne są z tego samego odczytu, dopóki
@@ -425,18 +432,24 @@ Samo liczenie zna tylko zakazane miejsca. Z `leaving: true` odmawia wszystkiego,
 odmówiłby `q.put`, więc czyta też programy, gry, usługi, procesy i zadania: to trwa, dlatego jedno polecenie na wiele ścieżek, nie odwrotnie.
 
 **Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `eraseMeasured`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
-jedna operacja, druga dostaje `zajete`. Przenosi i przywraca partiami: zaczyna od 40 pozycji i zwiększa do 200, dopóki partia trwa poniżej 2 s (na dysku sieciowym zawsze 40); `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
-`erase` wszystko wraca i okna zgody nie ma. `purge` i
-`erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Gdy usuwanie się zaczęło i nie
-skończyło, okno czyta `q.list`, mówi, co zniknęło, i niczego nie przywraca (`czesciowo`). Nieudane `erase` i `eraseMeasured` mają w `stayed`
-ścieżki, które przez to nie opuściły swojego miejsca. Wiersz skanu ma `inBin` (przeniesione po tym
+jedna operacja, druga dostaje `zajete`. Przenosi i przywraca partiami: zaczyna od 40 pozycji i zwiększa do 200, dopóki partia trwa poniżej 2 s (na dysku sieciowym zawsze 40); `stop` działa między partiami, a w trakcie trwałego usuwania przez `q.purgeStop`; reszta dostaje kod `przerwane`. Przed zgodą
+„Przerwij” w `erase` odkłada wszystko na miejsce i okna zgody nie ma. `purge` i `erase` dostają liczby z przycisku: inna liczba niż w bilecie =
+`zmienione`, nic nie znika, a `now` i `left` mówią, co jest na dysku teraz i co zostanie, więc następne kliknięcie ma już dobre liczby.
+Po jawnym „Nie” `erase` przywraca wszystko. Gdy nikt nie odpowiedział (`bez-odpowiedzi`: Windows sam zamyka swoje okno po dwóch minutach), kwarantanna
+była zajęta albo coś zawiodło przed usunięciem pierwszej rzeczy, nic samo nie wraca: rzeczy leżą w kwarantannie i są w `waiting`, a okno pyta jeszcze raz albo
+odkłada je na miejsce po kliknięciu (T619). Usunięcie części to `ok: true`: `left` (`purge`) albo `refused` z `id` (`erase`) mają powód
+każdej rzeczy, kod `zostalo` albo `przerwane`. Gdy agent zniknie w trakcie, okno pyta `q.purging`, a dopiero potem czyta `q.list`; niczego wtedy nie przywraca
+(`czesciowo`). Nieudane `erase` i `eraseMeasured` mają w `stayed` ścieżki, które przez to nie opuściły swojego miejsca. Wiersz skanu ma `inBin` (przeniesione po tym
 skanie) i `gone` (usunięte trwale po tym skanie, według dziennika); żaden nie wchodzi drugi raz do list ani do kwarantanny.
 „Usuń trwale” poza ekranem „Dysk” (T548) idzie tą samą drogą. Kilka kroków to jedna operacja `together(steps)`: `put`, `restore`, `eraseMoved` (jedna
-zgoda, bez niej wszystko wraca); nic nie wchodzi pomiędzy, a „Przerwij” działa na całość. `noErase(n)` odmawia, zanim cokolwiek się ruszy: przy
-uszkodzonych ustawieniach i powyżej 20 000 rzeczy (tyle mieści bilet).
+zgoda, po „Nie” wszystko wraca); nic nie wchodzi pomiędzy, a „Przerwij” działa na całość. `noErase(n)` odmawia, zanim cokolwiek się ruszy: przy
+uszkodzonych ustawieniach i powyżej 200 000 rzeczy (tyle mieści bilet).
 
 `rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
-z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.
+z biletem (inaczej nic nie usuwa). Każdą rzecz liczy jeszcze raz przed usunięciem pierwszej: ta, która jest inna niż w bilecie, zostaje z powodem, a reszta
+znika, więc usunięte jest zawsze to, na co była zgoda, albo mniej (T619). Bilet znika przed pierwszym usunięciem. Obok niego leżą `tickets\<id>.progress`
+(co 300 ms, tylko dopóki pracuje), `.stop` (życzenie końca) i `.result` (rzecz po rzeczy: `ok` albo `stayed`). Kody wyjścia: 50 nic się nie zgadza
+(`zmienione`), 51 część została (`czesciowo`), 52 zajęte (`zajete`), 54 przerwane (`przerwane`).
 
 Kody dodatkowe: `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo) · `uprawnienia` · `czesciowo`.
 

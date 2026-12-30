@@ -1,7 +1,7 @@
 /** What the page „Kwarantanna” says about time, order and the journal. */
 import { describe, expect, it } from 'vitest'
 import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
-import { journalRoom, journalUndo, journalWhat, leftWords, progressWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
+import { BIN_ORDER, findInQuarantine, journalRoom, journalUndo, journalWhat, leftWords, progressWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
 
 const DAY = 24 * 60 * 60_000
 const NOW = 100 * DAY
@@ -69,5 +69,21 @@ describe('what is under way', () => {
     // One huge file: nothing to count, and still something to stop.
     expect(at('usuwanie', { total: 1 })).toMatchObject({ share: null, stops: true })
     expect(at('usuwanie', { total: 5, far: true })).toEqual({ text: 'Usuwam z dysku sieciowego…', share: null, stops: false })
+  })
+})
+
+describe('finding and ordering what lies there', () => {
+  const at = (path: string, bytes: number, movedAt: number, expired = false, reason = 'Usunięte z ekranu „Dysk”') => ({ id: path, path, dir: false, files: 1, bytes, movedAt, expired, reason }) as QuarantineItem
+  const all = [at('C:\\Zdjęcia\\lot.mp4', 40, 3), at('C:\\Gry\\a.pak', 900, 9, true), at('C:\\Temp\\b.tmp', 5, 2, false, 'Czyszczenie: Pliki tymczasowe'), at('C:\\Temp\\c.tmp', 7, 5, true)]
+  const paths = (items: readonly QuarantineItem[]) => items.map((i) => i.path.slice(-5))
+  it('the usual order has what is ready first and in both the longest waiting on top; a header turns it', () => {
+    expect(paths(sortQuarantine(all))).toEqual(['c.tmp', 'a.pak', 'b.tmp', 't.mp4'])
+    expect(paths(sortQuarantine(all, { ...BIN_ORDER, desc: true }))).toEqual(['t.mp4', 'b.tmp', 'a.pak', 'c.tmp'])
+    expect(paths(sortQuarantine(all, { key: 'bytes', desc: true }))).toEqual(['a.pak', 't.mp4', 'c.tmp', 'b.tmp'])
+  })
+  it('finds by the place and by the reason, without Polish letters too', () => {
+    expect(paths(findInQuarantine(all, 'zdjecia'))).toEqual(['t.mp4'])
+    expect(paths(findInQuarantine(all, 'tymczasowe temp'))).toEqual(['b.tmp'])
+    expect(findInQuarantine(all, '  ')).toBe(all)
   })
 })

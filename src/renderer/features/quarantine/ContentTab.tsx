@@ -1,10 +1,11 @@
 /** What lies in the quarantine: the ready ones on top, several to be chosen, put back or removed for good. */
-import { useEffect, useMemo, useRef } from 'react'
-import { counted, formatDate, formatDateTime, formatSize, shownName } from '@shared/format'
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react'
+import { counted, formatDate, formatDateTime, formatNumber, formatSize, shownName } from '@shared/format'
 import { QUARANTINE_DAYS, type QuarantineItem } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { keepFocus } from '../../lib/focus'
+import { nextOrder } from '../../lib/lists'
 import { useToastLift } from '../../lib/useToastLift'
 import { go } from '../../store/nav'
 import { useHelperInTheWay } from '../scan/HelperBanner'
@@ -12,18 +13,18 @@ import { copyPath } from '../scan/store'
 import { BinProgress } from './BinProgress'
 import { askPurge, showPurge, usePurge } from './purge'
 import { reloadBin, restore, useBin } from './store'
-import { foreignNote, leftWords, returnWords, sharedNote, sortQuarantine, totalsOf } from './words'
+import { BIN_COLUMNS, findInQuarantine, foreignNote, leftWords, returnWords, sharedNote, sortQuarantine, totalsOf } from './words'
 
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
 
-function AllBox({ all, some, onChange }: { all: boolean; some: boolean; onChange: (on: boolean) => void }) {
+function AllBox({ all, some, label, onChange }: { all: boolean; some: boolean; label: string; onChange: (on: boolean) => void }) {
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => void (box.current!.indeterminate = some && !all), [some, all])
   return (
     <label className="flex items-center gap-2 text-[12px]">
       <input ref={box} type="checkbox" className="accent-accent" checked={all} onChange={(e) => onChange(e.target.checked)} data-testid="bin-all" />
-      Zaznacz wszystkie
+      {label}
     </label>
   )
 }
@@ -37,15 +38,19 @@ function List({ items }: { items: QuarantineItem[] }) {
   const bar = useToastLift<HTMLElement>()
   const now = Date.now()
   // Many thousands of things may lie here, and a click on one of them must not count them all anew.
-  const { rows, ready, sum, returns, readySum } = useMemo(() => {
-    const rows = sortQuarantine(items)
-    const ready = rows.filter((r) => r.expired)
-    return { rows, ready, sum: totalsOf(rows), returns: returnWords(rows), readySum: totalsOf(ready) }
+  const { ready, sum, returns, readySum } = useMemo(() => {
+    const ready = sortQuarantine(items.filter((r) => r.expired))
+    return { ready, sum: totalsOf(items), returns: returnWords(items), readySum: totalsOf(ready) }
   }, [items])
-  const { chosen, chosenSum } = useMemo(() => {
+  const search = useBin((s) => s.search)
+  const sought = useDeferredValue(search)
+  const order = useBin((s) => s.order)
+  const rows = useMemo(() => sortQuarantine(findInQuarantine(items, sought), order), [items, sought, order])
+  // Only what is on view may go: a thing ticked before the search is counted apart, and no button touches it.
+  const { chosen, chosenSum, unseen } = useMemo(() => {
     const chosen = ticked.size ? rows.filter((r) => ticked.has(r.id)) : []
-    return { chosen, chosenSum: totalsOf(chosen) }
-  }, [rows, ticked])
+    return { chosen, chosenSum: totalsOf(chosen), unseen: ticked.size && rows.length < items.length ? items.filter((r) => ticked.has(r.id)).length - chosen.length : 0 }
+  }, [items, rows, ticked])
   const at = useMemo(() => (selected === null ? -1 : rows.findIndex((r) => r.id === selected)), [rows, selected])
   const row = rows[at]
 
@@ -86,6 +91,7 @@ function List({ items }: { items: QuarantineItem[] }) {
     {
       id: 'path',
       header: 'Skąd',
+      sortKey: 'path',
       width: 'minmax(0,1fr)',
       cell: (r) => (
         <span className="min-w-0 leading-tight whitespace-normal" title={r.path}>
@@ -100,10 +106,11 @@ function List({ items }: { items: QuarantineItem[] }) {
         </span>
       )
     },
-    { id: 'when', header: 'Przeniesiono', width: '104px', align: 'right', cell: (r) => formatDate(r.movedAt) },
+    { id: 'when', header: 'Przeniesiono', sortKey: 'when', width: '116px', align: 'right', cell: (r) => formatDate(r.movedAt) },
     {
       id: 'bytes',
       header: 'Rozmiar',
+      sortKey: 'bytes',
       width: '92px',
       align: 'right',
       cell: (r) => <span data-testid="row-size">{formatSize(r.bytes)}</span>
@@ -111,6 +118,7 @@ function List({ items }: { items: QuarantineItem[] }) {
     {
       id: 'left',
       header: 'Zostało',
+      sortKey: 'left',
       width: '152px',
       cell: (r) => (
         <span className={cx('text-[12px]', r.expired ? 'font-medium text-warn' : 'text-muted')} data-testid="row-left">
@@ -125,7 +133,7 @@ function List({ items }: { items: QuarantineItem[] }) {
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-1.5">
         <div className="min-w-[280px] flex-1">
           <p className="num font-medium" data-testid="bin-sum">
-            W kwarantannie: {positions(rows.length)}, {files(sum.files)}, {formatSize(sum.bytes)}.
+            W kwarantannie: {positions(items.length)}, {files(sum.files)}, {formatSize(sum.bytes)}.
           </p>
           <p className="text-[12px] leading-snug text-muted">Miejsce wróci dopiero po usunięciu stąd. Nic nie znika samo, także po {QUARANTINE_DAYS} dniach.</p>
           {returns && (
@@ -145,13 +153,34 @@ function List({ items }: { items: QuarantineItem[] }) {
             Opróżnij gotowe do usunięcia: {formatSize(readySum.bytes)}…
           </button>
         )}
+        <span className="flex items-center gap-3 text-[12px]">
+          {rows.length < items.length && (
+            <span className="num text-muted" role="status" data-testid="bin-found">
+              {formatNumber(rows.length)} z {formatNumber(items.length)}
+            </span>
+          )}
+          <input type="search" className="input w-[180px]" placeholder="Szukaj" aria-label="Szukaj w kwarantannie" value={search} onChange={(e) => useBin.setState({ search: e.target.value })} data-testid="bin-search" />
+        </span>
       </div>
       <div className="flex min-h-[40px] shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-1">
-        <AllBox all={chosen.length === rows.length} some={chosen.length > 0} onChange={(on) => setTicked(new Set(on ? rows.map((r) => r.id) : []))} />
+        <AllBox
+          all={rows.length > 0 && chosen.length === rows.length}
+          some={chosen.length > 0}
+          label={rows.length < items.length ? `Zaznacz pasujące: ${formatNumber(rows.length)}` : 'Zaznacz wszystkie'}
+          onChange={(on) => {
+            const next = new Set(ticked)
+            for (const r of rows) {
+              if (on) next.add(r.id)
+              else next.delete(r.id)
+            }
+            setTicked(next)
+          }}
+        />
         {chosen.length > 0 ? (
           <>
             <span className="num text-[12px] text-muted" data-testid="bin-chosen">
               Zaznaczone: {positions(chosen.length)}, {formatSize(chosenSum.bytes)}
+              {unseen > 0 && `. Zasłonięte przez szukanie: ${formatNumber(unseen)}, przyciski ich nie ruszą.`}
             </span>
             <span className="ml-auto flex flex-wrap gap-2">
               <button
@@ -172,7 +201,9 @@ function List({ items }: { items: QuarantineItem[] }) {
             </span>
           </>
         ) : (
-          <span className="text-[12px] text-muted">Zaznacz pola (także spacją, Ctrl albo Shift), żeby przywrócić lub usunąć kilka naraz.</span>
+          <span className="text-[12px] text-muted" data-testid="bin-none">
+            {unseen > 0 ? `Zaznaczone pozycje zasłania szukanie: ${formatNumber(unseen)}.` : 'Zaznacz pola (także spacją, Ctrl albo Shift), żeby przywrócić lub usunąć kilka naraz.'}
+          </span>
         )}
       </div>
       {busy && !windowOpen && (
@@ -187,7 +218,15 @@ function List({ items }: { items: QuarantineItem[] }) {
           )}
         </div>
       )}
-      <div className="flex min-h-[160px] flex-1 flex-col">
+      {!rows.length && (
+        <div className="flex flex-col items-start gap-3 px-5 py-4" data-testid="bin-nothing">
+          <p className="text-muted">Nic w kwarantannie nie pasuje do szukania.</p>
+          <button type="button" className="btn" onClick={() => useBin.setState({ search: '' })}>
+            Pokaż wszystkie
+          </button>
+        </div>
+      )}
+      <div className={cx('flex min-h-[160px] flex-1 flex-col', !rows.length && 'hidden')}>
         <VirtualTable
           label="Zawartość kwarantanny"
           data-testid="bin-table"
@@ -195,6 +234,8 @@ function List({ items }: { items: QuarantineItem[] }) {
           total={rows.length}
           rowAt={(i) => rows[i]}
           rowHeight={48}
+          sort={order}
+          onSort={(key) => useBin.setState({ order: nextOrder(order, key, BIN_COLUMNS) })}
           selected={at}
           onSelect={(i) => useBin.setState({ selected: rows[i]!.id })}
           marks={marks}

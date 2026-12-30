@@ -214,6 +214,32 @@ test('długa kwarantanna: wszystko na liście, postęp przywracania i „Przerwi
   await app.close()
 })
 
+test('szukanie i sortowanie: przyciski ruszają tylko to, co widać', async () => {
+  const { app, page, errors } = await openBin({ ...FULL, RS_FAKE_BIN_MANY: '3000' })
+  await expect(page.getByTestId('bin-sum')).toContainText('3003 pozycje')
+  const first = page.getByTestId('bin-table').getByTestId('table-row').first()
+  await page.getByTestId('bin-table').getByRole('button', { name: 'Rozmiar' }).click()
+  await expect(first).toContainText('lot nad jeziorem.mp4')
+  // One is ticked, and then hidden by the search: it stays ticked, and no button takes it.
+  await first.getByTestId('bin-tick').click()
+  await page.getByTestId('bin-search').fill('drobny 77')
+  await expect(page.getByTestId('bin-found')).toHaveText('11 z 3003')
+  await expect(page.getByTestId('bin-none')).toHaveText('Zaznaczone pozycje zasłania szukanie: 1.')
+  await expect(page.getByTestId('bin-purge')).toHaveCount(0)
+  await page.getByLabel('Zaznacz pasujące: 11').check()
+  await expect(page.getByTestId('bin-chosen')).toHaveText('Zaznaczone: 11 pozycji, 11 MB. Zasłonięte przez szukanie: 1, przyciski ich nie ruszą.')
+  await shot(page, 'kwarantanna-szukanie')
+  expect(await sideways(page)).toEqual([])
+  await page.getByTestId('bin-restore').click()
+  await expect(toasts(page).last()).toContainText('Przywrócono: 11 pozycji.')
+  await expect(page.getByTestId('bin-nothing')).toBeVisible()
+  await page.getByRole('button', { name: 'Pokaż wszystkie' }).click()
+  await expect(page.getByTestId('bin-chosen')).toContainText('Zaznaczone: 1 pozycja')
+  await expect(page.getByTestId('bin-sum')).toContainText('2992 pozycje')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('pomocnik zostaje, dopóki coś leży w kwarantannie', async () => {
   const { app, page, errors } = await openBin(FULL)
   await page.getByTestId('nav-settings').click()

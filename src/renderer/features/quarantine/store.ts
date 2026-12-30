@@ -10,7 +10,8 @@ import { counted, formatSize } from '@shared/format'
 import { onNetwork } from '@shared/net'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
-import { goneWord } from './words'
+import type { Order } from '../../lib/lists'
+import { BIN_ORDER, goneWord } from './words'
 import { useApp } from '../../store/app'
 import { toast, toastError, toastUndo, UNDO_LABEL } from '../../store/toasts'
 
@@ -33,9 +34,11 @@ export interface BinState {
   /** The choice on the list: it waits while the person looks at another page. */
   ticked: ReadonlySet<string>
   selected: string | null
+  search: string
+  order: Order
 }
 
-export const useBin = create<BinState>(() => ({ items: null, readAt: 0, error: null, gaps: [], progress: null, stayed: [], asks: [], changes: 0, tab: 'content', ticked: new Set(), selected: null }))
+export const useBin = create<BinState>(() => ({ items: null, readAt: 0, error: null, gaps: [], progress: null, stayed: [], asks: [], changes: 0, tab: 'content', ticked: new Set(), selected: null, search: '', order: BIN_ORDER }))
 
 type Listed = Pick<BinState, 'items' | 'error' | 'gaps'>
 const listed = (r: Outcome<BinContent>): Listed => (r.ok ? { items: r.value.items, gaps: r.value.gaps, error: null } : { items: null, gaps: [], error: r.error })

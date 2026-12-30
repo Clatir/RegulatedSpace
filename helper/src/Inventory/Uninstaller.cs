@@ -2,6 +2,7 @@
 // the window sends, waits for all the programs it opens and says whether they ended and whether the entry is gone. The register is not touched (D29).
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -10,11 +11,17 @@ namespace RegulatedSpace
     public static class Uninstaller
     {
         const int StepMs = 400, QuietMs = 2500;
+        /// <summary>How often the entry is looked for while its uninstaller works.</summary>
+        const int LookMs = 2000;
         /// <summary>The longest wait for a person, in ms of the computer being awake: a laptop closed over its question is not an hour gone.</summary>
         const long Longest = 60 * 60 * 1000;
         static readonly Regex Msi = new Regex("^\"?(?:.*\\\\)?msiexec(?:\\.exe)?\"?\\s+/[ix]\\s*(\\{[0-9a-f-]{36}\\})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static readonly Regex NoWindow = new Regex("(?:^|\\s)(?:/s|/silent|/verysilent|/quiet|/passive|/uninstall|/q[nb]?[-!+]*|--?s|--?silent|--?quiet|--?(?:force-)?uninstall\\S*)(?=\\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static int busy;
+        static readonly object Gate = new object();
+        /// <summary>The program whose uninstaller is waited for now, and whether the person has given that waiting up.</summary>
+        static string current;
+        static bool givenUp;
 
         /// <summary>May take the program away without a question of its own: the window has to ask instead.</summary>
         public static bool Quiet(Installed p)
@@ -22,28 +29,50 @@ namespace RegulatedSpace
             return p.Id.StartsWith("store:", StringComparison.Ordinal) || (!Msi.IsMatch(p.Uninstall) && NoWindow.IsMatch(p.Uninstall));
         }
 
-        /// <summary>`waited`: false = its uninstaller still works after `longest`, so nothing else may be opened next to it.</summary>
-        public static void Run(JObj r, string id, long longest)
+        /// <summary>„Nie czekaj dalej”: only the waiting ends. The uninstaller and whatever it has opened are left alone.</summary>
+        public static void StopWaiting(string id)
+        {
+            lock (Gate) if (current != null && current == id) givenUp = true;
+        }
+
+        static bool GivenUp { get { lock (Gate) return givenUp; } }
+
+        static void Now(string id)
+        {
+            lock (Gate)
+            {
+                current = id;
+                givenUp = false;
+            }
+        }
+
+        /// <summary>
+        /// `waited`: false = its uninstaller still works after `longest`, or the person did not want to wait for it any more, so
+        /// nothing else may be opened next to it. `started`: its uninstaller has just been opened.
+        /// </summary>
+        public static void Run(JObj r, string id, long longest, Action started)
         {
             if (Interlocked.Exchange(ref busy, 1) == 1) throw new Refusal(Codes.Busy, "Trwa odinstalowanie innego programu. Zakończ je i spróbuj ponownie.");
             try
             {
-                Installed p = Find(id);
+                Now(id);
+                // Read here from Windows itself: what the window says of a program is never started.
+                Installed p = ProgramList.Entries().Find(delegate(Installed x) { return string.Equals(x.Id, id, StringComparison.Ordinal); });
                 if (p == null) throw new Refusal(Codes.Missing, "Tego programu już nie ma na liście zainstalowanych.");
                 if (p.Uninstall == null) throw new Refusal(Codes.Missing, "Ten program nie podaje, jak go odinstalować. Zrób to w jego własnym oknie.");
                 DateTime from = DateTime.UtcNow;
                 bool launcher = p.Uninstall.IndexOf("steam://", StringComparison.OrdinalIgnoreCase) >= 0;
                 long pid = Start(p);
+                started();
                 // Steam goes on running afterwards, and asks in its own window.
-                bool waited = launcher || pid <= 0 || Wait(pid, from, Math.Max(0, Math.Min(Longest, longest)));
-                r.Set("gone", Find(id) == null).Set("launcher", launcher).Set("waited", waited);
+                bool waited = launcher || pid <= 0 || Wait(p, pid, from, Math.Max(0, Math.Min(Longest, longest)));
+                r.Set("gone", !ProgramList.There(id)).Set("launcher", launcher).Set("waited", waited);
             }
-            finally { Interlocked.Exchange(ref busy, 0); }
-        }
-
-        static Installed Find(string id)
-        {
-            return ProgramList.Read(new List<object>()).Find(delegate(Installed p) { return string.Equals(p.Id, id, StringComparison.Ordinal); });
+            finally
+            {
+                Now(null);
+                Interlocked.Exchange(ref busy, 0);
+            }
         }
 
         static long Start(Installed p)
@@ -70,14 +99,18 @@ namespace RegulatedSpace
 
         /// <summary>
         /// Uninstallers copy themselves to the temporary folder and end, so waiting for the first process is not enough: every
-        /// process opened by one of the tree belongs to it, also one that asked for more rights. False = it still works.
+        /// process opened by one of the tree belongs to it, also one that asked for more rights. Once the entry is gone, what it
+        /// opened elsewhere is waited for no longer: a browser with a page of farewell stays open for hours. False = it still works.
         /// </summary>
-        static bool Wait(long pid, DateTime from, long longest)
+        static bool Wait(Installed p, long pid, DateTime from, long longest)
         {
-            Dictionary<long, long> tree = new Dictionary<long, long>();
-            tree[pid] = 0;
-            long begun = Awake(), quiet = begun;
+            // Process → whether it is somebody else's program.
+            Dictionary<long, bool> tree = new Dictionary<long, bool>();
+            string[] own = OwnFolders(p);
+            tree[pid] = OfLibrary(p) && Foreign(ProcessTable.PathOf(pid), own);
+            long begun = Awake(), quiet = begun, looked = begun;
             long started = from.AddSeconds(-2).ToFileTimeUtc();
+            bool gone = false;
             while (true)
             {
                 bool alive = false, more = true;
@@ -87,23 +120,55 @@ namespace RegulatedSpace
                     more = false;
                     foreach (ProcessState s in all.Values)
                     {
+                        bool foreign;
                         // A number is used again by Windows: a parent's child is younger than the uninstallation.
-                        if (s.Created < started || tree.ContainsKey(s.Pid) || !tree.ContainsKey(s.Parent)) continue;
-                        tree[s.Pid] = s.Created;
+                        if (s.Created < started || tree.ContainsKey(s.Pid) || !tree.TryGetValue(s.Parent, out foreign)) continue;
+                        tree[s.Pid] = foreign || Foreign(ProcessTable.PathOf(s.Pid), own);
                         more = true;
                     }
                 }
-                foreach (KeyValuePair<long, long> t in tree)
+                long now = Awake();
+                if (!gone && now - looked >= LookMs)
+                {
+                    gone = !ProgramList.There(p.Id);
+                    looked = now;
+                }
+                foreach (KeyValuePair<long, bool> t in tree)
                 {
                     ProcessState s;
-                    if (all.TryGetValue(t.Key, out s) && s.Created >= started) alive = true;
+                    if (all.TryGetValue(t.Key, out s) && s.Created >= started && !(gone && t.Value)) alive = true;
                 }
-                long now = Awake();
                 if (alive) quiet = now;
                 else if (now - quiet >= QuietMs) return true;
-                if (alive && now - begun >= longest) return false;
+                if (alive && (GivenUp || now - begun >= longest)) return false;
                 Thread.Sleep(StepMs);
             }
+        }
+
+        /// <summary>A game of these is removed by the window of its library, which then stays open for the next game.</summary>
+        static bool OfLibrary(Installed p) { return p.Source == "ubisoft" || p.Source == "riot"; }
+
+        /// <summary>Where the program and its uninstaller lie; the second is often kept in a cache far from the first.</summary>
+        static string[] OwnFolders(Installed p)
+        {
+            List<string> r = new List<string>();
+            string file = p.Id.StartsWith("store:", StringComparison.Ordinal) || OfLibrary(p) ? null : ProgramFile.Of(p.Uninstall);
+            foreach (string f in new[] { p.Folder, p.Through, file == null || ServiceList.InWindows(file) ? null : Path.GetDirectoryName(file) })
+                if (!string.IsNullOrEmpty(f)) r.Add(f.TrimEnd('\\') + "\\");
+            return r.ToArray();
+        }
+
+        /// <summary>
+        /// Surely neither the uninstaller nor a tool of Windows it works with. One whose file Windows does not tell, or that lies in
+        /// any temporary folder (an administrator has another one), is counted as the uninstaller.
+        /// </summary>
+        public static bool Foreign(string path, string[] own)
+        {
+            if (path == null) return false;
+            path = ProgramFile.Long(path);
+            if (path.IndexOf("\\Temp\\", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            foreach (string f in own) if (path.StartsWith(f, StringComparison.OrdinalIgnoreCase)) return false;
+            return !ServiceList.InWindows(path) || string.Equals(path, Places.Windows + "\\explorer.exe", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>ms since the start of Windows without the time it slept, whatever happens to the clock.</summary>

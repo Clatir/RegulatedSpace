@@ -51,27 +51,49 @@ namespace RegulatedSpace
             r.Set("entries", entries).Set("gaps", gaps).Set("hidden", hidden).Set("blind", blind);
         }
 
-        public static List<Installed> Read(List<object> gaps)
+        /// <summary>Who is installed and where, without a look into the folder of each: that is most of the reading, and only the list on the page needs it.</summary>
+        public static List<Installed> Entries()
         {
+            RealPlace places = new RealPlace();
             bool blind;
-            return Read(gaps, new List<Installed>(), out blind);
+            return Entries(places, new List<object>(), new List<Installed>(), out blind);
+        }
+
+        /// <summary>Whether it is still installed, by the same rules as the list. An entry of Windows or of the Store is asked for by its own key.</summary>
+        public static bool There(string id)
+        {
+            RealPlace places = new RealPlace();
+            List<Installed> found = new List<Installed>(), parts = new List<Installed>();
+            int colon = id == null ? -1 : id.IndexOf(':');
+            string from = colon < 0 ? "" : id.Substring(0, colon), key = id == null ? "" : id.Substring(colon + 1);
+            if (from == "hklm64") FromUninstall(from, RegistryHive.LocalMachine, RegistryView.Registry64, places, found, parts, key);
+            else if (from == "hklm32") FromUninstall(from, RegistryHive.LocalMachine, RegistryView.Registry32, places, found, parts, key);
+            else if (from == "hkcu") FromUninstall(from, RegistryHive.CurrentUser, RegistryView.Registry64, places, found, parts, key);
+            else if (from == "store") FromStore(found, new List<object>(), key);
+            else found = Entries();
+            return found.Exists(delegate(Installed p) { return string.Equals(p.Id, id, StringComparison.Ordinal); });
+        }
+
+        static List<Installed> Entries(RealPlace places, List<object> gaps, List<Installed> hidden, out bool blind)
+        {
+            List<Installed> all = new List<Installed>();
+            FromUninstall("hklm64", RegistryHive.LocalMachine, RegistryView.Registry64, places, all, hidden, null);
+            FromUninstall("hklm32", RegistryHive.LocalMachine, RegistryView.Registry32, places, all, hidden, null);
+            FromUninstall("hkcu", RegistryHive.CurrentUser, RegistryView.Registry64, places, all, hidden, null);
+            FromStore(all, gaps, null);
+            int before = gaps.Count;
+            Games.Add(all, gaps);
+            blind = gaps.Count > before;
+            foreach (Installed p in hidden) Real(p, places);
+            foreach (Installed p in all) Real(p, places);
+            return all;
         }
 
         /// <summary>`hidden`: installed, but Windows' own list has no row for it. `blind`: something installed with its data in shared folders could not be read; apps of the Store keep theirs apart.</summary>
         static List<Installed> Read(List<object> gaps, List<Installed> hidden, out bool blind)
         {
-            List<Installed> all = new List<Installed>();
-            RealPlace places = new RealPlace();
-            FromUninstall("hklm64", RegistryHive.LocalMachine, RegistryView.Registry64, places, all, hidden);
-            FromUninstall("hklm32", RegistryHive.LocalMachine, RegistryView.Registry32, places, all, hidden);
-            FromUninstall("hkcu", RegistryHive.CurrentUser, RegistryView.Registry64, places, all, hidden);
-            FromStore(all, gaps);
-            int before = gaps.Count;
-            Games.Add(all, gaps);
-            blind = gaps.Count > before;
+            List<Installed> all = Entries(new RealPlace(), gaps, hidden, out blind);
             Dictionary<string, bool> background = Background();
-            foreach (Installed p in hidden) Real(p, places);
-            foreach (Installed p in all) Real(p, places);
             AtOnce.Each(all.Count, delegate(int i) { if (all[i].Folder != null) Fold(all[i]); });
             foreach (Installed p in all)
             {
@@ -158,7 +180,8 @@ namespace RegulatedSpace
             return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
         }
 
-        static void FromUninstall(string id, RegistryHive hive, RegistryView view, RealPlace places, List<Installed> all, List<Installed> parts)
+        /// <summary>`only`: the name of the one key that is asked for, null = all of them.</summary>
+        static void FromUninstall(string id, RegistryHive hive, RegistryView view, RealPlace places, List<Installed> all, List<Installed> parts, string only)
         {
             using (RegistryKey root = RegistryKey.OpenBaseKey(hive, view))
             using (RegistryKey list = root.OpenSubKey(UninstallKey))
@@ -166,6 +189,7 @@ namespace RegulatedSpace
                 if (list == null) return;
                 foreach (string key in RegistryNames.Keys(list))
                 {
+                    if (only != null && key != only) continue;
                     using (RegistryKey k = list.OpenSubKey(key))
                     {
                         if (k == null) continue;
@@ -280,15 +304,16 @@ namespace RegulatedSpace
                 KeyValuePair<string, int> at = todo.Dequeue();
                 try
                 {
-                    foreach (string f in Directory.GetFiles(at.Key, "*.exe"))
+                    // One listing for both: a second one would read the whole folder again. The dates and attributes come with the names.
+                    DirectoryInfo here = new DirectoryInfo(at.Key);
+                    FileSystemInfo[] inside = at.Value < 3 ? here.GetFileSystemInfos() : here.GetFiles("*.exe");
+                    foreach (FileSystemInfo i in inside)
                     {
+                        if (!(i is FileInfo) || !i.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+                        string f = Path.Combine(at.Key, i.Name);
                         // Removing a program is not using it.
-                        if (Regex.IsMatch(Path.GetFileName(f), "^(unins|uninst|setup|install)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
-                        if (at.Value == 0)
-                        {
-                            DateTime made = File.GetCreationTimeUtc(f);
-                            if (made > newest) newest = made;
-                        }
+                        if (Regex.IsMatch(i.Name, "^(unins|uninst|setup|install)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
+                        if (at.Value == 0 && i.CreationTimeUtc > newest) newest = i.CreationTimeUtc;
                         foreach (string name in new[] { f, p.Through == null ? f : p.Through + f.Substring(p.Folder.Length) })
                         {
                             if (seen.ContainsKey(name) || p.Executables.Count >= MaxExecutables) continue;
@@ -296,10 +321,8 @@ namespace RegulatedSpace
                             p.Executables.Add(name);
                         }
                     }
-                    if (at.Value < 3)
-                        // The attributes come with the names: asked for one by one, each would open its folder.
-                        foreach (DirectoryInfo d in new DirectoryInfo(at.Key).GetDirectories())
-                            if ((d.Attributes & FileAttributes.ReparsePoint) == 0) todo.Enqueue(new KeyValuePair<string, int>(Path.Combine(at.Key, d.Name), at.Value + 1));
+                    foreach (FileSystemInfo i in inside)
+                        if (i is DirectoryInfo && (i.Attributes & FileAttributes.ReparsePoint) == 0) todo.Enqueue(new KeyValuePair<string, int>(Path.Combine(at.Key, i.Name), at.Value + 1));
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
@@ -312,40 +335,62 @@ namespace RegulatedSpace
 
         // ---- the Store
 
-        static void FromStore(List<Installed> all, List<object> gaps)
+        /// <summary>`only`: the family of the one package that is asked for, null = all of them.</summary>
+        static void FromStore(List<Installed> all, List<object> gaps, string only)
         {
+            string[] names;
             using (RegistryKey packages = Registry.CurrentUser.OpenSubKey(Repository + "\\Packages"))
             {
                 if (packages == null) return;
-                foreach (string full in RegistryNames.Keys(packages))
-                {
-                    string[] part = full.Split('_');
-                    if (part.Length != 5) continue;
-                    using (RegistryKey k = packages.OpenSubKey(full))
-                    {
-                        string root = k == null ? null : k.GetValue("PackageRootFolder") as string;
-                        // Parts of Windows itself live in its folder and cannot be removed.
-                        if (string.IsNullOrEmpty(root) || ServiceList.InWindows(root)) continue;
-                        Installed p = new Installed();
-                        string family = part[0] + "_" + part[4];
-                        p.Id = "store:" + family;
-                        p.Source = "store";
-                        p.Version = part[1];
-                        p.Folder = root.TrimEnd('\\');
-                        p.Uninstall = full;
-                        p.InstalledAt = StoreDate(family, full);
-                        // An update leaves the old version in the register for a while: no folder, nothing installed there.
-                        if (Gone(p.Folder)) continue;
-                        try { if (!Manifest(p, family, root)) continue; }
-                        catch (FileNotFoundException) { gaps.Add("Aplikacja ze Sklepu „" + part[0] + "” nie ma swojego opisu."); continue; }
-                        catch (XmlException) { gaps.Add("Aplikacja ze Sklepu „" + part[0] + "” ma nieczytelny opis."); continue; }
-                        catch (IOException) { gaps.Add("Aplikacji ze Sklepu „" + part[0] + "” nie da się odczytać."); continue; }
-                        catch (UnauthorizedAccessException) { gaps.Add("Aplikacji ze Sklepu „" + part[0] + "” nie da się odczytać."); continue; }
-                        p.Name = StoreText(k.GetValue("DisplayName") as string, full, part[0]) ?? StoreText(p.Name, full, part[0]) ?? part[0];
-                        p.Publisher = StoreText(p.Publisher, full, part[0]);
-                        all.Add(p);
-                    }
-                }
+                names = RegistryNames.Keys(packages);
+            }
+            if (only != null) names = Array.FindAll(names, delegate(string n) { return FamilyOf(n) == only; });
+            // The description of each is a file of its own, and its name lies in another one.
+            Installed[] found = new Installed[names.Length];
+            string[] trouble = new string[names.Length];
+            AtOnce.Some(names.Length, delegate(int i) { found[i] = FromPackage(names[i], out trouble[i]); });
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (found[i] != null) all.Add(found[i]);
+                if (trouble[i] != null) gaps.Add(trouble[i]);
+            }
+        }
+
+        /// <summary>null = not a full name of a package.</summary>
+        static string FamilyOf(string full)
+        {
+            string[] part = full.Split('_');
+            return part.Length == 5 ? part[0] + "_" + part[4] : null;
+        }
+
+        static Installed FromPackage(string full, out string trouble)
+        {
+            trouble = null;
+            string family = FamilyOf(full);
+            if (family == null) return null;
+            string[] part = full.Split('_');
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Repository + "\\Packages\\" + full))
+            {
+                string root = k == null ? null : k.GetValue("PackageRootFolder") as string;
+                // Parts of Windows itself live in its folder and cannot be removed.
+                if (string.IsNullOrEmpty(root) || ServiceList.InWindows(root)) return null;
+                Installed p = new Installed();
+                p.Id = "store:" + family;
+                p.Source = "store";
+                p.Version = part[1];
+                p.Folder = root.TrimEnd('\\');
+                p.Uninstall = full;
+                p.InstalledAt = StoreDate(family, full);
+                // An update leaves the old version in the register for a while: no folder, nothing installed there.
+                if (Gone(p.Folder)) return null;
+                try { if (!Manifest(p, family, root)) return null; }
+                catch (FileNotFoundException) { trouble = "Aplikacja ze Sklepu „" + part[0] + "” nie ma swojego opisu."; return null; }
+                catch (XmlException) { trouble = "Aplikacja ze Sklepu „" + part[0] + "” ma nieczytelny opis."; return null; }
+                catch (IOException) { trouble = "Aplikacji ze Sklepu „" + part[0] + "” nie da się odczytać."; return null; }
+                catch (UnauthorizedAccessException) { trouble = "Aplikacji ze Sklepu „" + part[0] + "” nie da się odczytać."; return null; }
+                p.Name = StoreText(k.GetValue("DisplayName") as string, full, part[0]) ?? StoreText(p.Name, full, part[0]) ?? part[0];
+                p.Publisher = StoreText(p.Publisher, full, part[0]);
+                return p;
             }
         }
 

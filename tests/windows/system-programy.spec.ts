@@ -251,7 +251,7 @@ test('an uninstaller that works longer than the waiting is said to be still work
       using System.Threading; using Microsoft.Win32;
       static class P { static void Main() {
         Thread.Sleep(12000);
-        Registry.CurrentUser.DeleteSubKeyTree("Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\RsPowolny");
+        Registry.CurrentUser.DeleteSubKeyTree("Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\RsPowolny", false);
       } }'
     New-Item '${UNINSTALL}\\RsPowolny' -Force | Out-Null
     Set-ItemProperty '${UNINSTALL}\\RsPowolny' DisplayName 'RsPowolny'
@@ -259,8 +259,64 @@ test('an uninstaller that works longer than the waiting is said to be still work
   const from = Date.now()
   expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsPowolny', waitMs: 2000 })).toMatchObject({ ok: true, gone: false, launcher: false, waited: false })
   expect(Date.now() - from).toBeLessThan(10_000)
+  // The same when the person does not want to wait: only the waiting ends, and the next uninstaller may be opened.
+  const waiting = agent.ask('programs.uninstall', { program: 'hkcu:RsPowolny' })
+  await expect.poll(() => agent.lines.filter((l) => l.type === 'uninstall.started' && l.program === 'hkcu:RsPowolny').length, { timeout: 10_000 }).toBe(2)
+  const stopped = Date.now()
+  expect(await agent.ask('programs.uninstall.stop', { program: 'hkcu:RsInny' })).toMatchObject({ ok: true })
+  expect(await agent.ask('programs.uninstall.stop', { program: 'hkcu:RsPowolny' })).toMatchObject({ ok: true })
+  expect(await waiting).toMatchObject({ ok: true, launcher: false, waited: false })
+  expect(Date.now() - stopped).toBeLessThan(5_000)
   // It was left alone: it finishes by itself.
   await expect.poll(async () => ((await agent.ask('programs.list')).entries as { id: string }[]).some((e) => e.id === 'hkcu:RsPowolny'), { timeout: 30_000 }).toBe(false)
+})
+
+test('a browser the uninstaller has opened is not waited for once the program is gone', async () => {
+  const dir = `${APPS}\\Pozegnanie`
+  const other = `${APPS}\\Przegladarka`
+  for (const d of [dir, other]) mkdirSync(d, { recursive: true })
+  ps(`
+    Add-Type -OutputType WindowsApplication -OutputAssembly '${other}\\przegladarka.exe' -TypeDefinition 'static class B { static void Main() { System.Threading.Thread.Sleep(90000); } }'
+    Add-Type -OutputType WindowsApplication -OutputAssembly '${dir}\\unins000.exe' -TypeDefinition '
+      using System.Diagnostics; using System.Threading; using Microsoft.Win32;
+      static class P { static void Main() {
+        Process.Start(new ProcessStartInfo("${other.replace(/\\/g, '\\\\')}\\\\przegladarka.exe") { UseShellExecute = false });
+        Thread.Sleep(5000);
+        Registry.CurrentUser.DeleteSubKeyTree("Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\RsPozegnanie");
+        Thread.Sleep(3000);
+      } }'
+    New-Item '${UNINSTALL}\\RsPozegnanie' -Force | Out-Null
+    Set-ItemProperty '${UNINSTALL}\\RsPozegnanie' DisplayName 'RsPozegnanie'
+    Set-ItemProperty '${UNINSTALL}\\RsPozegnanie' InstallLocation '${dir}'
+    Set-ItemProperty '${UNINSTALL}\\RsPozegnanie' UninstallString '"${dir}\\unins000.exe"'`)
+  const opened = (): boolean => ps(`@(Get-Process przegladarka -ErrorAction SilentlyContinue).Count`).trim() !== '0'
+  expect(await agent.ask('programs.there', { program: 'hkcu:RsPozegnanie' })).toMatchObject({ ok: true, there: true })
+  const from = Date.now()
+  try {
+    expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsPozegnanie' })).toMatchObject({ ok: true, gone: true, launcher: false, waited: true })
+    // Its own process is waited for after the entry is gone, the browser is not: and it is left open.
+    expect(Date.now() - from).toBeGreaterThan(8_000)
+    expect(Date.now() - from).toBeLessThan(40_000)
+    expect(opened()).toBe(true)
+  } finally {
+    ps(`Get-Process przegladarka -ErrorAction SilentlyContinue | Stop-Process -Force`)
+  }
+})
+
+test('one program is asked about by its own entry, with the rules of the list', async () => {
+  ps(`
+    foreach ($x in @('RsJest', 0), @('RsUkryty', 1)) {
+      New-Item "${UNINSTALL}\\$($x[0])" -Force | Out-Null
+      Set-ItemProperty "${UNINSTALL}\\$($x[0])" DisplayName $x[0]
+      Set-ItemProperty "${UNINSTALL}\\$($x[0])" SystemComponent $x[1]
+    }`)
+  const { entries } = await programs()
+  const there = async (program: string): Promise<unknown> => (await agent.ask('programs.there', { program })).there
+  const store = entries.find((e) => e.id.startsWith('store:'))
+  const machine = entries.find((e) => e.id.startsWith('hklm'))!
+  for (const id of ['hkcu:RsJest', machine.id, ...(store ? [store.id] : []), ...entries.filter((e) => /^(steam|epic):/.test(e.id)).map((e) => e.id)]) expect(await there(id), id).toBe(true)
+  // Another letter case, a hidden part, a deeper key and a program nobody has.
+  for (const id of ['hkcu:rsjest', 'hkcu:RsUkryty', 'hkcu:RsJest\\x', 'hkcu:', 'store:Nie.Ma_0000000000000', 'steam:999', '']) expect(await there(id), id).toBe(false)
 })
 
 test('the service reads the starts Windows wrote down, and says how far they reach', async () => {

@@ -29,7 +29,7 @@ namespace RegulatedSpace
                 }
             }
             bool library = false;
-            foreach (Installed p in ProgramList.Read(new List<object>()))
+            foreach (Installed p in ProgramList.Entries())
             {
                 library |= p.Source == "steam";
                 if (p.LastPlayed > 0 && p.Folder != null) traces.Add(Trace("launcher", p.Folder + "\\", p.LastPlayed));

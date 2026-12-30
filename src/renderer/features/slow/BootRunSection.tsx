@@ -16,7 +16,7 @@ import { BootRunChart } from './BootRunChart'
 import { Why, useNow } from './parts'
 import { subjectOf, useProcessMenu, useStarterLists, type Subject } from './ProcessCard'
 import { load, useSlow } from './store'
-import { belowProcess } from './words'
+import { belowProcess, staleWords } from './words'
 
 /** While it measures the end is looked for this often. */
 const LOOK_MS = 3000
@@ -34,6 +34,7 @@ export function BootRunSection() {
     <Section title="Pomiar następnego startu" data-testid="diagnosis-boot-run">
       {read.data ? (
         <>
+          {read.error && <p className="text-[12px] leading-snug text-warn">{staleWords(read)}</p>}
           <Order state={read.data} />
           {read.data.last && <Result key={read.data.last.savedAt} run={read.data.last} previous={read.data.previous} />}
         </>

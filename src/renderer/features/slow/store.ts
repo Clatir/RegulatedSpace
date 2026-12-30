@@ -21,6 +21,9 @@ export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'diag
 
 export interface Loaded<T> {
   data: T | null
+  /** When `data` was read. */
+  readAt?: number
+  /** Why the last reading failed: `data` is then from the one before it, and the page says from when. */
   error: string | null
   /** The code of the refusal, `brak` = no helper. */
   code?: string
@@ -99,8 +102,10 @@ export interface SlowState {
   order: Partial<Record<TabId, Order>>
   /** A new value: the chosen row is to be brought into view (a jump from another page). */
   jump?: number
-  /** A change is under way or the lists are read after it: the buttons wait, also while Windows asks for consent. */
+  /** A change is under way, or its list is read after it: the buttons wait, also while Windows asks for consent. */
   busy: boolean
+  /** What the buttons wait for; null while nothing is changed. */
+  changing: Changing | null
   /** The warning of a protected program, shown before the change (D22). */
   warn: Warn | null
   /** The process chosen in „Na żywo” as it was last seen; the program may end while it is on view. */
@@ -122,6 +127,11 @@ export interface SlowState {
   /** A refresh rate on trial: the window with „Zostaw” and „Przywróć” is open, and the agent counts too. */
   trial: Trial | null
 }
+/** `done`: Windows has answered, and the list is being read. `name`: null = of a change that is on no list here. */
+export interface Changing {
+  name: string | null
+  done: boolean
+}
 /** `name`: the monitor's. */
 export type Trial = RefreshTrial & { name: string }
 
@@ -136,6 +146,7 @@ export const useSlow = create<SlowState>(() => ({
   filters: FIRST,
   order: {},
   busy: false,
+  changing: null,
   warn: null,
   process: null,
   closing: null,
@@ -196,6 +207,10 @@ const put = (id: ReadingId, value: Loaded<unknown>): void => set((s) => ({ read:
 /** The number of the newest question of each reading: an older answer that comes late is dropped. */
 const asked: Partial<Record<ReadingId, number>> = {}
 
+/** When the readings under way began: a tab that is opened in the middle of one says how long it has been. */
+const since: Partial<Record<ReadingId, number>> = {}
+export const readingSince = (id: ReadingId): number | null => since[id] ?? null
+
 const AGAIN_MS = 2000
 /** The readings on view, each with how many parts of the window show it. */
 const viewers: Partial<Record<ReadingId, number>> = {}
@@ -218,19 +233,28 @@ async function devices(mine: number, seen: SystemSettings): Promise<void> {
   if (asked.system !== mine) return
   // The rest was read and stays on view.
   const data = r.ok ? r.value : { ...seen, wakeReading: null, gaps: [...seen.gaps, `Nie udało się odczytać, które urządzenia mogą obudzić komputer. ${r.error}`] }
-  put('system', { data, error: null })
+  put('system', { ...useSlow.getState().read.system, data, error: null })
   later('system', mine, data)
 }
 
 async function read(id: ReadingId, question: () => Promise<Outcome<Readings[ReadingId]>> = ASK[id]): Promise<void> {
   const mine = (asked[id] = (asked[id] ?? 0) + 1)
+  since[id] ??= Date.now()
+  let r: Outcome<Readings[ReadingId]>
   try {
-    const r = await question()
-    if (asked[id] !== mine) return
-    put(id, r.ok ? { data: r.value, error: null } : { data: null, error: r.error, code: r.code })
-    if (r.ok) later(id, mine, r.value)
+    r = await question()
   } catch (e) {
-    if (asked[id] === mine) put(id, { data: null, error: errorText(e) })
+    r = { ok: false, error: errorText(e) }
+  }
+  if (asked[id] !== mine) return
+  delete since[id]
+  if (r.ok) {
+    put(id, { data: r.value, readAt: Date.now(), error: null })
+    later(id, mine, r.value)
+  } else {
+    // What was read before is still the best that is known.
+    const { data, readAt } = useSlow.getState().read[id]
+    put(id, { data, readAt, error: r.error, code: r.code })
   }
 }
 
@@ -244,33 +268,58 @@ export const openLive = (search: string): void => set((s) => ({ tab: 'live', sea
 /** A refused consent window is your choice, not a failure. */
 const said = (r: { error: string; code?: string }): void => void (r.code === 'zgoda' ? toast(r.error) : toastError(r.error))
 
-async function afterChange(): Promise<void> {
+/** The list each change is seen on. */
+const LIST: Record<Change['what'], ReadingId> = { startup: 'startup', task: 'tasks', service: 'services', stop: 'services', addon: 'addons', power: 'system', hibernation: 'system', wake: 'system', display: 'system' }
+const LISTS = ['startup', 'tasks', 'services', 'addons', 'system'] as const satisfies readonly ReadingId[]
+/** Lists a change may have touched beside its own (a delayed start is a task): read once the buttons are back. */
+const behind = new Set<ReadingId>()
+
+/** The buttons wait for the list that was changed and for the way back. */
+async function afterChange(of: readonly ReadingId[]): Promise<void> {
   set((s) => ({ rev: s.rev + 1 }))
-  // The add-ons are read from the browsers' files too: only when somebody has looked at them.
-  const { addons, system } = useSlow.getState().read
-  await load('changes', 'startup', 'tasks', 'services', ...(addons.data ? (['addons'] as const) : []), ...(system.data ? (['system'] as const) : []))
-  // They take seconds and only tell of the power and the monitor, so no button waits for them.
-  if (system.data) void load('diagnosis', 'facts')
+  // Only what somebody has looked at. The last two tell of the power and the monitor.
+  for (const id of [...LISTS, ...(of.includes('system') ? (['diagnosis', 'facts'] as const) : [])]) if (asked[id]) behind.add(id)
+  for (const id of of) behind.delete(id)
+  await load('changes', ...of)
 }
 
 let turn: Promise<void> = Promise.resolve()
 let waiting = 0
 
-/** One change after another. „Cofnij” in a message is gone once pressed, so it waits for its turn and is never dropped. */
-async function inTurn(work: () => Promise<void>, after = afterChange): Promise<void> {
+/**
+ * One change after another. „Cofnij” in a message is gone once pressed, so it waits for its turn and is never dropped.
+ * `of`: the lists it is seen on, null = nothing is changed yet.
+ */
+async function inTurn(name: string | null, of: readonly ReadingId[] | null, work: () => Promise<void>): Promise<void> {
   waiting++
   set({ busy: true })
-  const mine = turn.then(work).catch((e: unknown) => void toastError(e))
+  const mine = turn
+    .then(() => {
+      set({ changing: { name, done: false } })
+      return work()
+    })
+    .catch((e: unknown) => void toastError(e))
   turn = mine
   await mine
-  await after()
-  if (--waiting === 0) set({ busy: false })
+  if (of) {
+    set((s) => ({ changing: s.changing && { ...s.changing, done: true } }))
+    await afterChange(of)
+  }
+  if (--waiting > 0) return
+  set({ busy: false, changing: null })
+  const rest = [...behind]
+  behind.clear()
+  void load(...rest)
 }
 
-/** Null when it was not taken back; `trouble` = it was, but not all is as before. A monitor's old rate is first on trial. */
-export async function undoChange(changeId: string): Promise<{ trouble: string | null } | null> {
+/**
+ * Null when it was not taken back; `trouble` = it was, but not all is as before. A monitor's old rate is first on trial.
+ * `made`: from a message, which may be quicker than the list of changes.
+ */
+export async function undoChange(changeId: string, made?: Pick<Change, 'name' | 'what'>): Promise<{ trouble: string | null } | null> {
   let done: { trouble: string | null } | null = null
-  await inTurn(async () => {
+  const change = made ?? useSlow.getState().read.changes.data?.entries.find((c) => c.id === changeId)
+  await inTurn(change?.name ?? null, change ? [LIST[change.what]] : LISTS.filter((id) => asked[id]), async () => {
     const r = await window.rs.slow.undo(changeId)
     done = r.ok ? r.value : null
     if (r.ok && r.value.trial) {
@@ -289,7 +338,7 @@ const CHANGE = (name: string): Asking => ({ title: `Zmienić „${name}”?`, no
  * Does something to an entry. A protected program is warned about first and touched only after the answer (`ack`); the
  * helper checks the same list again and may ask for that answer itself.
  */
-function acked<T>(target: Target, asking: Asking, run: (ack: boolean) => Promise<Outcome<T>>, done: (value: T) => void, turn: (work: () => Promise<void>) => Promise<void> = inTurn): void {
+function acked<T>(target: Target, asking: Asking, run: (ack: boolean) => Promise<Outcome<T>>, done: (value: T) => void, turn: (work: () => Promise<void>) => Promise<void>): void {
   const attempt = (ack: boolean): void => {
     set({ warn: null })
     void turn(async () => {
@@ -303,14 +352,14 @@ function acked<T>(target: Target, asking: Asking, run: (ack: boolean) => Promise
   else attempt(false)
 }
 
-/** Makes a change that „Cofnij” takes back. */
-export function change(target: Target, run: (ack: boolean) => Promise<Outcome<Change>>): void {
+/** Makes a change that „Cofnij” takes back. `of`: the list it is seen on. */
+export function change(target: Target, of: ReadingId, run: (ack: boolean) => Promise<Outcome<Change>>): void {
   if (useSlow.getState().busy) return
-  acked(target, CHANGE(target.name), run, madeOf)
+  acked(target, CHANGE(target.name), run, madeOf, (work) => inTurn(target.name, [of], work))
 }
 
 /** What was there before the program was chosen again: that is „Cofnij” itself, and the answer is the change it took back. */
-const madeOf = (c: Change): void => void (c.state === 'undone' ? toast('Cofnięto zmianę.') : toastUndo([c.summary, c.trouble].filter(Boolean).join(' '), () => undoChange(c.id)))
+const madeOf = (c: Change): void => void (c.state === 'undone' ? toast('Cofnięto zmianę.') : toastUndo([c.summary, c.trouble].filter(Boolean).join(' '), () => undoChange(c.id, c)))
 
 /** Stops a service now; how it starts stays as it was. */
 export function stopService(s: ServiceEntry): void {
@@ -322,8 +371,9 @@ export function stopService(s: ServiceEntry): void {
     ({ running, trouble, changeId }) => {
       if (running) return toastError(trouble ?? `Usługa „${s.name}” nadal działa.`)
       if (changeId === null) toast(trouble ?? `Usługa „${s.name}” już nie działała.`)
-      else toastUndo([`Zatrzymano usługę „${s.name}”. Jej start się nie zmienił.`, trouble].filter(Boolean).join(' '), () => undoChange(changeId))
-    }
+      else toastUndo([`Zatrzymano usługę „${s.name}”. Jej start się nie zmienił.`, trouble].filter(Boolean).join(' '), () => undoChange(changeId, { name: s.name, what: 'stop' }))
+    },
+    (work) => inTurn(s.name, ['services'], work)
   )
 }
 
@@ -409,6 +459,8 @@ export interface Switched {
   declined?: boolean
 }
 
+const STARTER_LIST = { startup: 'startup', task: 'tasks', service: 'services' } as const satisfies Record<Starter['kind'], ReadingId>
+
 const switchOff = ({ kind, entry }: Starter): Promise<Outcome<Change>> => {
   // The warning of a protected one stands beside it in the window with the list.
   const ack = entry.protected !== null
@@ -419,8 +471,9 @@ const switchOff = ({ kind, entry }: Starter): Promise<Outcome<Change>> => {
 
 /** One after another: a refusal of one does not stop the rest. */
 export const switchOffAll = (starters: readonly Starter[], told: (id: string, r: Switched) => void): Promise<void> =>
-  inTurn(async () => {
+  inTurn(null, [...new Set(starters.map((s) => STARTER_LIST[s.kind]))], async () => {
     for (const s of starters) {
+      set({ changing: { name: s.entry.name, done: false } })
       try {
         const r = await switchOff(s)
         told(s.entry.id, r.ok ? { changeId: r.value.id, text: [r.value.summary, r.value.trouble].filter(Boolean).join(' ') } : { changeId: null, text: r.error, ...(r.code === 'zgoda' && { declined: true }) })
@@ -503,7 +556,7 @@ export function watchRecorder(): void {
 }
 
 /** One of Windows' own settings; the service reads by itself what is there before it. */
-export const setSystem = (name: string, wish: SystemWish): void => change({ name, protected: null }, () => window.rs.slow.setSystem(wish))
+export const setSystem = (name: string, wish: SystemWish): void => change({ name, protected: null }, 'system', () => window.rs.slow.setSystem(wish))
 
 const onTrial = (trial: RefreshTrial): void =>
   set((s) => ({ trial: { ...trial, name: s.read.system.data?.displays?.find((d) => d.id === trial.display)?.name ?? s.read.changes.data?.entries.find((c) => c.target === displayTarget(trial.display))?.name ?? 'Monitor' } }))
@@ -511,21 +564,18 @@ const onTrial = (trial: RefreshTrial): void =>
 /** Nothing is changed yet, so no list is read again: the fifteen seconds belong to the question. */
 export async function tryRefresh(display: string, hz: number): Promise<void> {
   if (useSlow.getState().busy) return
-  await inTurn(
-    async () => {
-      const r = await window.rs.slow.tryRefresh(display, hz)
-      if (r.ok) onTrial(r.value)
-      else said(r)
-    },
-    async () => undefined
-  )
+  await inTurn('Odświeżanie monitora', null, async () => {
+    const r = await window.rs.slow.tryRefresh(display, hz)
+    if (r.ok) onTrial(r.value)
+    else said(r)
+  })
 }
 
 /** „Zostaw”, or everything else: „Przywróć”, Esc and no answer in time. */
 export async function endTrial(keep: boolean): Promise<void> {
   const { trial } = useSlow.getState()
   if (!trial) return
-  await inTurn(async () => {
+  await inTurn('Odświeżanie monitora', ['system'], async () => {
     try {
       const r = await (keep ? window.rs.slow.keepRefresh() : window.rs.slow.dropRefresh())
       // Somebody else has changed the picture meanwhile: nothing went wrong, and nothing has come back.

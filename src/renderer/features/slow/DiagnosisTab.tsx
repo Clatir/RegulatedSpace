@@ -28,9 +28,10 @@ import { counted, formatDate, formatNumber, plural, shortPath, shownName } from 
 import { cx, Section } from '../../components/ui'
 import { toastError } from '../../store/toasts'
 import { BootRunSection } from './BootRunSection'
-import { Again } from './parts'
+import { Again, Reading } from './parts'
 import { load, useSlow, watched, type Loaded, type ReadingId } from './store'
 import { showSetting, SystemSection } from './SystemSection'
+import { staleWords } from './words'
 
 const READS = ['diagnosis', 'delays', 'troubles', 'disks', 'system', 'changes', 'bootRun'] as const satisfies readonly ReadingId[]
 
@@ -40,15 +41,27 @@ const openSettings = (page: SettingsPage): void => void window.rs.slow.openSetti
 
 /** A part of the page whose reading is on its way or failed says so by itself: the others are worth showing without it. */
 function Read<T>({ of, id, children }: { of: Loaded<T>; id: ReadingId; children: (data: T) => ReactNode }) {
-  if (of.data) return children(of.data)
-  if (!of.error) return <p className="text-muted">Czytam…</p>
-  return (
-    <div className="flex flex-col items-start gap-2" role="alert">
-      <p className="text-danger">{of.error}</p>
+  const failed = of.error !== null && (
+    <div className={cx('flex flex-col items-start gap-2', of.data !== null && 'border-b border-line pb-3')} role="alert">
+      <p className={of.data ? 'text-warn' : 'text-danger'}>{staleWords(of) ?? of.error}</p>
       <button type="button" className="btn" onClick={() => void load(id)}>
         Spróbuj ponownie
       </button>
     </div>
+  )
+  if (of.data)
+    return (
+      <>
+        {failed}
+        {children(of.data)}
+      </>
+    )
+  return (
+    failed || (
+      <p className="text-muted">
+        <Reading id={id} />
+      </p>
+    )
   )
 }
 

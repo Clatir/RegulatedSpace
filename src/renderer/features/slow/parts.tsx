@@ -1,10 +1,11 @@
 /** What the tabs of „Co zamula” share: what could not be read, a list with the chosen row's bar, the warning dialog. */
 import { useEffect, useState, type ReactNode } from 'react'
-import { formatNumber, plural, shortPath } from '@shared/format'
+import { formatDuration, formatNumber, plural, shortPath } from '@shared/format'
 import type { Protected } from '@shared/slow'
 import { ContextMenu, type MenuEntry, type Point } from '../../components/ContextMenu'
 import { Dialog } from '../../components/Dialog'
 import { cx } from '../../components/ui'
+import { Stale } from '../../components/Stale'
 import { useApp } from '../../store/app'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { matches, nextOrder, ordered, type By, type Order } from '../../lib/lists'
@@ -13,7 +14,8 @@ import { uninstallsAt } from '../programs/owners'
 import { uninstallHere, usePrograms } from '../programs/store'
 import { copyPath } from '../scan/store'
 import { offerMenu, uninstallActions, type Action, type Now, type Offer } from './offers'
-import { load, showAll, useSlow, type Loaded, type ReadingId, type TabId } from './store'
+import { load, readingSince, showAll, useSlow, type Loaded, type ReadingId, type TabId } from './store'
+import { changingWords } from './words'
 
 /** Sentences about what is missing from a list: the list is then not the whole truth. */
 export function Gaps({ gaps }: { gaps: readonly string[] }) {
@@ -27,19 +29,27 @@ export function Gaps({ gaps }: { gaps: readonly string[] }) {
   )
 }
 
-/** Why nothing can be changed now, null when it can. The changes are the privileged helper's. */
-export function useChangeBlock(): string | null {
-  const status = useApp((s) => s.helper)
-  const busy = useSlow((s) => s.busy)
-  if (status?.agent !== 'running' || status.helper?.state !== 'ready') return 'Zmiany wprowadza pomocnik, a nie jest gotowy.'
-  return busy ? 'Trwa zmiana.' : null
+/** The changes are the privileged helper's; null when it is ready. */
+export function useHelperBlock(): string | null {
+  const ready = useApp((s) => s.helper?.agent === 'running' && s.helper.helper?.state === 'ready')
+  return ready ? null : 'Zmiany wprowadza pomocnik, a nie jest gotowy.'
 }
 
-export function useNow(): Now {
-  const block = useChangeBlock()
+/** What the buttons wait for, null when for nothing. */
+export function useChanging(): string | null {
   const busy = useSlow((s) => s.busy)
-  return { block, told: busy ? null : block }
+  const changing = useSlow((s) => s.changing)
+  return busy ? changingWords(changing) : null
 }
+
+/** Why nothing can be changed now, null when it can. */
+export function useChangeBlock(): string | null {
+  const helper = useHelperBlock()
+  const changing = useChanging()
+  return helper ?? changing
+}
+
+export const useNow = (): Now => ({ block: useChangeBlock() })
 
 /** A reason that stays on view: a disabled button says nothing by itself. */
 export const Why = ({ children }: { children: ReactNode }) => (
@@ -48,10 +58,29 @@ export const Why = ({ children }: { children: ReactNode }) => (
   </p>
 )
 
+/** Shorter ones need no word about how long they take. */
+const LONG_MS = 5000
+
+/** Up to two minutes may pass here, and the page must not look as if it had stopped. */
+export function Reading({ id }: { id: ReadingId }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const clock = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(clock)
+  }, [])
+  const ms = now - (readingSince(id) ?? now)
+  return <>Czytam…{ms >= LONG_MS && <span className="num"> {formatDuration(ms)}. Zaraz po włączeniu komputera trwa to dłużej.</span>}</>
+}
+
 /** A reading that is on its way or failed; null when there is something to show. */
 export function Waiting({ of, id }: { of: Loaded<unknown>; id: ReadingId }) {
   if (of.data) return null
-  if (!of.error) return <p className="px-5 py-4 text-muted">Czytam…</p>
+  if (!of.error)
+    return (
+      <p className="px-5 py-4 text-muted">
+        <Reading id={id} />
+      </p>
+    )
   return (
     <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert" data-testid="slow-error">
       <p className="text-danger">{of.error}</p>
@@ -62,13 +91,25 @@ export function Waiting({ of, id }: { of: Loaded<unknown>; id: ReadingId }) {
   )
 }
 
-/** Reads again and says that it does: some readings take ten seconds, and what is on view stays as it was. */
-export function Again({ ids, className, ...rest }: { ids: readonly ReadingId[]; className?: string; 'data-testid': string }) {
+function useAgain(ids: readonly ReadingId[]): [boolean, () => void] {
   const [reading, setReading] = useState(false)
   const read = (): void => {
     setReading(true)
     void load(...ids).finally(() => setReading(false))
   }
+  return [reading, read]
+}
+
+/** Over a list that could not be read again: it stays on view, and says from when it is. */
+export function StaleReading({ id }: { id: ReadingId }) {
+  const { data, error, readAt } = useSlow((s) => s.read[id])
+  const [reading, read] = useAgain([id])
+  return data && error ? <Stale error={error} at={readAt ?? null} reading={reading} onRetry={read} data-testid="slow-stale" /> : null
+}
+
+/** Reads again and says that it does: some readings take ten seconds, and what is on view stays as it was. */
+export function Again({ ids, className, ...rest }: { ids: readonly ReadingId[]; className?: string; 'data-testid': string }) {
+  const [reading, read] = useAgain(ids)
   return (
     <button type="button" className={cx('btn', className)} disabled={reading} aria-busy={reading} onClick={read} data-testid={rest['data-testid']}>
       {reading ? 'Czytam…' : 'Odśwież'}

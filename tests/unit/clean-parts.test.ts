@@ -67,6 +67,8 @@ interface Options {
   freed?: HelperReply
   account?: string | null
   bin?: HelperReply
+  /** How long `bin.check` takes; without a time of its own a question waits half a minute (client.ts). */
+  binMs?: number
   /** The answer to the n-th `files.measure` in place of what the disk says. */
   part?: (n: number, args: { paths: string[]; beside?: string[] }) => HelperReply | undefined | Promise<HelperReply | undefined>
   /** Why the names in this folder cannot be read. */
@@ -152,9 +154,9 @@ function setup(o: Options = {}) {
     if (r.ok && ticketId === 'k') for (const q of leaving) lying.splice(lying.indexOf(q), 1)
     return r
   }
-  const agent = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
+  const agent = async (cmd: string, args: Record<string, unknown> = {}, ms = 30_000): Promise<HelperReply> => {
     if (cmd === 'volumes') return o.volumes === null ? no('blad', 'Agent nie działa.') : ok({ silent: o.silent ?? [], volumes: (o.volumes ?? disks).map((v) => ({ fs: 'NTFS', kind: 'internal', path: `${v.letter}:\\`, serial: `S-${v.letter}`, ...v })) })
-    if (cmd === 'bin.check') return calls.push(`${cmd} ${JSON.stringify(args)}`), o.bin ?? ok()
+    if (cmd === 'bin.check') return calls.push(`${cmd} ${JSON.stringify(args)}`), (o.binMs ?? 0) > ms ? no('blad', 'Program pomocniczy nie odpowiedział na czas.') : (o.bin ?? ok())
     if (cmd === 'app.list') {
       const apps = o.apps ? o.apps() : []
       return apps ? ok({ apps: apps.filter((a) => (args.names as string[]).includes(a.name)), account: o.account === undefined ? SID : o.account }) : no('blad', 'Agent nie działa.')
@@ -735,6 +737,8 @@ describe('the tools of Windows', () => {
     expect(kept.removed).toEqual([])
     const newer = setup({ bin: no('odmowa', 'Od skanu do Kosza trafiły nowe rzeczy.') })
     expect(await newer.measure('recycle-bin')).toMatchObject([{ skipped: 'Od skanu do Kosza trafiły nowe rzeczy.' }])
+    // Thousands of things on an old disk take their time.
+    expect(await setup({ binMs: 90_000 }).measure('recycle-bin')).toMatchObject([{ skipped: null, places: 2 }])
   })
 
   it('code and the cloud in the bin go with the rest, and the question says how many there are', async () => {

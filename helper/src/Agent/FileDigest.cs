@@ -103,7 +103,7 @@ namespace RegulatedSpace
                 if ((info.FileAttributes & NotHere) != 0) throw new Refusal(Codes.Refused, "Treść tego pliku jest tylko w chmurze.");
                 if (!Leads(h, path)) throw new Refusal(Codes.Refused, "Ta ścieżka prowadzi teraz w inne miejsce.");
                 using (FileStream s = new FileStream(h, FileAccess.Read, 1))
-                using (SHA256 sha = SHA256.Create())
+                using (SHA256 sha = new SHA256Cng())
                 {
                     long size = s.Length;
                     if (whole || size <= 2 * End) Feed(s, sha, buffer, size, on);

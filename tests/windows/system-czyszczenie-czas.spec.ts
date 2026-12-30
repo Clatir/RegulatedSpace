@@ -2,7 +2,8 @@
  * How long the work on many small things takes, with the real helper: counting, moving, the list and the way back
  * (docs/kontrakty.md 6). Windows CI only.
  */
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { Agent, exe, PROGRAMS, REAL, ROOT, run, stopService, type Line } from './tools'
@@ -204,6 +205,54 @@ test('how long it takes: removing for good many things and one big folder', asyn
   const [moved] = (await service('q.put', { items: [asItem(folder!)], reason: 'Test', keep: [] })).r.results as { id: string }[]
   await removed([moved!.id], 'folder z 30 000 plików')
 })
+
+test('how long it takes: a bin with thousands of things is checked by one listing of its folder', async () => {
+  test.setTimeout(10 * 60_000)
+  const account = (await agent.ask('app.list', { names: [] })).account as string
+  const bin = `C:\\$Recycle.Bin\\${account}`
+  mkdirSync(bin, { recursive: true })
+  const mine = (n: string | number): string => `${bin}\\$Irsczas${n}.txt`
+  const count = 20_000
+  try {
+    for (let i = 0; i < count; i++) writeFileSync(mine(i), 'x')
+    const seenAt = Date.now() + 1000
+    await new Promise((done) => setTimeout(done, 1500))
+    const calm = await good('bin.check', { bins: [{ letter: 'C', seenAt }] })
+    say(`czas: bin.check, ${count} rzeczy w Koszu: ${calm.ms.toFixed(0)} ms`)
+    expect(calm.ms).toBeLessThan(5000)
+    // The date in the listing is that of the file, also of one thrown away a moment ago.
+    writeFileSync(mine('nowy'), 'x')
+    expect((await timed('bin.check', { bins: [{ letter: 'C', seenAt }] })).r).toMatchObject({ ok: false, code: 'odmowa' })
+  } finally {
+    for (let i = 0; i < count; i++) rmSync(mine(i), { force: true })
+    rmSync(mine('nowy'), { force: true })
+  }
+})
+
+test('how long it takes: the digest of whole files, next to the one of Node', async () => {
+  test.setTimeout(10 * 60_000)
+  mkdirSync(HERE, { recursive: true })
+  const block = randomBytes(64 * 1024 ** 2)
+  const files = ['a', 'b'].map((n) => `${HERE}\\film ${n}.bin`)
+  for (const f of files) for (let i = 0; i < 8; i++) appendFileSync(f, block)
+  // Read once before, so that neither of the two waits for the disk.
+  const digests = files.map((f) => sha(f))
+  const from = performance.now()
+  for (const f of files) sha(f)
+  const node = performance.now() - from
+  const mine = await good('files.digest', { runId: 'czas', paths: files, whole: true })
+  say(`czas: files.digest 2 × 512 MB: ${mine.ms.toFixed(0)} ms, Node ${node.toFixed(0)} ms`)
+  expect((mine.r.items as { digest: string }[]).map((i) => i.digest)).toEqual(digests)
+  expect(mine.ms).toBeLessThan(3 * node)
+})
+function sha(file: string): string {
+  const hash = createHash('sha256')
+  const buffer = Buffer.alloc(1 << 20)
+  const fd = openSync(file, 'r')
+  for (let got = readSync(fd, buffer); got > 0; got = readSync(fd, buffer)) hash.update(buffer.subarray(0, got))
+  closeSync(fd)
+  return hash.digest('hex')
+}
 
 test('how long it takes: what the screens ask the agent for', async () => {
   test.setTimeout(20 * 60_000)

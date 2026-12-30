@@ -23,6 +23,8 @@ const DAY = 24 * 60 * 60_000
 const TOOL_SECONDS = 30 * 60
 const TOOL_MS = (TOOL_SECONDS + 30 * 60) * 1000
 const DROPPED = 50
+/** For a bin with tens of thousands of things on an old disk. */
+const BIN_MS = 120_000
 /** The longest reason of a move the service takes. */
 const REASON = 1000
 /** The code of what only an administrator may move. */
@@ -291,7 +293,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   }
 
   const checkBin = async (bins: Prepared['at']): Promise<string | null> => {
-    const same = await d.link.agent('bin.check', { bins })
+    const same = await d.link.agent('bin.check', { bins }, BIN_MS)
     return same.ok ? null : (same.error ?? 'Nie udało się sprawdzić, czy Kosz się nie zmienił.')
   }
 

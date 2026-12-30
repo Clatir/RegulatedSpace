@@ -44,13 +44,28 @@ test.afterAll(async () => {
 
 interface Done { view: ScanView; file: string; ms: number; second: number | null; log: string[] }
 
+/** The bar of a phase never goes back, and one with an end reaches it. */
+function wrongBar(lines: readonly Line[]): string[] {
+  const last = new Map<string, { done: number; total: number }>()
+  const wrong: string[] = []
+  for (const l of lines) {
+    const now = { done: Number(l.done), total: Number(l.total) }
+    const before = last.get(String(l.phase))
+    if (!now.total) continue
+    if (before && now.done < before.done) wrong.push(`${l.phase}: z ${before.done} do ${now.done}`)
+    last.set(String(l.phase), now)
+  }
+  for (const [phase, { done, total }] of last) if (done < total) wrong.push(`${phase}: koniec na ${done} z ${total}`)
+  return wrong
+}
+
 /** The scan by the service: the finished event, the file as the window would open it and what the service wrote about it. */
 async function scan(letter: string, during?: (id: string) => void): Promise<Done> {
   const from = Date.now()
   const started = await agent.service('scan.start', { letter })
   expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
   const id = started.scanId!
-  // When each phase began: a table read after the names is the second reading.
+  // When each phase began: looking for changes after the names is the second reading, with the waiting before it.
   const steps: { phase: unknown; at: number }[] = []
   const watch = setInterval(() => {
     const phase = agent.lines.findLast((l) => l.scanId === id && l.type === 'scan.progress')?.phase
@@ -59,8 +74,9 @@ async function scan(letter: string, during?: (id: string) => void): Promise<Done
   during?.(id)
   const end = await agent.until((l: Line) => l.scanId === id && ['scan.done', 'scan.failed', 'scan.cancelled'].includes(String(l.type)), 9 * 60_000)
   clearInterval(watch)
-  const again = steps.findIndex((x, i) => x.phase === 'mft' && steps[i - 1]?.phase === 'names')
+  const again = steps.findIndex((x, i) => x.phase === 'changes' && steps[i - 1]?.phase === 'names')
   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
+  expect(wrongBar(agent.lines.filter((l) => l.scanId === id && l.type === 'scan.progress')), 'pasek postępu').toEqual([])
   const file = String(end.file)
   // Every line begins with its time.
   const log = readFileSync(`${REAL.data}\\log\\service.log`, 'utf8').split(/\r?\n/).filter((l) => l.includes(' skan: ') && l >= new Date(from).toISOString())

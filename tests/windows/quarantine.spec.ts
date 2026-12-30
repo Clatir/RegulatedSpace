@@ -867,10 +867,15 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
   let agent = Agent.open('helper-test')
   try {
     expect(await agent.ask('init')).toMatchObject({ ok: true })
-    const move = async (path: string, to: string): Promise<Line> => {
+    const move = async (path: string, to: string, then?: () => void): Promise<Line> => {
       const from = agent.lines.length
-      const started = await agent.ask('move.start', { path, to, test: { from: DRIVE, to: place } })
+      const started = await agent.ask('move.start', { path, to, test: { from: DRIVE, to: place, ...(then && { pause: 'copied' }) } })
       expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+      if (then) {
+        await agent.until((l) => l.type === 'move.test' && l.moveId === started.moveId, 60_000)
+        then()
+        await agent.ask('move.test.go')
+      }
       return agent.until((l) => agent.lines.indexOf(l) >= from && ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type)), 120_000)
     }
     for (const name of ['Album', 'sam.bin', 'Zmieniony']) {
@@ -899,6 +904,20 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
       }
       expect(existsSync(`${target}\\${name}`)).toBe(true)
     }
+
+    // Written to on the way and copied again: only the numbers the agent took after that let the original go.
+    const written = `${dir}\\Dopisany`
+    mkdirSync(written)
+    for (const n of ['a.txt', 'b.txt']) writeFileSync(`${written}\\${n}`, n)
+    const [before] = await measure(written)
+    const done = await move(written, `${target}\\Dopisany`, () => writeFileSync(`${written}\\b.txt`, 'dopisane w trakcie'))
+    expect(done, JSON.stringify(done)).toMatchObject({ type: 'move.done', fresh: { path: written, record: before!.record, seq: before!.seq, files: before!.files, stamp: expect.stringMatching(/^[0-9a-f]{48}$/) } })
+    expect(readFileSync(`${target}\\Dopisany\\b.txt`, 'utf8')).toBe('dopisane w trakcie')
+    expect((await putAs([exact(before!)]))[0]).toMatchObject({ code: 'zmienione' })
+    const [gone] = await moved([exact(done.fresh as Measured)])
+    expect(existsSync(written)).toBe(false)
+    await back(gone!.id!)
+    expect(readFileSync(`${written}\\b.txt`, 'utf8')).toBe('dopisane w trakcie')
 
     // A copy that a sudden end left behind goes away the same way, and is then forgotten.
     const started = await agent.ask('move.start', { path: `${target}\\Album`, to: `${dir}\\Kopia`, test: { from: place, to: DRIVE, pause: 'copied' } })

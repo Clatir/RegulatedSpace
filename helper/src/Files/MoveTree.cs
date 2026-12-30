@@ -37,6 +37,12 @@ namespace RegulatedSpace.Files
         /// </summary>
         public bool SameOnServer(ItemFacts o) { return (Reference == o.Reference || Rounded) && SameButNumber(o); }
 
+        /// <summary>This very file or folder, whatever was written to it since. `server` = its numbers prove nothing.</summary>
+        public bool SameThing(ItemFacts o, bool server)
+        {
+            return (Reference == o.Reference || (server && Rounded)) && Folder == o.Folder && Tag == o.Tag && Created == o.Created && Links == o.Links;
+        }
+
         bool Rounded { get { return Created % MoveNet.TenMilliseconds == 0 && Written % MoveNet.TenMilliseconds == 0 && Changed % MoveNet.TenMilliseconds == 0; } }
 
         bool SameButNumber(ItemFacts o)

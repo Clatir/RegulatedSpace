@@ -188,9 +188,12 @@ export function createRelocate(d: RelocateDeps): Relocate {
     if (!r.ok) return r
     copied = true
     tell({ name: name!, phase: 'quarantine', done: 1, total: 1 })
-    const { original, why } = await putAway(r.value, before.value, item.network)
+    const { fresh } = r.value
+    // Only of the same thing; with the older numbers the quarantine leaves a changed original where it is.
+    const now = fresh?.stamp && fresh.record === before.value.record && fresh.seq === before.value.seq ? { path: item.path, record: fresh.record, seq: fresh.seq, bytes: fresh.bytes, files: fresh.files, stamp: fresh.stamp } : before.value
+    const { original, why } = await putAway(r.value, now, item.network)
     // The numbers of the quarantine, which counts the folders too: one thing, one number.
-    const { bytes, files } = before.value
+    const { bytes, files } = now
     d.log('info', `przeniesiono na inny dysk: ${files} plików, ${bytes} B, oryginał: ${original}`)
     return { ok: true, value: { path: r.value.path, to: r.value.to, bytes, files, shared: r.value.shared, original, why } }
   }

@@ -1,8 +1,9 @@
 // Moves a file or folder to another disk up to the point where the original may go (docs/kontrakty.md 9): looks at
 // everything, copies under a temporary name, reads both sides again and compares, makes sure that the original is still what
-// it was, and only then gives the copy its name. It never removes the original: that is the quarantine's work. Whatever stops
-// it, the original is whole and there is nothing at the new place that looks finished and is not. A copy goes only while its
-// original is there: somebody may have removed it meanwhile.
+// it was, and only then gives the copy its name. A file somebody wrote to meanwhile is copied and compared again, alone. It
+// never removes the original: that is the quarantine's work. Whatever stops it, the original is whole and there is nothing at
+// the new place that looks finished and is not. A copy goes only while its original is there: somebody may have removed it
+// meanwhile.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -26,6 +27,8 @@ namespace RegulatedSpace.Files
         const long Reserve = 100L << 20, ReserveOfSystem = 5L << 30;
         /// <summary>How long a ready copy waits for its name while something in it is open, and how often it asks.</summary>
         const int NamingMs = 60000;
+        /// <summary>How many times one file is copied again, and how many times the last look at all of them may send for some.</summary>
+        const int Again = 3;
         public const int PauseMs = 250;
 
         sealed class Entry
@@ -47,7 +50,14 @@ namespace RegulatedSpace.Files
             public long Copy;
             /// <summary>The copy of a file has all its data and the date of the original: a later change shows.</summary>
             public bool Whole;
+            /// <summary>How many times it was copied again.</summary>
+            public int Repeated;
+            /// <summary>The copy has the rights of the original already.</summary>
+            public bool Given;
         }
+
+        /// <summary>The original of the file being read is not what it was: it may be copied again.</summary>
+        sealed class Rewritten : Exception { }
 
         sealed class Step
         {
@@ -69,6 +79,11 @@ namespace RegulatedSpace.Files
         public Action<long> Created = delegate { };
         /// <summary>This folder of the original, with what lies in it, is the chosen folder of the copy: one place under two names.</summary>
         public Func<IMoveItem, ItemFacts, List<Listed>, bool> Itself = delegate { return false; };
+        /// <summary>
+        /// Something was copied in a later state than `Look` found. Called before the last look at all of it: numbers taken now are those
+        /// of what has a copy, if that look finds nothing new.
+        /// </summary>
+        public Action Recount = delegate { };
         /// <summary>The moments between the parts, for tests.</summary>
         public Action<string> At = delegate { };
         public Action Pause = delegate { Thread.Sleep(PauseMs); };
@@ -80,6 +95,7 @@ namespace RegulatedSpace.Files
         readonly Dictionary<int, IMoveItem> held = new Dictionary<int, IMoveItem>();
         Block a, b, zeros;
         long done, total;
+        bool renewed;
         string phase = "check";
         /// <summary>What the last thing asked of a disk was about, and the named stream of it that is being written.</summary>
         string about = "", stream = "";
@@ -118,11 +134,8 @@ namespace RegulatedSpace.Files
                     if (e.First >= 0) continue;
                     foreach (DataFacts d in e.Data)
                     {
-                        long bytes = d.Sparse || d.Compressed ? Math.Min(d.Alloc, d.Size) : d.Size;
-                        long there = (d.Sparse && !limits.Sparse) || (d.Compressed && !target.CanCompress) ? d.Size : bytes;
-                        need += (there + cluster - 1) / cluster * cluster;
-                        // What a server says of holes is not relied on, so of its files everything is read, twice.
-                        total += source.Sure ? bytes + there : 2 * d.Size;
+                        need += (There(d) + cluster - 1) / cluster * cluster;
+                        total += Work(d);
                     }
                 }
                 need += target.SystemDisk ? ReserveOfSystem : Math.Max(Reserve, need / 100);
@@ -131,6 +144,13 @@ namespace RegulatedSpace.Files
             }
             catch (DiskProblem p) { throw Ended(p); }
         }
+
+        static long Here(DataFacts d) { return d.Sparse || d.Compressed ? Math.Min(d.Alloc, d.Size) : d.Size; }
+
+        long There(DataFacts d) { return (d.Sparse && !limits.Sparse) || (d.Compressed && !target.CanCompress) ? d.Size : Here(d); }
+
+        /// <summary>What a server says of holes is not relied on, so of its files everything is read, twice.</summary>
+        long Work(DataFacts d) { return source.Sure ? Here(d) + There(d) : 2 * d.Size; }
 
         static string Size(long bytes)
         {
@@ -205,13 +225,11 @@ namespace RegulatedSpace.Files
                 e.Name = listed;
                 e.Parent = parent;
                 e.Facts = item.Facts();
-                why = MoveRules.KindReason(e.Facts.Attributes, e.Facts.Tag);
-                if (why != null) throw No(why + Where());
+                Movable(e.Facts);
                 if (e.Facts.Folder != listed.Folder) throw Changed();
                 why = phase != "check" ? null : target.Reason(parent < 0 ? name : listed.Name, e.Facts);
                 if (why != null) throw No(why + Where());
-                // To Windows such a date means „leave what is there”, so no copy can have it.
-                if (e.Facts.Created <= 0 || e.Facts.Written <= 0 || e.Facts.Accessed <= 0) throw No("Windows nie potrafi nadać kopii pustej daty, a tutaj jedna z dat jest pusta." + Where());
+                Dated(e.Facts);
                 int first;
                 bool named = limits.Links && !e.Facts.Folder && e.Facts.Links > 1 && e.Facts.Reference != 0;
                 if (named && firsts.TryGetValue(e.Facts.Reference, out first) && found[first].Facts.SameAs(e.Facts))
@@ -222,17 +240,7 @@ namespace RegulatedSpace.Files
                 else
                 {
                     if (named) firsts[e.Facts.Reference] = found.Count;
-                    e.Data = item.Data();
-                    e.Data.Sort(ByName);
-                    if (!limits.Streams) e.Data.RemoveAll(Dispensable);
-                    foreach (DataFacts d in e.Data)
-                        if (!target.Holds(d.Size)) throw No(MoveNet.TooLong + Where());
-                    foreach (DataFacts d in e.Data)
-                        if (d.Compressed && !target.CanCompress && !limits.Unpacks) throw No("Dysk " + target.Disk + " nie obsługuje kompresji plików, a ten plik jest skompresowany, więc kopia zajęłaby więcej miejsca." + Where());
-                    if ((e.Facts.Attributes & ItemFacts.Compressed) != 0 && !target.CanCompress && !limits.Unpacks) throw No("Dysk " + target.Disk + " nie obsługuje kompresji plików, a to jest skompresowane." + Where());
-                    if (limits.Rights) e.Rights = Once(rights, item.Rights());
-                    e.Extra = item.Extra();
-                    if (e.Extra != null && !limits.Extra) throw No("Serwer nie przechowuje atrybutów rozszerzonych, a tutaj są. W kopii by ich zabrakło." + Where());
+                    Content(e, item, rights);
                     e.LetterCase = e.Facts.Folder && item.LetterCase();
                 }
                 found.Add(e);
@@ -257,6 +265,34 @@ namespace RegulatedSpace.Files
                 kept = true;
             }
             finally { if (!kept) item.Dispose(); }
+        }
+
+        void Movable(ItemFacts f)
+        {
+            string why = MoveRules.KindReason(f.Attributes, f.Tag);
+            if (why != null) throw No(why + Where());
+        }
+
+        /// <summary>To Windows such a date means „leave what is there”, so no copy can have it.</summary>
+        void Dated(ItemFacts f)
+        {
+            if (f.Created <= 0 || f.Written <= 0 || f.Accessed <= 0) throw No("Windows nie potrafi nadać kopii pustej daty, a tutaj jedna z dat jest pusta." + Where());
+        }
+
+        /// <summary>What it holds besides other files, and why the new disk could not have it.</summary>
+        void Content(Entry e, IMoveItem item, Dictionary<string, byte[]> rights)
+        {
+            e.Data = item.Data();
+            e.Data.Sort(ByName);
+            if (!limits.Streams) e.Data.RemoveAll(Dispensable);
+            foreach (DataFacts d in e.Data)
+                if (!target.Holds(d.Size)) throw No(MoveNet.TooLong + Where());
+            foreach (DataFacts d in e.Data)
+                if (d.Compressed && !target.CanCompress && !limits.Unpacks) throw No("Dysk " + target.Disk + " nie obsługuje kompresji plików, a ten plik jest skompresowany, więc kopia zajęłaby więcej miejsca." + Where());
+            if ((e.Facts.Attributes & ItemFacts.Compressed) != 0 && !target.CanCompress && !limits.Unpacks) throw No("Dysk " + target.Disk + " nie obsługuje kompresji plików, a to jest skompresowane." + Where());
+            if (limits.Rights) e.Rights = Once(rights, item.Rights());
+            e.Extra = item.Extra();
+            if (e.Extra != null && !limits.Extra) throw No("Serwer nie przechowuje atrybutów rozszerzonych, a tutaj są. W kopii by ich zabrakło." + Where());
         }
 
         /// <summary>
@@ -385,12 +421,19 @@ namespace RegulatedSpace.Files
                 a = memory.Take(BlockBytes);
                 b = memory.Take(BlockBytes);
                 phase = "copy";
-                Walk(CopyOne, delegate { });
+                Walk(CopyOne, delegate { }, null);
                 At("copied");
                 phase = "compare";
-                Walk(CompareOne, FinishFolder);
+                Walk(CompareOne, FinishFolder, null);
                 At("compared");
-                Unchanged();
+                for (int looks = 0; ; looks++)
+                {
+                    if (renewed) Recount();
+                    renewed = false;
+                    bool[] changed = Unchanged(looks < Again);
+                    if (changed == null) break;
+                    Walk(CompareOne, FinishFolder, changed);
+                }
                 about = "";
                 target.Flush(copy);
                 Going();
@@ -516,14 +559,18 @@ namespace RegulatedSpace.Files
             }
         }
 
-        /// <summary>One way down and up with both sides open: `visit` for every entry, `leave` for a folder after all that is in it.</summary>
-        void Walk(Func<int, Step, Step> visit, Action<Step> leave)
+        /// <summary>
+        /// One way down and up with both sides open: `visit` for every entry, `leave` for a folder after all that is in it. `only` = these
+        /// alone, with every folder on the way to them; null = all.
+        /// </summary>
+        void Walk(Func<int, Step, Step> visit, Action<Step> leave, bool[] only)
         {
             Stack<Step> way = new Stack<Step>();
             try
             {
                 for (int i = 0; i < all.Count; i++)
                 {
+                    if (only != null && !only[i]) continue;
                     Going();
                     while (way.Count > 0 && way.Peek().Index != all[i].Parent) Up(way, leave);
                     about = Below(all, i);
@@ -557,7 +604,7 @@ namespace RegulatedSpace.Files
             IMoveItem from = source.Open(up == null ? null : up.From, e.Name, Use.Read);
             try
             {
-                if (!Untouched(from.Facts(), e.Facts)) throw Changed();
+                if (!Untouched(from.Facts(), e.Facts)) throw new Rewritten();
                 return from;
             }
             catch
@@ -567,12 +614,114 @@ namespace RegulatedSpace.Files
             }
         }
 
+        /// <summary>
+        /// Only a file with one name that is still the same file: a change of a folder is a change of what is in it, and a file with more
+        /// names would have to be copied under all of them. The thing itself is not one either, for then it would all be done again.
+        /// </summary>
+        bool Repeats(Entry e, ItemFacts now)
+        {
+            return e.Parent >= 0 && !e.Facts.Folder && e.First < 0 && e.More == 0 && e.Facts.Links <= 1 && now.SameThing(e.Facts, !source.Sure);
+        }
+
+        /// <summary>The file as it is now, open; `now` = what is to be copied of it.</summary>
+        IMoveItem Later(Entry e, Step up, out Entry now)
+        {
+            IMoveItem from = source.Open(up == null ? null : up.From, e.Name, Use.Read);
+            bool ready = false;
+            try
+            {
+                now = new Entry();
+                now.Facts = from.Facts();
+                if (!Repeats(e, now.Facts)) throw Changed();
+                Movable(now.Facts);
+                Dated(now.Facts);
+                Content(now, from, new Dictionary<string, byte[]>());
+                ready = true;
+                return from;
+            }
+            finally { if (!ready) from.Dispose(); }
+        }
+
+        void Renew(Entry e, Entry now)
+        {
+            foreach (DataFacts d in now.Data) total += Work(d);
+            e.Facts = now.Facts;
+            e.Data = now.Data;
+            e.Rights = now.Rights;
+            e.Extra = now.Extra;
+            renewed = true;
+        }
+
+        /// <summary>The copy of this one file goes and another one is made. What somebody did to the copy is not thrown away.</summary>
+        void CopyAgain(Entry e, Step up)
+        {
+            if (++e.Repeated > Again) throw Changed();
+            Entry now;
+            using (IMoveItem from = Later(e, up, out now))
+            {
+                using (IMoveItem old = Copied(up.To, e.Name, e.Copy))
+                {
+                    if (e.Whole && (!MoveLimits.Near(old.Facts().Written, e.Facts.Written, limits.Written) || !SameData(old, e))) throw Unfaithful("ktoś ją zmienił");
+                    Real(from, old);
+                }
+                using (IMoveItem old = target.Open(up.To, e.Name, Use.Remove, e.Copy)) target.Remove(old);
+                e.Whole = e.Given = false;
+                Renew(e, now);
+                long number;
+                using (IMoveItem to = target.Create(up.To, e.Name.Name, false, e.Rights, out number))
+                {
+                    e.Copy = number;
+                    if (Fill(e, from, to)) Dress(e, to);
+                }
+            }
+        }
+
+        /// <summary>The data. false = the original became shorter meanwhile; the comparison finds that and copies it again.</summary>
+        bool Fill(Entry e, IMoveItem from, IMoveItem to)
+        {
+            bool whole = true;
+            try
+            {
+                foreach (DataFacts d in e.Data)
+                {
+                    stream = d.Name;
+                    length = d.Size;
+                    CopyData(from, to, d);
+                }
+            }
+            catch (Rewritten)
+            {
+                if (!Repeats(e, from.Facts())) throw Changed();
+                whole = false;
+            }
+            stream = "";
+            length = 0;
+            return whole;
+        }
+
+        /// <summary>The rest of a file, after its data.</summary>
+        void Dress(Entry e, IMoveItem to)
+        {
+            if (e.Extra != null) to.SetExtra(e.Extra);
+            to.Stamp(e.Facts.Written);
+            e.Whole = true;
+        }
+
         // ------------------------------------------------------------ copying
 
         Step CopyOne(int i, Step up)
         {
             Entry e = all[i];
-            IMoveItem from = Original(e, up), to = null;
+            IMoveItem from, to = null;
+            try { from = Original(e, up); }
+            catch (Rewritten)
+            {
+                // Nothing of it is copied yet, so it is as if the first look had come later.
+                Entry now;
+                from = Later(e, up, out now);
+                foreach (DataFacts d in e.Data) total -= Work(d);
+                Renew(e, now);
+            }
             bool open = false;
             try
             {
@@ -604,22 +753,14 @@ namespace RegulatedSpace.Files
                     Created(e.Copy);
                 }
                 if (e.LetterCase && limits.LetterCase) to.SetLetterCase();
-                foreach (DataFacts d in e.Data)
-                {
-                    stream = d.Name;
-                    length = d.Size;
-                    CopyData(from, to, d);
-                }
-                stream = "";
-                length = 0;
-                if (e.Extra != null) to.SetExtra(e.Extra);
+                if (!Fill(e, from, to)) return null;
                 if (e.Facts.Folder)
                 {
+                    if (e.Extra != null) to.SetExtra(e.Extra);
                     open = true;
                     return Both(i, from, to);
                 }
-                to.Stamp(e.Facts.Written);
-                e.Whole = true;
+                Dress(e, to);
                 if (e.More > 0)
                 {
                     e.Waiting = e.More;
@@ -703,7 +844,7 @@ namespace RegulatedSpace.Files
         void ReadAll(IMoveData from, Span piece, Block into)
         {
             // Shorter than a moment ago.
-            if (from.Read(piece.From, into, (int)piece.Length) != piece.Length) throw Changed();
+            if (from.Read(piece.From, into, (int)piece.Length) != piece.Length) throw new Rewritten();
         }
 
         /// <summary>The parts cut into blocks that begin on a page, as reading past the cache of Windows needs.</summary>
@@ -751,6 +892,16 @@ namespace RegulatedSpace.Files
 
         Step CompareOne(int i, Step up)
         {
+            for (;;)
+            {
+                try { return Compared(i, up); }
+                catch (Rewritten) { }
+                CopyAgain(all[i], up);
+            }
+        }
+
+        Step Compared(int i, Step up)
+        {
             Entry e = all[i];
             Listed copied = e.Name;
             if (up == null) copied.Name = temporary;
@@ -778,7 +929,7 @@ namespace RegulatedSpace.Files
                     open = true;
                     return Both(i, from, to);
                 }
-                if (limits.Rights) to.SetRights(e.Rights);
+                GiveRights(to, e);
                 to.Finish(e.Facts);
                 Faithful(to, e);
                 Real(from, to);
@@ -831,10 +982,17 @@ namespace RegulatedSpace.Files
             Entry e = all[s.Index];
             // Nothing but what was copied: every entry was opened by its name, so the number is enough.
             if (s.To.List().Count != e.Children) throw Unfaithful("w folderze jest coś, czego nie ma w oryginale");
-            if (limits.Rights) s.To.SetRights(e.Rights);
+            GiveRights(s.To, e);
             s.To.Finish(e.Facts);
             Faithful(s.To, e);
             Real(s.From, s.To);
+        }
+
+        /// <summary>Once for each copy; a folder is finished again after a file in it was copied again.</summary>
+        void GiveRights(IMoveItem to, Entry e)
+        {
+            if (limits.Rights && !e.Given) to.SetRights(e.Rights);
+            e.Given = true;
         }
 
         void Differences(ItemFacts now, Entry e, List<string> wrong)
@@ -877,7 +1035,7 @@ namespace RegulatedSpace.Files
                     Together(piece.Length, delegate { got = output.Read(piece.From, b, (int)piece.Length); }, delegate { ReadAll(input, piece, a); });
                     if (got != piece.Length || !memory.Same(a, b, got))
                     {
-                        if (!Untouched(from.Facts(), was)) throw Changed();
+                        if (!Untouched(from.Facts(), was)) throw new Rewritten();
                         throw Unfaithful("dysk " + target.Disk + " zapisał inne dane niż te, które dostał. Sprawdź ten dysk");
                     }
                     Forward(piece.Length);
@@ -904,21 +1062,29 @@ namespace RegulatedSpace.Files
 
         /// <summary>
         /// The original once more, all of it: what was added, renamed or written after its part was compared would otherwise go
-        /// to the quarantine without a copy.
+        /// to the quarantine without a copy. null = nothing; otherwise the files to copy again, with the folders on the way to them,
+        /// when they `may` be.
         /// </summary>
-        void Unchanged()
+        bool[] Unchanged(bool may)
         {
             List<Entry> now = Tree(Use.Read);
+            bool[] changed = null;
             for (int i = 0; i < Math.Min(now.Count, all.Count); i++)
             {
                 about = Below(now, i);
-                if (now[i].Parent != all[i].Parent || now[i].Name.Name != all[i].Name.Name || !Untouched(now[i].Facts, all[i].Facts)) throw Changed();
-                if (all[i].First >= 0) continue;
-                if (now[i].Data.Count != all[i].Data.Count) throw Changed();
-                for (int k = 0; k < now[i].Data.Count; k++) if (!now[i].Data[k].SameAs(all[i].Data[k])) throw Changed();
+                if (now[i].Parent != all[i].Parent || now[i].Name.Name != all[i].Name.Name) throw Changed();
+                bool same = Untouched(now[i].Facts, all[i].Facts);
+                if (same && all[i].First >= 0) continue;
+                same = same && now[i].Data.Count == all[i].Data.Count;
+                for (int k = 0; same && k < now[i].Data.Count; k++) same = now[i].Data[k].SameAs(all[i].Data[k]);
+                if (same) continue;
+                if (!may || !Repeats(all[i], now[i].Facts)) throw Changed();
+                changed = changed ?? new bool[all.Count];
+                for (int up = i; up >= 0 && !changed[up]; up = all[up].Parent) changed[up] = true;
             }
             about = "";
             if (now.Count != all.Count) throw Changed();
+            return changed;
         }
 
         // ------------------------------------------------------------ removing a copy

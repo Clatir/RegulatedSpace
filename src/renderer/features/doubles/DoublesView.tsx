@@ -23,18 +23,21 @@ const SIZES: [number, string][] = [
 const WORDS: Record<DoublesProgress['phase'], string> = {
   lista: 'Szukam plików o tej samej długości…',
   poczatek: 'Porównuję początki i końce plików',
+  sprawdzanie: 'Sprawdzam pliki o takich samych początkach i końcach',
   tresc: 'Porównuję całą treść'
 }
 /** The quarantine works on the disks of this computer that keep files the way Windows does, and on network disks. */
 const can = (v: ScanSummary['volume']): boolean => v.kind === 'network' || v.fs === 'NTFS'
+/** Everything of the same length was compared to the end. */
+const all = (f: DoublesFound): boolean => f.unreadTotal === 0 && !f.unfinished
 const emptyWords = (f: DoublesFound, disk: string): string => {
   const away = [...new Set(open(f.groups).flatMap(present).map((x) => x.path.slice(0, 2)))].sort()
   if (!away.length) return noneWords(f)
-  const here = f.unreadTotal === 0 ? `Na dysku ${disk} nie ma duplikatów.` : `Wśród porównanych plików z dysku ${disk} nie ma duplikatów. O reszcie nie wiadomo.`
+  const here = all(f) ? `Na dysku ${disk} nie ma duplikatów.` : `Wśród porównanych plików z dysku ${disk} nie ma duplikatów. O reszcie nie wiadomo.`
   return `${here} Takie same pliki są na: ${away.join(', ')}. Zobaczysz je po wybraniu ${away.length > 1 ? 'jednego z tych dysków' : 'tego dysku'}.`
 }
 const noneWords = (f: DoublesFound): string =>
-  f.unreadTotal === 0
+  all(f)
     ? f.compared === 0
       ? 'Nie ma duplikatów: żadne dwa pliki nie mają tej samej długości.'
       : `Nie ma duplikatów. Porównane pliki: ${formatNumber(f.compared)}.`
@@ -53,7 +56,7 @@ function Progress({ progress }: { progress: DoublesProgress | null }) {
         <ProgressBar value={known ? (100 * progress.done) / progress.total : null} label={text} />
         <p className="num mt-1 text-[12px] text-muted">
           <span role="status">{stopping ? 'Przerywam…' : text}</span>
-          {known && !stopping && `: ${formatPercent(progress.done, progress.total)}, ${formatSize(progress.done)} z ${formatSize(progress.total)}`}
+          {known && !stopping && `: ${progress.phase === 'sprawdzanie' ? `${formatNumber(progress.done)} z ${formatNumber(progress.total)}` : `${formatPercent(progress.done, progress.total)}, ${formatSize(progress.done)} z ${formatSize(progress.total)}`}`}
         </p>
       </div>
       <button
@@ -186,6 +189,11 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
       {error && (
         <p className="shrink-0 border-b border-line px-5 py-2 text-danger" role="alert" data-testid="doubles-error">
           {error}
+        </p>
+      )}
+      {!!shown?.unfinished && !searching && (
+        <p className="num shrink-0 border-b border-line px-5 py-2 leading-snug" role="status" data-testid="doubles-unfinished">
+          Szukanie przerwane: {counted(shown.unfinished, 'pliku', 'plików', 'plików')} nie porównano do końca, więc duplikatów może być więcej. Następne szukanie nie przeczyta drugi raz plików z dysków tego komputera, które już porównano, dopóki nie zamkniesz programu.
         </p>
       )}
       {shown && !searching && (

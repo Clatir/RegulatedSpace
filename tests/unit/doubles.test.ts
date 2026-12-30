@@ -14,7 +14,7 @@ interface Disk {
 
 interface Volume { letter: string; serial: string; kind: 'internal' | 'network'; share?: string; own?: boolean | null; ownFolder?: string | null }
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; waits?: string; keeps?: string; volumes?: Volume[] } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; waits?: string; keeps?: string; volumes?: Volume[]; fails?: (cmd: string, args: Record<string, unknown>) => string | null } = {}) {
   const erased: string[][] = []
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
@@ -25,6 +25,8 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
   const agent = async (cmd: string, args: Record<string, unknown> = {}): Promise<Omit<HelperReply, 're'>> => {
     calls.push({ cmd, args })
     o.during?.(cmd, args)
+    const failed = o.fails?.(cmd, args)
+    if (failed) return { ok: false, code: 'polaczenie', error: failed }
     const paths = (args.paths ?? []) as string[]
     if (cmd === 'files.digest')
       return {
@@ -298,6 +300,96 @@ describe('duplicates by content', () => {
     expect(w.calls.some((c) => c.args.whole)).toBe(false)
     expect(await w.doubles.last()).toBeNull()
     expect(await w.doubles.progress()).toBeNull()
+  })
+})
+
+describe('what has been read is not lost', () => {
+  const BIG = 600 * MB
+  /** Two groups; every file is a part of its own. The larger one gives back more. */
+  const two = (): Disk => ({ 'C:\\m1': { text: 'mala', size: BIG }, 'C:\\m2': { text: 'mala', size: BIG }, 'C:\\d1': { text: 'duza', size: 2 * BIG }, 'C:\\d2': { text: 'duza', size: 2 * BIG } })
+  const whole = (w: ReturnType<typeof world>): string[] => w.calls.filter((c) => c.cmd === 'files.digest' && c.args.whole).flatMap((c) => c.args.paths as string[])
+
+  it('a second search reads whole only what changed since the first', async () => {
+    const w = world(two())
+    const first = await find(w)
+    expect(whole(w)).toHaveLength(4)
+    w.calls.length = 0
+    const second = await find(w)
+    expect(whole(w)).toEqual([])
+    expect(second.groups.map(paths)).toEqual(first.groups.map(paths))
+    expect(second.run).toBe(first.run + 1)
+    Object.assign(w.disk['C:\\m2']!, { stamp: 'inna', text: 'mowa' })
+    expect((await find(w)).groups.map(paths)).toEqual([['C:\\d1', 'C:\\d2']])
+    expect(whole(w)).toEqual(['C:\\m2'])
+    // The seal is of now: with it the quarantine finds out what changed after the search.
+    const r = await find(w)
+    w.disk['C:\\d1']!.stamp = w.disk['C:\\d2']!.stamp = 'nowa'
+    expect(await w.doubles.take(r.run, [r.groups[0]!.files[0]!.id], false)).toMatchObject({ ok: false, code: 'zmienione' })
+  })
+
+  it('a file on a network disk, which has no number of its own, is read each time', async () => {
+    const w = world({ 'Z:\\a': { text: 'xyz', record: 0, seq: 0 }, 'Z:\\b': { text: 'xyz', record: 0, seq: 0 } }, { volumes: [{ letter: 'Z', serial: '', kind: 'network' }] })
+    const go = async () => (await w.doubles.find({ scanIds: ['Z'], minBytes: MB })).ok
+    expect([await go(), await go()]).toEqual([true, true])
+    expect(whole(w)).toHaveLength(4)
+  })
+
+  it('a part that failed takes only its own files, in every phase', async () => {
+    const reason = 'Program pomocniczy nie odpowiedział na czas.'
+    const one = world(two(), { fails: (c, a) => (c === 'files.digest' && a.whole && (a.paths as string[]).includes('C:\\m1') ? reason : null) })
+    const some = await find(one)
+    expect(some.groups.map(paths)).toEqual([['C:\\d1', 'C:\\d2']])
+    expect(some.unread).toEqual([{ path: 'C:\\m1', error: reason }])
+    // The helper may still be reading it, and the next one would wait behind.
+    expect(one.calls.filter((c) => c.cmd === 'files.digest.stop')).toHaveLength(1)
+    const many: Disk = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`C:\\${String(i).padStart(3, '0')}`, { text: `t${i % 150}` }]))
+    const w = world(many, { fails: (c, a) => (c === 'files.measure' && (a.paths as string[]).includes('C:\\299') ? 'Usługa nie odpowiedziała.' : null) })
+    const r = await find(w)
+    expect(r).toMatchObject({ unreadTotal: 100, compared: 200 })
+    expect(r.unread[0]).toMatchObject({ error: 'Usługa nie odpowiedziała.' })
+    expect(r.groups).toHaveLength(50)
+  })
+
+  it('a helper that stays silent is not asked a thousand times, and nothing compared is a failure with its reason', async () => {
+    const w = world(Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`C:\\${i}`, { text: 'x' }])), { fails: (c) => (c === 'files.digest' ? 'Nie odpowiada.' : null) })
+    expect(await w.doubles.find({ scanIds: ['s'], minBytes: MB })).toEqual({ ok: false, error: 'Nie odpowiada.' })
+    expect(w.calls.filter((c) => c.cmd === 'files.digest').length).toBeLessThanOrEqual(2)
+  })
+
+  it('„Przerwij” leaves the groups already confirmed, the largest first, and says that the rest is not known', async () => {
+    let left = 3
+    const w: ReturnType<typeof world> = world(two(), { during: (cmd, a) => void (cmd === 'files.digest' && a.whole && --left === 0 && w.doubles.stop()) })
+    const r = await find(w)
+    expect(r.groups.map(paths)).toEqual([['C:\\d1', 'C:\\d2']])
+    expect(r).toMatchObject({ unfinished: 1, compared: 3, unreadTotal: 0 })
+    // What was read before counts in the next one, which therefore goes on from there.
+    w.calls.length = 0
+    const next = await find(w)
+    expect(whole(w)).toEqual(['C:\\m2'])
+    expect(next.groups).toHaveLength(2)
+    expect(next.unfinished).toBeUndefined()
+  })
+
+  it('part of an answer never takes the place of a whole one about the same disks', async () => {
+    const w: ReturnType<typeof world> = world(two())
+    const r = await find(w)
+    for (const f of Object.values(w.disk)) f.stamp = 'inna'
+    const at = w.calls.push
+    let left = 3
+    w.calls.push = (...c) => {
+      if (c[0]!.cmd === 'files.digest' && c[0]!.args.whole && --left === 0) void w.doubles.stop()
+      return at.apply(w.calls, c)
+    }
+    expect(await w.doubles.find({ scanIds: ['s'], minBytes: MB })).toMatchObject({ ok: false, code: 'przerwane' })
+    expect((await w.doubles.last())!.run).toBe(r.run)
+  })
+
+  it('the checking before the whole files are read has a number of its own', async () => {
+    const w = world(Object.fromEntries(Array.from({ length: 450 }, (_, i) => [`C:\\${i}`, { text: 'x' }])))
+    const said: string[] = []
+    w.doubles.onProgress((p) => p && said.push(`${p.phase} ${p.phase === 'sprawdzanie' ? `${p.done}/${p.total}` : ''}`.trim()))
+    await find(w)
+    expect(said.filter((s) => s.startsWith('sprawdzanie'))).toEqual(['sprawdzanie 0/450', 'sprawdzanie 200/450', 'sprawdzanie 400/450', 'sprawdzanie 450/450'])
   })
 })
 

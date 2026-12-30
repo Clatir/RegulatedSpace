@@ -238,6 +238,25 @@ describe('what is chosen among duplicates', () => {
     expect(at('doubles-unread')!.textContent).toContain('Brak dostępu.')
   })
 
+  it('an answer cut short says so, and does not say that there are no more duplicates', async () => {
+    last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')], { compared: 2, unfinished: 1200 })
+    await show(C)
+    expect(at('doubles-unfinished')!.textContent!.replace(/\u00a0/g, ' ')).toContain('Szukanie przerwane: 1 200 plików nie porównano do końca, więc duplikatów może być więcej.')
+    await click(at('doubles-left'))
+    expect(at('doubles-left-dialog')!.textContent!.replace(/\u00a0/g, ' ')).toContain('bo szukanie przerwano1 200')
+    await act(async () => root.render(null))
+    last = answer(1, 'C', [file(1, 'D:\\a'), file(2, 'D:\\b')], { compared: 2, unfinished: 1200 })
+    useDoubles.setState({ leftOpen: false })
+    await show(C)
+    expect(at('doubles-empty')!.textContent).toContain('O reszcie nie wiadomo.')
+  })
+
+  it('the checking before the reading is counted in files', async () => {
+    await show(C)
+    await act(async () => useDoubles.setState({ searching: true, progress: { phase: 'sprawdzanie', done: 200, total: 1450 } }))
+    expect(at('doubles-progress')!.textContent!.replace(/\u00a0/g, ' ')).toContain('Sprawdzam pliki o takich samych początkach i końcach: 200 z 1 450')
+  })
+
   it('says how a file is shown, and why it could not be', async () => {
     last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
     useDoubles.setState({ found: last })

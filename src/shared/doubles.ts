@@ -43,6 +43,8 @@ export interface DoublesFound {
   /** Not compared, with the reason; `total` counts also those not listed. */
   unread: { path: string; error: string }[]
   unreadTotal: number
+  /** „Przerwij” ended the reading: so many files have not been read whole yet, so there may be more groups. Missing = all were. */
+  unfinished?: number
   /** False = where programs are installed could not be read in full, so a file of theirs may be on the list. */
   programsKnown: boolean
   scans: { id: string; path: string; finishedAt: number }[]
@@ -85,9 +87,9 @@ export function gainOf(g: DoubleGroup): number {
   return free.length < here.length || here.length === 0 || here.some((f) => f.shared) ? all : all - Math.max(...here.map(freedBy))
 }
 
-/** `poczatek`: the beginnings and ends of files; `tresc`: whole files. Both in bytes. */
+/** `poczatek`: the beginnings and ends of files; `tresc`: whole files; both in bytes. `sprawdzanie`: files that are sealed before that, by their number. */
 export interface DoublesProgress {
-  phase: 'lista' | 'poczatek' | 'tresc'
+  phase: 'lista' | 'poczatek' | 'sprawdzanie' | 'tresc'
   done: number
   total: number
 }

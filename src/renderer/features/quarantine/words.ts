@@ -39,6 +39,16 @@ export function returnWords(items: readonly Waiting[]): string | null {
   const sure = totalsOf(items.filter((i) => !i.shared))
   return `Wróci ${formatSize(sure.bytes)}. Reszta to ${counted(unsure.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(unsure).bytes)}: tam są pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.`
 }
+/** What „Opróżnij kwarantannę” takes along though nothing on the page invites to it; null = nothing of the kind. `shown`: rows on view. */
+export function emptyNote(items: readonly QuarantineItem[], shown: number): string | null {
+  const early = items.filter((i) => !i.expired)
+  const covered = items.length - shown
+  const out = [
+    early.length > 0 && `Od przeniesienia nie minęło jeszcze ${QUARANTINE_DAYS} dni: ${counted(early.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(early).bytes)}.`,
+    covered > 0 && `Zniknie też to, co zasłania szukanie: ${counted(covered, 'pozycja', 'pozycje', 'pozycji')}.`
+  ].filter(Boolean)
+  return out.length ? out.join(' ') : null
+}
 /** The same of one thing, beside its path: the words of the question on the disk page. */
 export const sharedNote = (i: Pick<Waiting, 'shared'> & { dir?: boolean }): string | undefined =>
   !i.shared ? undefined : i.dir ? 'Część plików ma inne nazwy poza tym folderem: ich miejsce nie wróci, dopóki one zostają.' : 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'

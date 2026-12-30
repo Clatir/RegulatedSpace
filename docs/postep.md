@@ -11,7 +11,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **1.1.3, trwałe usuwanie i szybkość (30.12.2026):** właściciel zgłosił, że „Usuń trwale” kręci się kwadrans i kończy błędem. Przyczyna:
   wszystko szło najpierw do kwarantanny, zgoda na końcu, a jedna zła rzecz albo brak odpowiedzi cofały całość. Przegląd całego programu
   i poprawki: T619–T627 (kwarantanna), T640–T650 (programy, „Co zamula”), T660–T669 (skan, „Do zrobienia”), T680–T699 (czyszczenie, duplikaty, przenoszenie).
-  Do sprawdzenia u właściciela: O63–O65. Dziennika programu z jego komputera nie czytano.
+  Na prośbę właściciela doszły stały przycisk „Opróżnij kwarantannę” (D57, T700) i nowy układ „Co zamula” (D58, T701, T702). Jeszcze niewydane.
+  Do sprawdzenia u właściciela: O63–O66. Dziennika programu z jego komputera nie czytano.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Decyzje w trybie samodzielnym
@@ -55,7 +56,8 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 25. Brak odpowiedzi w oknie zgody (Windows zamyka je sam po dwóch minutach) zostawia rzeczy w kwarantannie, a program pyta, co dalej. Wcześniej
     wszystko wracało na miejsce i był komunikat o błędzie. Po „Nie” nadal wraca samo (T622).
 26. Okno trwałego usuwania można schować; pasek z postępem jest wtedy na każdym ekranie. Okno „Usuń” na „Dysku” zostało bez tego.
-27. „Kwarantanna” ma szukanie i sortowanie. Przyciski nie ruszają rzeczy zasłoniętych przez szukanie, nawet zaznaczonych (T627).
+27. „Kwarantanna” ma szukanie i sortowanie. Przyciski nie ruszają rzeczy zasłoniętych przez szukanie, nawet zaznaczonych (T627). Wyjątek:
+    „Opróżnij kwarantannę” bierze wszystko, a okno mówi, ile z tego zasłania szukanie (T700).
 28. Komputer nie zasypia w trakcie skanu i szukania duplikatów, także na baterii (T664).
 
 ## Braki do wersji
@@ -83,9 +85,6 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 
 ## Pytania do właściciela
-Z przeglądu 1.1.3; praca na nie nie czeka.
-1. Stały przycisk „Opróżnij kwarantannę” dla wszystkiego naraz? Dziś jest tylko dla rzeczy po terminie (D23). Rekomendacja: tak, z tym samym oknem zgody.
-2. „Co zamula”: autostart ułożony od tego, co przy ostatnim starcie zajęło najwięcej, zamiast alfabetycznie, a opis systemu tylko w „Diagnozie”?
-   Rekomendacja: tak, kolejność wybrana ręcznie zostaje.
-3. Okno zgody wymienia każdy folder (T339), więc duże czyszczenie z wielu folderów pyta kilka razy. Skrócić opis do „i N innych miejsc”
+Z przeglądu 1.1.3; praca na nie nie czeka. Dwa pierwsze rozstrzygnięte: D57 i D58.
+1. Okno zgody wymienia każdy folder (T339), więc duże czyszczenie z wielu folderów pyta kilka razy. Skrócić opis do „i N innych miejsc”
    i pytać raz? Rekomendacja: zostawić, bo skrót mógłby zasłonić ważny folder.

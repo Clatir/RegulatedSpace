@@ -18,7 +18,7 @@ import { StartupTab } from './StartupTab'
 import { load, useSlow, type TabId } from './store'
 import { TrialDialog } from './SystemSection'
 import { TasksTab } from './TasksTab'
-import { bootWords, factWords, staleWords } from './words'
+import { bootWords, staleWords } from './words'
 
 const TABS: { value: TabId; label: string }[] = [
   { value: 'startup', label: 'Autostart' },
@@ -48,10 +48,9 @@ const NO_BAR: readonly TabId[] = ['diagnosis', 'changes']
 
 function Top() {
   const boots = useSlow((s) => s.read.boots)
-  const facts = useSlow((s) => s.read.facts)
   const tab = useSlow((s) => s.tab)
   const changing = useChanging()
-  const told = [staleWords(boots), ...(facts.data ? factWords(facts.data) : [facts.error]), staleWords(facts)].filter(Boolean)
+  const stale = staleWords(boots)
   return (
     <div className="shrink-0 px-5 pt-2 pb-1">
       <div className="flex items-baseline gap-4">
@@ -63,9 +62,9 @@ function Top() {
           {NO_BAR.includes(tab) && changing}
         </p>
       </div>
-      {told.length > 0 && (
-        <p className="text-[12px] leading-snug text-muted" data-testid="slow-facts">
-          {told.join(' ')}
+      {stale && (
+        <p className="text-[12px] leading-snug text-muted" data-testid="slow-boot-stale">
+          {stale}
         </p>
       )}
     </div>
@@ -95,7 +94,7 @@ export function SlowPage() {
   const tab = useSlow((s) => s.tab)
   const helper = useApp((s) => s.helper?.helper?.state)
   // The helper installed or removed changes what can be read.
-  useEffect(() => void load('boots', 'facts'), [helper])
+  useEffect(() => void load('boots'), [helper])
   // Whose each file is, as on „Dysk”: read once, later visits have it from the pages that keep it fresh.
   useEffect(() => {
     if (!usePrograms.getState().data) loadPrograms()

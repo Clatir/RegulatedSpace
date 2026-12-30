@@ -4,7 +4,9 @@ import { act, createElement as h } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DelayRow, DiagnosisFacts, DiskTrend, Troubles } from '../../src/shared/diagnosis'
+import type { SystemFacts } from '@shared/slow'
 import { DiagnosisTab } from '../../src/renderer/features/slow/DiagnosisTab'
+import { useSlow } from '../../src/renderer/features/slow/store'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -12,6 +14,7 @@ const AT = Date.now() - 60_000
 const facts: DiagnosisFacts = { displays: [], memory: null, systemDisk: null, powerMode: null, savingPlan: null, onBattery: null, bios: null, batteries: [], zones: null, cards: null, gaps: [] }
 const troubles = (rows: Troubles['rows']): Troubles => ({ rows, since: AT, partial: [], gaps: [] })
 const numbers = { used: null, spare: null, errors: null, written: null, moved: null, waiting: null, lost: null }
+const system: SystemFacts = { hypervisor: false, coreIsolation: false, fastStartup: false, powerPlan: 'Zrównoważony', memoryTotal: 16, memoryUsed: 6, virtualBox: null }
 const ok = (value: unknown) => Promise.resolve({ ok: true, value })
 
 let root: Root
@@ -26,10 +29,11 @@ afterEach(() => {
 })
 const part = (id: string): string => host.querySelector(`[data-testid="diagnosis-${id}"]`)!.textContent!
 
-async function open(o: { troubles?: Troubles; disks?: DiskTrend[]; delays?: DelayRow[] } = {}) {
+async function open(o: { troubles?: Troubles; disks?: DiskTrend[]; delays?: DelayRow[]; facts?: unknown } = {}) {
   const slow = {
     boots: vi.fn(() => ok([])),
     diagnosis: vi.fn(() => ok(facts)),
+    facts: vi.fn(async () => o.facts ?? (await ok(system))),
     delays: vi.fn(() => ok({ rows: o.delays ?? [], gaps: [] })),
     troubles: vi.fn(() => ok(o.troubles ?? troubles([]))),
     disks: vi.fn(() => ok(o.disks ?? []))
@@ -88,5 +92,22 @@ describe('„Diagnoza”', () => {
     expect(slow.disks).toHaveBeenCalledTimes(2)
     await act(async () => answer({ ok: true, value: [] }))
     expect([again().textContent, again().disabled]).toEqual(['Odśwież', false])
+  })
+
+  it('describes the system here: what explains something, what is not known, and never silence', async () => {
+    await open({ facts: { ok: true, value: { ...system, fastStartup: true, coreIsolation: null } } })
+    expect(part('facts')).toContain('Włączone jest szybkie uruchamianie')
+    expect(part('facts')).toContain('Nie wiadomo, czy działa izolacja rdzenia')
+    await act(async () => root.render(null))
+    await open()
+    expect(part('facts')).toContain('nic nie tłumaczy wolniejszego działania')
+  })
+
+  it('a description that could not be read says so and can be asked for again', async () => {
+    useSlow.setState((s) => ({ read: { ...s.read, facts: { data: null, error: null } } }))
+    const slow = await open({ facts: { ok: false, error: 'Pomocnik nie odpowiada.' } })
+    expect(part('facts')).toContain('Pomocnik nie odpowiada.')
+    await act(async () => host.querySelector<HTMLElement>('[data-testid="diagnosis-facts"] button')!.click())
+    expect(slow.facts).toHaveBeenCalledTimes(2)
   })
 })

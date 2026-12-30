@@ -354,3 +354,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** W „Czyszczeniu” zaznacz kilka kategorii, kliknij „Wyczyść…” i schowaj okno w trakcie sprawdzania. Gdy wróci, uruchom czyszczenie i na jedno pytanie Windowsa odpowiedz „Nie”. Osobno przenieś na inny dysk duży folder, do którego jakiś program właśnie coś dopisuje.
 - **Oczekiwany efekt:** Okno wraca samo z pytaniem i z wynikiem. Po „Nie” zaznaczenia zostają i jest „Spróbuj jeszcze raz…”. Przenoszenie kończy się mimo dopisywania, a na nowym dysku jest najnowsza treść.
 - **Co oznacza błąd:** Pytanie nie wraca albo przenoszenie kończy się słowem „zmienione”: napisz, jaki program pisał do folderu.
+
+### O66 Opróżnianie kwarantanny i kolejność autostartu (1.1.3)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Kwarantannie” kliknij „Opróżnij kwarantannę”, gdy leży tam coś młodszego niż 14 dni, i przeczytaj okno, zanim potwierdzisz. Potem otwórz „Co zamula” → „Autostart” niedługo po włączeniu komputera.
+- **Oczekiwany efekt:** Okno mówi, ile rzeczy nie ma jeszcze 14 dni, a Windows pyta o zgodę. Na górze autostartu są programy z największym czasem procesora przy ostatnim starcie, a niezmierzone na końcu. Po kliknięciu nagłówka „Program” kolejność zostaje także po ponownym uruchomieniu programu.
+- **Co oznacza błąd:** Lista jest po nazwie, choć w kolumnie „Przy ostatnim starcie” są liczby: pomiar przyszedł później niż po 3 sekundach. Napisz, ile minut minęło od włączenia komputera.

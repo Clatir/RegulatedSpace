@@ -118,6 +118,7 @@ describe('po zmianie', () => {
     const { StartupTab } = await import('../../src/renderer/features/slow/StartupTab')
     await act(async () => root.render(h(StartupTab)))
     await answer('startup', list([startup('A')]))
+    await answer('impact', { ok: false, error: 'brak' })
     let end!: (r: Outcome<Change>) => void
     calls.setStartup.mockImplementation(() => new Promise((r) => (end = r)))
     await act(async () => at('startup-off')!.click())

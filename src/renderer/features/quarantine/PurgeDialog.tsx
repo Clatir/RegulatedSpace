@@ -33,7 +33,7 @@ function usePaths({ items, left, sum }: Purge) {
 }
 
 function Window({ purge }: { purge: Purge }) {
-  const { items, sum, title, going, waits, why, noted, gone } = purge
+  const { items, sum, title, going, waits, note, why, noted, gone } = purge
   const { rows, kept, returns, near, far } = usePaths(purge)
   const amount = formatSize(sum.bytes)
   const close = (
@@ -95,6 +95,11 @@ function Window({ purge }: { purge: Purge }) {
           {returns && (
             <p className="num leading-snug" data-testid="purge-returns">
               {returns}
+            </p>
+          )}
+          {note && (
+            <p className="num leading-snug" data-testid="purge-note">
+              {note}
             </p>
           )}
           {!going && (

@@ -23,6 +23,8 @@ export interface Purge {
   unasked: boolean
   /** Moved a moment ago for a removal that did not begin: it can go back to its place as well. */
   waits: boolean
+  /** What there is to know before the answer about these very things; it goes with any change of them. */
+  note: string | null
   /** Why nothing has gone; `calm` = the person's own answer. */
   why: { text: string; calm: boolean } | null
   /** What there is to know of a server, read there after the first click: the second one goes on. */
@@ -35,7 +37,7 @@ export interface Purge {
 
 export const usePurge = create<{ purge: Purge | null }>(() => ({ purge: null }))
 
-const FRESH = { going: false, hidden: false, unasked: false, waits: false, why: null, noted: null, left: [], gone: null }
+const FRESH = { going: false, hidden: false, unasked: false, waits: false, note: null, why: null, noted: null, left: [], gone: null }
 /** Whoever waited longer than this, or hid the window, may be looking elsewhere: the message about the end stays until it is closed. */
 const LONG_MS = 15_000
 
@@ -45,8 +47,8 @@ const ask = (p: Pick<Purge, 'title' | 'items'> & Partial<Purge>): void => {
   if (!usePurge.getState().purge?.going) usePurge.setState({ purge: { ...FRESH, sum: totalsOf(p.items), ...p } })
 }
 
-export const askPurge = (items: PurgeItem[], title: string): void => {
-  if (items.length) ask({ items, title })
+export const askPurge = (items: PurgeItem[], title: string, note: string | null = null): void => {
+  if (items.length) ask({ items, title, note })
 }
 
 /** After a removal from another page that nobody answered, or that could not begin: nothing went back, so it is asked about here. */
@@ -112,7 +114,7 @@ export async function runPurge(): Promise<void> {
     // Of a folder only a part may have gone: then the list says something else than when it was asked about.
     const same = items.length === p.items.length && items.every((i, k) => i.files === p.items[k]!.files && i.bytes === p.items[k]!.bytes)
     // The numbers the service has just counted are truer than those of the list.
-    over({ items, sum: r.now ?? (same ? p.sum : totalsOf(items)), left, why: { text: r.error, calm: r.code === 'zgoda' || r.code === STOPPED } })
+    over({ items, sum: r.now ?? (same ? p.sum : totalsOf(items)), note: same ? p.note : null, left, why: { text: r.error, calm: r.code === 'zgoda' || r.code === STOPPED } })
   } catch (e) {
     over({ why: { text: errorText(e), calm: false } })
   }

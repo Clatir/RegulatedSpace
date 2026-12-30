@@ -91,6 +91,32 @@ test('gotowe do usunięcia na górze, przywracanie i usuwanie z liczbami z przyc
   await app.close()
 })
 
+test('„Opróżnij kwarantannę” jest zawsze i pyta o wszystko naraz, także o to, co ma jeszcze czas i co zasłania szukanie', async () => {
+  const { app, page, errors } = await openBin(FULL)
+  const all = page.getByTestId('bin-empty-all')
+  await expect(all).toHaveText('Opróżnij kwarantannę: 5,5 GB…')
+  await small(app)
+  expect(await sideways(page)).toEqual([])
+  await shot(page, 'kwarantanna-oproznij')
+  await page.getByTestId('bin-search').fill('jezior')
+  await expect(rows(page)).toHaveCount(1)
+  await all.click()
+  await expect(page.getByTestId('purge-paths').getByTestId('path-row')).toHaveCount(3)
+  await expect(page.getByTestId('purge-note')).toHaveText('Od przeniesienia nie minęło jeszcze 14 dni: 1 pozycja, 4,0 GB. Zniknie też to, co zasłania szukanie: 2 pozycje.')
+  await shot(page, 'kwarantanna-oproznij-okno')
+  // The window opens on „Anuluj”: Enter takes nothing.
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('purge-dialog')).toHaveCount(0)
+  await expect(page.getByTestId('bin-sum')).toContainText('3 pozycje')
+  await all.click()
+  await page.getByTestId('purge-confirm').click()
+  await expect(toasts(page)).toContainText('Usunięto trwale: 814 plików, 5,5 GB.')
+  await expect(page.getByTestId('bin-empty')).toBeVisible()
+  await expect(all).toHaveCount(0)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('bez zgody Windowsa nic nie znika; zajęta stara nazwa jest powiedziana', async () => {
   const { app, page } = await openBin({ ...FULL, RS_FAKE_CONSENT: 'deny', RS_FAKE_TAKEN: 'lot nad' })
   await page.getByTestId('bin-empty-ready').click()

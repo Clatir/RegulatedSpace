@@ -13,7 +13,7 @@ import { copyPath } from '../scan/store'
 import { BinProgress } from './BinProgress'
 import { askPurge, showPurge, usePurge } from './purge'
 import { reloadBin, restore, useBin } from './store'
-import { BIN_COLUMNS, findInQuarantine, foreignNote, leftWords, returnWords, sharedNote, sortQuarantine, totalsOf } from './words'
+import { BIN_COLUMNS, emptyNote, findInQuarantine, foreignNote, leftWords, returnWords, sharedNote, sortQuarantine, totalsOf } from './words'
 
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
@@ -51,6 +51,8 @@ function List({ items }: { items: QuarantineItem[] }) {
     const chosen = ticked.size ? rows.filter((r) => ticked.has(r.id)) : []
     return { chosen, chosenSum: totalsOf(chosen), unseen: ticked.size && rows.length < items.length ? items.filter((r) => ticked.has(r.id)).length - chosen.length : 0 }
   }, [items, rows, ticked])
+  // Then both buttons would do the same.
+  const allReady = ready.length === items.length
   const at = useMemo(() => (selected === null ? -1 : rows.findIndex((r) => r.id === selected)), [rows, selected])
   const row = rows[at]
 
@@ -142,17 +144,30 @@ function List({ items }: { items: QuarantineItem[] }) {
             </p>
           )}
         </div>
-        {ready.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-accent"
-            onClick={() => askPurge(ready, 'Opróżnić to, co jest gotowe do usunięcia?')}
-            disabled={busy}
-            data-testid="bin-empty-ready"
-          >
-            Opróżnij gotowe do usunięcia: {formatSize(readySum.bytes)}…
-          </button>
-        )}
+        <span className="flex flex-wrap gap-2">
+          {ready.length > 0 && !allReady && (
+            <button
+              type="button"
+              className="btn btn-accent"
+              onClick={() => askPurge(ready, 'Opróżnić to, co jest gotowe do usunięcia?')}
+              disabled={busy}
+              data-testid="bin-empty-ready"
+            >
+              Opróżnij gotowe do usunięcia: {formatSize(readySum.bytes)}…
+            </button>
+          )}
+          {items.length > 0 && (
+            <button
+              type="button"
+              className={cx('btn', allReady && 'btn-accent')}
+              onClick={() => askPurge(items, 'Opróżnić kwarantannę?', emptyNote(items, rows.length))}
+              disabled={busy}
+              data-testid="bin-empty-all"
+            >
+              Opróżnij kwarantannę: {formatSize(sum.bytes)}…
+            </button>
+          )}
+        </span>
         <span className="flex items-center gap-3 text-[12px]">
           {rows.length < items.length && (
             <span className="num text-muted" role="status" data-testid="bin-found">

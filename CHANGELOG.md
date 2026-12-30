@@ -10,7 +10,10 @@ Trwałe usuwanie, które kończy się i mówi, co zrobiło, oraz krótsze czekan
 - Gdy nikt nie odpowie w oknie zgody Windowsa (zamyka się samo po dwóch minutach), rzeczy czekają w kwarantannie. Program pyta wtedy, czy spróbować
   jeszcze raz, czy odłożyć je na miejsce. Wcześniej przenosił wszystko tam i z powrotem i zgłaszał błąd.
 - Trwałe usuwanie idzie po kilka plików naraz, a pusty folder nie zatrzymuje go już bez końca.
-- „Kwarantanna”: szukanie i sortowanie. Przyciski ruszają tylko to, co widać. Po nieudanym odświeżeniu zostaje ostatnia lista z godziną odczytu.
+- „Kwarantanna”: stały przycisk „Opróżnij kwarantannę” usuwa wszystko naraz. Okno przed usunięciem mówi, czemu nie minęło jeszcze 14 dni, a Windows pyta
+  o zgodę jak zawsze.
+- „Kwarantanna”: szukanie i sortowanie. Zaznaczone rzeczy zasłonięte przez szukanie zostają nietknięte. Po nieudanym odświeżeniu zostaje ostatnia lista
+  z godziną odczytu.
 - Długie przenoszenie do kwarantanny nie wstrzymuje już „Co zamula”, „Programów” ani skanu.
 - Skan: duża kwarantanna nie blokuje już wyniku na minuty. Wynik widać, zanim zapisze się na dysk, pasek nie wraca do zera, a komputer nie zasypia w trakcie.
 - „Programy”: mniej czytania od nowa, więc „Zostaw…” i powrót na stronę działają od razu. Po odinstalowaniu program nie czeka na przeglądarkę otwartą
@@ -20,6 +23,8 @@ Trwałe usuwanie, które kończy się i mówi, co zrobiło, oraz krótsze czekan
 - Duplikaty: jedna zmieniona grupa nie blokuje reszty, przerwane szukanie pokazuje to, co znalazło, a następne nie czyta od nowa tych samych plików.
   Kopie z całego folderu zaznacza jedno kliknięcie.
 - Przenoszenie na inny dysk: plik dopisany w trakcie jest kopiowany jeszcze raz, sam. Wcześniej przepadała cała kopia.
+- „Co zamula”: „Autostart” zaczyna się od programów, które przy ostatnim starcie zajęły najwięcej. Kolejność wybrana ręcznie zostaje. Opis systemu jest
+  teraz tylko w „Diagnozie”, więc na listy jest więcej miejsca.
 - „Co zamula”: przyciski wracają zaraz po zmianie, a wolny odczyt ma więcej czasu i pokazuje, ile już trwa.
 - „Do zrobienia”: widać, co program jeszcze czyta, lista układa się raz, a każda pozycja prowadzi od razu do właściwego miejsca. Bez pomocnika jest przycisk,
   który go instaluje.

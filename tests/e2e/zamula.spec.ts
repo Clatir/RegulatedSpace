@@ -53,19 +53,44 @@ async function done(run: Launched): Promise<void> {
   await run.app.close()
 }
 
-test('czas startu i to, co go tłumaczy', async () => {
+test('czas startu na każdej karcie, a opis systemu tylko w „Diagnozie”', async () => {
   const run = await slow()
   const { page } = run
   await expect(page.getByTestId('slow-boot')).toContainText('pełny start')
   expect(await plain(page.getByTestId('slow-boot'))).toContain('1 min 11 s')
-  await expect(page.getByTestId('slow-facts')).toContainText('Działa 1 maszyna VirtualBoxa')
-  await expect(page.getByTestId('slow-facts')).toContainText('Izolacja rdzenia')
+  await expect(page.getByTestId('startup-table')).toBeVisible()
+  await expect(page.getByTestId('page-slow')).not.toContainText('VirtualBoxa')
+  await shot(run, 'autostart')
+  await tab(page, 'Diagnoza')
+  const state = page.getByTestId('diagnosis-facts')
+  await expect(state).toContainText('Działa 1 maszyna VirtualBoxa')
+  await expect(state).toContainText('Izolacja rdzenia')
+  await expect(state).not.toContainText('Nie wiadomo')
+  await expect(page.getByTestId('slow-boot')).toContainText('pełny start')
+  await state.scrollIntoViewIfNeeded()
+  await shot(run, 'diagnoza-stan-systemu')
   await done(run)
 })
 
 test('bez pomiaru ostatniego startu pisze „nie wiadomo” i dlaczego', async () => {
   const run = await slow({ RS_FAKE_BOOT: 'brak' })
   await expect(run.page.getByTestId('slow-boot')).toContainText('nie wiadomo. Windows nie zapisał pomiaru startu')
+  await done(run)
+})
+
+test('autostart: od tego, co przy ostatnim starcie zajęło najwięcej; kolejność wybrana ręcznie zostaje po powrocie', async () => {
+  const run = await slow()
+  const { page } = run
+  const names = page.getByTestId('startup-table').getByTestId('row-name')
+  await expect(names.first()).toHaveText('Gwiazdozbiór – klient gier')
+  expect((await names.allInnerTexts()).slice(0, 5)).toEqual(['Gwiazdozbiór – klient gier', 'Czat głosowy', 'Microsoft OneDrive', 'Czytnik kanałów', 'Argus Monitor'])
+  await expect(bar(page).getByTestId('slow-name')).toHaveText('Gwiazdozbiór – klient gier')
+  await page.getByTestId('startup-table').getByRole('button', { name: 'Program', exact: true }).click()
+  await expect(names.first()).toHaveText('Argus Monitor')
+  await tab(page, 'Zadania')
+  await expect(page.getByTestId('tasks-table')).toBeVisible()
+  await tab(page, 'Autostart')
+  await expect(names.first()).toHaveText('Argus Monitor')
   await done(run)
 })
 
@@ -126,7 +151,13 @@ test('wolny spis usług nie trzyma przycisków autostartu, a gdy się nie odświ
 test('pasek z przyciskami zostaje przy tym samym programie, gdy lista zmieni kolejność', async () => {
   const run = await slow()
   const { page } = run
-  await page.getByTestId('startup-table').getByRole('button', { name: 'Stan', exact: true }).click()
+  const order = (name: string): Promise<void> => page.getByTestId('startup-table').getByRole('button', { name, exact: true }).click()
+  // The window opened anew keeps the order of its list.
+  await order('Program')
+  await page.reload()
+  await page.getByTestId('nav-slow').click()
+  await expect(page.getByTestId('startup-table').getByTestId('row-name').first()).toHaveText('Argus Monitor')
+  await order('Stan')
   // No row was clicked, so the bar has the one that was on top at first. Switched off it goes to the end of this order.
   const name = await page.getByTestId('slow-name').innerText()
   await page.getByTestId('startup-off').click()

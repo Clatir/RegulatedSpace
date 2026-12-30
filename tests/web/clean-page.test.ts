@@ -227,7 +227,7 @@ describe('nieudane odświeżenie', () => {
     Object.assign(window.rs.clean, { list: async () => answer })
     loadClean()
     await render(h(CleanPage))
-    useClean.setState({ ticked: new Set(['temp']) })
+    await act(async () => useClean.setState({ ticked: new Set(['temp']) }))
     answer = { ok: false, error: 'Program pomocniczy uruchamia się od nowa.' }
     await act(async () => reloadClean())
     expect(useClean.getState()).toMatchObject({ data: list, error: 'Program pomocniczy uruchamia się od nowa.' })
@@ -244,7 +244,7 @@ describe('nieudane odświeżenie', () => {
     })
     expect(useClean.getState().data).toBeNull()
     expect(text('clean-error')).toContain('Nie.')
-    useClean.setState({ days: 90 })
+    await act(async () => useClean.setState({ days: 90 }))
   })
 })
 

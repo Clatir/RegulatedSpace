@@ -3,7 +3,9 @@ import type { NodeRow, ScanOverview, VolumeInfo } from '@shared/api'
 import type { ProgramRow, ProgramsList } from '@shared/programs'
 import type { QuarantineItem } from '@shared/quarantine'
 import type { CleanRow } from '@shared/clean'
-import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, scanWords, sortTodos, unusedTotal } from '@shared/todo'
+import { categoryOf } from '@shared/catalog'
+import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, scanWords, sortTodos, steady, unusedTotal } from '@shared/todo'
+import { WORTH } from '@scan/places'
 
 const GB = 1024 ** 3
 const DAY = 24 * 60 * 60_000
@@ -57,6 +59,33 @@ describe('scanTodos', () => {
       ['Kosz na dysku C:', 20],
       ['Windows.old na dysku C:', 9]
     ])
+  })
+  it('asks for the disk of Windows first and for a network one last, whatever their size', () => {
+    const d = volume({ letter: 'D', path: 'D:\\', serial: 'd', system: false, usedBytes: 604 * GB })
+    const e = volume({ letter: 'E', path: 'E:\\', serial: 'e', system: false, usedBytes: 900 * GB })
+    const n = volume({ kind: 'network', letter: 'N', path: 'N:\\', serial: '', system: false, method: 'walk', drives: [], usedBytes: 2200 * GB })
+    const rows = todo([n, d, e, volume()], [])
+    expect(rows.map((r) => r.title)).toEqual(['Zeskanuj dysk C:', 'Zeskanuj dysk E:', 'Zeskanuj dysk D:', 'Zeskanuj dysk N:'])
+    // What a click does differs, and what the first one gives is worth a word.
+    expect(rows[0]!.detail).toContain('„Czyszczenie” i „Stare pliki”')
+    expect(rows[3]!.detail).toContain('zaczniesz go na ekranie „Dysk”')
+    for (const r of rows.slice(1)) expect(r.detail).not.toContain('Czyszczenie')
+    const old = todo([n, d, volume()], [scan({ volume: n, id: 'n' }), scan({ volume: d, id: 'd' }), scan()], 121 * DAY)
+    expect(old.map((r) => r.title)).toEqual(['Zeskanuj dysk C: ponownie', 'Zeskanuj dysk D: ponownie', 'Zeskanuj dysk N: ponownie'])
+  })
+  it('leads to the cleaning with what the disk page cannot remove, and to the disk with the same names elsewhere', () => {
+    const at = (path: string, disk = 'C:\\'): NodeRow => ({ ...place(path.split('\\').at(-1)!, GB), path: disk + path })
+    const rows = todo([volume()], [scan({ places: WORTH.map((path) => at(path)) })])
+    const led = Object.fromEntries(rows.map((r) => [r.title.split(' na ')[0], [r.page, r.open?.category]]))
+    expect(led).toEqual({ Kosz: ['clean', 'recycle-bin'], 'Windows.old': ['clean', 'windows-old'], 'MEMORY.DMP': ['clean', 'memory-dumps'], LiveKernelReports: ['clean', 'memory-dumps'] })
+    for (const r of rows) expect(categoryOf(r.open!.category!)?.name, r.title).toBeTruthy()
+    // The folder on the disk holds the bins of all accounts: another number than that of the category.
+    expect(rows.find((r) => r.title.startsWith('Kosz'))!.detail).toContain('opróżnia tylko Twój Kosz')
+    const d = volume({ letter: 'D', path: 'D:\\', serial: 'd', system: false })
+    const other = todo([d], [scan({ volume: d, places: WORTH.map((path) => at(path, 'D:\\')) })])
+    expect(other.map((r) => [r.title.split(' na ')[0], r.page])).toEqual([['Kosz', 'clean'], ['Windows.old', 'disk'], ['MEMORY.DMP', 'disk'], ['LiveKernelReports', 'disk']])
+    const fat = { ...d, fs: 'exFAT' }
+    expect(todo([fat], [scan({ volume: fat, places: [at('$Recycle.Bin', 'D:\\')] })])).toMatchObject([{ page: 'disk' }])
   })
   it('puts an incomplete scan and a full disk before the numbers', () => {
     const bad = scan({ balance: { ...scan().balance, complete: false, reasons: ['Powód.'] }, places: [place('Windows.old', 9 * GB)] })
@@ -175,6 +204,16 @@ describe('oldTodos', () => {
 it('two network disks without a number have an entry each', () => {
   const net = (letter: string) => ({ volume: volume({ kind: 'network', letter, path: `${letter}:\\`, serial: '' }), scanId: letter, scannedAt: DAY, total: 1, bytes: GB, date: 'zmiana' as const })
   expect(new Set(oldTodos([net('Y'), net('Z')]).map((t) => t.id)).size).toBe(2)
+})
+
+describe('steady', () => {
+  const item = (id: string) => ({ id }) as ReturnType<typeof scanTodos>[number]
+  const ids = (shown: string[], now: string[]) => steady(shown, now.map(item)).map((t) => t.id)
+  it('leaves what is on view in its place and puts what came later at the end, in its own order', () => {
+    expect(ids(['b', 'a'], ['a', 'nowy', 'b', 'drugi'])).toEqual(['b', 'a', 'nowy', 'drugi'])
+    expect(ids(['b', 'usunięty', 'a'], ['a', 'b'])).toEqual(['b', 'a'])
+    expect(ids([], ['a', 'b'])).toEqual(['a', 'b'])
+  })
 })
 
 describe('programTodos', () => {

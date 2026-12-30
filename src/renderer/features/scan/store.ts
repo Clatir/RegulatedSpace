@@ -3,7 +3,7 @@
  * page, and a scan under way is followed also while another page is shown.
  */
 import { create } from 'zustand'
-import type { DamagedScan, KindId, NodeRow, ScanProgress, ScanSummary, SilentVolume, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
+import type { DamagedScan, HelperStatus, KindId, NodeRow, ScanProgress, ScanSummary, SilentVolume, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
 import type { TodoItem } from '@shared/todo'
 import { errorText } from '../../lib/errors'
 import { isOrder, oneOf, remember } from '../../lib/remember'
@@ -12,7 +12,7 @@ import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
 import type { Point } from '../../components/ContextMenu'
 import { reloadPrograms, usePrograms } from '../programs/store'
-import { loadBin, useBin } from '../quarantine/store'
+import { loadBin, useBin, type BinState } from '../quarantine/store'
 import { diskKey, diskList, diskName, scansOf } from './disks'
 import { blockReason } from './removal'
 
@@ -152,11 +152,14 @@ export async function reloadScans(): Promise<void> {
     const scans = await window.rs.scan.list()
     const damaged = await window.rs.scan.damaged()
     const ids = (of: typeof scans | null): string | undefined => of?.map((s) => s.id).join()
-    const other = ids(get().scans) !== ids(scans)
+    const known = get().scans
+    const other = ids(known) !== ids(scans)
     set((s) => {
       const was = currentScan(s)?.id
       return { scans, damaged, scansError: null, ...(was !== undefined && was !== currentScan({ ...s, scans })?.id ? fresh() : {}) }
     })
+    // Why a result was not written down is known only after it has been on view for a while.
+    if (scans.some((s) => known?.some((k) => k.id === s.id && k.unsaved !== s.unsaved))) askAgain()
     // The sizes of the programs are of the newest scan.
     if (other && usePrograms.getState().data) void reloadPrograms()
   } catch (e) {
@@ -170,6 +173,24 @@ function takeProgress(progress: ScanProgress[]): void {
 
 const setFailed = (volume: string, error: string): void => set((s) => ({ failed: [...s.failed.filter((f) => f.volume !== volume), { volume, error }] }))
 export const closeFailed = (volume: string): void => set((s) => ({ failed: s.failed.filter((f) => f.volume !== volume) }))
+
+/** The results that have been brought on view, each once: an older scan chosen after that stays. */
+const brought = new Set<string>()
+/** A new result is there, maybe still being written down. */
+async function showResult(id: string): Promise<void> {
+  if (brought.has(id)) return reloadScans()
+  brought.add(id)
+  const on = currentDisk(get())
+  await reloadScans()
+  const scan = get().scans?.find((s) => s.id === id)
+  // The list could not be read: tried again when the end of the scan is told.
+  if (!scan) return void brought.delete(id)
+  const key = diskKey(scan.volume)
+  // Another disk looked at meanwhile stays on view with what is chosen on it.
+  // Already on view: the list came with the end of the scan and may be in use by now.
+  const shown = currentScan(get())?.id === id
+  set((s) => ({ chosen: { ...s.chosen, [key]: id }, ...(on === key ? { disk: key, ...(shown ? {} : fresh()) } : {}) }))
+}
 
 let started = false
 /** The first use: listen, then ask. The disks are read anew on every later visit, their free space moves. */
@@ -185,17 +206,22 @@ export function loadDisk(): void {
   usePrograms.subscribe((now, was) => {
     if ((now.finished && now.finished !== was.finished) || (now.queueResult && now.queueResult !== was.queueResult)) askAgain()
   })
+  let changes = useBin.getState().changes
   useBin.subscribe((now, was) => {
-    const places = (items: typeof now.items): string => (items ?? []).map((i) => `${i.movedAt} ${i.path}`).join('\n')
+    // A change is told first and its list comes after it, or both at once: the rows are asked again once, with the list. One
+    // that cannot be read would never come.
+    if (now.items === was.items && (now.items || now.changes === was.changes)) return
     // What was removed for good may never have been seen lying there: the change itself is enough, and so is the first answer.
-    const first = !was.items && !!now.items
-    if (first || now.changes !== was.changes || places(now.items) !== places(was.items)) askAgain()
+    const changed = now.changes !== changes || (!was.items && !!now.items)
+    changes = now.changes
+    if (changed || !samePlaces(now.items ?? [], was.items ?? [])) askAgain()
   })
   let told = false
   window.rs.scan.onProgress((p) => {
     told = true
     const before = get().progress
     takeProgress(p)
+    for (const { ready } of p) if (ready && !before.some((b) => b.ready === ready)) void showResult(ready)
     // A scan that ended: also one started before this window was loaded, whose answer nobody here waits for.
     if (before.some((b) => !p.some((x) => x.volume === b.volume))) void reloadScans().then(reloadVolumes)
   })
@@ -208,10 +234,12 @@ export function loadDisk(): void {
   // The agent comes up after the window: ask for the disks again when it does.
   useApp.subscribe((now, was) => {
     if (now.helper?.agent === 'running' && was.helper?.agent !== 'running') void reloadVolumes()
-    const keep = now.settings?.keep.join('\n')
-    if (was.settings && keep !== was.settings.keep.join('\n')) askAgain()
+    if (now.settings !== was.settings && was.settings && now.settings?.keep.join('\n') !== was.settings.keep.join('\n')) askAgain()
   })
 }
+
+type Binned = NonNullable<BinState['items']>
+const samePlaces = (a: Binned, b: Binned): boolean => a.length === b.length && a.every((x, i) => x.movedAt === b[i]!.movedAt && x.path === b[i]!.path)
 
 export function chooseDisk(key: string): void {
   set({ all: false })
@@ -243,13 +271,7 @@ async function scanDisk(volume: VolumeInfo): Promise<void> {
   try {
     const r = await window.rs.scan.start(volume.path)
     if (r.ok) {
-      const key = diskKey(r.value.volume)
-      const here = currentDisk(get()) === key
-      await reloadScans()
-      // Another disk looked at meanwhile stays on view with what is chosen on it.
-      // Already on view: the list came with the end of the scan and may be in use by now.
-      const shown = currentScan(get())?.id === r.value.id
-      set((s) => ({ chosen: { ...s.chosen, [key]: r.value.id }, ...(here ? { disk: key, ...(shown ? {} : fresh()) } : {}) }))
+      await showResult(r.value.id)
       toast(`Skan dysku ${diskName(volume)} jest gotowy.`)
     } else if (r.code === 'przerwane') toast(`Skan dysku ${diskName(volume)} przerwany. Niczego nie zapisano.`)
     else if (r.code === 'zajete') toast(r.error)
@@ -289,7 +311,7 @@ export const setView = (view: ViewId): void => set({ view, menu: null, marked: [
 
 let ranges = 0
 /** The marks of a table whose rows are places of the scan; `chosen` is the row of the selected one, `whole` brings the rows not read yet. */
-export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) => NodeRow | undefined, chosen: number, whole?: (first: number, last: number) => Promise<void>) {
+export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) => NodeRow | undefined, chosen: number, whole: (first: number, last: number) => Promise<void>) {
   return {
     any: marked.length > 0,
     has: (i: number): boolean => {
@@ -318,7 +340,7 @@ export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) =>
       }
       // What was jumped over may not be read yet: fewer marks than the person pointed at would remove less, without a word.
       const now = take()
-      if (now.length <= last - first && whole)
+      if (now.length <= last - first)
         void whole(first, last + 1).then(() => {
           // Another disk, view or „Odznacz” meanwhile: these rows are of something else.
           if (mine === ranges && get().marked === now) take()
@@ -347,7 +369,7 @@ export async function askRemoval(): Promise<void> {
   const nodes = marked.length ? marked.map((m) => m.id) : selected && 'node' in selected ? [selected.node] : []
   if (!scan || !nodes.length) return
   try {
-    const rows = await Promise.all(nodes.map(async (node) => (await window.rs.scan.trail(scan.id, node)).at(-1)!))
+    const rows = await window.rs.scan.rows(scan.id, nodes)
     if (onView(scan.id)) askRemovalOf(rows)
   } catch (e) {
     toastError(e)
@@ -427,6 +449,14 @@ export async function removeDamaged(): Promise<void> {
   await reloadScans()
 }
 
+/** Why this disk cannot be scanned now, null = it can. */
+export function scanBlock(volume: VolumeInfo, helper: HelperStatus | null, progress: readonly ScanProgress[]): string | null {
+  if (progress.some((p) => p.volume === volume.path)) return 'Skan tego dysku już trwa.'
+  if (helper?.agent !== 'running') return 'Program pomocniczy nie działa.'
+  if (volume.method === 'mft' && helper.helper?.state !== 'ready') return 'Najpierw potrzebny jest pomocnik.'
+  return null
+}
+
 export function openTodo(item: TodoItem): void {
   go(item.page)
   if (item.page === 'programs') usePrograms.setState({ filter: 'nieuzywane', query: '' })
@@ -440,5 +470,9 @@ export function openTodo(item: TodoItem): void {
     chooseScan(key, scan.id)
     set({ disk: key })
     if (item.open?.node !== undefined) showInFolders(item.open.node)
-  } else if (volume) chooseDisk(diskKey(volume))
+  } else if (volume) {
+    chooseDisk(diskKey(volume))
+    // „Zeskanuj…” was clicked, and it does that; hours over the network are begun only where their cost is told.
+    if (item.scan !== undefined && volume.kind !== 'network' && !scanBlock(volume, useApp.getState().helper, get().progress)) void startScan(volume)
+  }
 }

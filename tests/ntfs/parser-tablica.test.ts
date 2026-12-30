@@ -250,6 +250,28 @@ describe('dysk zmienia się w trakcie skanu', () => {
     raw.close()
   })
 
+  /** What the bar in the window goes through; nothing said for a second looks like a program that hangs. */
+  const bar = (disk: Image, ...options: string[]): { phases: string; bar: string; silent: number } => {
+    const { status, out, err } = cli('scan', disk.file, join(disk.folder, 'w'), ...options)
+    expect({ status, err }).toEqual({ status: 0, err: '' })
+    const [, phases, silent, said] = /^fazy (.*); cisza (\d+) ms; pasek: (.*)$/m.exec(out)!
+    return { phases: phases!, bar: said!, silent: Number(silent) }
+  }
+  const settle = ['--settle', '1500']
+
+  it('pasek nigdy nie wraca, każda faza dochodzi do końca, a czekanie na Windows ma swoją nazwę', () => {
+    const { disk, whole, raw } = setup()
+    expect(bar(disk)).toMatchObject({ phases: 'mft names write', bar: 'dobrze' })
+    const torn = at(raw, view(whole, '\\folder').record, 0, '42414144')
+    const waits = bar(disk, '--first', `1-2@${torn}`, ...settle)
+    expect(waits).toMatchObject({ phases: 'mft changes names write', bar: 'dobrze' })
+    // A sum that never agrees: every pause there is, and then the whole table once more.
+    const twice = bar(disk, '--used', String(whole.total + 64 * MIB), '--free', '0', '--reserved', '0', ...settle)
+    expect(twice).toMatchObject({ phases: 'mft names changes write', bar: 'dobrze' })
+    for (const { silent } of [waits, twice]) expect(silent).toBeLessThan(1000)
+    raw.close()
+  })
+
   describe('Windows wie więcej, niż zdążył zapisać na dysku', () => {
     /** The disk stays as it was before the work; what Windows says about itself is in the second file. */
     const behind = (disk: Image, work: (root: string) => void, mount?: string): { live: string; now: Scan; ask: (...more: string[]) => Scan; count: (...more: string[]) => Asked } => {
@@ -290,7 +312,7 @@ describe('dysk zmienia się w trakcie skanu', () => {
     it('drugi odczyt pyta Windowsa: pliki usunięty, dodany, większy, przeniesiony i folder z zawartością są takie jak teraz', () => {
       const disk = started()
       const old = disk.scan()
-      const { now, ask } = behind(disk, change)
+      const { live, now, ask } = behind(disk, change)
       expect(Math.abs(old.total - now.total)).toBeGreaterThan(MIB)
       const asked = ask()
       expect(asked.byPath.has('\\skasowany')).toBe(false)
@@ -298,6 +320,9 @@ describe('dysk zmienia się w trakcie skanu', () => {
       expect(asked.byPath.has('\\inny\\pod nową nazwą\\głębiej\\plik')).toBe(true)
       expect(sizes(asked)).toEqual(sizes(now))
       expect(asked.header.windows).toMatchObject({ usedAfter: now.total })
+      const seen = bar(disk, '--used', String(now.total), '--free', '0', '--reserved', '0', ...settle, '--live', live)
+      expect(seen).toMatchObject({ phases: 'mft names changes write', bar: 'dobrze' })
+      expect(seen.silent).toBeLessThan(1000)
       expect(asked.header.bitmapUsed).toBe(now.header.bitmapUsed)
       same(asked, now)
     })

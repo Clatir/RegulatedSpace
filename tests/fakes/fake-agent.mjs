@@ -6,6 +6,8 @@
 //   RS_FAKE_SCAN_D        the same for the disk D: alone (any letter)
 //   RS_FAKE_SCAN_MS       how long a scan takes (default 100)
 //   RS_FAKE_SCANS         how many scans at once (default 3; 1 = the helper of 0.1.0)
+//   RS_FAKE_SCAN_CHANGES  1 = the disk changed while it was read: the phase `changes`, first without a total
+//   RS_FAKE_CANCEL_MS     how long a called off scan needs to end (default: at once)
 //   RS_FAKE_SCAN_FAIL     a code (`blad`, `brak` …): the scan ends with scan.failed
 //   RS_FAKE_HELPER        missing | outdated | ready (default) | newer | error
 //   RS_FAKE_PRESENTMON=brak  the installed helper has lost the program that measures the frames of games
@@ -110,13 +112,15 @@ function startScan(id, letter, target, given) {
   const file = target ?? join(results, `${scanId}.rss`)
   const total = 1000
   let step = 0
-  const tick = Math.max(1, Math.floor(Number(env.RS_FAKE_SCAN_MS ?? 100) / (PHASES.length + 1)))
+  const steps = PHASES.map((phase, i) => ({ phase: target ? 'walk' : phase, done: Math.round((total * (i + 1)) / PHASES.length), total }))
+  if (!target && env.RS_FAKE_SCAN_CHANGES) steps.splice(2, 0, { phase: 'changes', done: 0, total: 0 }, { phase: 'changes', done: total, total })
+  // A walk does not know how many there are, only how many it has found.
+  if (target) for (const s of steps) Object.assign(s, { done: s.done * 12 + 345, total: 0 })
+  const tick = Math.max(1, Math.floor(Number(env.RS_FAKE_SCAN_MS ?? 100) / (steps.length + 1)))
   ok(id, { scanId })
   const next = () => {
-    if (step < PHASES.length) {
-      const phase = target ? 'walk' : PHASES[step]
-      out({ type: 'scan.progress', scanId, phase, done: Math.round((total * (step + 1)) / PHASES.length), total })
-      step++
+    if (step < steps.length) {
+      out({ type: 'scan.progress', scanId, ...steps[step++] })
       scans.set(scanId, setTimeout(next, tick))
       return
     }
@@ -146,7 +150,9 @@ function cancelScan(id, scanId) {
   scans.delete(scanId)
   writes.delete(scanId)
   ok(id)
-  out({ type: 'scan.cancelled', scanId })
+  const end = () => out({ type: 'scan.cancelled', scanId })
+  if (env.RS_FAKE_CANCEL_MS) setTimeout(end, Number(env.RS_FAKE_CANCEL_MS))
+  else end()
 }
 
 function service(id, call) {

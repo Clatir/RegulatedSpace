@@ -52,13 +52,16 @@ const PHASE: Record<ScanProgress['phase'], string> = {
   starting: 'Zaczynam skan',
   waiting: 'Czeka na inny dysk',
   mft: 'Czytam spis plików',
+  changes: 'Sprawdzam zmiany z ostatnich minut',
   names: 'Układam foldery',
   walk: 'Przechodzę foldery',
   write: 'Zapisuję wynik',
-  saving: 'Zapisuję wynik'
+  saving: 'Zapisuję wynik',
+  cancelling: 'Przerywam skan…'
 }
 
-export const phaseWords = (phase: ScanProgress['phase']): string => PHASE[phase]
+/** A helper newer than this window may be at something this list does not have. */
+export const phaseWords = (phase: ScanProgress['phase']): string => PHASE[phase] ?? 'Skanuję dysk'
 
 export function skipWords(skip: ScanSkip): string {
   switch (skip.reason) {

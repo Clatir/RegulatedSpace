@@ -9,7 +9,7 @@ import { CATALOG } from '@shared/catalog'
 import type { Places } from '@shared/catalog/types'
 import type { CrowdCategory } from '@shared/clean'
 import { categoriesOf, type CleanFound, findCategory } from '@scan/catalog'
-import { findPath, fold } from '@scan/tree'
+import { findPaths, fold } from '@scan/tree'
 import { candidates, comparable, sameLength, type DoubleCandidate } from '@scan/doubles'
 import type { ProgramFolders } from '@scan/owned'
 import type { LeftOut } from '@shared/doubles'
@@ -63,8 +63,10 @@ export interface ScanPlace {
   files: number
 }
 
-/** Two opened scans are enough for a comparison; one of 2 million files takes about 250 MB. */
-const OPEN_VIEWS = 2
+/** A comparison needs two opened scans, whatever they take. */
+const LEAST_OPEN = 2
+/** More stay open only within this: three disks of 1.5 million files each. Opening one of them again takes seconds. */
+const OPEN_BYTES = 600 * 1024 * 1024
 const PAGE = 500
 const LARGEST_ACROSS = 200
 
@@ -73,27 +75,38 @@ export class ScanEngine {
   private views: ScanView[] = []
   private keepPaths: string[] = []
   private binned: AwayPlace[] = []
-  /** The last scan of each disk that could not be written down: shown until the program ends. */
+  /** Those being written down, and the last scan of each disk that could not be: shown until the program ends. */
   private unsaved: { view: ScanView; summary: ScanSummary; bytes: Uint8Array }[] = []
+  /** Two scans never change, so neither does what lies between them. */
+  private compared: { ids: string; growth: Growth } | null = null
 
-  constructor(dir: string, clean = true) {
+  constructor(
+    dir: string,
+    clean = true,
+    private readonly openBytes = OPEN_BYTES
+  ) {
     this.history = new ScanHistory(dir, clean)
   }
 
-  private open(v: ScanView): ScanView {
-    v.setKeep(this.keepPaths)
-    v.setBin(this.binned)
-    this.views = [v, ...this.views.filter((x) => x.id !== v.id)].slice(0, OPEN_VIEWS)
+  /** The one asked about last goes first; those asked about longest ago are closed. */
+  private front(v: ScanView): ScanView {
+    if (this.views[0] === v) return v
+    let bytes = 0
+    this.views = [v, ...this.views.filter((x) => x.id !== v.id)].filter((x, k) => (bytes += x.bytes) <= this.openBytes || k < LEAST_OPEN)
     return v
   }
 
+  /** The marks are set once here; `keep` and `bin` keep them up to date in every open scan. */
+  private made(id: string, bytes: Uint8Array): ScanView {
+    const v = new ScanView(id, bytes)
+    v.setKeep(this.keepPaths)
+    v.setBin(this.binned)
+    return this.front(v)
+  }
+
   private view(id: string): ScanView {
-    const at = this.views.findIndex((v) => v.id === id)
-    if (at === 0) return this.views[0]!
-    if (at > 0) return this.open(this.views[at]!)
-    const kept = this.unsaved.find((u) => u.summary.id === id)
-    if (kept) return this.open(kept.view)
-    return this.open(new ScanView(id, this.history.read(id)))
+    const open = this.views.find((v) => v.id === id) ?? this.unsaved.find((u) => u.summary.id === id)?.view
+    return open ? this.front(open) : this.made(id, this.history.read(id))
   }
 
   private node(v: ScanView, i: number): number {
@@ -101,36 +114,39 @@ export class ScanEngine {
     return i
   }
 
-  /** Takes over the file a helper wrote; the caller removes it. */
+  /** Takes over the file a helper wrote; the caller removes it, and then has the scan written down with `save`. */
   take(id: string, file: string): ScanSummary {
     const bytes = readFileSync(file)
-    const v = new ScanView(id, bytes)
+    const v = this.made(id, bytes)
     const summary = v.summary()
-    this.unsaved = [{ view: v, summary, bytes }, ...this.unsaved.filter((u) => diskKey(u.summary.volume) !== diskKey(summary.volume))]
-    this.open(v)
-    return this.save(id)
+    // One still being written down is on its way to the history.
+    this.unsaved = [{ view: v, summary, bytes }, ...this.unsaved.filter((u) => !u.summary.unsaved || diskKey(u.summary.volume) !== diskKey(summary.volume))]
+    return summary
   }
 
   /**
    * Writes a scan just taken down. On a full disk it cannot, and that disk is the one whose owner needs the answer most: the scan
    * is then shown from memory and says so.
    */
-  save(id: string): ScanSummary {
+  async save(id: string): Promise<ScanSummary> {
     const last = this.unsaved.find((u) => u.summary.id === id)
     if (!last) throw new Error('Nie ma czego zapisać.')
     const { unsaved: _, ...summary } = last.summary
     try {
-      this.history.save(summary, last.bytes)
+      await this.history.save(summary, last.bytes)
+      // „Usuń z historii” while it was being written.
+      if (!this.unsaved.includes(last)) this.history.remove(id)
       this.unsaved = this.unsaved.filter((u) => u !== last)
       return summary
     } catch (e) {
+      if (!this.unsaved.includes(last)) return summary
       last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : errorSentence(e) }
       return last.summary
     }
   }
 
   list(): ScanSummary[] {
-    const kept = this.history.list()
+    const kept = this.history.list().filter((s) => !this.unsaved.some((u) => u.summary.id === s.id))
     return [...this.unsaved.map((u) => u.summary), ...kept].sort((a, b) => b.finishedAt - a.finishedAt)
   }
 
@@ -146,19 +162,22 @@ export class ScanEngine {
     if (this.unsaved.some((u) => u.summary.id === id)) this.unsaved = this.unsaved.filter((u) => u.summary.id !== id)
     else this.history.remove(id)
     this.views = this.views.filter((v) => v.id !== id)
+    if (this.compared?.ids.includes(id)) this.compared = null
   }
 
   keep(paths: string[]): void {
     this.keepPaths = paths
-    for (const v of this.views) v.setKeep(paths)
-    for (const u of this.unsaved) u.view.setKeep(paths)
+    for (const v of this.inMemory()) v.setKeep(paths)
+  }
+
+  private inMemory(): Set<ScanView> {
+    return new Set([...this.views, ...this.unsaved.map((u) => u.view)])
   }
 
   /** What lies in the quarantine or was removed from it: the same places in a scan from before the move are marked. */
   bin(moved: AwayPlace[]): void {
     this.binned = moved
-    for (const v of this.views) v.setBin(moved)
-    for (const u of this.unsaved) u.view.setBin(moved)
+    for (const v of this.inMemory()) v.setBin(moved)
   }
 
   overview(id: string): ScanOverview {
@@ -203,7 +222,7 @@ export class ScanEngine {
     return this.view(id).largest({ ...o, ...page(o) })
   }
 
-  /** One disk after another, so that many of them need no more memory than two. */
+  /** One disk after another, so that many of them need no more memory than those that stay open anyway. */
   across(ids: string[]): AcrossDisks {
     const kinds = new Map<KindId, AcrossDisks['kinds'][number]>()
     const scans: ScanSummary[] = []
@@ -244,6 +263,12 @@ export class ScanEngine {
   }
 
   growth(newerId: string, olderId: string): Growth {
+    const ids = `${newerId} ${olderId}`
+    if (this.compared?.ids !== ids) this.compared = { ids, growth: this.compare(newerId, olderId) }
+    return this.compared.growth
+  }
+
+  private compare(newerId: string, olderId: string): Growth {
     const older = this.view(olderId)
     const newer = this.view(newerId)
     const { files, rows } = compareScans(older, newer)
@@ -298,8 +323,9 @@ export class ScanEngine {
       const newest = scans.find((s) => s.volume.path === root)
       if (!mine.length || !newest) continue
       const v = this.view(newest.id)
-      for (const i of mine) {
-        const node = findPath(v.s, v.t, paths[i]!)
+      const nodes = findPaths(v.s, v.t, mine.map((i) => paths[i]!))
+      for (const [k, i] of mine.entries()) {
+        const node = nodes[k]!
         if (node > 0) out[i] = { scanId: newest.id, node, at: newest.finishedAt, bytes: v.t.alloc[node]!, files: v.t.files[node]! }
       }
     }
@@ -308,8 +334,12 @@ export class ScanEngine {
 
   /** The row of one node, for an action on it (open the folder, „nie ruszać”). */
   row(id: string, node: number): NodeRow {
+    return this.rows(id, [node])[0]!
+  }
+
+  rows(id: string, nodes: number[]): NodeRow[] {
     const v = this.view(id)
-    return v.row(this.node(v, node))
+    return nodes.map((n) => v.row(this.node(v, n)))
   }
 }
 
@@ -320,6 +350,6 @@ const page = (o: { offset: number; limit: number }): { offset: number; limit: nu
 
 type Methods = { [K in keyof ScanEngine as ScanEngine[K] extends (...a: never[]) => unknown ? K : never]: ScanEngine[K] }
 /** The engine as the main process sees it: every answer is a promise. */
-export type RemoteEngine = { [K in keyof Methods]: (...a: Parameters<Methods[K]>) => Promise<ReturnType<Methods[K]>> }
+export type RemoteEngine = { [K in keyof Methods]: (...a: Parameters<Methods[K]>) => Promise<Awaited<ReturnType<Methods[K]>>> }
 export type EngineCall = { id: number; method: keyof Methods; args: unknown[] }
 export type EngineReply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string }

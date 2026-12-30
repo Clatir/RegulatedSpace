@@ -127,7 +127,11 @@ test('usunięte trwale znika z „Do zrobienia”, a skan sprzed usunięcia o ty
   await scanned(page)
   await page.getByTestId('nav-todo').click()
   const old = page.getByTestId('todo-item').filter({ hasText: 'Windows.old' })
+  // From the list it goes to the cleaning, where Windows itself removes it; the disk page can do it too.
   await old.click()
+  await expect(page.getByTestId('clean-windows-old')).toBeInViewport()
+  await page.getByTestId('nav-disk').click()
+  await row(page.getByTestId('folders-table'), 'Windows.old').click()
   await page.getByTestId('detail-remove').click()
   await dialog(page).getByTestId('remove-erase').click()
   await expect(dialog(page)).toHaveCount(0)

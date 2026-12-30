@@ -42,6 +42,24 @@ test('każda strona i zakładka mieści się w najmniejszym oknie', async () => 
   await app.close()
 })
 
+test('„Do zrobienia” bez pomocnika: przycisk instalacji i jeden powód, a po instalacji lista bez niego', async () => {
+  const { app, page, errors } = await launch({ env: { RS_FAKE_HELPER: 'missing' } })
+  await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), MIN)
+  const todo = page.getByTestId('page-todo')
+  await expect(todo.getByRole('button', { name: 'Zainstaluj pomocnika' })).toBeVisible()
+  await expect(todo.getByTestId('todo-unchecked')).toContainText('Nie udało się sprawdzić kwarantanny.')
+  await expect(page.getByTestId('todo-reading')).toHaveCount(0)
+  await expect(todo.getByTestId('todo-unchecked')).not.toContainText(/pomocnik/i)
+  expect((await todo.innerText()).match(/Pomocnik nie jest zainstalowany/g)?.length ?? 0).toBeLessThanOrEqual(1)
+  expect(await outside(page)).toEqual([])
+  if (process.env.RS_SHOTS) await page.screenshot({ path: join(process.env.RS_SHOTS, 'do-zrobienia-bez-pomocnika.png') })
+  await todo.getByRole('button', { name: 'Zainstaluj pomocnika' }).click()
+  await expect(todo.getByTestId('helper-banner')).toHaveCount(0)
+  await expect(todo.getByTestId('todo-unchecked')).toHaveCount(0)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('lista szuka, sortuje i liczy, a ustawienie strony wraca po ponownym uruchomieniu', async () => {
   const first = await launch({ env: { RS_FAKE_MANY: '1' } })
   let { page } = first

@@ -1,7 +1,8 @@
 /** The scans kept on the disk (docs/kontrakty.md 4): `<id>.rss.gz` and its summary `<id>.json`. Runs in the scan thread. */
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, promises, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { gunzipSync, gzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { gunzipSync, gzip } from 'node:zlib'
 import { z } from 'zod'
 import type { DamagedScan, ScanSummary } from '@shared/api'
 import { diskKey } from '@shared/scanFormat'
@@ -48,6 +49,8 @@ const summarySchema = z.object({
   folders: z.number(),
   balance: z.object({ usedByWindows: z.number(), files: z.number(), accounts: z.number(), unexplained: z.number(), changedDuring: z.number(), complete: z.boolean(), reasons: z.array(z.string()) })
 })
+
+const pack = promisify<Uint8Array, { level: number }, Uint8Array>(gzip)
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
@@ -118,21 +121,25 @@ export class ScanHistory {
     return gunzipSync(readFileSync(this.file(id, '.rss.gz')))
   }
 
-  /** The bytes first, the summary last: a scan is on the list only when it is whole. */
-  save(summary: ScanSummary, bytes: Uint8Array): void {
-    const write = (ext: string, data: Uint8Array | string): void => {
+  /**
+   * The bytes first, the summary last: a scan is on the list only when it is whole. Packing them and writing them down takes
+   * seconds and leaves the thread free, because the window is already asking about this very scan.
+   */
+  async save(summary: ScanSummary, bytes: Uint8Array): Promise<void> {
+    const put = async (ext: string, write: (to: string) => Promise<void> | void): Promise<void> => {
       const to = this.file(summary.id, ext)
       try {
-        writeFileSync(to + '.tmp', data)
+        await write(to + '.tmp')
         retriedSync(() => renameSync(to + '.tmp', to))
       } catch (e) {
         drop(to + '.tmp')
         throw e
       }
     }
-    write('.rss.gz', gzipSync(bytes, { level: 1 }))
+    const packed = await pack(bytes, { level: 1 })
+    await put('.rss.gz', (to) => promises.writeFile(to, packed))
     try {
-      write('.json', JSON.stringify(summary))
+      await put('.json', (to) => writeFileSync(to, JSON.stringify(summary)))
     } catch (e) {
       drop(this.file(summary.id, '.rss.gz'))
       throw e

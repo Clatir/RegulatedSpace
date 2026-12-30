@@ -1,5 +1,7 @@
 /** The chosen place in full: its whole path, sizes, marks and what can be done with it. */
 import type { NodeRow, ScanOverview } from '@shared/api'
+import { categoryOf } from '@shared/catalog'
+import { cleanedIn } from '@shared/catalog/places'
 import { counted, formatDate, shownName, formatSize } from '@shared/format'
 import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
@@ -28,7 +30,9 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
   const owner = ownerOn(volume, useOwner(row.path))
   const running = usePrograms((s) => s.uninstalling)
   const crowds = useDisk((s) => s.view === 'crowds')
-  const category = useCrowdCategories(crowds ? scanId : null).get(row.id)
+  const crowd = useCrowdCategories(crowds ? scanId : null).get(row.id)
+  const place = row.keep || row.inBin || row.gone ? null : cleanedIn(row.path, volume)
+  const category = crowd ?? (place ? categoryOf(place) : undefined)
   // Several programs in one folder are told apart in the menu.
   const program = owner?.programs.length === 1 ? owner.programs[0]! : null
   const cannotUninstall = program && uninstallBlock(program, running)

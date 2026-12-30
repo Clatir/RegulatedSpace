@@ -1,5 +1,5 @@
 /** What is chosen among duplicates and what it gives. One file of every group stays, whatever is clicked. */
-import { freedBy, present, type DoubleFile, type DoubleGroup } from '@shared/doubles'
+import { freedBy, present, type ByHand, type DoubleFile, type DoubleGroup } from '@shared/doubles'
 
 export const open = (groups: readonly DoubleGroup[]): DoubleGroup[] => groups.filter((g) => present(g).length > 1)
 
@@ -31,6 +31,32 @@ export function chooseCopies(groups: readonly DoubleGroup[], stay: Stay, disk: s
     const mine = here.filter((f) => f.path.startsWith(disk))
     const first = mine[0]
     return mine.filter((f) => f !== first && !f.keep && !f.byHand).map((f) => f.id)
+  })
+}
+
+/** How many files `chooseCopies` would have taken, were they not of a kind that is never chosen in bulk. */
+export function passedOver(groups: readonly DoubleGroup[], stay: Stay, disk: string): Record<ByHand, number> {
+  const taken = new Set(chooseCopies(groups, stay, disk))
+  const plain = groups.map((g) => ({ ...g, files: g.files.map((f) => ({ ...f, byHand: null })) }))
+  const all = new Set(chooseCopies(plain, stay, disk))
+  const out: Record<ByHand, number> = { wlasne: 0, 'obok-programu': 0 }
+  for (const f of groups.flatMap((g) => g.files)) if (f.byHand && all.has(f.id) && !taken.has(f.id)) out[f.byHand]++
+  return out
+}
+
+/** Without the last backslash, so that „C:\\” is a folder like the others. */
+export const folderIn = (path: string): string => path.slice(0, path.lastIndexOf('\\'))
+
+/**
+ * The copies that lie in this very folder, for somebody who has pointed at it: documents and pictures too, for that is where they are
+ * copied to. Never the last one of a group, nor „nie ruszać”, nor a file next to a program. What is chosen already is not repeated.
+ */
+export function copiesIn(groups: readonly DoubleGroup[], folder: string, chosen: ReadonlySet<number>, stay: Stay): number[] {
+  const where = folder.toLowerCase().replace(/\\$/, '')
+  return open(groups).flatMap((g) => {
+    const left = present(g).filter((f) => !chosen.has(f.id))
+    const mine = left.filter((f) => !f.keep && f.byHand !== 'obok-programu' && folderIn(f.path).toLowerCase() === where).sort((a, b) => ORDER[stay](a, b) || a.id - b.id)
+    return (mine.length < left.length ? mine : mine.slice(1)).map((f) => f.id)
   })
 }
 

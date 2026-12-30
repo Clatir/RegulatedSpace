@@ -1,7 +1,7 @@
 /** The search for duplicates and what is chosen; it goes on while another page is shown. */
 import { create } from 'zustand'
 import { STOPPED } from '@shared/bin'
-import { freedBy, type DoubleFile, type DoublesFound, type DoublesProgress, type DoublesTaken } from '@shared/doubles'
+import { freedBy, type ByHand, type DoubleFile, type DoublesFound, type DoublesProgress, type DoublesTaken } from '@shared/doubles'
 import type { PutResult } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
@@ -27,6 +27,8 @@ export interface DoublesState {
   searching: boolean
   error: string | null
   chosen: ReadonlySet<number>
+  /** What „Zaznacz resztę” left alone and why; null = it was not pressed since. */
+  passed: Record<ByHand, number> | null
   minBytes: number
   others: boolean
   /** The question, the work after it and what stayed. It lives beside the pages, so its window can be hidden and the end comes wherever the person is. */
@@ -40,7 +42,7 @@ export interface DoublesState {
 }
 
 export const MB = 1024 ** 2
-export const useDoubles = create<DoublesState>(() => ({ found: null, progress: null, searching: false, error: null, chosen: new Set(), minBytes: MB, others: false, asking: null, step: { at: 'ask' }, hidden: false, unasked: false, leftOpen: false }))
+export const useDoubles = create<DoublesState>(() => ({ found: null, progress: null, searching: false, error: null, chosen: new Set(), passed: null, minBytes: MB, others: false, asking: null, step: { at: 'ask' }, hidden: false, unasked: false, leftOpen: false }))
 
 let started = false
 export function listenToDoubles(): void {
@@ -69,7 +71,7 @@ export async function reloadDoubles(): Promise<void> {
 
 export async function findDoubles(scanIds: string[]): Promise<void> {
   if (useDoubles.getState().searching) return
-  useDoubles.setState({ searching: true, error: null, chosen: new Set() })
+  useDoubles.setState({ searching: true, error: null, chosen: new Set(), passed: null })
   try {
     const r = await window.rs.doubles.find({ scanIds, minBytes: useDoubles.getState().minBytes })
     // The numbers of files begin anew with every search.

@@ -275,6 +275,24 @@ describe('what is chosen among duplicates', () => {
     expect(at('doubles-unread')!.textContent).toContain('Brak dostępu.')
   })
 
+  it('says how many files „Zaznacz resztę” passed over and why, and takes the copies of one folder at a click', async () => {
+    const own = { byHand: 'wlasne' as const, kind: 'zdjecia' as const }
+    last = { ...answer(1, 'C', []), groups: [1, 2, 3].map((k) => ({ id: k, size: 4 * GB, files: [file(k * 10, `C:\\Zdjecia\\${k}.jpg`, own), file(k * 10 + 1, `C:\\Kopia\\${k}.jpg`, { ...own, ctime: 2000 })] })) }
+    await show(C)
+    await click(at('doubles-choose'))
+    expect(at('doubles-passed')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Nie zaznaczono: 3 dokumenty i zdjęcia. Takie pliki zaznaczasz pojedynczo albo całym folderem: wybierz wiersz i kliknij „Zaznacz kopie z tego folderu”.')
+    expect(at('doubles-folder')).toBeNull()
+    const rows = at('doubles-table')!.querySelectorAll<HTMLElement>('[data-testid="table-row"]')
+    await click(rows[2]!)
+    expect(at('doubles-folder')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Zaznacz kopie z tego folderu: 3')
+    expect(at('doubles-folder')!.title).toContain('C:\\Kopia')
+    await click(at('doubles-folder'))
+    expect([...useDoubles.getState().chosen].sort()).toEqual([11, 21, 31])
+    expect(at('doubles-chosen')!.textContent).toMatch(/3\spliki/)
+    // Everything there is to take from it is taken.
+    expect((at('doubles-folder') as HTMLButtonElement | null)?.disabled ?? true).toBe(true)
+  })
+
   it('an answer cut short says so, and does not say that there are no more duplicates', async () => {
     last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')], { compared: 2, unfinished: 1200 })
     await show(C)

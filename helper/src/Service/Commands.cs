@@ -56,7 +56,8 @@ namespace RegulatedSpace
             table["q.ticket"] = q.Ticket;
             table["q.purging"] = q.Purging;
             table["q.purgeStop"] = q.PurgeStop;
-            table["files.measure"] = q.Measure;
+            beside["files.measure"] = q.Measure;
+            table["files.measureStop"] = q.MeasureStop;
             table["journal.list"] = q.Journal;
             table["net.ticket"] = NetTickets.Ticket;
             table["net.consent"] = NetTickets.Consent;

@@ -67,7 +67,15 @@ interface Options {
   freed?: HelperReply
   account?: string | null
   bin?: HelperReply
+  /** The answer to the n-th `files.measure` in place of what the disk says. */
+  part?: (n: number, args: { paths: string[]; beside?: string[] }) => HelperReply | undefined | Promise<HelperReply | undefined>
+  /** Why the names in this folder cannot be read. */
+  unlisted?: (folder: string) => string | undefined
+  /** A helper from before `beside`. */
+  old?: boolean
 }
+
+const SIDES = ['-wal', '-shm', '-journal']
 
 /** The engine, the quarantine of the window and the cleaning as they are; the helper alone is made up. */
 function setup(o: Options = {}) {
@@ -79,6 +87,17 @@ function setup(o: Options = {}) {
     engine.take(`1111111${k}-2222-3333-4444-555555555555`, join(dir, 'x.rss'))
   })
   const calls: string[] = []
+  const measures: { paths: string[]; beside?: string[]; measureId?: string }[] = []
+  /** The names in a folder that end as the files beside a database: of the scan, and those `disk` has a size for. */
+  const beside = (path: string): Record<string, unknown> => {
+    const folder = path.slice(0, path.lastIndexOf('\\'))
+    const why = o.unlisted?.(folder)
+    if (why) return { path, code: 'blad', error: why }
+    const [drive, ...parts] = folder.split('\\')
+    const names = Object.keys(parts.reduce<TestDir>((at, p) => (at[p] as TestDir | undefined) ?? {}, disks.find((x) => `${x.letter}:` === drive)?.tree ?? {}))
+    const born = names.flatMap((n) => SIDES.map((s) => n + s)).filter((n) => !names.includes(n) && (({ bytes, error }: Now) => bytes !== undefined || error)(o.disk?.(`${folder}\\${n}`) ?? {}))
+    return { path, names: [...names.filter((n) => SIDES.some((s) => n.endsWith(s))), ...born] }
+  }
   const puts: PutItem[][] = []
   /** What the consent window is about. */
   let asked: Record<string, unknown> = {}
@@ -143,7 +162,11 @@ function setup(o: Options = {}) {
     if (cmd !== 'files.measure') return calls.push(`${cmd} ${JSON.stringify(args)}`), ok()
     const paths = args.paths as string[]
     calls.push(`files.measure ${paths.length}`)
+    measures.push(args as never)
+    const said = await o.part?.(measures.length, args as never)
+    if (said) return said
     return ok({
+      ...(args.beside && !o.old ? { beside: (args.beside as string[]).map(beside) } : {}),
       items: engine.places(paths).map((p, i) => {
         const now = o.disk?.(paths[i]!)
         if (now?.error) return { path: paths[i], code: 'blad', error: now.error }
@@ -178,7 +201,7 @@ function setup(o: Options = {}) {
     if (!r.ok) throw new Error(r.error)
     return r.value
   }
-  return { engine, clean, bin, calls, removed, puts, lying, list, row, measure, seenOf, go, forGood }
+  return { engine, clean, bin, calls, measures, removed, puts, lying, list, row, measure, seenOf, go, forGood }
 }
 const app = (o: Partial<RunningApp> = {}): RunningApp => ({ pid: 100, born: '1', name: 'chrome', title: 'Strona', windows: 1, guarded: false, ...o })
 const names = (items: PutItem[]): string[] => items.map((i) => i.path.split('\\').at(-1)!).sort()
@@ -377,6 +400,88 @@ describe('before the question', () => {
   })
 })
 
+describe('measuring many things', () => {
+  const temp = (count: number, more: TestDir = {}): Disk[] => [{ letter: 'C', tree: local({ Temp: { ...Object.fromEntries(Array.from({ length: count }, (_, i) => [`t${String(i).padStart(4, '0')}.tmp`, file(1)])), ...more } }) }]
+  const steps = (t: ReturnType<typeof setup>): CleanStep[] => {
+    const all: CleanStep[] = []
+    t.clean.onStep((s) => s && all.push(s))
+    return all
+  }
+
+  it('asks about each file once and about its folder once, and says how far it is', async () => {
+    const t = setup({ disks: temp(2000) })
+    const told = steps(t)
+    expect(await t.measure('temp')).toMatchObject([{ places: 2000, droppedCount: 0, skipped: null }])
+    expect(t.measures.length).toBeLessThanOrEqual(10)
+    expect(t.measures.reduce((a, m) => a + m.paths.length, 0)).toBe(2000)
+    expect(t.measures.flatMap((m) => m.beside ?? [])).toHaveLength(1)
+    const checks = told.filter((s) => s.what === 'sprawdzanie')
+    expect(checks.length).toBeGreaterThanOrEqual(2)
+    expect(checks.every((s) => s.total === 2000)).toBe(true)
+    expect(checks.map((s) => s.done!)).toEqual([...checks.map((s) => s.done!)].sort((a, b) => a - b))
+    expect(checks[0]!.done).toBe(0)
+    expect(checks.at(-1)!.done).toBe(2000)
+  })
+
+  it('counts all the chosen categories as one', async () => {
+    const t = setup({ disks: [{ letter: 'C', tree: { ...temp(300)[0]!.tree, Windows: { Temp: { x: file(1), y: file(1) } } } }, { letter: 'D', tree: {} }] })
+    const told = steps(t)
+    await t.measure('temp', 'shaders-windows')
+    expect(told.map((s) => s.total)).toEqual(told.map(() => 302))
+  })
+
+  it('a part of a database born after the scan is seen by the list of the folder, also of a folder already gone through', async () => {
+    const t = setup({ disks: temp(450, { 'zz.db': file(3) }), disk: (path) => (path.endsWith('zz.db-wal') ? { bytes: MB, files: 1 } : undefined) })
+    expect(await t.measure('temp')).toMatchObject([{ places: 452, bytes: 454 * MB }])
+    expect(t.measures.reduce((a, m) => a + m.paths.length, 0)).toBe(452)
+  })
+
+  it('a folder whose names cannot be read is „nie wiadomo”: its files stay, those of the others go', async () => {
+    const disks: Disk[] = [{ letter: 'C', tree: { ...local({ Temp: { a: file(1), folder: { x: file(1) } } }), Windows: { Temp: { b: file(2) } } } }]
+    const t = setup({ disks, unlisted: (folder) => (folder === 'C:\\Windows\\Temp' ? 'Odmowa dostępu.' : undefined) })
+    expect(await t.measure('temp')).toMatchObject([{ places: 2, bytes: 2 * MB, droppedCount: 1, dropped: [{ path: 'C:\\Windows\\Temp\\b', why: 'Nie udało się sprawdzić, czy obok nie leży reszta tej samej bazy danych. Odmowa dostępu.' }], skipped: null }])
+  })
+
+  it('a helper that cannot list a folder yet is asked about each name, as before', async () => {
+    const t = setup({ old: true, disks: fox, disk: () => undefined })
+    expect(await t.measure('firefox-cookies')).toMatchObject([{ places: 3, droppedCount: 0 }])
+    expect(t.measures.flatMap((m) => m.paths).sort()).toEqual(['', '-journal', '-shm', '-wal'].map((s) => `${FOX}\\cookies.sqlite${s}`))
+  })
+
+  it('one failed part takes only its own files away, and is not asked again', async () => {
+    const t = setup({ disks: temp(600), part: (n) => (n === 2 ? no('blad', 'Program pomocniczy nie odpowiedział na czas.') : undefined) })
+    const [ready] = await t.measure('temp')
+    expect(ready).toMatchObject({ skipped: null, dropped: expect.arrayContaining([{ path: expect.any(String), why: 'Program pomocniczy nie odpowiedział na czas.' }]) })
+    expect(ready!.droppedCount).toBe(t.measures[1]!.paths.length)
+    expect(ready!.places).toBe(600 - ready!.droppedCount)
+    const asked = t.measures.flatMap((m) => m.paths)
+    expect(new Set(asked).size).toBe(asked.length)
+    expect(await t.clean.run(t.seenOf([ready!]), false)).toMatchObject({ ok: true, value: [{ moved: { files: ready!.places } }] })
+  })
+
+  it('a helper that does not answer at all is not asked about every part', async () => {
+    const t = setup({ disks: temp(2000), part: () => no('blad', 'Program pomocniczy nie działa.') })
+    expect(await t.measure('temp', 'shaders-windows')).toMatchObject([{ places: 0, skipped: 'Nie udało się zmierzyć tych miejsc na dysku. Program pomocniczy nie działa.' }, {}])
+    expect(t.measures.length).toBeLessThanOrEqual(3)
+  })
+
+  it('when the question is closed the helper stops counting, and nothing more is told', async () => {
+    let answer = (_: HelperReply | undefined): void => undefined
+    const t = setup({ disks: temp(600), part: (n) => (n === 2 ? new Promise((r) => (answer = r)) : undefined) })
+    const told = steps(t)
+    await t.list()
+    const first = t.clean.measure([{ id: 'temp' }], 90)
+    while (t.measures.length < 2) await new Promise((r) => setTimeout(r, 1))
+    await t.clean.measure([], 90)
+    expect(t.calls.at(-1)).toBe(`files.measureStop ${JSON.stringify({ measureId: t.measures[1]!.measureId })}`)
+    const before = told.length
+    answer(undefined)
+    expect(await first).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.measures).toHaveLength(2)
+    expect(told).toHaveLength(before)
+  })
+})
+
 describe('the cleaning', () => {
   it('moves the chosen categories and nothing else, and says what it is at', async () => {
     const t = setup()
@@ -384,7 +489,7 @@ describe('the cleaning', () => {
     t.clean.onStep((s) => steps.push(s))
     expect(await t.go('temp')).toEqual([{ id: 'temp', moved: { files: 2, bytes: 5 * MB }, removed: { files: 0, bytes: 0, places: 0 }, ids: [expect.stringMatching(/^q/), expect.stringMatching(/^q/)], refused: [], skipped: null, going: null, freed: null, shared: false }])
     expect(t.calls).toEqual(['Czyszczenie: Pliki tymczasowe'])
-    expect(steps).toEqual([{ id: 'temp', what: 'przeniesienie', since: NOW }, null])
+    expect(steps.filter((s) => s?.what !== 'sprawdzanie')).toEqual([null, { id: 'temp', what: 'przeniesienie', since: NOW }, null])
   })
 
   it('„Przerwij” in the last or the only part stops all that is left, also the consent of Windows', async () => {
@@ -461,7 +566,7 @@ describe('the cleaning', () => {
     const theirs = { put: (path: string, allowed: boolean) => (path.endsWith('admin') && !allowed ? { code: 'uprawnienia', error: 'Przeniesienie wymaga zgody Windowsa.' } : undefined) }
     const t = setup({ disks, ...theirs })
     const steps: string[] = []
-    t.clean.onStep((s) => s && steps.push(s.what))
+    t.clean.onStep((s) => s && s.what !== 'sprawdzanie' && steps.push(s.what))
     const done = await t.go(...own)
     expect(done.map((d) => [d.id, d.moved.files, d.refused.length]).sort()).toEqual(own.map((id) => [id, id === 'temp' ? 2 : 1, 0]).sort())
     expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(1)
@@ -602,7 +707,7 @@ describe('a database goes with all its files or not at all', () => {
   it('is not asked for under a name longer than Windows allows', async () => {
     const long = `${'x'.repeat(251)}.db`
     const seen: string[] = []
-    const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: { [long]: file(1) } }) }], disk: (path) => void seen.push(path.split('\\').at(-1)!) })
+    const t = setup({ old: true, disks: [{ letter: 'C', tree: local({ Temp: { [long]: file(1) } }) }], disk: (path) => void seen.push(path.split('\\').at(-1)!) })
     expect(await t.measure('temp')).toMatchObject([{ places: 1 }])
     expect(seen.every((n) => n.length <= 255)).toBe(true)
   })

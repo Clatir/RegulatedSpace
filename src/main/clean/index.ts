@@ -9,21 +9,19 @@ import type { CleanCategory, Places } from '@shared/catalog/types'
 import { whereOf, type CleanApi, type CleanDone, type CleanReady, type CleanRow, type CleanStep, type Closed, type LeftWhy, type RunningApp } from '@shared/clean'
 import { counted } from '@shared/format'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
-import { onNetwork, type NetMeasured } from '@shared/net'
+import { onNetwork } from '@shared/net'
 import type { PutItem, PutResult } from '@shared/quarantine'
 import type { Busy } from '../features'
 import type { Bin, BinSteps } from '../quarantine'
 import type { CleanItem } from '../../scan/catalog'
 import type { CleanDisk, RemoteEngine } from '../scan/engine'
 import { disksNow, type DisksNow, disksOf, isCounted, needScan, withoutBin, withoutScan } from './disks'
+import { createMeter, type Measured, nameOf, type Together } from './meter'
 
 const DAY = 24 * 60 * 60_000
 /** How long a tool of Windows is waited for; then it works on by itself. The rest of the time is for the consent. */
 const TOOL_SECONDS = 30 * 60
 const TOOL_MS = (TOOL_SECONDS + 30 * 60) * 1000
-/** `files.measure` takes so many paths; on a network disk they take long. */
-const MEASURED = 200
-const MEASURE_MS = 240_000
 const DROPPED = 50
 /** The longest reason of a move the service takes. */
 const REASON = 1000
@@ -53,7 +51,7 @@ const HELD: Record<LeftWhy, string> = {
 }
 
 /** What closing the program in the middle of it means. */
-const LOSS: Record<CleanStep['what'], string> = {
+const LOSS: Record<Exclude<CleanStep['what'], 'sprawdzanie'>, string> = {
   przeniesienie: 'To, co już zostało sprzątnięte, zostanie sprzątnięte. Reszta zostanie na swoim miejscu.',
   pozwolenie: 'Okno zgody Windowsa zostanie otwarte. To, co już trafiło do kwarantanny, zostanie w niej, a reszta się nie ruszy.',
   zgoda: 'Okno zgody Windowsa zostanie otwarte. Jeśli się zgodzisz, pliki znikną na stałe, ale wyniku już nie zobaczysz. Jeśli nie, zostaną w kwarantannie.',
@@ -105,17 +103,10 @@ interface Moving {
   skipped: string | null
 }
 
-type Measured = PutItem & NetMeasured & { dir?: boolean; newest?: number; code?: string; error?: string }
-
 const low = (s: string): string => s.toLowerCase()
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 const names = (apps: readonly RunningApp[]): string => [...new Set(apps.map((a) => programName(a.name)))].join(', ')
-/** SQLite keeps a database in one file and what it has not written into it yet in these beside it. */
-const SIDES = ['', '-wal', '-shm', '-journal']
-/** NTFS has no longer names, so there is no such file and the helper would refuse to look for it. */
-const LONGEST = 255
 const mainFile = (path: string): string => path.replace(/(?<=[^\\])(-(wal|shm|journal))+$/i, '')
-const nameOf = (path: string): string => path.slice(path.lastIndexOf('\\') + 1)
 const within = (path: string, top: string): boolean => `${low(path)}\\`.startsWith(`${low(top).replace(/\\$/, '')}\\`)
 const together = (name: string): string => `Zostaje razem z plikiem „${name}”, bo to jedna baza danych.`
 
@@ -129,6 +120,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   let sid: string | null = null
   let prepared: Prepared[] | null = null
   let round = 0
+  const meter = createMeter(d.link)
   let step: CleanStep | null = null
   const listeners = new Set<(s: CleanStep | null) => void>()
   const tell = (s: CleanStep | null): void => {
@@ -208,32 +200,39 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
    * The paths to measure, those of one database together: also of a part the scan did not see, for it may have been born since.
    * A folder is a thing of its own, and beside a file in the folder of Windows itself the helper looks at nothing else.
    */
-  const setsOf = (named: readonly CleanItem[]): { id: string; asked: Set<string>; paths: string[]; pattern: number }[] => {
-    const sets = new Map<string, { asked: Set<string>; paths: Map<string, string>; pattern: number }>()
+  const setsOf = (named: readonly CleanItem[]): Together[] => {
+    const sets = new Map<string, Together>()
     for (const i of named) {
       const alone = i.dir || sameName(i.path.slice(0, i.path.lastIndexOf('\\')), d.places.WINDIR)
       const main = alone ? i.path : mainFile(i.path)
       const id = i.dir ? `${low(main)}\\` : low(main)
-      const set = sets.get(id) ?? { asked: new Set<string>(), pattern: i.pattern, paths: new Map(alone ? [] : SIDES.filter((s) => nameOf(main + s).length <= LONGEST).map((s) => [low(main + s), main + s])) }
-      set.paths.set(low(i.path), i.path)
+      const set = sets.get(id) ?? { id, asked: new Set<string>(), pattern: i.pattern, main: alone ? null : main, paths: [] }
+      set.paths.push(i.path)
       set.asked.add(i.path)
       sets.set(id, set)
     }
-    return [...sets].map(([id, s]) => ({ ...s, id, paths: [...s.paths.values()] }))
+    for (const s of sets.values()) if (s.main && !s.paths.some((p) => sameName(p, s.main!))) s.paths.unshift(s.main)
+    return [...sets.values()]
   }
 
-  /** The places as they are on the disk at this moment: a scan may be a hundred days old. */
-  const onDisk = async (c: CleanCategory, found: CleanDisk[], apps: RunningApp[] | null, days: number, only: string[] | undefined, network: readonly string[], going: () => boolean): Promise<Prepared> => {
+  /** What of a category is to be measured, and what of it stays without that. */
+  interface Plan {
+    category: CleanCategory
+    ready: CleanReady
+    named: CleanItem[]
+    sets: Together[]
+  }
+  const dropFrom = (ready: CleanReady, path: string, why: string): void => {
+    ready.droppedCount++
+    if (ready.dropped.length < DROPPED) ready.dropped.push({ path, why })
+  }
+
+  const planOf = (c: CleanCategory, found: CleanDisk[], apps: RunningApp[] | null, only: string[] | undefined): Plan => {
     const ready = nothingOf(c.id)
-    const items: Item[] = []
-    const drop = (path: string, why: string): void => {
-      ready.droppedCount++
-      if (ready.dropped.length < DROPPED) ready.dropped.push({ path, why })
-    }
     let named = found.flatMap((x) => x.found.flatMap((f) => (f.id === c.id ? f.items : [])))
     if (only) {
       const there = new Set(named.map((i) => i.path))
-      for (const path of only) if (!there.has(path)) drop(path, 'Nie ma tego na liście, bo zmienił się skan albo wybrany wiek.')
+      for (const path of only) if (!there.has(path)) dropFrom(ready, path, 'Nie ma tego na liście, bo zmienił się skan albo wybrany wiek.')
       const wanted = new Set(only)
       named = named.filter((i) => wanted.has(i.path))
     }
@@ -241,26 +240,26 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       ready.waiting = heldWords(ofCategory(c, apps))
       named = named.filter((i) => !isHeld(c, i.pattern, apps))
     }
+    return { category: c, ready, named, sets: setsOf(named) }
+  }
+
+  /** The places as they are on the disk at this moment: a scan may be a hundred days old. */
+  const onDisk = ({ category: c, ready, named, sets }: Plan, { measured, lost }: Awaited<ReturnType<typeof meter.run>>, days: number, network: readonly string[]): Prepared => {
+    const items: Item[] = []
+    const drop = (path: string, why: string): void => dropFrom(ready, path, why)
     const age = c.pick ? days : c.minAgeDays
     const keep = d.settings().keep
     const whyStays = (path: string, m: Measured | undefined): string | null => {
       if (keep.some((k) => within(path, k) || within(k, path))) return 'Oznaczone „nie ruszać”.'
-      if (!m || m.error) return m?.error ?? 'Nie udało się zmierzyć.'
+      if (!m || m.error) return m?.error ?? (lost.get(path) || 'Nie udało się zmierzyć.')
       if (age > 0 && !(typeof m.newest === 'number' && m.newest > 0)) return 'Nie wiadomo, kiedy coś się tam ostatnio zmieniło.'
       return age > 0 && m.newest! > d.now() - age * DAY ? `Zmienione w ostatnich ${counted(age, 'dniu', 'dniach', 'dniach')}.` : null
     }
-    const sets = setsOf(named)
-    const paths = sets.flatMap((s) => s.paths)
-    const measured = new Map<string, Measured>()
-    for (let at = 0; at < paths.length && going(); at += MEASURED) {
-      const r = await d.link.agent('files.measure', { paths: paths.slice(at, at + MEASURED) }, MEASURE_MS)
-      if (!r.ok || !Array.isArray(r.items)) return { category: c, items: [], at: [], ready: { ...nothingOf(c.id), skipped: `Nie udało się zmierzyć tych miejsc na dysku. ${r.error ?? ''}`.trim() } }
-      for (const m of r.items as Measured[]) measured.set(m.path, m)
-    }
-    for (const { id, asked, pattern, paths: parts } of sets) {
+    if (sets.length && sets.every((s) => s.paths.every((p) => lost.has(p)))) return { category: c, items: [], at: [], ready: { ...nothingOf(c.id), skipped: `Nie udało się zmierzyć tych miejsc na dysku. ${[...lost.values()][0]}`.trim() } }
+    for (const { id, asked, pattern, main, unsure, paths: parts } of sets) {
       // What is no longer there does not stay either. A folder with the name of a database is not one.
       const now = parts.map((path) => ({ path, m: measured.get(path) })).filter(({ m }) => m?.code !== 'brak')
-      const folder = (x: (typeof now)[number]): boolean => x.m?.dir === true && parts.length > 1
+      const folder = (x: (typeof now)[number]): boolean => x.m?.dir === true && main !== null
       for (const x of now) if (folder(x) && asked.has(x.path)) drop(x.path, 'Teraz jest tu folder, a skan widział plik.')
       const there = now.filter((x) => !folder(x))
       // The rest of a set goes only with a file that was asked about.
@@ -269,6 +268,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       const bad = why.findIndex((w) => w !== null)
       there.forEach(({ path, m }, k) => {
         if (bad >= 0) drop(path, why[k] ?? together(nameOf(there[bad]!.path)))
+        else if (unsure !== undefined) drop(path, `Nie udało się sprawdzić, czy obok nie leży reszta tej samej bazy danych. ${unsure}`.trim())
         else items.push({ path, record: m!.record, seq: m!.seq, bytes: m!.bytes, files: m!.files, ...(m!.stamp && { stamp: m!.stamp }), pattern, set: id })
       })
     }
@@ -319,6 +319,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   const measure: CleanApi['measure'] = async (asks, days) => {
     const mine = ++round
     prepared = null
+    meter.stop()
+    if (step?.what === 'sprawdzanie') tell(null)
     if (!asks.length) return { ok: true, value: [] }
     const chosen = asks.map((a) => ({ ...a, category: categoryOf(a.id)! }))
     if (chosen.some((c) => !c.category || c.category.pick !== (c.only !== undefined)) || new Set(asks.map((a) => a.id)).size !== asks.length) return { ok: false, code: 'argument', error: 'Nie ma takiej kategorii.' }
@@ -326,11 +328,18 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const [apps, now] = [await open(CATALOG), await disks()]
     if (!now) return { ok: false, error: NO_DISKS }
     const found = await scanned(now.scans, days, asks.map((a) => a.id))
+    const going = (): boolean => mine === round
+    const plans = new Map(chosen.filter((c) => c.category.how === 'kwarantanna').map(({ category, only }) => [category.id, planOf(category, found, apps, only)]))
+    const total = [...plans.values()].reduce((a, p) => a + p.sets.reduce((b, s) => b + s.asked.size, 0), 0)
+    const since = d.now()
+    const counts = total && going() ? await meter.run([...plans.values()].flatMap((p) => p.sets), going, (done) => tell({ id: asks[0]!.id, what: 'sprawdzanie', since, done, total })) : { measured: new Map(), lost: new Map() }
     const out: Prepared[] = []
-    for (const { category, only } of chosen) {
-      if (mine !== round) break
-      out.push(category.how === 'kwarantanna' ? await onDisk(category, found, apps, days, only, now.network, () => mine === round) : await forWindows(category, found.map((x) => ({ ...x, found: x.found.filter((f) => f.id === category.id) })), apps))
+    for (const { category } of chosen) {
+      if (!going()) break
+      const plan = plans.get(category.id)
+      out.push(plan ? onDisk(plan, counts, days, now.network) : await forWindows(category, found.map((x) => ({ ...x, found: x.found.filter((f) => f.id === category.id) })), apps))
     }
+    if (going() && total) tell(null)
     if (mine !== round) return { ok: false, code: STOPPED, error: 'Przerwano.' }
     prepared = out
     return { ok: true, value: out.map((p) => p.ready) }
@@ -504,7 +513,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       return { ok: true, value: found.flatMap((x) => x.found.flatMap((f) => f.items.map((i) => ({ scanId: x.scanId, node: i.node, path: i.path, dir: i.dir, bytes: i.alloc, files: i.files, used: i.used ? i.used * 1000 : null })))) }
     },
     measure,
-    busy: () => (working ? { what: 'Trwa czyszczenie.', loss: LOSS[step?.what ?? 'przeniesienie'] } : null),
+    busy: () => (working ? { what: 'Trwa czyszczenie.', loss: LOSS[!step || step.what === 'sprawdzanie' ? 'przeniesienie' : step.what] } : null),
     onStep: (cb) => {
       listeners.add(cb)
       return () => void listeners.delete(cb)

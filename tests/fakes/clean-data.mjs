@@ -5,6 +5,7 @@
 //                         ones do not close when asked politely; =fail, nobody can tell what is open
 //   RS_FAKE_FILES=<file>  a JSON file {path: {bytes, files, newest, error?}}: what `files.measure` finds on the disk now (a
 //                         path that is not in it is not there); without it the made-up numbers of programs-data.mjs
+//   RS_FAKE_MEASURE_MS=<n>  how long one part of that takes
 //   RS_FAKE_CLEAN_MS=<n>  how long a tool of Windows works after the consent
 //   RS_FAKE_CLEAN=going   it is still at work when rs-admin stops waiting for it
 //   RS_FAKE_FREED=<n>     how many bytes a tool of Windows wins; without it nobody knows
@@ -26,6 +27,13 @@ export function createCleanData(env) {
     return !f ? { path, code: 'brak', error: 'Nie ma takiego pliku ani folderu.' } : { path, dir: f.files !== 1, record: 100 + k, seq: 1, stamp: String(k + 1), ...f }
   }
 
+  const counting = (now) => (env.RS_FAKE_MEASURE_MS ? { delay: Number(env.RS_FAKE_MEASURE_MS), reply: () => now } : now)
+  /** The names in the folder of this path that a database has beside it. */
+  const beside = (path) => {
+    const folder = path.slice(0, path.lastIndexOf('\\') + 1)
+    return { path, names: Object.keys(files).filter((f) => f.startsWith(folder) && !f.slice(folder.length).includes('\\') && /.-(wal|shm|journal)$/i.test(f)).map((f) => f.slice(folder.length)) }
+  }
+
   function agent(m) {
     const app = apps.find((a) => a.pid === m.pid && (a.born ?? String(a.pid)) === m.born)
     switch (m.cmd) {
@@ -41,7 +49,7 @@ export function createCleanData(env) {
         apps = apps.filter((a) => a !== app)
         return { ok: true }
       case 'files.measure':
-        return files && { ok: true, items: m.paths.map(measured) }
+        return files && counting({ ok: true, items: m.paths.map(measured), ...(m.beside && { beside: m.beside.map(beside) }) })
       case 'bin.check':
         return { ok: true }
       case 'admin.run': {
@@ -58,6 +66,7 @@ export function createCleanData(env) {
   }
 
   function service(call) {
+    if (call.cmd === 'files.measureStop') return { ok: true }
     if (call.cmd === 'clean.ticket') {
       const ticketId = randomBytes(8).toString('hex')
       const summary = SUMMARY[call.what]

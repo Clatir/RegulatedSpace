@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="../../src/Common/QuarantineRules.cs" />
+    <Compile Include="../../src/Common/DatabaseFiles.cs" />
     <Compile Include="../../src/Common/NetPlace.cs" />
     <Compile Include="../../src/Common/NetRules.cs" />
     <Compile Include="../../src/Common/NetMeta.cs" />

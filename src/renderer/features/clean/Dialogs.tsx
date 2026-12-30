@@ -14,19 +14,44 @@ import { forGoodNote, goneWord, linksWords, progressWords, refusal } from '../qu
 import { closeApp, measureClean, runClean, useClean } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
+const LONG_MS = 10_000
+
 const takenFrom = (ready: readonly CleanReady[]): Taken[] =>
   ready.filter((r) => !r.skipped).map((r) => ({ id: r.id, how: categoryOf(r.id)!.how, unknown: r.bytes === null, files: r.files, bytes: r.bytes ?? 0 }))
+
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
+/** Before the question: how many of the things have been counted. One huge folder is one thing, so the time is told as well. */
+function Measuring() {
+  const step = useClean((s) => (s.step?.what === 'sprawdzanie' ? s.step : null))
+  const now = useNow()
+  const total = step?.total ?? 0
+  const done = step?.done ?? 0
+  const long = step ? now - step.since : 0
+  return (
+    <div role="status" data-testid="clean-measuring">
+      <ProgressBar value={total > 1 && done > 0 ? (100 * done) / total : null} label="Sprawdzanie na dysku" />
+      <p className="num mt-1 text-[12px] text-muted">
+        Sprawdzam na dysku, ile tego jest teraz{total > 1 ? `: ${formatNumber(done)} z ${formatNumber(total)}.` : '…'}
+        {long >= LONG_MS && ` Trwa to ${formatDuration(long)}.`}
+      </p>
+    </div>
+  )
+}
 
 /** What it is at and for how long: a tool of Windows says nothing itself and may take many minutes. */
 function CleanProgress() {
   const step = useClean((s) => s.step)
   const moving = useBin((s) => s.progress)
-  const [now, setNow] = useState(() => Date.now())
+  const now = useNow()
   useEffect(listenToBin, [])
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
   const name = step && categoryOf(step.id)!.name
   const counts = step && step.what !== 'windows' && moving?.what === 'przeniesienie' && moving.total > 1 ? moving : null
   /** The removal itself, of all the categories: before and after the question of Windows. */
@@ -134,10 +159,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       }
     >
       {!ready && !error && (
-        <div role="status" data-testid="clean-measuring">
-          <ProgressBar value={null} label="Sprawdzanie na dysku" />
-          <p className="mt-1 text-[12px] text-muted">Sprawdzam na dysku, ile tego jest teraz…</p>
-        </div>
+        <Measuring />
       )}
       {ready && (
         <PathList

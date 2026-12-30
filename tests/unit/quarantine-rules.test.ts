@@ -46,6 +46,12 @@ describe.skipIf(!able)('guard of the quarantine', () => {
     for (const path of [wer, `${wer}\\ReportQueue`, `${wer}\\ReportArchive`, `${wer}\\Temp\\x`, `${wer}\\ReportQueue2\\x`, 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\x']) for (const why of guards(path).slice(1)) expect(why, path).toBeTruthy()
   })
 
+  it('tells of a folder only the names of what lies beside a database, and never more than fits into an answer', () => {
+    const [some, many] = tool.ask({ of: 'beside', names: ['dane.db', 'dane.db-wal', 'DANE.DB-SHM', 'umowa.pdf', '-wal', 'x-journal', 'journal', 'x-walka'] }, { of: 'beside', names: Array.from({ length: 2000 }, (_, i) => `${'x'.repeat(100)}${i}-wal`) })
+    expect(some!.names).toEqual(['dane.db-wal', 'DANE.DB-SHM', 'x-journal'])
+    expect(many).toEqual({ code: 'blad' })
+  })
+
   it('still asks who uses a thing in those places', () => {
     refused(['C:\\Windows\\Temp\\Instalator'], { running: ['C:\\Windows\\Temp\\Instalator\\setup.exe|setup.exe'] })
     refused(['C:\\Windows\\Temp\\Sterownik'], { services: ['C:\\Windows\\Temp\\Sterownik\\x.sys|Sterownik'] })

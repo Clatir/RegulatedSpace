@@ -155,9 +155,11 @@ export function createNetData(env, volumes) {
   function agent(m, rest) {
     if (m.cmd === 'files.measure' && m.paths.some(far)) {
       const near = m.paths.filter((p) => !far(p))
-      const other = near.length ? rest({ ...m, paths: near }) : ok({ items: [] })
+      const { beside, ...asked } = m
+      const nearby = beside?.filter((p) => !far(p)) ?? []
+      const other = near.length ? rest({ ...asked, paths: near, ...(nearby.length && { beside: nearby }) }) : ok({ items: [] })
       if (!other?.ok) return other
-      return ok({ items: m.paths.map((path) => (far(path) ? measured(path) : other.items.find((i) => i.path === path))) })
+      return ok({ ...(beside && { beside: beside.map((path) => other.beside?.find((b) => b.path === path) ?? { path, names: [] }) }), items: m.paths.map((path) => (far(path) ? measured(path) : other.items.find((i) => i.path === path))) })
     }
     if (!m.cmd.startsWith('net.')) return null
     if (m.cmd === 'net.list') {

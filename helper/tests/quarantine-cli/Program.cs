@@ -46,6 +46,10 @@ namespace RegulatedSpace.QuarantineCli
                     a.Set("count", QuarantineMeta.ReadContent(b).Count).Set("same", QuarantineMeta.ReadContent(b).SetEquals(numbers));
                     break;
                 case "exit": Exit(a); break;
+                case "beside":
+                    try { a.Set("names", new DatabaseFiles().Of(Texts(q, "names"))); }
+                    catch (Refusal e) { a.Set("code", e.Code); }
+                    break;
                 case "bare": a.Set("bare", QuarantineRules.Bare(Texts(q, "names"))); break;
                 case "place": a.Set("place", QuarantineTexts.Place(Json.Str(q, "raw"), Facts(null))); break;
                 case "vdf":

@@ -113,6 +113,16 @@ describe('zamykanie programu', () => {
 })
 
 describe('pytanie przed czyszczeniem', () => {
+  it('mówi, ile rzeczy już sprawdziło, a przy długim liczeniu także od kiedy', async () => {
+    Object.assign(window.rs.clean, { measure: () => new Promise(() => undefined) })
+    await render(h(ConfirmDialog, { asks: [{ id: 'temp' }], onClose: () => undefined }))
+    await act(async () => useClean.setState({ step: { id: 'temp', what: 'sprawdzanie', since: Date.now(), done: 1200, total: 30_000 } }))
+    expect(text('clean-measuring').replace(/\u00a0/g, ' ')).toBe('Sprawdzam na dysku, ile tego jest teraz: 1 200 z 30 000.')
+    expect(document.querySelector('[data-testid="clean-measuring"] [role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('4')
+    await act(async () => useClean.setState({ step: { id: 'temp', what: 'sprawdzanie', since: Date.now() - 65_000, done: 0, total: 1 } }))
+    expect(text('clean-measuring')).toMatch(/teraz… Trwa to 1.min/)
+  })
+
   it('zapowiada zgodę Windowsa, a w jej trakcie mówi, o co Windows pyta, i nie obiecuje przerwania', async () => {
     await render(h(ConfirmDialog, { asks: [{ id: 'temp' }], onClose: () => undefined }))
     expect(text('clean-confirm-back')).toContain('Windows zapyta o zgodę na końcu')

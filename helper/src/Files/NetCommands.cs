@@ -218,48 +218,86 @@ namespace RegulatedSpace.Files
             return false;
         }
 
-        /// <summary>The service answers for the disks of this computer and this for the others; the answers in the order of the question.</summary>
-        public static void Measure(JObj r, Dictionary<string, object> m)
+        static List<string> Paths(Dictionary<string, object> m, string key)
         {
             List<string> paths = new List<string>();
-            foreach (object o in ListOf(m, "paths", MostPaths))
+            foreach (object o in ListOf(m, key, MostPaths))
             {
-                if (!(o is string)) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka na liście „paths”.");
+                if (!(o is string)) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka na liście „" + key + "”.");
                 paths.Add((string)o);
             }
             Fits(paths);
+            return paths;
+        }
+
+        /// <summary>The service answers for the disks of this computer and this for the others; the answers in the order of the question.</summary>
+        public static void Measure(JObj r, Dictionary<string, object> m)
+        {
+            List<string> paths = Paths(m, "paths"), beside = m.ContainsKey("beside") ? Paths(m, "beside") : new List<string>();
             bool leaving = Json.Bool(m, "leaving", false);
-            JObj[] items = new JObj[paths.Count];
-            List<object> local = new List<object>();
-            List<int> localAt = new List<int>();
+            NetDisks all = new NetDisks(Account(), new string[0]);
+            List<int> localPaths = new List<int>(), localBeside = new List<int>();
+            DatabaseFiles files = new DatabaseFiles();
+            // First, as in the service: what is born later beside a file already counted is a change after the question anyway.
+            JObj[] names = Far(all, beside, false, localBeside, delegate(NetDisk disk, string rest, JObj one)
+            {
+                int cut = rest.LastIndexOf('\\');
+                string why = disk.Rules.PlaceReason(rest);
+                if (why != null) throw new Refusal(Codes.Refused, why);
+                using (NetWay way = new NetWay(disk, cut < 0 ? "" : rest.Substring(0, cut), false))
+                    one.Set("names", files.Of(disk.List(way.Folder, way.Folder).ConvertAll<string>(delegate(FolderEntry e) { return e.Name; })));
+            });
+            JObj[] items = Far(all, paths, leaving, localPaths, delegate(NetDisk disk, string rest, JObj one)
+            {
+                using (NetThing t = new NetThing(disk, rest, leaving))
+                {
+                    NetContent c = t.Count(leaving);
+                    if (c.Unsure != null) one.Set("note", NetPurge.UnsureNote);
+                    one.Set("dir", t.Directory).Set("record", 0).Set("seq", 0).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.NewestDate - UnixEpoch) / 10000);
+                }
+            });
+            List<object> said = new List<object>(items), named = new List<object>(names);
+            if (localPaths.Count > 0)
+            {
+                JObj call = new JObj().Set("cmd", "files.measure").Set("paths", localPaths.ConvertAll<object>(delegate(int i) { return paths[i]; })).Set("leaving", leaving).Set("seconds", LocalSeconds);
+                if (localBeside.Count > 0) call.Set("beside", localBeside.ConvertAll<object>(delegate(int i) { return beside[i]; }));
+                Dictionary<string, object> answer = NetService.Ask(call);
+                Put(answer, "items", localPaths, said);
+                // A service from before this question says nothing of it, and neither does this answer then.
+                if (localBeside.Count > 0 && !answer.ContainsKey("beside")) named = null;
+                else if (localBeside.Count > 0) Put(answer, "beside", localBeside, named);
+            }
+            else if (localBeside.Count > 0) throw new Refusal(Codes.Argument, "O folder na dysku tego komputera można spytać tylko razem z plikami z takiego dysku.");
+            r.Set("items", said);
+            if (beside.Count > 0 && named != null) r.Set("beside", named);
+        }
+
+        /// <summary>Less than NetService waits, so what was counted by then is not lost with the rest.</summary>
+        const int LocalSeconds = 100;
+
+        /// <summary>The work for each path on a network disk, disk after disk; the places of the others go to `local`.</summary>
+        static JObj[] Far(NetDisks all, List<string> paths, bool leaving, List<int> local, Action<NetDisk, string, JObj> work)
+        {
+            JObj[] results = new JObj[paths.Count];
             NetDisk[] disks = new NetDisk[paths.Count];
             string[] rests = new string[paths.Count];
-            NetDisks all = new NetDisks(Account(), new string[0]);
             for (int i = 0; i < paths.Count; i++)
             {
                 int n = i;
-                if (NetLetters.PlaceOf(paths[i]) == null) { local.Add(paths[i]); localAt.Add(i); continue; }
+                if (NetLetters.PlaceOf(paths[i]) == null) { local.Add(i); continue; }
                 JObj no = Each(new JObj().Set("path", paths[i]), delegate() { disks[n] = all.Find(paths[n], leaving, out rests[n]); if (leaving) disks[n].Coming.Add(rests[n]); });
-                if (disks[i] == null) items[i] = no;
+                if (disks[i] == null) results[i] = no;
             }
             foreach (List<int> which in ByDisk(disks))
-                OneByOne(items, which, delegate(int i) { return new JObj().Set("path", paths[i]); }, delegate(int i, JObj one, Turn turn)
-                {
-                    using (NetThing t = new NetThing(disks[i], rests[i], leaving))
-                    {
-                        NetContent c = t.Count(leaving);
-                        if (c.Unsure != null) one.Set("note", NetPurge.UnsureNote);
-                        one.Set("dir", t.Directory).Set("record", 0).Set("seq", 0).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.NewestDate - UnixEpoch) / 10000);
-                    }
-                });
-            List<object> said = new List<object>(items);
-            if (local.Count > 0)
-            {
-                List<object> answers = NetService.Ask(new JObj().Set("cmd", "files.measure").Set("paths", local).Set("leaving", leaving))["items"] as List<object>;
-                if (answers == null || answers.Count != local.Count) throw new Refusal(Codes.Failed, "Usługa pomocnika odpowiedziała niezrozumiale.");
-                for (int i = 0; i < answers.Count; i++) said[localAt[i]] = answers[i];
-            }
-            r.Set("items", said);
+                OneByOne(results, which, delegate(int i) { return new JObj().Set("path", paths[i]); }, delegate(int i, JObj one, Turn turn) { work(disks[i], rests[i], one); });
+            return results;
+        }
+
+        static void Put(Dictionary<string, object> answer, string key, List<int> at, List<object> into)
+        {
+            List<object> answers = answer[key] as List<object>;
+            if (answers == null || answers.Count != at.Count) throw new Refusal(Codes.Failed, "Usługa pomocnika odpowiedziała niezrozumiale.");
+            for (int i = 0; i < answers.Count; i++) into[at[i]] = answers[i];
         }
 
         const long UnixEpoch = 116444736000000000L;

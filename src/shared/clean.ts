@@ -156,13 +156,16 @@ export interface CleanDone {
 }
 
 /**
- * What a cleaning does now and since when. `pozwolenie`: what belongs to the administrator, of all the categories at once;
+ * What a cleaning does now and since when. `sprawdzanie`: the things of all the chosen categories measured before the
+ * question, `done` of `total`, and nothing moves yet; `pozwolenie`: what belongs to the administrator, of all the categories at once;
  * `zgoda`: the removal for good of what has been moved, also of all at once.
  */
 export interface CleanStep {
   id: string
-  what: 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows'
+  what: 'sprawdzanie' | 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows'
   since: number
+  done?: number
+  total?: number
 }
 
 export type Closed = 'zamknięty' | 'otwarty' | 'nie wiadomo'

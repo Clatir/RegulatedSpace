@@ -79,6 +79,14 @@ test('how long it takes: many small files are counted, moved, listed and brought
   for (const paths of four) asked.push((await good('files.measure', { paths })).ms)
   say(`czas: files.measure po 100 ścieżek (25 plików i 75 nazw, których nie ma): ${shown(asked)} ms`)
 
+  // As it asks now: each file once, and its folder once for the names that a database has beside it. The folder is no thing of
+  // its own here, and only the service may list it.
+  writeFileSync(`${HERE}\\dane.db-wal`, 'x')
+  const around = await good('files.measure', { paths: files.slice(0, 200), beside: [files[0]!, `${HERE} nie ma\\x.tmp`, 'C:\\Windows\\System32\\x.tmp'] })
+  say(`czas: files.measure 200 plików i jeden spis folderu: ${around.ms.toFixed(0)} ms`)
+  expect(around.r.beside).toMatchObject([{ path: files[0], names: ['dane.db-wal'] }, { code: 'brak' }, { code: 'odmowa' }])
+  rmSync(`${HERE}\\dane.db-wal`)
+
   const items: Item[] = []
   const counted: number[] = []
   for (const paths of parts(files, 200)) {
@@ -144,6 +152,16 @@ test('how long it takes: one folder with many files', async () => {
   const counted: number[] = []
   for (let i = 0; i < 3; i++) counted.push((await good('files.measure', { paths: [top] })).ms)
   say(`czas: files.measure folderu z 20 000 plików: ${shown(counted)} ms`)
+  const measureId = 'a'.repeat(32)
+  const from = performance.now()
+  const stopped = timed('files.measure', { paths: [top], measureId })
+  await new Promise((done) => setTimeout(done, 20))
+  const list = await service('q.list')
+  await service('files.measureStop', { measureId })
+  expect((await stopped).r.items).toMatchObject([{ path: top, code: 'przerwane' }])
+  // Neither the list nor the word to stop waits for the end of the counting.
+  say(`czas: q.list w trakcie liczenia ${list.ms.toFixed(0)} ms, przerwane po ${(performance.now() - from).toFixed(0)} ms`)
+  expect((await good('files.measure', { paths: [top], measureId })).r.items).toMatchObject([{ code: 'przerwane' }])
   const [item] = (await good('files.measure', { paths: [top] })).r.items as Item[]
   const put = await service('q.put', { items: [{ path: top, record: item!.record, seq: item!.seq, bytes: item!.bytes, files: item!.files, stamp: item!.stamp }], reason: 'Test', keep: [] })
   const [moved] = put.r.results as { id?: string; error?: string }[]

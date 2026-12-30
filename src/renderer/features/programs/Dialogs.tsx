@@ -13,7 +13,7 @@ import { errorText } from '../../lib/errors'
 import { keepFocus } from '../../lib/focus'
 import { useApp } from '../../store/app'
 import { BinProgress } from '../quarantine/BinProgress'
-import { toast } from '../../store/toasts'
+import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { toastMoved, apartFromStopped, removedWords } from '../quarantine/store'
 import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
 import { closeResult, forgetLeftovers, keepProgram, skipInQueue, stopQueue, uninstall, uninstallMany, usePrograms } from './store'
@@ -324,6 +324,7 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
   const [left, setLeft] = useState<LeftOf[]>(leftovers)
   const [refused, setRefused] = useState<PutResult[]>([])
   const [busy, setBusy] = useState(false)
+  const [erasing, setErasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const chosen = left.filter((l) => ticked.includes(l.path))
   const sum = chosen.reduce((a, l) => a + l.bytes, 0)
@@ -334,6 +335,7 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
   const forget = (stayed: readonly string[]) => forgetLeftovers(chosen.map((l) => l.path).filter((p) => !stayed.includes(p)))
   const remove = async (forGood: boolean) => {
     setBusy(true)
+    setErasing(forGood)
     setError(null)
     try {
       const items = chosen.map(({ path, record, seq, bytes, files, stamp }) => ({ path, record, seq, bytes, files, ...(stamp && { stamp }) }))
@@ -351,17 +353,15 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
       if (forGood) {
         const r = await window.rs.bin.eraseMeasured(items, reason)
         if (!r.ok) {
-          setError(r.error)
+          if (r.waiting) askAgain(r.waiting, r.error)
+          else setError(r.error)
           // What is not gone lies in the quarantine, apart from what never moved.
-          if (r.code === 'czesciowo') {
+          if (r.code === 'czesciowo' || r.waiting) {
             forget(r.stayed ?? [])
             setLeft(left.filter((l) => !chosen.includes(l) || r.stayed?.includes(l.path)))
             setTicked([])
           }
-        } else {
-          if (r.value.removed.places) toast(removedWords(r.value.removed))
-          done(r.value.refused)
-        }
+        } else done(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed) : null))
       } else {
         const r = await window.rs.bin.putMeasured(items, reason)
         if (!r.ok) setError(r.error)
@@ -449,7 +449,7 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
           ))}
         </ul>
       )}
-      {busy && <BinProgress or="przeniesienie" />}
+      {busy && <BinProgress or="przeniesienie" steps={erasing} />}
       {note && <p className="text-muted">{note}</p>}
       {error && (
         <p className="text-danger" role="alert">

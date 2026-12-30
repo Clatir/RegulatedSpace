@@ -8,7 +8,7 @@ import type { QuarantineItem } from '@shared/quarantine'
 const READS = 5
 
 export type Fail = { ok: false; error: string; code?: string }
-export const said = (r: HelperReply, or: string): Fail => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
+export const said = (r: { error?: string; code?: string }, or: string): Fail => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
 /** All pages of one state. */
 export async function allPages(ask: (offset: number) => Promise<HelperReply>): Promise<Outcome<BinContent>> {

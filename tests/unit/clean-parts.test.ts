@@ -62,6 +62,8 @@ interface Options {
   removedFails?: boolean
   onPut?: (n: number, stop: () => void) => void
   consent?: () => HelperReply
+  /** How rs-admin ended, of the things on its ticket. */
+  purging?: (all: QuarantineItem[]) => HelperReply
   freed?: HelperReply
   account?: string | null
   bin?: HelperReply
@@ -101,6 +103,7 @@ function setup(o: Options = {}) {
       calls.push(`q.restore ${results.length}`)
       return ok({ results })
     }
+    if (cmd === 'q.purging') return o.purging?.(leaving) ?? ok()
     if (cmd === 'q.ticket') {
       const mine = lying.filter((q) => (args.ids as string[]).includes(q.id))
       calls.push(`q.ticket ${mine.length}`)
@@ -738,6 +741,32 @@ describe('„Usuń trwale” instead of the quarantine', () => {
     for (const d of done) expect(d).toMatchObject({ removed: { files: 0, bytes: 0 }, moved: { files: 0, bytes: 0 }, ids: [], skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.' })
     expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(1)
     expect(t.lying).toEqual([])
+  })
+
+  it('when the removal could not begin, nothing goes back: each category says what waits in the quarantine', async () => {
+    const t = setup({ consent: () => no('zajete', 'Trwa inna operacja na kwarantannie. Nic nie zostało usunięte. Spróbuj za chwilę.') })
+    const done = await t.forGood('temp', 'chrome-cache')
+    expect(done).toMatchObject([
+      { removed: { files: 0 }, moved: { files: 2, bytes: 5 * MB }, waiting: [{ id: 'q1' }, { id: 'q2' }], skipped: 'Trwa inna operacja na kwarantannie. Nic nie zostało usunięte. Spróbuj za chwilę. Pliki leżą teraz w kwarantannie.' },
+      { removed: { files: 0 }, moved: { bytes: 7 * MB } }
+    ])
+    expect(done.flatMap((d) => d.ids)).toEqual(t.lying.map((q) => q.id))
+    expect(t.lying.length).toBeGreaterThan(2)
+  })
+
+  it('one thing that could not be removed stays in its category with the reason, and takes only its own size away', async () => {
+    const t = setup({
+      consent: () => no('czesciowo', 'Części rzeczy nie udało się usunąć.'),
+      purging: (all) => {
+        const [first, ...rest] = all
+        for (const q of rest) t.lying.splice(t.lying.indexOf(q), 1)
+        return ok({ state: 'koniec', gone: rest.length, files: 0, bytes: 0, left: [{ id: first!.id, path: first!.path, error: 'Plik jest używany.' }] })
+      }
+    })
+    const done = await t.forGood('temp', 'chrome-cache')
+    const stayed = t.lying[0]!
+    expect(done[0]).toMatchObject({ removed: { files: 1, bytes: 5 * MB - stayed.bytes, places: 1 }, moved: { files: 0, bytes: 0 }, ids: [stayed.id], refused: [{ path: stayed.path, id: stayed.id, error: 'Plik jest używany.' }], skipped: null })
+    expect(done[1]).toMatchObject({ removed: { bytes: 7 * MB }, ids: [], refused: [] })
   })
 
   it('„Przerwij” on the way: nobody is asked and everything goes back', async () => {

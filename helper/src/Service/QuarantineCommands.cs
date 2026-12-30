@@ -9,7 +9,7 @@ namespace RegulatedSpace
 {
     public sealed class QuarantineCommands
     {
-        const int MostItems = 2000, MostIds = 20000, MostPaths = 200, MostKeep = 5000, MostLines = 500;
+        const int MostItems = 2000, MostIds = 20000, MostPaths = 200, MostKeep = 5000, MostLines = 2000;
         /// <summary>One consent for all of it (D24), asked for in parts of `MostIds`.</summary>
         const int MostPurged = 200000;
         /// <summary>Another part of the window may just be looking at the quarantine, and that takes a moment.</summary>
@@ -188,6 +188,7 @@ namespace RegulatedSpace
             }
             catch (Win32Exception e) { Failed(result, e); }
             catch (IOException e) { Failed(result, e); }
+            catch (UnauthorizedAccessException e) { Failed(result, e); }
             catch (BadRecord e) { Failed(result, e); }
             return result;
         }
@@ -891,8 +892,10 @@ namespace RegulatedSpace
             bool other = path != null && QuarantineRules.OtherAccount(path, accounts);
             if (other) summary = "Rzecz innego konta Windowsa";
             JObj undo = !other && what == QuarantineJournal.Moved && item != null && kept.Contains(item) ? new JObj().Set("kind", "kwarantanna").Set("id", item) : null;
-            return new JObj().Set("id", Json.Str(o, "id")).Set("at", Json.Long(o, "at", 0)).Set("what", what).Set("summary", summary).Set("path", other ? null : path)
+            long moved = Json.Long(o, "movedAt", 0);
+            JObj entry = new JObj().Set("id", Json.Str(o, "id")).Set("at", Json.Long(o, "at", 0)).Set("what", what).Set("summary", summary).Set("path", other ? null : path)
                 .Set("files", Json.Long(o, "files", 0)).Set("bytes", Json.Long(o, "bytes", 0)).Set("ok", Json.Bool(o, "ok", false)).Set("undo", undo);
+            return moved > 0 ? entry.Set("movedAt", moved) : entry;
         }
     }
 }

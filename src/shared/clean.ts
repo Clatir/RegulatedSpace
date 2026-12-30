@@ -1,6 +1,6 @@
 /** `window.rs.clean`: what may be cleaned, how much of it there is and what stands in the way (docs/kontrakty.md 8). */
 import type { Outcome } from './api'
-import type { BinTotals, ErasedTotals } from './bin'
+import type { BinTotals, ErasedTotals, Waiting } from './bin'
 import type { CleanCategory } from './catalog/types'
 import type { PutResult } from './quarantine'
 
@@ -142,6 +142,8 @@ export interface CleanDone {
   removed: ErasedTotals
   /** What „Cofnij” puts back. */
   ids: string[]
+  /** Moved for a removal for good that did not begin, as nobody answered Windows: in the quarantine, with nobody having said „Nie”. */
+  waiting?: Waiting[]
   refused: PutResult[]
   /** Why the category was left alone or stopped half-way: a full sentence. */
   skipped: string | null

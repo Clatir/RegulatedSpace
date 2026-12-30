@@ -1,5 +1,5 @@
 /** What lies in the quarantine: the ready ones on top, several to be chosen, put back or removed for good. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { counted, formatDate, formatDateTime, formatSize, shownName } from '@shared/format'
 import { QUARANTINE_DAYS, type QuarantineItem } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
@@ -10,11 +10,9 @@ import { go } from '../../store/nav'
 import { useHelperInTheWay } from '../scan/HelperBanner'
 import { copyPath } from '../scan/store'
 import { BinProgress } from './BinProgress'
-import { PurgeDialog } from './PurgeDialog'
+import { askPurge, showPurge, usePurge } from './purge'
 import { reloadBin, restore, useBin } from './store'
 import { foreignNote, leftWords, returnWords, sharedNote, sortQuarantine, totalsOf } from './words'
-
-type Purge = { items: QuarantineItem[]; title: string }
 
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
@@ -31,26 +29,32 @@ function AllBox({ all, some, onChange }: { all: boolean; some: boolean; onChange
 }
 
 function List({ items }: { items: QuarantineItem[] }) {
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
-  const [selected, setSelected] = useState<string | null>(null)
-  const [purge, setPurge] = useState<Purge | null>(null)
-  const busy = useBin((s) => s.progress !== null)
+  const ticked = useBin((s) => s.ticked)
+  const selected = useBin((s) => s.selected)
+  const removing = usePurge((s) => s.purge?.going ?? false)
+  const windowOpen = usePurge((s) => s.purge !== null && !s.purge.hidden)
+  const busy = useBin((s) => s.progress !== null) || removing
   const bar = useToastLift<HTMLElement>()
   const now = Date.now()
-  const rows = sortQuarantine(items)
-  const at = rows.findIndex((r) => r.id === selected)
+  // Many thousands of things may lie here, and a click on one of them must not count them all anew.
+  const { rows, ready, sum, returns, readySum } = useMemo(() => {
+    const rows = sortQuarantine(items)
+    const ready = rows.filter((r) => r.expired)
+    return { rows, ready, sum: totalsOf(rows), returns: returnWords(rows), readySum: totalsOf(ready) }
+  }, [items])
+  const { chosen, chosenSum } = useMemo(() => {
+    const chosen = ticked.size ? rows.filter((r) => ticked.has(r.id)) : []
+    return { chosen, chosenSum: totalsOf(chosen) }
+  }, [rows, ticked])
+  const at = useMemo(() => (selected === null ? -1 : rows.findIndex((r) => r.id === selected)), [rows, selected])
   const row = rows[at]
-  const chosen = rows.filter((r) => ticked.has(r.id))
-  const ready = rows.filter((r) => r.expired)
-  const sum = totalsOf(rows)
-  const returns = returnWords(rows)
 
-  const tick = (id: string) =>
-    setTicked((was) => {
-      const next = new Set(was)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
+  const setTicked = (ticked: ReadonlySet<string>) => useBin.setState({ ticked })
+  const tick = (id: string) => {
+    const next = new Set(ticked)
+    if (!next.delete(id)) next.add(id)
+    setTicked(next)
+  }
   const marks = {
     any: chosen.length > 0,
     has: (i: number) => ticked.has(rows[i]?.id ?? ''),
@@ -59,9 +63,7 @@ function List({ items }: { items: QuarantineItem[] }) {
     // The boxes are on view, so a click on a row does not empty them.
     clear: () => undefined
   }
-  const askPurge = (what: QuarantineItem[]) => {
-    if (what.length) setPurge({ items: what, title: 'Usunąć trwale?' })
-  }
+  const ask = (what: QuarantineItem[]) => askPurge(what, 'Usunąć trwale?')
 
   const columns: Column<QuarantineItem>[] = [
     {
@@ -136,11 +138,11 @@ function List({ items }: { items: QuarantineItem[] }) {
           <button
             type="button"
             className="btn btn-accent"
-            onClick={() => setPurge({ items: ready, title: 'Opróżnić to, co jest gotowe do usunięcia?' })}
+            onClick={() => askPurge(ready, 'Opróżnić to, co jest gotowe do usunięcia?')}
             disabled={busy}
             data-testid="bin-empty-ready"
           >
-            Opróżnij gotowe do usunięcia: {formatSize(totalsOf(ready).bytes)}…
+            Opróżnij gotowe do usunięcia: {formatSize(readySum.bytes)}…
           </button>
         )}
       </div>
@@ -149,7 +151,7 @@ function List({ items }: { items: QuarantineItem[] }) {
         {chosen.length > 0 ? (
           <>
             <span className="num text-[12px] text-muted" data-testid="bin-chosen">
-              Zaznaczone: {positions(chosen.length)}, {formatSize(totalsOf(chosen).bytes)}
+              Zaznaczone: {positions(chosen.length)}, {formatSize(chosenSum.bytes)}
             </span>
             <span className="ml-auto flex flex-wrap gap-2">
               <button
@@ -164,8 +166,8 @@ function List({ items }: { items: QuarantineItem[] }) {
               >
                 Przywróć zaznaczone
               </button>
-              <button type="button" className="btn" onClick={() => askPurge(chosen)} disabled={busy} data-testid="bin-purge">
-                Usuń trwale: {formatSize(totalsOf(chosen).bytes)}…
+              <button type="button" className="btn" onClick={() => ask(chosen)} disabled={busy} data-testid="bin-purge">
+                Usuń trwale: {formatSize(chosenSum.bytes)}…
               </button>
             </span>
           </>
@@ -173,9 +175,16 @@ function List({ items }: { items: QuarantineItem[] }) {
           <span className="text-[12px] text-muted">Zaznacz pola (także spacją, Ctrl albo Shift), żeby przywrócić lub usunąć kilka naraz.</span>
         )}
       </div>
-      {busy && !purge && (
-        <div className="shrink-0 border-b border-line px-5 py-1.5">
-          <BinProgress or="przywrocenie" />
+      {busy && !windowOpen && (
+        <div className="flex shrink-0 items-end gap-3 border-b border-line px-5 py-1.5" data-testid="bin-strip">
+          <div className="min-w-0 flex-1">
+            <BinProgress or={removing ? 'liczenie' : 'przywrocenie'} />
+          </div>
+          {removing && (
+            <button type="button" className="btn shrink-0" onClick={showPurge} data-testid="purge-show">
+              Pokaż okno
+            </button>
+          )}
         </div>
       )}
       <div className="flex min-h-[160px] flex-1 flex-col">
@@ -187,12 +196,12 @@ function List({ items }: { items: QuarantineItem[] }) {
           rowAt={(i) => rows[i]}
           rowHeight={48}
           selected={at}
-          onSelect={(i) => setSelected(rows[i]!.id)}
+          onSelect={(i) => useBin.setState({ selected: rows[i]!.id })}
           marks={marks}
           onKey={(e, i) => {
             if (e.key === 'Delete') {
               e.preventDefault()
-              if (!busy) askPurge(chosen.length ? chosen : [rows[i]!])
+              if (!busy) ask(chosen.length ? chosen : [rows[i]!])
             }
           }}
         />
@@ -231,7 +240,7 @@ function List({ items }: { items: QuarantineItem[] }) {
               >
                 Przywróć
               </button>
-              <button type="button" className="btn" onClick={() => askPurge([row])} disabled={busy} data-testid="row-purge">
+              <button type="button" className="btn" onClick={() => ask([row])} disabled={busy} data-testid="row-purge">
                 Usuń trwale: {formatSize(row.bytes)}…
               </button>
               <button type="button" className="btn" onClick={() => copyPath(row.path)}>
@@ -243,7 +252,6 @@ function List({ items }: { items: QuarantineItem[] }) {
           <p className="text-muted">Zaznacz pozycję, żeby zobaczyć pełną ścieżkę, przywrócić ją albo usunąć.</p>
         )}
       </section>
-      {purge && <PurgeDialog items={purge.items} title={purge.title} onClose={() => setPurge(null)} />}
     </>
   )
 }
@@ -269,10 +277,11 @@ export function ContentTab() {
   const gaps = useBin((s) => s.gaps)
   const items = useBin((s) => s.items)
   const error = useBin((s) => s.error)
+  const readAt = useBin((s) => s.readAt)
   const noHelper = useHelperInTheWay()
   // The banner above says what is wrong and offers the way out; a second try would end the same.
   if (error && noHelper) return <p className="px-5 py-4 text-muted">Nie wiadomo, co leży w kwarantannie.</p>
-  if (error)
+  if (error && !items)
     return (
       <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert" data-testid="bin-error">
         <p className="text-danger">Nie udało się odczytać kwarantanny, więc nie wiadomo, co w niej leży. {error}</p>
@@ -287,8 +296,18 @@ export function ContentTab() {
       </div>
     )
   if (!items) return <p className="px-5 py-4 text-muted">Czytam kwarantannę…</p>
+  const old = error && (
+    <div className="flex shrink-0 items-center gap-4 border-b border-line px-5 py-1.5" role="alert" data-testid="bin-old">
+      <p className="min-w-0 flex-1 leading-snug text-warn">
+        Nie udało się odświeżyć listy, więc nie wiadomo, co leży tu teraz. To stan z {formatDateTime(readAt)}. {error}
+      </p>
+      <button type="button" className="btn shrink-0" onClick={() => void reloadBin()}>
+        Spróbuj ponownie
+      </button>
+    </div>
+  )
   if (!items.length && gaps.length) return <Gaps gaps={gaps} />
-  if (!items.length)
+  if (!items.length && !old)
     return (
       <EmptyState
         why="Kwarantanna jest pusta. Trafia tu to, co usuwasz na ekranach „Dysk”, „Stare pliki” i „Czyszczenie”, oryginały plików przeniesionych na inny dysk i to, co zostaje po odinstalowanych programach. Nic nie znika stąd samo."
@@ -298,6 +317,7 @@ export function ContentTab() {
     )
   return (
     <>
+      {old}
       <Gaps gaps={gaps} />
       <List items={items} />
     </>

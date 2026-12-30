@@ -14,7 +14,7 @@ interface Disk {
 
 interface Volume { letter: string; serial: string; kind: 'internal' | 'network'; share?: string; own?: boolean | null; ownFolder?: string | null }
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; volumes?: Volume[] } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; waits?: string; keeps?: string; volumes?: Volume[] } = {}) {
   const erased: string[][] = []
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
@@ -58,6 +58,8 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
         restore: async () => ({ ok: true, value: [] }),
         eraseMoved: async (moved) => {
           erased.push(moved.map((m) => m.path))
+          if (o.waits) return { ok: false, code: 'bez-odpowiedzi', error: o.waits, waiting: moved.map((m) => ({ id: m.id!, path: m.path, files: 1, bytes: 5 * MB })) }
+          if (o.keeps) return { ok: true, value: { removed: { files: moved.length - 1, bytes: (moved.length - 1) * 5 * MB, places: moved.length - 1 }, refused: moved.filter((m) => m.path === o.keeps).map((m) => ({ ...m, code: 'zostalo', error: 'Plik jest używany.' })) } }
           return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB, places: moved.length }, refused: [] } }
         }
       }),
@@ -376,6 +378,15 @@ describe('duplicates removed for good', () => {
     const got = await w.doubles.take(r.run, others(r, 'C:\\b', 'C:\\c', 'C:\\q'), true)
     expect(got).toMatchObject({ ok: true, value: { removed: { files: 1 }, lost: [{ path: 'C:\\b' }, { path: 'C:\\c' }] } })
     expect(w.erased).toEqual([['C:\\q']])
+  })
+
+  it('what nobody answered about waits in the quarantine, and what could not be removed is named', async () => {
+    const w = world({ ...three }, { waits: 'Nikt nie odpowiedział.' })
+    const r = await find(w)
+    expect(await w.doubles.take(r.run, others(r, 'C:\\b'), true)).toMatchObject({ ok: true, value: { removed: null, notRemoved: 'Nikt nie odpowiedział.', waiting: [{ id: 'q-C:\\b', path: 'C:\\b' }] } })
+    const k = world({ ...three }, { keeps: 'C:\\b' })
+    const again = await find(k)
+    expect(await k.doubles.take(again.run, others(again, 'C:\\b', 'C:\\c'), true)).toMatchObject({ ok: true, value: { removed: { files: 1 }, notRemoved: null, results: [{ path: 'C:\\b', id: 'q-C:\\b', code: 'zostalo', error: 'Plik jest używany.' }, { path: 'C:\\c', id: 'q-C:\\c' }] } })
   })
 
   it('without the consent it says where the files are, and a damaged list stops it before anything moves', async () => {

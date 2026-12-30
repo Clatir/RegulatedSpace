@@ -8,8 +8,9 @@ import { ForceQuestion } from '../../components/ForceQuestion'
 import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
+import { askAgain } from '../quarantine/purge'
 import { listenToBin, restore, useBin } from '../quarantine/store'
-import { forGoodNote, goneWord, linksWords, refusal } from '../quarantine/words'
+import { forGoodNote, goneWord, linksWords, progressWords, refusal } from '../quarantine/words'
 import { closeApp, measureClean, runClean, useClean } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
@@ -28,22 +29,24 @@ function CleanProgress() {
   }, [])
   const name = step && categoryOf(step.id)!.name
   const counts = step && step.what !== 'windows' && moving?.what === 'przeniesienie' && moving.total > 1 ? moving : null
+  /** The removal itself, of all the categories: before and after the question of Windows. */
+  const removal = step?.what === 'zgoda' && moving && moving.what !== 'zgoda' && moving.what !== 'przywrocenie' ? progressWords(moving) : null
   const text = !step
     ? 'Zaczynam…'
     : moving?.what === 'przywrocenie'
       ? 'Przywracam pliki na swoje miejsce…'
-      : moving?.what === 'usuwanie'
-        ? 'Usuwam z dysku sieciowego…'
+      : removal
+        ? `${removal.text}, ze wszystkich kategorii razem.`
       : step.what === 'windows'
         ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
         : step.what === 'zgoda'
-          ? `Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Bez zgody pliki wrócą na swoje miejsce.${moving?.note ? ` ${moving.note}` : ''}`
+          ? `Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Po „Nie” pliki wrócą na swoje miejsce.${moving?.note ? ` ${moving.note}` : ''}`
           : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
             ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem.'
             : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
   return (
     <div role="status" data-testid="clean-progress">
-      <ProgressBar value={counts ? (100 * counts.done) / counts.total : null} label="Czyszczenie" />
+      <ProgressBar value={counts ? (100 * counts.done) / counts.total : (removal?.share ?? null)} label="Czyszczenie" />
       <p className="num mt-1 text-[12px] leading-snug text-muted">{text}</p>
     </div>
   )
@@ -56,6 +59,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
   const [stopping, setStopping] = useState(false)
   const running = useClean((s) => s.running)
   const step = useClean((s) => s.step)
+  const removable = useBin((s) => s.progress !== null && progressWords(s.progress).stops)
   useEffect(() => {
     let gone = false
     void measureClean(asks).then((r) => {
@@ -108,8 +112,8 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
         ) : (
           <>
             {running ? (
-              // Once Windows has been asked, only its own window can say no.
-              <button type="button" className="btn" onClick={stop} disabled={stopping || (step !== null && step.what !== 'przeniesienie')} data-testid="clean-stop">
+              // While Windows asks, only its own window can say no.
+              <button type="button" className="btn" onClick={stop} disabled={stopping || (step !== null && step.what !== 'przeniesienie' && !(step.what === 'zgoda' && removable))} data-testid="clean-stop">
                 {stopping ? 'Kończę bieżącą część…' : 'Przerwij'}
               </button>
             ) : (
@@ -192,6 +196,7 @@ export function DoneDialog() {
   if (!done) return null
   const close = () => useClean.setState({ finished: null })
   const ids = done.flatMap((d) => d.ids)
+  const waiting = done.flatMap((d) => d.waiting ?? [])
   const moved = done.reduce((a, d) => ({ files: a.files + d.moved.files, bytes: a.bytes + d.moved.bytes }), { files: 0, bytes: 0 })
   const removed = done.reduce((a, d) => a + d.removed.bytes, 0)
   const note = done.find((d) => d.removed.note)?.removed.note
@@ -220,6 +225,19 @@ export function DoneDialog() {
           <button type="button" className="btn" onClick={close} data-autofocus="">
             Zamknij
           </button>
+          {waiting.length > 0 && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                close()
+                askAgain(waiting, 'Pliki leżą w kwarantannie. Nic nie zostało jeszcze usunięte trwale.')
+              }}
+              data-testid="clean-ask-again"
+            >
+              Usuń trwale: {formatSize(waiting.reduce((a, w) => a + w.bytes, 0))}…
+            </button>
+          )}
           {ids.length > 0 && (
             <button
               type="button"

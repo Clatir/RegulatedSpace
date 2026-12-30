@@ -13,6 +13,8 @@ export interface Toast {
   kind: ToastKind
   text: string
   action?: { label: string; run: () => void | Promise<unknown> }
+  /** Until it is closed: the end of something that took so long that nobody may be looking. */
+  stays?: boolean
 }
 
 export const UNDO_LABEL = 'Cofnij'
@@ -22,9 +24,9 @@ const MOST = 4
 export const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }))
 let nextId = 1
 
-export function toast(text: string, options: { kind?: ToastKind; action?: Toast['action'] } = {}): number {
+export function toast(text: string, options: { kind?: ToastKind; action?: Toast['action']; stays?: boolean } = {}): number {
   const id = nextId++
-  const next: Toast = { id, text, kind: options.kind ?? 'info', action: options.action }
+  const next: Toast = { id, text, kind: options.kind ?? 'info', action: options.action, ...(options.stays && { stays: true }) }
   useToasts.setState((s) => {
     // The same thing said again takes the place of the first; its time starts anew. Two „Cofnij” are two things to take back.
     const others = s.toasts.filter((t) => t.kind !== next.kind || t.text !== text || t.action || next.action)

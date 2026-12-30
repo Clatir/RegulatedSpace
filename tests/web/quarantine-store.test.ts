@@ -1,6 +1,7 @@
 /** „Cofnij” of a move: it waits for its turn, is never dropped, and says what did not come back. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BinProgress } from '@shared/bin'
+import type { BinContent, BinProgress, Purging } from '@shared/bin'
+import type { Outcome } from '@shared/api'
 
 type Reply = { ok: true; value: { id: string; path?: string; renamed?: true; code?: string; error?: string }[] } | { ok: false; code?: string; error: string }
 let answer: (ids: string[]) => Promise<Reply>
@@ -8,16 +9,24 @@ let listed: unknown
 /** The second argument of each call: where the person was told that the things go. */
 let told: ((string | null)[] | undefined)[] = []
 let progress: (p: BinProgress | null) => void = () => undefined
+let changed: (now: Outcome<BinContent>) => void = () => undefined
+let lists = 0
+/** What each „Usuń trwale” was asked to do, and what it answers. */
+let asked: { ids: string[]; seen: unknown }[] = []
+let purged: () => Promise<Purging> = async () => ({ ok: false, error: '' })
 ;(globalThis as { window?: unknown }).window = {
-  rs: { bin: { restore: (ids: string[], expect?: (string | null)[]) => (told.push(expect), answer(ids)), list: async () => listed, onChange: () => 0, onProgress: (cb: typeof progress) => void (progress = cb) } }
+  rs: { bin: { restore: (ids: string[], expect?: (string | null)[]) => (told.push(expect), answer(ids)), list: async () => (lists++, listed), purge: (ids: string[], seen: unknown) => (asked.push({ ids, seen }), purged()), onChange: (cb: typeof changed) => void (changed = cb), onProgress: (cb: typeof progress) => void (progress = cb) } }
 }
 const { pressToast, useToasts } = await import('../../src/renderer/store/toasts')
-const { removedWords, restore, restoreForeign, restoreInTurn, toastMoved, useBin } = await import('../../src/renderer/features/quarantine/store')
+const { removedWords, restore, restoreForeign, restoreInTurn, toastMoved, useBin, listenToBin, reloadBin } = await import('../../src/renderer/features/quarantine/store')
+const { apartFromLeft, askAgain, askPurge, closePurge, hidePurge, putBack, runPurge, usePurge } = await import('../../src/renderer/features/quarantine/purge')
 
 const texts = (): string[] => useToasts.getState().toasts.map((t) => t.text)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 beforeEach(() => {
   told = []
+  asked = []
+  usePurge.setState({ purge: null })
   useToasts.setState({ toasts: [] })
   useBin.setState({ stayed: [], asks: [], items: null, progress: null })
   listed = { ok: true, value: { items: [], gaps: [] } }
@@ -150,5 +159,98 @@ describe('„Cofnij” of a move', () => {
     pressToast(useToasts.getState().toasts[0]!.id)
     await wait(20)
     expect(useBin.getState().stayed).toEqual([{ path: 'C:\\a', error: 'Tej pozycji nie ma już w kwarantannie.', gone: true }, { path: 'C:\\b', error: 'Nie da się.', gone: false }])
+  })
+})
+
+describe('the list in the window', () => {
+  const item = (id: string, bytes = 4096) => ({ id, path: `C:\\${id}`, dir: false, files: 1, bytes, movedAt: 1, expired: false, reason: '' })
+  it('takes what came with the change, and asks nobody a second time', async () => {
+    listenToBin()
+    lists = 0
+    const seen: unknown[] = []
+    const off = useBin.subscribe((s, was) => s.changes !== was.changes && seen.push(s.items?.map((i) => i.id)))
+    changed({ ok: true, value: { items: [item('q1')], gaps: [] } })
+    off()
+    // Whoever counts by `changes` has the content of that very change.
+    expect(seen).toEqual([['q1']])
+    expect(lists).toBe(0)
+  })
+  it('a reading that failed keeps the last content and says so; whoever has to know gets nothing', async () => {
+    listed = { ok: true, value: { items: [item('q1')], gaps: [] } }
+    await reloadBin()
+    listed = { ok: false, error: 'Usługa nie odpowiada.' }
+    expect(await reloadBin()).toEqual({ items: null, gaps: [], error: 'Usługa nie odpowiada.' })
+    expect(useBin.getState()).toMatchObject({ items: [{ id: 'q1' }], error: 'Usługa nie odpowiada.' })
+    expect(useBin.getState().readAt).toBeGreaterThan(0)
+  })
+})
+
+describe('„Usuń trwale” in its window', () => {
+  const thing = (id: string, bytes = 1024) => ({ id, path: `C:\\${id}`, dir: false, files: 1, bytes, movedAt: 1, expired: false, reason: '' })
+  const window_ = () => usePurge.getState().purge
+  it('holds the service to the numbers of the button, and after „co innego” to the new ones, without what cannot go', async () => {
+    listed = { ok: true, value: { items: [thing('q1'), thing('q2')], gaps: [] } }
+    askPurge([thing('q1'), thing('q2')], 'Usunąć trwale?')
+    purged = async () => ({ ok: false, code: 'zmienione', error: 'Na dysku jest teraz co innego.', now: { files: 3, bytes: 5000 }, left: [{ id: 'q2', path: 'C:\\q2', error: 'Ktoś ją zmienił.' }] })
+    await runPurge()
+    expect(window_()).toMatchObject({ going: false, sum: { files: 3, bytes: 5000 }, items: [{ id: 'q1' }], left: [{ id: 'q2', error: 'Ktoś ją zmienił.' }], why: { text: 'Na dysku jest teraz co innego.', calm: false } })
+    purged = async () => ({ ok: true, value: { files: 3, bytes: 5000, left: [] } })
+    await runPurge()
+    expect(asked).toEqual([{ ids: ['q1', 'q2'], seen: { files: 2, bytes: 2048 } }, { ids: ['q1'], seen: { files: 3, bytes: 5000 } }])
+    expect(window_()).toBeNull()
+    expect(texts()).toEqual(['Usunięto trwale: 3\u00a0pliki, 4,9\u00a0KB.'])
+  })
+  it('after a „Nie” the same question stays, and it is no error', async () => {
+    listed = { ok: true, value: { items: [thing('q1')], gaps: [] } }
+    askPurge([thing('q1')], 'Usunąć trwale?')
+    purged = async () => ({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' })
+    await runPurge()
+    expect(window_()).toMatchObject({ items: [{ id: 'q1' }], sum: { files: 1, bytes: 1024 }, why: { calm: true } })
+    purged = async () => ({ ok: true, value: { files: 1, bytes: 1024, left: [] } })
+    await runPurge()
+    expect(window_()).toBeNull()
+  })
+  it('hidden, it comes back by itself with what stayed, and a whole removal is only told', async () => {
+    listed = { ok: true, value: { items: [thing('q2', 9)], gaps: [] } }
+    let end: (r: Purging) => void = () => undefined
+    purged = () => new Promise((done) => (end = done))
+    askPurge([thing('q1'), thing('q2')], 'Usunąć trwale?')
+    const first = runPurge()
+    hidePurge()
+    // Closing is only for a question; a second one waits.
+    closePurge()
+    askPurge([thing('q9')], 'Inne?')
+    expect(window_()).toMatchObject({ going: true, hidden: true, items: [{ id: 'q1' }, { id: 'q2' }] })
+    end({ ok: true, value: { files: 1, bytes: 1024, left: [{ id: 'q2', path: 'C:\\q2', error: 'Plik jest używany.' }] } })
+    await first
+    expect(window_()).toMatchObject({ title: 'Nie wszystko udało się usunąć', hidden: false, unasked: true, going: false, items: [{ id: 'q2', bytes: 9 }], sum: { files: 1, bytes: 9 }, gone: 'Usunięto trwale: 1\u00a0plik, 1,0\u00a0KB.' })
+    expect(texts()).toEqual([])
+    const second = runPurge()
+    hidePurge()
+    end({ ok: true, value: { files: 1, bytes: 9, left: [] } })
+    await second
+    expect(window_()).toBeNull()
+    expect(useToasts.getState().toasts).toMatchObject([{ text: 'Usunięto trwale: 1\u00a0plik, 9\u00a0B.', stays: true }])
+  })
+  it('what was moved for a removal nobody answered can go back from there', async () => {
+    const back: string[][] = []
+    answer = async (ids) => (back.push(ids), { ok: true, value: ids.map((id) => ({ id })) })
+    askAgain([{ id: 'q1', path: 'C:\\a', files: 1, bytes: 7 }], 'Nikt nie odpowiedział.')
+    expect(window_()).toMatchObject({ waits: true, sum: { files: 1, bytes: 7 }, why: { text: 'Nikt nie odpowiedział.' } })
+    putBack()
+    await wait(20)
+    expect(back).toEqual([['q1']])
+    expect(window_()).toBeNull()
+  })
+  it('of another page’s removal only what lies in the quarantine comes here', async () => {
+    listed = { ok: true, value: { items: [thing('q1', 5)], gaps: [] } }
+    const rest = apartFromLeft([{ path: 'C:\\a', id: 'q1', code: 'przerwane', error: 'usuwanie zostało przerwane' }, { path: 'C:\\b', code: 'uzywane', error: 'Otwarty.' }, { path: 'C:\\c', id: 'q3', code: 'zmienione', error: 'Zmienił się.' }], 'Usunięto trwale: 1 plik.')
+    expect(rest.map((r) => r.path)).toEqual(['C:\\b', 'C:\\c'])
+    await wait(20)
+    expect(window_()).toMatchObject({ title: 'Przerwano usuwanie', items: [{ id: 'q1', bytes: 5 }], gone: 'Usunięto trwale: 1 plik.' })
+    expect(texts()).toEqual([])
+    usePurge.setState({ purge: null })
+    expect(apartFromLeft([], 'Usunięto trwale: 2 pliki.')).toEqual([])
+    expect(texts()).toEqual(['Usunięto trwale: 2 pliki.'])
   })
 })

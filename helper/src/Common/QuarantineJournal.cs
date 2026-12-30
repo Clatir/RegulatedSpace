@@ -123,13 +123,15 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// `path` = where the thing was, or for a restoring, where it is now. Returns the number of the line, which is on the disk
+        /// `path` = where the thing was, or for a restoring, where it is now. `movedAtMs`: of a removal, when the thing had come; the line
+        /// of that move may be far back or gone by now. 0 = not said. Returns the number of the line, which is on the disk
         /// only after `Lasting`. The caller holds the lock.
         /// </summary>
-        static long Add(string what, string item, string path, long files, long bytes, bool ok, long atMs)
+        static long Add(string what, string item, string path, long files, long bytes, bool ok, long atMs, long movedAtMs)
         {
             JObj line = new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", Sentence(what, ok, path.Substring(path.LastIndexOf('\\') + 1)))
                 .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
+            if (movedAtMs > 0) line.Set("movedAt", movedAtMs);
             byte[] b = Lines.Bytes(Json.Write(line));
             if (Full()) lock (Turn) lock (Gate) Shorten();
             lock (Gate)
@@ -185,9 +187,11 @@ namespace RegulatedSpace
         /// false = the journal could not be written (a full disk). The operation is done all the same; the entry of the
         /// quarantine stays as it is, and the next run writes the line from it (QuarantineReconcile).
         /// </summary>
-        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs)
+        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs) { return TryAdd(what, item, path, files, bytes, ok, atMs, 0); }
+
+        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs, long movedAtMs)
         {
-            return Tried(delegate() { Lasting(Add(what, item, path, files, bytes, ok, atMs)); });
+            return Tried(delegate() { Lasting(Add(what, item, path, files, bytes, ok, atMs, movedAtMs)); });
         }
 
         /// <summary>
@@ -196,13 +200,13 @@ namespace RegulatedSpace
         /// </summary>
         public static bool TryAddMoved(QuarantineMeta m, string path)
         {
-            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs); });
+            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs, 0); });
         }
 
         /// <summary>The same for a thing that is gone for good, all of it: its entry has to stay until `Save`.</summary>
-        public static bool TryAddPurged(string item, string path, long files, long bytes)
+        public static bool TryAddPurged(string item, string path, long files, long bytes, long movedAtMs)
         {
-            return Tried(delegate() { Add(Purged, item, path, files, bytes, true, Tickets.NowMs()); });
+            return Tried(delegate() { Add(Purged, item, path, files, bytes, true, Tickets.NowMs(), movedAtMs); });
         }
 
         /// <summary>All the lines so far are on the disk after this; false = they may not be.</summary>

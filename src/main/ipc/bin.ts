@@ -17,7 +17,7 @@ export interface BinIpcDeps {
 
 const ScanId = z.string().regex(/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/)
 const Nodes = z.array(z.number().int().min(1)).min(1).max(100_000)
-const Ids = z.array(z.string().regex(/^[A-Za-z0-9-]{1,64}$/)).min(1).max(100_000)
+const Ids = z.array(z.string().regex(/^[A-Za-z0-9-]{1,64}$/)).min(1).max(200_000)
 const Count = z.number().int().min(0)
 const Totals = z.strictObject({ files: Count, bytes: Count })
 const Days = z.number().int().min(PICK_DAYS.least).max(PICK_DAYS.most)
@@ -30,7 +30,7 @@ export function registerBin(d: BinIpcDeps): void {
   d.handle(CH.binList, z.tuple([]), () => bin.list())
   d.handle(CH.binPut, z.tuple([ScanId, Nodes]), (id, nodes) => bin.put(id, nodes))
   d.handle(CH.binPutMeasured, z.tuple([Measured, z.string().min(1).max(200)]), (items, reason) => bin.putMeasured(items, reason))
-  d.handle(CH.binRestore, z.tuple([Ids, z.array(z.string().max(32767).nullable()).max(100_000).optional()]), (ids, expect) => bin.restore(ids, expect))
+  d.handle(CH.binRestore, z.tuple([Ids, z.array(z.string().max(32767).nullable()).max(200_000).optional()]), (ids, expect) => bin.restore(ids, expect))
   d.handle(CH.binPurge, z.tuple([Ids, Totals.extend({ note: z.string().max(100_000).optional() })]), (ids, seen) => bin.purge(ids, seen))
   d.handle(CH.binErase, z.tuple([ScanId, Nodes, Totals]), (id, nodes, seen) => bin.erase(id, nodes, seen))
   d.handle(CH.binEraseMeasured, z.tuple([Measured, z.string().min(1).max(200)]), (items, reason) => bin.eraseMeasured(items, reason))
@@ -60,6 +60,6 @@ export function registerBin(d: BinIpcDeps): void {
   programs.onQueue((rows) => d.send(CH.programsQueueChanged, rows))
   d.handle(CH.binStop, z.tuple([]), () => bin.stop())
   clean.onStep((s) => d.send(CH.cleanStep, s))
-  bin.onChange(() => d.send(CH.binChanged, null))
+  bin.onChange((now) => d.send(CH.binChanged, now))
   bin.onProgress((p) => d.send(CH.binProgress, p))
 }

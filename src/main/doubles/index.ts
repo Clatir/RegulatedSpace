@@ -409,7 +409,9 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     // A copy that may be the only one now stays in the quarantine, whatever the button said.
     const only = new Set(lost.map((l) => l.path))
     const r = await bin.eraseMoved(put.value.filter((p) => !only.has(p.path)))
-    return { ok: true, value: r.ok ? { ...done, removed: r.value.removed } : { ...done, notRemoved: r.error } }
+    if (!r.ok) return { ok: true, value: { ...done, notRemoved: r.error, ...(r.waiting && { waiting: r.waiting }) } }
+    const lies = new Map(r.value.refused.flatMap((p) => (p.id ? [[p.id, p] as const] : [])))
+    return { ok: true, value: { ...done, results: done.results.map((p) => (p.id && lies.get(p.id)) || p), removed: r.value.removed } }
   }
 
   const stop = async (): Promise<void> => {

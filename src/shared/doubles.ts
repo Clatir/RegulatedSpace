@@ -1,6 +1,6 @@
 /** `window.rs.doubles`: files with the same content, on one disk or on several (docs/kontrakty.md 6). */
 import type { KindId, Outcome } from './api'
-import type { ErasedTotals } from './bin'
+import type { ErasedTotals, Waiting } from './bin'
 import type { PutResult } from './quarantine'
 
 /** Why a file is never chosen together with others: the user's own documents and pictures, or a file next to a program. */
@@ -67,6 +67,8 @@ export interface DoublesTaken {
   removed: ErasedTotals | null
   /** Why nothing was removed for good, and where everything is now. */
   notRemoved: string | null
+  /** What lies in the quarantine only because nobody answered Windows: it can be asked about again. */
+  waiting?: Waiting[]
 }
 
 /** Files that are still there: with one left, a group has no doubles any more. */

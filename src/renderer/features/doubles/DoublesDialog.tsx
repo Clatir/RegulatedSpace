@@ -7,12 +7,12 @@ import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
 import { errorText } from '../../lib/errors'
 import { BinProgress } from '../quarantine/BinProgress'
-import { toast } from '../../store/toasts'
+import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
 import { forGoodNote, refusal } from '../quarantine/words'
 import { reloadDoubles, useDoubles, type Asked } from './store'
 
-type Step = { at: 'ask' | 'move' } | { at: 'failed'; error: string } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost']; error: string | null }
+type Step = { at: 'ask' } | { at: 'move'; forGood: boolean } | { at: 'failed'; error: string } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost']; error: string | null }
 
 export function DoublesDialog({ asked }: { asked: Asked }) {
   const { disk } = asked
@@ -21,19 +21,20 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
     if (step.at !== 'move') useDoubles.setState({ asking: null })
   }
   const take = async (forGood: boolean): Promise<void> => {
-    setStep({ at: 'move' })
+    setStep({ at: 'move', forGood })
     try {
       const r = await window.rs.doubles.take(asked.run, asked.files.map((f) => f.id), forGood)
       if (!r.ok) return setStep({ at: 'failed', error: r.error })
-      const { results, lost, removed, notRemoved } = r.value
+      const { results, lost, removed, notRemoved, waiting } = r.value
       const sizes = new Map(asked.files.map((f) => [f.path, freedBy(f)]))
       if (!forGood) toastMoved(results, (path) => sizes.get(path) ?? 0)
-      else if (removed?.places) toast(removedWords(removed, asked.files.some((f) => f.shared)))
       useDoubles.setState({ chosen: new Set() })
       await reloadDoubles()
-      const refused = apartFromStopped(results.filter((x) => !x.id || x.error))
-      if (refused.length || lost.length) setStep({ at: 'left', refused, lost, error: notRemoved })
-      else if (notRemoved) setStep({ at: 'failed', error: notRemoved })
+      const stayed = results.filter((x) => !x.id || x.error)
+      const refused = apartFromStopped(forGood ? apartFromLeft(stayed, removed?.places ? removedWords(removed, asked.files.some((f) => f.shared)) : null) : stayed)
+      if (waiting) askAgain(waiting, notRemoved ?? '')
+      if (refused.length || lost.length) setStep({ at: 'left', refused, lost, error: waiting ? null : notRemoved })
+      else if (notRemoved && !waiting) setStep({ at: 'failed', error: notRemoved })
       else useDoubles.setState({ asking: null })
     } catch (e) {
       setStep({ at: 'failed', error: errorText(e) })
@@ -98,7 +99,7 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
               {step.error}
             </p>
           )}
-          {step.at === 'move' && <BinProgress or="przeniesienie" />}
+          {step.at === 'move' && <BinProgress or="przeniesienie" steps={step.forGood} />}
         </>
       )}
     </Dialog>

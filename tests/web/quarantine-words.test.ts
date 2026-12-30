@@ -1,7 +1,7 @@
 /** What the page „Kwarantanna” says about time, order and the journal. */
 import { describe, expect, it } from 'vitest'
 import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
-import { journalRoom, journalUndo, journalWhat, leftWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
+import { journalRoom, journalUndo, journalWhat, leftWords, progressWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
 
 const DAY = 24 * 60 * 60_000
 const NOW = 100 * DAY
@@ -55,5 +55,19 @@ describe('the journal', () => {
     expect(journalUndo(entry({ undo: { kind: 'kwarantanna', id: 'q1' } }), null)).toBe('nie wiadomo')
     expect(journalUndo(entry({ what: 'zmiana', undo: { kind: 'zmiana', id: 'c1' } }), null)).toBe('tak, w „Co zamula”')
     expect(journalUndo(entry({ what: 'usuniecie' }), null)).toBe('nie')
+  })
+})
+
+describe('what is under way', () => {
+  it('counts files where it can, says when only Windows can say no, and never counts what nobody knows', () => {
+    const at = (what: Parameters<typeof progressWords>[0]['what'], o = {}) => progressWords({ what, done: 0, total: 0, ...o })
+    expect(at('usuwanie', { done: 1, total: 2, files: { done: 25, total: 100 } })).toEqual({ text: 'Usuwam trwale: 25 z 100\u00a0plików', share: 25, stops: true })
+    expect(at('przeniesienie', { done: 2, total: 8 })).toEqual({ text: 'Przenoszę do kwarantanny: 2 z 8', share: 25, stops: true })
+    expect(at('przeniesienie', { total: 1 })).toEqual({ text: 'Przenoszę do kwarantanny…', share: null, stops: false })
+    expect(at('zgoda', { total: 9 })).toMatchObject({ share: null, stops: false })
+    expect(at('kolejka', { files: { done: 0, total: 9 } })).toEqual({ text: 'Zgoda jest. Czekam, aż skończy się inna praca w kwarantannie…', share: null, stops: true })
+    // One huge file: nothing to count, and still something to stop.
+    expect(at('usuwanie', { total: 1 })).toMatchObject({ share: null, stops: true })
+    expect(at('usuwanie', { total: 5, far: true })).toEqual({ text: 'Usuwam z dysku sieciowego…', share: null, stops: false })
   })
 })

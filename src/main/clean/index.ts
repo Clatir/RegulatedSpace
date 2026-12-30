@@ -3,7 +3,7 @@
  * the disk before the question, and the cleaning held to exactly those numbers.
  */
 import type { Outcome, Settings } from '@shared/api'
-import { STOPPED } from '@shared/bin'
+import { LEFT, STOPPED } from '@shared/bin'
 import { CATALOG, categoryOf, ownersOf, programName } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import { whereOf, type CleanApi, type CleanDone, type CleanReady, type CleanRow, type CleanStep, type Closed, type LeftWhy, type RunningApp } from '@shared/clean'
@@ -423,18 +423,31 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     return done
   }
 
-  /** What all the categories have moved goes for good with one consent; without it everything is back at its place. */
+  /** What all the categories have moved goes for good with one consent. After a „Nie” everything is back at its place, without an answer it waits in the quarantine. */
   const eraseAll = async (bin: BinSteps, all: readonly Moving[], out: CleanDone[]): Promise<void> => {
     const went = all.flatMap((m) => m.items.flatMap((i) => m.went.get(i.path) ?? []))
     const those = out.filter((o) => o.moved.files || o.ids.length)
     if (!those.length) return
     if (!stopped) tell({ id: those[0]!.id, what: 'zgoda', since: d.now() })
     const r = await bin.eraseMoved(went)
-    // One that changed on its way is not what was asked about: it alone still lies there.
-    const lying = new Set(went.filter((p) => p.id && p.error).map((p) => p.id!))
+    if (!r.ok && r.waiting) {
+      const waits = new Map(r.waiting.map((w) => [w.id, w]))
+      for (const o of those) {
+        o.waiting = o.ids.flatMap((id) => waits.get(id) ?? [])
+        if (o.waiting.length) o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
+      }
+      return
+    }
+    // One that changed on its way is not what was asked about, and what could not be removed lies there still.
+    const stuck = new Map(r.ok ? r.value.refused.flatMap((p) => (p.id && (p.code === LEFT || p.code === STOPPED) ? [[p.id, p] as const] : [])) : [])
+    const lying = new Set([...went.filter((p) => p.id && p.error).map((p) => p.id!), ...stuck.keys()])
+    const sizes = new Map(all.flatMap((m) => m.items.flatMap((i) => (m.went.get(i.path)?.id ? [[m.went.get(i.path)!.id!, i] as const] : []))))
     for (const o of those) {
       const ids = o.ids.filter((id) => lying.has(id))
-      if (r.ok) o.removed = { ...o.moved, places: o.ids.length - ids.length, ...(r.value.removed.note && o.ids.some(onNetwork) && { note: r.value.removed.note }) }
+      const kept = ids.filter((id) => stuck.has(id))
+      o.refused.push(...kept.map((id) => stuck.get(id)!))
+      const left = kept.reduce((s, id) => ({ files: s.files + sizes.get(id)!.files, bytes: s.bytes + sizes.get(id)!.bytes }), { files: 0, bytes: 0 })
+      if (r.ok) o.removed = { files: o.moved.files - left.files, bytes: o.moved.bytes - left.bytes, places: o.ids.length - ids.length, ...(r.value.removed.note && o.ids.some(onNetwork) && { note: r.value.removed.note }) }
       // Where all of it lies in the quarantine, nothing of this one came back.
       else if (ids.length < o.ids.length) o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
       o.moved = { files: 0, bytes: 0 }

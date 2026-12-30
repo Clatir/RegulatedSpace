@@ -86,7 +86,7 @@ namespace RegulatedSpace
                 string what = e.State == QuarantineState.Restored ? QuarantineJournal.Restored : e.State == QuarantineState.Purged ? QuarantineJournal.Purged : QuarantineJournal.Moved;
                 if (e.State != QuarantineState.NotMoved && e.Meta != null && !journal.Contains(QuarantineJournal.Mark(what, id)))
                 {
-                    if (!QuarantineJournal.TryAdd(what, id, s.Volume.Letter + ":" + (e.State == QuarantineState.Restored ? WentTo(e) : e.Meta.Path), e.Meta.Files, e.Meta.Bytes, true, what == QuarantineJournal.Moved ? e.Meta.MovedAtMs : Tickets.NowMs())) return;
+                    if (!QuarantineJournal.TryAdd(what, id, s.Volume.Letter + ":" + (e.State == QuarantineState.Restored ? WentTo(e) : e.Meta.Path), e.Meta.Files, e.Meta.Bytes, true, what == QuarantineJournal.Moved ? e.Meta.MovedAtMs : Tickets.NowMs(), what == QuarantineJournal.Purged ? e.Meta.MovedAtMs : 0)) return;
                     Log.Info("dziennik uzupełniony po przerwaniu: " + what + " " + id);
                     if (e.Kept && QuarantineSeal.Unfinished(id)) Log.Warn("wpis kwarantanny " + id + ": przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora");
                 }

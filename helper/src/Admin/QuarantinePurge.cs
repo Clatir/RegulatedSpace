@@ -197,7 +197,7 @@ namespace RegulatedSpace
                 QuarantinePoints.At("purge.marked");
                 x.Stayed = QuarantineContent.Remove(e.Folder, QuarantineMeta.Item, e.Item, e.Meta.Directory, x.Allowed, steps, threads);
                 // Of one that stayed in part nobody could tell later what was tried, so its line waits for the disk at once.
-                if (x.Stayed == null) x.Told = QuarantineJournal.TryAddPurged(x.Id, x.Path, x.Files, x.Bytes);
+                if (x.Stayed == null) x.Told = QuarantineJournal.TryAddPurged(x.Id, x.Path, x.Files, x.Bytes, e.Meta.MovedAtMs);
                 else QuarantineJournal.TryAdd(QuarantineJournal.Purged, x.Id, x.Path, x.Files, x.Bytes, false, Tickets.NowMs());
                 QuarantinePoints.At("purge.journal");
             }

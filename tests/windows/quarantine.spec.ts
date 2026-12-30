@@ -463,6 +463,27 @@ test('plik otwarty w programie zostaje, a wynik mówi, w którym', async () => {
   await back(...(await list()).map((i) => i.id))
 })
 
+test('wiele plików otwartych naraz nie zatrzymuje przenoszenia na minuty, a wolne idą', async () => {
+  const dir = fresh('Otwarte wiele')
+  const paths = Array.from({ length: 120 }, (_, i) => file(`${dir}\\${i}.txt`))
+  const wishes = (await measure(...paths)).map(wish)
+  const holds = paths.slice(0, 100).map((p) => openSync(p, 'r'))
+  const from = performance.now()
+  let results: PutResult[] = []
+  try {
+    results = await putAs(wishes)
+  } finally {
+    for (const h of holds) closeSync(h)
+  }
+  const ms = performance.now() - from
+  console.log(`czas: q.put ze 100 otwartymi plikami ${Math.round(ms)} ms`)
+  expect(results.slice(0, 100).every((r) => r.code === 'uzywane')).toBe(true)
+  expect(results.slice(100).every((r) => r.id && !r.error)).toBe(true)
+  // A second for each of a hundred, eight at a time, would be over twelve.
+  expect(ms).toBeLessThan(9000)
+  await back(...(await list()).map((i) => i.id))
+})
+
 // ------------------------------------------------------------------ the same numbers as the scan
 
 test('files.measure podaje te same liczby co skan: strumienie, twarde dowiązania, kompresja, WOF, dziury', async () => {
@@ -746,17 +767,18 @@ test('między ostatnim sprawdzeniem a zmianą nazwy nikt nie podmieni ani pliku,
   file(`${dir}\\a\\b\\plik.txt`, 'mój')
   for (const what of [`${dir}\\a\\b\\plik.txt`, `${dir}\\a\\b`]) {
     const [m] = await measure(what)
-    writeFileSync(POINT, '{"pause":"put.checked","ms":4000}')
+    writeFileSync(POINT, '{"pause":"put.checked","ms":8000}')
     const answer = putAs([wish(m!)])
     answer.catch(() => null)
     await waitFor(`${POINT}.here`)
     for (const held of [what, `${dir}\\a`]) expect(() => renameSync(held, `${held} inny`), held).toThrow(/EPERM|EBUSY|EACCES/)
-    // At the same time: only one operation that changes anything.
-    const other = await Pipe.open(TEST)
-    expect(await other.ask('q.restore', { ids: ['0'.repeat(32)] })).toMatchObject({ ok: false, code: 'zajete' })
-    expect(await other.ask('q.ticket', { ids: ['0'.repeat(32)] })).toMatchObject({ ok: false, code: 'zajete' })
+    // At the same time: only one operation that changes anything. Each waits a few seconds for its turn, so both ask at once.
+    const [other, third] = [await Pipe.open(TEST), await Pipe.open(TEST)]
+    const refused = [other.ask('q.restore', { ids: ['0'.repeat(32)] }), third.ask('q.ticket', { ids: ['0'.repeat(32)] })]
+    for (const r of await Promise.all(refused)) expect(r).toMatchObject({ ok: false, code: 'zajete' })
     expect(await other.ask('q.list')).toMatchObject({ ok: true })
     other.close()
+    third.close()
     const [r] = await answer
     expect(r!.error).toBeUndefined()
     await ready()
@@ -2506,6 +2528,8 @@ test('trwałe usunięcie: tylko z biletu, tylko to, co w nim jest, dowiązanie j
   expect(held()).toEqual([stays!.id])
   expect(readdirSync(target)).toEqual(['cenne.txt'])
   expect(statSync(`${dir}\\druga nazwa a`)).toMatchObject({ size: 9000, nlink: 1 })
+  // The window marks the old scans with it, however far back the line of the move is.
+  for (const e of (await journal(3)).filter((x) => x.what === 'usuniecie')) expect(e.movedAt! > 0 && e.movedAt! <= e.at, e.path ?? '').toBe(true)
   expect((await journal(3)).map((e) => [e.what, e.path, e.ok, e.undo])).toEqual([['usuniecie', `${dir}\\plik.txt`, true, null], ['usuniecie', `${dir}\\Folder`, true, null], ['przeniesienie', `${dir}\\zostaje.txt`, true, { kind: 'kwarantanna', id: stays!.id }]])
   // Through the agent and the consent of Windows, with the description the service made.
   const agent = Agent.open('helper-test')
@@ -3198,7 +3222,7 @@ test('dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co je
   expect(page.total).toBe(Number(total) + 3)
   expect(page.entries).toMatchObject([{ what: 'przywrocenie', path: `${dir}\\a`, undo: null, ok: true }, { what: 'przeniesienie', path: `${dir}\\b`, summary: 'Przeniesiono do kwarantanny: b', undo: { kind: 'kwarantanna', id: b!.id } }])
   expect((await good('journal.list', { offset: 2, limit: 1 })).entries).toMatchObject([{ what: 'przeniesienie', path: `${dir}\\a`, undo: null }])
-  for (const args of [{ offset: -1, limit: 1 }, { offset: 0, limit: 0 }, { offset: 0, limit: 501 }]) expect(await pipe.ask('journal.list', args)).toMatchObject({ ok: false, code: 'argument' })
+  for (const args of [{ offset: -1, limit: 1 }, { offset: 0, limit: 0 }, { offset: 0, limit: 2001 }]) expect(await pipe.ask('journal.list', args)).toMatchObject({ ok: false, code: 'argument' })
   await back(b!.id!)
 })
 

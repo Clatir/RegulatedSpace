@@ -107,7 +107,7 @@ function List({ overview }: { overview: ScanOverview }) {
             onRange={rows.ensure}
             rowHeight={44}
             selected={at}
-            marks={tableMarks(marked, rows.rowAt, at)}
+            marks={tableMarks(marked, rows.rowAt, at, rows.whole)}
             onSelect={(i) => {
               setCursor(i)
               const row = rows.rowAt(i)

@@ -75,7 +75,7 @@ export class ScanEngine {
   private views: ScanView[] = []
   private keepPaths: string[] = []
   private binned: AwayPlace[] = []
-  /** The last scan of each disk that could not be written down: shown until the program ends. */
+  /** Those being written down, and the last scan of each disk that could not be: shown until the program ends. */
   private unsaved: { view: ScanView; summary: ScanSummary; bytes: Uint8Array }[] = []
   /** Two scans never change, so neither does what lies between them. */
   private compared: { ids: string; growth: Growth } | null = null
@@ -119,7 +119,8 @@ export class ScanEngine {
     const bytes = readFileSync(file)
     const v = this.made(id, bytes)
     const summary = v.summary()
-    this.unsaved = [{ view: v, summary, bytes }, ...this.unsaved.filter((u) => diskKey(u.summary.volume) !== diskKey(summary.volume))]
+    // One still being written down is on its way to the history.
+    this.unsaved = [{ view: v, summary, bytes }, ...this.unsaved.filter((u) => !u.summary.unsaved || diskKey(u.summary.volume) !== diskKey(summary.volume))]
     return summary
   }
 

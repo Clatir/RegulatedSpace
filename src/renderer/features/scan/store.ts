@@ -3,7 +3,7 @@
  * page, and a scan under way is followed also while another page is shown.
  */
 import { create } from 'zustand'
-import type { DamagedScan, KindId, NodeRow, ScanProgress, ScanSummary, SilentVolume, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
+import type { DamagedScan, HelperStatus, KindId, NodeRow, ScanProgress, ScanSummary, SilentVolume, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
 import type { TodoItem } from '@shared/todo'
 import { errorText } from '../../lib/errors'
 import { isOrder, oneOf, remember } from '../../lib/remember'
@@ -448,6 +448,14 @@ export async function removeDamaged(): Promise<void> {
   await reloadScans()
 }
 
+/** Why this disk cannot be scanned now, null = it can. */
+export function scanBlock(volume: VolumeInfo, helper: HelperStatus | null, progress: readonly ScanProgress[]): string | null {
+  if (progress.some((p) => p.volume === volume.path)) return 'Skan tego dysku już trwa.'
+  if (helper?.agent !== 'running') return 'Program pomocniczy nie działa.'
+  if (volume.method === 'mft' && helper.helper?.state !== 'ready') return 'Najpierw potrzebny jest pomocnik.'
+  return null
+}
+
 export function openTodo(item: TodoItem): void {
   go(item.page)
   if (item.page === 'programs') usePrograms.setState({ filter: 'nieuzywane', query: '' })
@@ -461,5 +469,9 @@ export function openTodo(item: TodoItem): void {
     chooseScan(key, scan.id)
     set({ disk: key })
     if (item.open?.node !== undefined) showInFolders(item.open.node)
-  } else if (volume) chooseDisk(diskKey(volume))
+  } else if (volume) {
+    chooseDisk(diskKey(volume))
+    // „Zeskanuj…” was clicked, and it does that; hours over the network are begun only where their cost is told.
+    if (item.scan !== undefined && volume.kind !== 'network' && !scanBlock(volume, useApp.getState().helper, get().progress)) void startScan(volume)
+  }
 }

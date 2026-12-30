@@ -77,6 +77,10 @@ describe('atrapa agenta', () => {
     await a.until((m) => m.phase === 'waiting')
     await a.ask('walk.write', { scanId: 'moj' })
     expect(await a.until((m) => m.type === 'scan.done')).toMatchObject({ file: join(dir, 'moje.rss') })
+    // It counts what it has found, and nobody knows how much there will be.
+    const walk = a.messages.filter((m) => m.phase === 'walk')
+    expect(walk.length).toBeGreaterThan(1)
+    for (const m of walk) expect(m).toMatchObject({ done: expect.any(Number), total: 0 })
   })
 
   it('ponad miarę skan jest odrzucony, przerwany zgłasza się jako przerwany', async () => {

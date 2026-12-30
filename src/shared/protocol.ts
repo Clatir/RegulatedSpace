@@ -55,8 +55,8 @@ export interface HelperInstallStatus {
   detail: string | null
 }
 
-/** `waiting` = for the scan of another disk. */
-export type ScanPhase = 'waiting' | 'mft' | 'names' | 'walk' | 'write'
+/** `waiting` = for the scan of another disk. `changes` = what has changed on the disk while its list of files was being read. */
+export type ScanPhase = 'waiting' | 'mft' | 'changes' | 'names' | 'walk' | 'write'
 
 export type ScanEvent =
   | { type: 'scan.progress'; scanId: string; phase: ScanPhase; done: number; total: number }

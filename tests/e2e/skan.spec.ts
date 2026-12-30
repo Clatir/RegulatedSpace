@@ -260,6 +260,29 @@ test('postęp przeżywa zmianę strony i ponowne wczytanie okna; „Przerwij” 
   await app.close()
 })
 
+test('postęp mówi, co wiadomo: liczba znalezionych bez procentu, sprawdzanie zmian i przerywanie od razu po kliknięciu', async () => {
+  const d = disk()
+  const { app, page, errors } = await launch({ env: { ...d.env, RS_FAKE_SCAN_MS: '6000', RS_FAKE_SCAN_CHANGES: '1', RS_FAKE_CANCEL_MS: '1500' } })
+  const line = page.getByTestId('scan-progress')
+  await page.getByTestId('nav-disk').click()
+  await page.getByTestId('disk-C').getByTestId('scan-start').click()
+  await expect(line.getByTestId('scan-phase')).toHaveText('Sprawdzam zmiany z ostatnich minut', { timeout: 15_000 })
+  // How long it takes is not known yet.
+  await expect(line.getByTestId('scan-amount')).toHaveCount(0)
+  if (process.env.RS_SHOTS) await page.screenshot({ path: join(process.env.RS_SHOTS, 'skan-zmiany.png') })
+  await expect(line.getByTestId('scan-amount')).toHaveText('100%')
+  await line.getByTestId('scan-cancel').click()
+  await expect(line.getByTestId('scan-phase')).toHaveText('Przerywam skan…', { timeout: 1000 })
+  await expect(line.getByTestId('scan-cancel')).toBeDisabled()
+  if (process.env.RS_SHOTS) await page.screenshot({ path: join(process.env.RS_SHOTS, 'skan-przerywam.png') })
+  await expect(line).toHaveCount(0)
+  await page.getByTestId('disk-N').getByTestId('scan-start').click()
+  await expect(line.getByTestId('scan-amount')).toHaveText(/^znaleziono \d+\s\d{3} (pliki i foldery|plików i folderów)$/, { timeout: 15_000 })
+  if (process.env.RS_SHOTS) await page.screenshot({ path: join(process.env.RS_SHOTS, 'skan-znaleziono.png') })
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('kilka dysków naraz: wybór, postęp i „Przerwij” każdego z osobna, a każdy ma swój wynik', async () => {
   const d = disk()
   const [data] = otherVolumes()

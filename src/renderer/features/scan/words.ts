@@ -52,6 +52,7 @@ const PHASE: Record<ScanProgress['phase'], string> = {
   starting: 'Zaczynam skan',
   waiting: 'Czeka na inny dysk',
   mft: 'Czytam spis plików',
+  changes: 'Sprawdzam zmiany z ostatnich minut',
   names: 'Układam foldery',
   walk: 'Przechodzę foldery',
   write: 'Zapisuję wynik',

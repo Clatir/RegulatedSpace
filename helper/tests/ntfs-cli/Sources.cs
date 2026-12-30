@@ -344,6 +344,11 @@ namespace RegulatedSpace.NtfsCli
         /// <summary>The place for the result.</summary>
         internal long Room = long.MaxValue;
         internal long Promised = -1;
+        /// <summary>By phase: the last report of it that had a total.</summary>
+        private readonly Dictionary<string, long[]> last = new Dictionary<string, long[]>();
+        private readonly List<string> wrong = new List<string>();
+        private long saidAt;
+        private long silentMs;
 
         public void Writing(long bytes)
         {
@@ -354,9 +359,22 @@ namespace RegulatedSpace.NtfsCli
         public void Report(string phase, long done, long total)
         {
             if (done < 0 || done > total) throw new InvalidOperationException("Postęp poza zakresem: " + phase + " " + done + "/" + total);
+            Heard();
+            if (total > 0)
+            {
+                long[] before;
+                if (last.TryGetValue(phase, out before) && done < before[0]) wrong.Add(phase + " wraca z " + before[0] + " do " + done);
+                last[phase] = new long[] { done, total };
+            }
             if (phases.Count > 0 && phases[phases.Count - 1] == phase) return;
             phases.Add(phase);
             starts.Add(clock.ElapsedMilliseconds);
+        }
+
+        private void Heard()
+        {
+            silentMs = Math.Max(silentMs, clock.ElapsedMilliseconds - saidAt);
+            saidAt = clock.ElapsedMilliseconds;
         }
 
         public bool Cancelled
@@ -372,6 +390,14 @@ namespace RegulatedSpace.NtfsCli
         internal void Finish()
         {
             starts.Add(clock.ElapsedMilliseconds);
+            Heard();
+            foreach (KeyValuePair<string, long[]> phase in last) if (phase.Value[0] < phase.Value[1]) wrong.Add(phase.Key + " kończy się na " + phase.Value[0] + " z " + phase.Value[1]);
+        }
+
+        /// <summary>What the bar of the window would do wrong, and the longest time without a word.</summary>
+        internal string Bar()
+        {
+            return "fazy " + string.Join(" ", phases) + "; cisza " + silentMs + " ms; pasek: " + (wrong.Count == 0 ? "dobrze" : string.Join(", ", wrong));
         }
 
         internal string Summary()

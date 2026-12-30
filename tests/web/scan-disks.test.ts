@@ -82,15 +82,19 @@ describe('znaczniki zwykłymi słowami', () => {
   })
 
   it('fazy skanu i powody pominięcia', () => {
-    expect((['starting', 'waiting', 'mft', 'names', 'walk', 'write', 'saving'] as const).map(phaseWords)).toEqual([
+    expect((['starting', 'waiting', 'mft', 'changes', 'names', 'walk', 'write', 'saving', 'cancelling'] as const).map(phaseWords)).toEqual([
       'Zaczynam skan',
       'Czeka na inny dysk',
       'Czytam spis plików',
+      'Sprawdzam zmiany z ostatnich minut',
       'Układam foldery',
       'Przechodzę foldery',
       'Zapisuję wynik',
-      'Zapisuję wynik'
+      'Zapisuję wynik',
+      'Przerywam skan…'
     ])
+    // The helper is updated apart from the window and may be the newer one.
+    expect(phaseWords('nowa faza' as never)).toBe('Skanuję dysk')
     expect(skipWords({ path: 'C:\\a', reason: 'denied', detail: '' })).toBe('brak prawa odczytu')
     expect(skipWords({ path: '', reason: 'too-many', detail: '12' })).toBe('lista jest ucięta, dalej jest jeszcze 12')
     expect(skipWords({ path: 'N:\\zdjecia', reason: 'link', detail: 'to skrót serwera do innego miejsca' })).toBe('to skrót serwera do innego miejsca')

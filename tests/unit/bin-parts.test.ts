@@ -812,6 +812,31 @@ describe('a removal for good that takes its time', () => {
     expect(await t.b.eraseMeasured([thing('C:\\x'), thing('C:\\y')], 'Pozostałość')).toEqual({ ok: true, value: { removed: { files: 1, bytes: MB, places: 1 }, refused: [{ path: 'C:\\y', id: 'q2', code: 'zostalo', error: 'Plik jest używany.' }] } })
     expect(t.names()).not.toContain('q.restore')
   })
+
+  it('when nothing could be removed, says why of each, also of what never got to the ticket', async () => {
+    const busy = [2, 3].map((n) => ({ id: `q${n}`, path: `C:\\${n}`, error: 'Plik jest używany.' }))
+    const t = bin({
+      consent: () => no('czesciowo', 'Części rzeczy nie udało się usunąć.'),
+      service: (cmd) =>
+        cmd === 'q.ticket'
+          ? ok({ left: [{ id: 'q1', path: 'C:\\1', code: 'zmienione', error: 'Przybyło plików.' }], files: 2, bytes: 2 * MB, ticketId: 't1', paths: [], summary: 'Usuń trwale' })
+          : cmd === 'q.purging'
+            ? ok({ state: 'koniec', gone: 0, files: 0, bytes: 0, left: busy })
+            : null
+    })
+    expect(await t.b.eraseMeasured([1, 2, 3].map((n) => thing(`C:\\${n}`)), 'Pozostałość')).toEqual({
+      ok: true,
+      value: { removed: { files: 0, bytes: 0, places: 0 }, refused: [{ path: 'C:\\1', id: 'q1', code: 'zostalo', error: 'Przybyło plików.' }, ...busy.map((l) => ({ ...l, code: 'zostalo' }))] }
+    })
+    expect(t.names()).not.toContain('q.restore')
+  })
+
+  it('a reason the service had no room for is not invented and not left out', async () => {
+    const t = bin({ service: (cmd) => (cmd === 'q.ticket' ? ok({ left: [{ id: 'q2' }], files: 1, bytes: 1, ticketId: 't1', paths: [], summary: 'Usuń trwale' }) : null) })
+    t.lie(lies(2))
+    await t.b.list()
+    expect(await t.b.purge(['q1', 'q2'], { files: 2, bytes: 2 })).toMatchObject({ ok: false, left: [{ id: 'q2', path: 'C:\\x\\2', error: 'Nie da się jej teraz usunąć. Takich rzeczy jest za dużo, żeby podać powód każdej.' }] })
+  })
 })
 
 describe('the reading of the quarantine', () => {

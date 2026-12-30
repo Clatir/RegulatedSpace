@@ -2754,6 +2754,35 @@ test('przerwany w środku folder leży dalej w części, której nie zdążył u
   expect(await list()).toEqual([])
 })
 
+test('„Przerwij” przy ostatnim pliku folderu: folder zniknął cały, więc nic nie zostało', async () => {
+  const dir = fresh('Ostatni')
+  const big = `${dir}\\Duży`
+  mkdirSync(big)
+  for (let i = 0; i < 2200; i++) file(`${big}\\${i}`, 10)
+  const [a] = await put(big)
+  const t = await ticket(a!.id!)
+  // The last file is gone and its folder is still open: the other threads have nothing to take and wait for the end.
+  writeFileSync(POINT, JSON.stringify({ pause: 'purge.deleted', after: 2199, ms: 3000 }))
+  const end = purgeBeside(t)
+  await waitFor(`${POINT}.here`)
+  expect(await good('q.purgeStop', { ticketId: t.ticketId })).toMatchObject({ stopping: true })
+  expect(await end).toBe(0)
+  rmSync(POINT)
+  rmSync(`${POINT}.here`)
+  expect(await purging(t)).toMatchObject({ state: 'koniec', gone: 1, files: 2200, left: [] })
+  expect(await list()).toEqual([])
+  expect((await journal(1))[0]).toMatchObject({ what: 'usuniecie', path: big, ok: true })
+})
+
+test('odpowiedź o tysiącach rzeczy, które nie mogą zniknąć, mieści się w jednej linii protokołu i nazywa każdą', async () => {
+  const ids = Array.from({ length: 20_000 }, (_, i) => i.toString(16).padStart(32, 'e'))
+  const r = await good('q.ticket', { ids, more: true })
+  expect(Buffer.byteLength(JSON.stringify(r))).toBeLessThan(1000 * 1024)
+  const left = r.left as { id: string; error?: string }[]
+  expect(left.map((l) => l.id)).toEqual(ids)
+  expect(left[0]).toMatchObject({ code: 'brak', error: 'Nie ma tej rzeczy w kwarantannie.' })
+})
+
 test('jedna zgoda na rzeczy podane w częściach: suma jest wspólna, a cudzy albo stary szkic nic nie znaczy', async () => {
   const dir = fresh('Części')
   const paths = Array.from({ length: 30 }, (_, i) => file(`${dir}\\plik ${i}`, 9000))

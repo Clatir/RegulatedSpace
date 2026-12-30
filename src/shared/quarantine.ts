@@ -80,8 +80,8 @@ export interface BackTicket {
 
 /** The reply to `q.ticket {ids}`; for more than fit in one message the parts before the last say `more`, and each brings the `draft` of the one before. */
 export interface PurgeTicket {
-  /** What may not go, each with its reason; the ticket is about the rest. */
-  left: { id: string; path?: string; code: string; error: string }[]
+  /** What may not go, each with its reason as long as they fit in one message; the ticket is about the rest. */
+  left: { id: string; path?: string; code?: string; error?: string }[]
   ticketId: string
   files: number
   bytes: number

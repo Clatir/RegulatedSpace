@@ -200,6 +200,25 @@ describe('„Usuń trwale” in its window', () => {
     expect(window_()).toBeNull()
     expect(texts()).toEqual(['Usunięto trwale: 3\u00a0pliki, 4,9\u00a0KB.'])
   })
+  it('after a folder went only in part, asks about what is left of it', async () => {
+    listed = { ok: true, value: { items: [thing('q1', 5000)], gaps: [] } }
+    askPurge([thing('q1', 5000)], 'Usunąć trwale?')
+    purged = async () => {
+      listed = { ok: true, value: { items: [{ ...thing('q1', 7), partial: true }], gaps: [] } }
+      return { ok: false, code: 'czesciowo', error: 'Części rzeczy nie udało się usunąć.', left: [{ id: 'q1', path: 'C:\\q1', error: 'Plik jest używany.' }] }
+    }
+    await runPurge()
+    expect(window_()).toMatchObject({ items: [{ id: 'q1', bytes: 7 }], sum: { files: 1, bytes: 7 }, left: [{ id: 'q1', error: 'Plik jest używany.' }] })
+  })
+  it('keeps the numbers the service has counted as long as the list says the same as before', async () => {
+    listed = { ok: true, value: { items: [thing('q1')], gaps: [] } }
+    askPurge([thing('q1')], 'Usunąć trwale?')
+    purged = async () => ({ ok: false, code: 'zmienione', error: 'Na dysku jest teraz co innego.', now: { files: 3, bytes: 5000 }, left: [] })
+    await runPurge()
+    purged = async () => ({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' })
+    await runPurge()
+    expect(window_()).toMatchObject({ sum: { files: 3, bytes: 5000 } })
+  })
   it('after a „Nie” the same question stays, and it is no error', async () => {
     listed = { ok: true, value: { items: [thing('q1')], gaps: [] } }
     askPurge([thing('q1')], 'Usunąć trwale?')

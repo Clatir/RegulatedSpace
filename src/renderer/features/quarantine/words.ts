@@ -73,9 +73,11 @@ const DOING: Record<BinProgress['what'], string> = {
 export function progressWords(p: BinProgress): { text: string; share: number | null; stops: boolean } {
   const asks = p.what === 'zgoda' || p.what === 'pozwolenie'
   const doing = p.far && p.what === 'usuwanie' ? 'Usuwam z dysku sieciowego' : DOING[p.what]
-  const of = p.what === 'kolejka' ? null : p.files?.total ? p.files : p.total > 1 && !p.far ? p : null
+  // Files are counted as they go; before that only the things are looked at, one after another.
+  const files = p.what === 'usuwanie' && p.files?.total ? p.files : null
+  const of = p.what === 'kolejka' ? null : (files ?? (p.total > 1 && !p.far ? p : null))
   if (asks || !of) return { text: `${doing}…`, share: null, stops: !asks && !p.far && (p.what === 'kolejka' || p.what === 'sprawdzanie' || p.what === 'usuwanie') }
-  return { text: `${doing}: ${formatNumber(of.done)} z ${p.files?.total ? counted(of.total, 'pliku', 'plików', 'plików') : formatNumber(of.total)}`, share: (100 * of.done) / of.total, stops: true }
+  return { text: `${doing}: ${formatNumber(of.done)} z ${files ? counted(of.total, 'pliku', 'plików', 'plików') : formatNumber(of.total)}`, share: (100 * of.done) / of.total, stops: true }
 }
 
 const JOURNAL_WHAT: Record<JournalEntry['what'], string> = {

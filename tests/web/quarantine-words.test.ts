@@ -66,6 +66,9 @@ describe('what is under way', () => {
     expect(at('przeniesienie', { total: 1 })).toEqual({ text: 'Przenoszę do kwarantanny…', share: null, stops: false })
     expect(at('zgoda', { total: 9 })).toMatchObject({ share: null, stops: false })
     expect(at('kolejka', { files: { done: 0, total: 9 } })).toEqual({ text: 'Zgoda jest. Czekam, aż skończy się inna praca w kwarantannie…', share: null, stops: true })
+    // Nothing goes yet, so there are no files to count: the things that were looked at are.
+    expect(at('sprawdzanie', { done: 750, total: 3000, files: { done: 0, total: 300_000 } })).toEqual({ text: 'Zgoda jest. Sprawdzam, czy nic się nie zmieniło: 750 z 3\u00a0000', share: 25, stops: true })
+    expect(at('sprawdzanie', { total: 1, files: { done: 0, total: 9 } })).toEqual({ text: 'Zgoda jest. Sprawdzam, czy nic się nie zmieniło…', share: null, stops: true })
     // One huge file: nothing to count, and still something to stop.
     expect(at('usuwanie', { total: 1 })).toMatchObject({ share: null, stops: true })
     expect(at('usuwanie', { total: 5, far: true })).toEqual({ text: 'Usuwam z dysku sieciowego…', share: null, stops: false })

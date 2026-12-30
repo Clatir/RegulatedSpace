@@ -438,6 +438,8 @@ namespace RegulatedSpace
             Open(top);
             if (threads > 1) AtOnce.Each(threads, delegate(int i) { Guarded(); });
             else Guarded();
+            // Only now: while others were at the last things, a thread with nothing to do could not know whether they would end them.
+            if (steps.Stopped && open.Count > 0) Stay("", PurgeSteps.StoppedWhy);
             return stayed;
         }
 
@@ -492,11 +494,7 @@ namespace RegulatedSpace
                 lock (gate)
                 {
                     while (ready.Count == 0 && open.Count > 0 && !steps.Stopped && !broken) Monitor.Wait(gate, WaitMs);
-                    if (ready.Count == 0 || steps.Stopped || broken)
-                    {
-                        if (steps.Stopped && open.Count > 0) Stay("", PurgeSteps.StoppedWhy);
-                        return;
-                    }
+                    if (ready.Count == 0 || steps.Stopped || broken) return;
                     f = ready[ready.Count - 1];
                     from = f.Next;
                     // A folder ends what one thread takes: it goes down there, and the others take the rest.

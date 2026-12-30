@@ -109,8 +109,10 @@ export async function runPurge(): Promise<void> {
     // The list behind the window may no longer be what it was, and what cannot go is not asked about again.
     const stays = r.now ? new Set(left.map((l) => l.id)) : null
     const items = ((await stillThere(p.items)) ?? p.items).filter((i) => !stays?.has(i.id))
+    // Of a folder only a part may have gone: then the list says something else than when it was asked about.
+    const same = items.length === p.items.length && items.every((i, k) => i.files === p.items[k]!.files && i.bytes === p.items[k]!.bytes)
     // The numbers the service has just counted are truer than those of the list.
-    over({ items, sum: r.now ?? (items.length === p.items.length ? p.sum : totalsOf(items)), left, why: { text: r.error, calm: r.code === 'zgoda' || r.code === STOPPED } })
+    over({ items, sum: r.now ?? (same ? p.sum : totalsOf(items)), left, why: { text: r.error, calm: r.code === 'zgoda' || r.code === STOPPED } })
   } catch (e) {
     over({ why: { text: errorText(e), calm: false } })
   }

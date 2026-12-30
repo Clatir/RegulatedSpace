@@ -16,6 +16,8 @@ namespace RegulatedSpace
         const int WaitMs = 3000;
         /// <summary>An answer has to fit into one line of the protocol (1 MB).</summary>
         const int MostText = 600 * 1024;
+        /// <summary>One line of an answer, without a rest for the names of its fields; and what one number takes of it.</summary>
+        const int MostLine = 900 * 1024, NumberText = 42;
         const long NumberMask = 0xFFFFFFFFFFFFL;
         /// <summary>For so long what was gone through counts as gone through, as far as only this service has worked on it since.</summary>
         const int FreshMs = 60000;
@@ -715,9 +717,10 @@ namespace RegulatedSpace
             public readonly string Id = Guid.NewGuid().ToString("N");
             public string Client;
             public readonly HashSet<string> Seen = new HashSet<string>();
-            public readonly List<object> Items = new List<object>(), Paths = new List<object>();
-            public long Files, Bytes;
-            public int Text, More;
+            public readonly List<object> Items = new List<object>();
+            /// <summary>The first ones, for the window; Items has them all.</summary>
+            public readonly List<string> Paths = new List<string>();
+            public long Files, Bytes, Text;
             /// <summary>Why the first of those that stay may not go.</summary>
             public Refusal First;
         }
@@ -752,25 +755,31 @@ namespace RegulatedSpace
                     });
             });
             List<object> left = new List<object>();
-            int text = 0;
+            // Whatever stays has its number in the answer, or it would be taken for gone. The reasons and the paths share what is then left of the line.
+            long room = Math.Min(MostText, MostLine - NumberText * ids.Count), text = 0;
             for (int i = 0; i < found.Length; i++)
             {
                 string path = found[i].Contains("path") ? (string)found[i]["path"] : null;
-                text += path == null ? 0 : 3 * path.Length;
                 if (refused[i] != null)
                 {
                     d.First = d.First ?? refused[i];
-                    JObj why = new JObj().Set("id", ids[i]).Set("code", refused[i].Code).Set("error", refused[i].Message);
-                    left.Add(path == null || text > MostText ? why : why.Set("path", path));
+                    JObj why = new JObj().Set("id", ids[i]);
+                    long more = 60 + 3L * ((path ?? "").Length + refused[i].Message.Length);
+                    if (text + more <= room)
+                    {
+                        text += more;
+                        why.Set("code", refused[i].Code).Set("error", refused[i].Message);
+                        if (path != null) why.Set("path", path);
+                    }
+                    left.Add(why);
                     continue;
                 }
                 d.Files += (long)found[i]["files"];
                 d.Bytes += (long)found[i]["bytes"];
                 found[i].Remove("path");
                 d.Items.Add(found[i]);
-                d.Text += 3 * path.Length;
+                d.Text += 3L * path.Length;
                 if (d.Text <= MostText) d.Paths.Add(path);
-                else d.More++;
             }
             r.Set("left", left).Set("files", d.Files).Set("bytes", d.Bytes);
             if (Json.Bool(args, "more", false))
@@ -782,8 +791,14 @@ namespace RegulatedSpace
             if (d.Items.Count == 0) throw d.First;
             string summary = QuarantineWords.Summary(d.Files, d.Bytes);
             Ticket t = Tickets.Create("purge", summary, new JObj().Set(QuarantineConsent.Client, client).Set("files", d.Files).Set("bytes", d.Bytes).Set("items", d.Items));
-            r.Set("ticketId", t.Id).Set("paths", d.Paths).Set("summary", summary);
-            if (d.More > 0) r.Set("morePaths", d.More);
+            List<object> paths = new List<object>();
+            foreach (string p in d.Paths)
+            {
+                if ((text += 3 + 3L * p.Length) > room) break;
+                paths.Add(p);
+            }
+            r.Set("ticketId", t.Id).Set("paths", paths).Set("summary", summary);
+            if (paths.Count < d.Items.Count) r.Set("morePaths", d.Items.Count - paths.Count);
             return null;
         }
 

@@ -54,6 +54,9 @@ const LOST_MS = 2000
 const LOST_TIMES = 30
 /** The word of rs-admin for what it left alone after „Przerwij” (PurgeSteps.cs). */
 const STOPPED_WHY = 'usuwanie zostało przerwane'
+/** An answer has room for so many reasons; a thing without one is named all the same. */
+const UNSAID = 'Nie da się jej teraz usunąć. Takich rzeczy jest za dużo, żeby podać powód każdej.'
+const NOT_FAR = 'Z dysku sieciowego nic nie zniknęło, bo na dyskach tego komputera nie udało się usunąć niczego.'
 const NOTHING = 'Nic nie zostało usunięte.'
 const REASON = 'Usunięte z ekranu „Dysk”'
 const FOR_GOOD = 'Usuń trwale'
@@ -158,7 +161,8 @@ const pause = (ms: number): Promise<void> => new Promise((over) => setTimeout(ov
 /** What Windows' consent came to. */
 type Answer = Pick<Fail, 'code'> & { ok: boolean; error?: string; lost?: true }
 /** `whole`: nothing of it was removed, that is known. */
-type Removal = { ok: true; value: Purged } | (Extract<Purging, { ok: false }> & { whole?: true })
+/** `whole`: nothing has been touched; `named`: nothing whole has gone, and `left` has every thing with its reason. */
+type Removal = { ok: true; value: Purged } | (Extract<Purging, { ok: false }> & { whole?: true; named?: true })
 interface Ticketed extends BinTotals {
   ticketId: string
   summary: string
@@ -555,9 +559,9 @@ export function createBin(d: BinDeps): Bin {
   /** What the last removal was to be about, as it was counted. */
   let counted_: BinTotals = { files: 0, bytes: 0 }
 
-  const pathOf = (id: string): string => brought.get(id)?.path ?? lying.near.find((i) => i.id === id)?.path ?? 'Pozycja bez ścieżki'
+  const pathOf = (id: string): string => brought.get(id)?.path ?? lying[sideOf(id)].find((i) => i.id === id)?.path ?? 'Pozycja bez ścieżki'
   const leftOf = (r: HelperReply): LeftBehind[] =>
-    (Array.isArray(r.left) ? (r.left as { id: string; path?: string | null; error: string }[]) : []).map((l) => ({ id: l.id, path: l.path ?? pathOf(l.id), error: l.error, ...(l.error === STOPPED_WHY && { code: STOPPED }) }))
+    (Array.isArray(r.left) ? (r.left as { id: string; path?: string | null; error?: string }[]) : []).map((l) => ({ id: l.id, path: l.path ?? pathOf(l.id), error: l.error ?? UNSAID, ...(l.error === STOPPED_WHY && { code: STOPPED }) }))
 
   /** One ticket for all of them, counted a part at a time. What may not go is named with its reason, and the rest does not wait for it. */
   const prepare = async (ids: readonly string[], total: number): Promise<{ ok: true; value: Ticketed } | Fail> => {
@@ -621,7 +625,7 @@ export function createBin(d: BinDeps): Bin {
       left.push(...ids.filter((id) => here.has(id) && !told_.has(id)).map((id) => ({ id, path: pathOf(id), error: yes.code === STOPPED ? STOPPED_WHY : 'Nie udało się usunąć.', ...(yes.code === STOPPED && { code: STOPPED }) })))
     }
     if (Number(end.gone) || !left.length) return { ok: true, value: { files: Number(end.files) || 0, bytes: Number(end.bytes) || 0, left } }
-    return { ...said(yes, 'Nie udało się usunąć.'), left }
+    return { ...said(yes, 'Nie udało się usunąć.'), left, named: true }
   }
 
   /**
@@ -680,7 +684,12 @@ export function createBin(d: BinDeps): Bin {
       asking = far && 'both'
       const done = await removeNear(parts.near, near)
       asking = null
-      if (!done.ok) return back(far && !done.whole ? { ...done, error: `${done.error} Z dysku sieciowego nic nie zniknęło.` } : done)
+      if (!done.ok) {
+        // Also what never got to the ticket, and what the network would have been asked for next.
+        const after = done.code === STOPPED ? { error: STOPPED_WHY, code: STOPPED } : { error: NOT_FAR }
+        const left = done.named && [...stays, ...(done.left ?? []), ...parts.far.map((id) => ({ id, path: pathOf(id), ...after }))]
+        return back({ ...done, ...(left && { left }), ...(far && !done.whole && { error: `${done.error} Z dysku sieciowego nic nie zniknęło.` }) })
+      }
       removed = { ...done.value, left: [...stays, ...done.value.left] }
     }
     if (far && ticket) {
@@ -769,7 +778,7 @@ export function createBin(d: BinDeps): Bin {
     if (!ids.length) return { ok: false, code: done.code, error: done.error }
     const { error, code } = done
     if (!done.whole) {
-      if (done.left?.length && code !== 'czesciowo') return over({ files: 0, bytes: 0 }, done.left)
+      if (done.named && done.left) return over({ files: 0, bytes: 0 }, done.left)
       // The removal may have begun: only the quarantine itself knows what is left, and half of a folder must not go back as a whole one.
       const after = await read(touched(split(ids, sideOf)))
       const there = new Set(after.ok ? after.value.items.map((q) => q.id) : [])

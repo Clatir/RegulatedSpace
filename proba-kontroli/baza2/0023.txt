@@ -1,0 +1,17 @@
+> psu cmdkey /add:nas /user:nas /pass:nas12345; net use N: \\nas\dane /persistent:yes; dir N:\ ; winget --version  [9.5 s]
+
+CMDKEY: Credential added successfully.
+Polecenie zostało wykonane pomyślnie.
+
+
+
+    Directory: N:\
+
+
+Mode                 LastWriteTime         Length Name                                                                                                                                                                                                                                                                                                                                                          
+----                 -------------         ------ ----                                                                                                                                                                                                                                                                                                                                                          
+d-----         1.01.2027     00:26                Filmy                                                                                                                                                                                                                                                                                                                                                         
+d-----         1.01.2027     00:22                Zdjecia                                                                                                                                                                                                                                                                                                                                                       
+d-----         1.01.2027     00:22                Kopie                                                                                                                                                                                                                                                                                                                                                         
+d-----         1.01.2027     00:22                Dokumenty                                                                                                                                                                                                                                                                                                                                                     
+v1.9.25200

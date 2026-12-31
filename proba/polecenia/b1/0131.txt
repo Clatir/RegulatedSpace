@@ -1,0 +1,5 @@
+klik 1330 138
+tekst Moje rzeczy
+czekaj 2
+klik 400 256
+czekaj 2

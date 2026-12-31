@@ -1,0 +1,3 @@
+> klawisz esc  [0.1 s]
+> ps Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | select EnableLUA,ConsentPromptBehaviorAdmin,PromptOnSecureDesktop | …  [25.9 s]
+BŁĄD: TimeoutError: timed out

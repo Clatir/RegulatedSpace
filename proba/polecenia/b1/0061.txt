@@ -1,0 +1,5 @@
+klik 551 465
+czekaj 3
+ps gc 'C:\Users\runneradmin\Documents\Programy 2027-01-01.csv' -enc utf8
+klik 400 688
+czekaj 1

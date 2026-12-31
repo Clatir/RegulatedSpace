@@ -1,0 +1,14 @@
+> ps & C:\ProgramData\dowod\odcisk.ps1 C:\Users\runneradmin\Desktop\Proba\Trudne C:\ProgramData\dowod\trudne-0.txt …  [0.7 s]
+C:\Users\runneradmin\Desktop\Proba\Trudne : rzeczy 30, bajtow 115135631, odcisk 18E4AAB1C9039EF9
+\kropka na koncu.|a=20|len=8|c=2026-12-31T22:49:25.0989605|w=2026-12-31T22:49:25.0989605|n=1||sha=4CC8D9A872457E0A7ED6C41C|disk=8
+\rzadki.img|a=220|len=104857600|c=2026-12-31T22:49:24.8771172|w=2026-12-31T22:49:24.9013765|n=1||sha=20492A4D0D84F8BEB1767F66|disk=0
+\strumienie.pdf|a=20|len=120000|c=2019-03-05T10:11:12.1234567|w=2019-03-05T10:11:12.1234567|n=1||sha=79D3BA51741B069308A4DB51|s:notatka=200002,0B275EE6AC2CF82899226AAF|s:Zone.Identifier=26,EACD09517CE90D34BA562171|disk=120000
+\wof.log|a=20|len=4200000|c=2026-12-31T22:49:24.7597967|w=2019-03-05T10:11:12.1234567|n=1||sha=5623CF9D97633F18678E4877|disk=4200000
+\zwykly.bin|a=20|len=300000|c=2019-03-05T10:11:12.1234567|w=2019-03-05T10:11:12.1234567|n=1||sha=6A3B1A19D9E8F42910935246|disk=300000
+> klik 1045 162  [0.2 s]
+> spokoj 30  [2.0 s]
+> zrzut   [0.2 s]
+> klik 145 119  [0.2 s]
+> spokoj 10  [1.2 s]
+> klik 1253 81  [0.2 s]
+> spokoj 10  [1.2 s]

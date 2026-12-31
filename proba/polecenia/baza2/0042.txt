@@ -1,0 +1,10 @@
+bez-zrzutu
+limit 120
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS'
+Get-Content C:\ProgramData\proba\programy.log -ErrorAction Ignore
+Get-Content C:\ProgramData\proba\kopie.log -ErrorAction Ignore | select -last 1
+Get-CimInstance Win32_LogicalDisk | select DeviceID,FreeSpace | ft -a
+
+XPS
+XHOST

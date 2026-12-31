@@ -1,0 +1,21 @@
+> klik 960 160  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 232 275  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 400 375  [0.2 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 757 271  [0.2 s]
+> spokoj 30  [1.6 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps gci E:\ -force | select Name,Attributes; fsutil volume diskfree E: | select -first 1  [0.3 s]
+
+Name                                     Attributes
+----                                     ----------
+Moje rzeczy                               Directory
+System Volume Information Hidden, System, Directory
+zapychacz.bin                               Archive
+zapychacz2.bin                              Archive
+Total free bytes                :           0 (  0,0 KB)

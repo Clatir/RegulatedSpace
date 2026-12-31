@@ -1,0 +1,12 @@
+> klik 1028 710  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> klik 72 119  [0.2 s]
+> czekaj 6  [6.0 s]
+> ps Get-Process dism*,TiWorker,rs-* -ea 0 | select Name,Id,CPU  [0.3 s]
+
+Name         Id      CPU
+----         --      ---
+rs-agent   6864 7,671875
+rs-service 8008 12,53125
+TiWorker   5472 10,90625

@@ -13,6 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.environ.get('PROBA_ZRZUTY', os.path.join(os.path.dirname(ROOT), 'zrzuty'))
 BRANCH = 'claude/proba-kontroli'
+TRAILER = '''Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017E2LShucxeX7Y77KKQY37b'''
 
 
 def git(*a, check=True, raw=False):
@@ -40,7 +42,7 @@ def send(m, text):
         open(os.path.join(ROOT, p), 'w', encoding='utf8').write(text)
         git('add', p)
         try:
-            git('commit', '-q', '-m', f'Próba: {m} krok {n:04d}', '--', p)
+            git('commit', '-q', '-m', f'Próba: {m} krok {n:04d}', '-m', TRAILER, '--', p)
         except SystemExit:
             git('reset', '-q', '--', p)
             os.remove(os.path.join(ROOT, p))

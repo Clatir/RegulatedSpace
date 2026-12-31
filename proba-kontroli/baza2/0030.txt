@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> host git clone -q --depth 1 -b claude/proba-kontroli https://github.com/Clatir/RegulatedSpace /opt/r && ls /opt/r/proba  [0.9 s]
+INSTRUKCJA.md
+iso
+kanal.py
+krok.py
+maszyna_a.py
+maszyna_b.py
+miejsce.sh
+obraz.sh
+plan.json
+polecenia
+samba.sh
+zbuduj-iso.sh

@@ -1,0 +1,1 @@
+psu cmdkey /add:nas /user:nas /pass:nas12345; net use N: \\nas\dane /persistent:yes; dir N:\ ; winget --version

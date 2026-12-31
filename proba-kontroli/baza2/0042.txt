@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS' …  [6.0 s]
+Google.Chrome kod 0 155 s Successfully installed
+Mozilla.Firefox kod 0 34 s Successfully installed
+7zip.7zip kod 0 3 s Successfully installed
+Notepad++.Notepad++ kod 0 13 s Successfully installed
+VideoLAN.VLC kod 0 45 s Successfully installed
+Discord.Discord kod 0 16 s Successfully installed
+KONIEC
+
+DeviceID    FreeSpace
+--------    ---------
+C:       133742166016
+D:        81045340160
+X:

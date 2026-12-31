@@ -1,0 +1,2 @@
+prawy 400 513
+czekaj 2

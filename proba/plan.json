@@ -1,1 +1,1 @@
-{ "a": [{ "nazwa": "baza", "obraz": "", "godziny": 5.6 }], "b": [] }
+{ "a": [], "b": [{ "nazwa": "b1", "godziny": 5.7 }] }

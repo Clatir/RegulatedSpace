@@ -1,0 +1,5 @@
+bez-zrzutu
+monitor eject -f cd
+ps Remove-Item C:\ProgramData\proba\programy.log
+ps Get-CimInstance Win32_LogicalDisk | select DeviceID,VolumeName,FileSystem,Size,FreeSpace | ft -a
+ps Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='storahci','disk','cdrom'} -MaxEvents 6 -ErrorAction Ignore | select TimeCreated,Id,Message | fl

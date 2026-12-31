@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS' …  [13.4 s]
+------------------------------------------------------------------------------
+
+DeviceID    FreeSpace
+--------    ---------
+C:       135701934080
+D:        83905662976
+X:

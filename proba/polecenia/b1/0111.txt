@@ -1,0 +1,11 @@
+klik 264 167
+czekaj 2
+zrzut
+limit 180
+ps <<X
+$a=(Get-Process rs-agent).CPU; $w=(Get-Process RegulatedSpace | measure CPU -sum).Sum; $t=Get-Date
+& C:\ProgramData\dowod\obciaz.ps1
+$s=((Get-Date)-$t).TotalSeconds; "agent: {0:n2} % jednego rdzenia, okno {1:n2} %, rdzeni {2}" -f (((Get-Process rs-agent).CPU-$a)/$s*100),(((Get-Process RegulatedSpace | measure CPU -sum).Sum-$w)/$s*100),$env:NUMBER_OF_PROCESSORS
+X
+klawisz ctrl-shift-f9
+czekaj 6

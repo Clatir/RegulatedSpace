@@ -1,0 +1,8 @@
+ps <<X
+$fs=[IO.File]::Create('E:\zapychacz3.bin'); $b=New-Object byte[] 4096; try{ while($true){$fs.Write($b,0,4096);$fs.Flush($true)} }catch{}; try{$fs.Close()}catch{}
+fsutil volume diskfree E: | select -first 1
+X
+klik 72 255
+czekaj 3
+klik 240 93
+czekaj 3

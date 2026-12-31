@@ -1,0 +1,10 @@
+klik 675 473
+czekaj 3
+klik 832 596
+czekaj 2
+klik 832 596
+czekaj 10
+klik 832 596
+czekaj 20
+zrzut
+ps & C:\ProgramData\dowod\proc.ps1 45 | select -last 15; Test-Path C:\Strawberry; gci C:\Strawberry -ea 0 | select name

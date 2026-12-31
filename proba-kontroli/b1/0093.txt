@@ -1,0 +1,163 @@
+> klik 240 93  [0.2 s]
+> czekaj 3  [3.0 s]
+> ps gci 'C:\$RegulatedSpace.Quarantine' -force -r -depth 3 | select FullName,Length | ft -auto | out-string -width 220  [0.3 s]
+
+FullName                                                                                                                                                                               Length 
+--------                                                                                                                                                                               ------ 
+C:\$RegulatedSpace.Quarantine\0087678fda70414aa98718c511a9d124                                                                                                                                
+C:\$RegulatedSpace.Quarantine\0ae00fd3de2c462396f7154d85e6a2d3                                                                                                                                
+C:\$RegulatedSpace.Quarantine\17c685921e734871ac4864cc48877f1d                                                                                                                                
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1                                                                                                                                
+C:\$RegulatedSpace.Quarantine\3fd7550f119d4cbf8dbd476c85dd6bcc                                                                                                                                
+C:\$RegulatedSpace.Quarantine\4ad56d62a1114506957cc211c5aebe85                                                                                                                                
+C:\$RegulatedSpace.Quarantine\4ecfac09b2de4f25a49bd5723c541f2e                                                                                                                                
+C:\$RegulatedSpace.Quarantine\5c3deb1d7fd842779c5173e32419f77d                                                                                                                                
+C:\$RegulatedSpace.Quarantine\611be99bf44b4c44a668accd92ddbc75                                                                                                                                
+C:\$RegulatedSpace.Quarantine\66807031b8774d2981540a1bbcc5d9f2                                                                                                                                
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7                                                                                                                                
+C:\$RegulatedSpace.Quarantine\a0e7936dd0564e4fa41fcd0a85b636a4                                                                                                                                
+C:\$RegulatedSpace.Quarantine\a0eddc3786564100aaf1541c68fabc00                                                                                                                                
+C:\$RegulatedSpace.Quarantine\a82ab19d09e74cbc8082aadc588f98e0                                                                                                                                
+C:\$RegulatedSpace.Quarantine\ba7ba34e36e847038528614f72d129b5                                                                                                                                
+C:\$RegulatedSpace.Quarantine\c177602ad8a849b7b15b297914471c19                                                                                                                                
+C:\$RegulatedSpace.Quarantine\c21338981b104d1794b1d27c8fa968da                                                                                                                                
+C:\$RegulatedSpace.Quarantine\c539e545de1f4d09bc03b97cc99eb9bd                                                                                                                                
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c                                                                                                                                
+C:\$RegulatedSpace.Quarantine\e76717010c244ae58ba300267882c928                                                                                                                                
+C:\$RegulatedSpace.Quarantine\eab36f7415114f5c953e4afa2d2d4d6c                                                                                                                                
+C:\$RegulatedSpace.Quarantine\fdda8369cf124a1f813b9ced18e454e9                                                                                                                                
+C:\$RegulatedSpace.Quarantine\0087678fda70414aa98718c511a9d124\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\0087678fda70414aa98718c511a9d124\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\0087678fda70414aa98718c511a9d124\meta.json                                                                                                               3109   
+C:\$RegulatedSpace.Quarantine\0ae00fd3de2c462396f7154d85e6a2d3\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\0ae00fd3de2c462396f7154d85e6a2d3\content.bin                                                                                                             32     
+C:\$RegulatedSpace.Quarantine\0ae00fd3de2c462396f7154d85e6a2d3\meta.json                                                                                                               2080   
+C:\$RegulatedSpace.Quarantine\0ae00fd3de2c462396f7154d85e6a2d3\item\lock                                                                                                                      
+C:\$RegulatedSpace.Quarantine\17c685921e734871ac4864cc48877f1d\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\17c685921e734871ac4864cc48877f1d\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\17c685921e734871ac4864cc48877f1d\meta.json                                                                                                               3222   
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\content.bin                                                                                                             256    
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\meta.json                                                                                                               3118   
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\00DB14CEB5FC35842374088D52786027B2B45008                                                                           22206  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\07E476DC63ACB56E1E8AE971166CD2EE94892E60                                                                           26443  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\1544848B297FDF3150C656380C1412DAAE9062FE                                                                           17630  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\2221BA14F66C78CFA0F6A45E7FFC94C9880A5873                                                                           34558  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\34710715D2282B98E9764E1EEC172C33FA134B8E                                                                           17775  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\360DE1F3E174E84794C36651DD126686164A2F9A                                                                           644142 
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\39959C035FDBF2E6D73F3564D48AEA07B8C3C3A5                                                                           105798 
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\402367C295D579924C26BF842543BD89ECF44E1D                                                                           24075  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\613D2D33CE6A6C05BFADC68ADF13C8CC9E83EA37                                                                           271568 
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\6189AE2688C6A090CE139AFB4ED4F12F213D062F                                                                           17972  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\6B58E5EE03EBC95BD05BAB868516FD60E09705BF                                                                           24698  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\6D62DE32DC5D9ABF0A7E06C51C3FF10CAA0EDD07                                                                           18809  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\7849F1843881EB52946C38DE20F752D09E4F82D7                                                                           1488195
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\7A4481BCD347B0EB50DB3E9BA15AC468AF1FD974                                                                           794165 
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\7F54B6DB4A8A6EE9F32A9BC9153DF317C0E59FD4                                                                           22206  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\89105FEC59F1D4D6F922CFB811E01904B813473C                                                                           17081  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\9085CF9B24AE65C77BD081772230413CCEE1184A                                                                           17053  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\946F0469DA84F213C85FFEB26F6623E39BAD3C21                                                                           17079  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\95038A5AB553F27927B6E3EB1521829A4FBB1725                                                                           17085  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\98924479E92775248D87DEED2DA2349FE9D9B598                                                                           30538  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\98DC9D3F1C57A100C35047707A1E31E71EC472E8                                                                           18342  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\9B607B3714DEDE21CC123038813346EE5D4D3FA4                                                                           18957  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\A1E2771FA1AE418728AEE4CA72BC83759A46087A                                                                           18294  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\A3C223CB1197332C2DBDA95D21D1E206EB4E9618                                                                           18087  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\B6C9CA82078F26EECA8AC0625B6A463FBC4460E9                                                                           19542  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\C9E67F04255253DF82F32FBADCC1527BA1440A0C                                                                           67443  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\CDA5045CEAFE49BB91AB7ED1FE604CE4A23D46C4                                                                           17083  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\CE3EE4FF4AE49674309AF1339C7B97C1D176408B                                                                           23537  
+C:\$RegulatedSpace.Quarantine\3536a1692aac4d269b0ef2c426aacff1\item\CFCCBA9DAB0559A011620F23DC246FB3099B22B6                                                                           33479  
+C:\$RegulatedSpace.Quarantine\3fd7550f119d4cbf8dbd476c85dd6bcc\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\3fd7550f119d4cbf8dbd476c85dd6bcc\content.bin                                                                                                             56     
+C:\$RegulatedSpace.Quarantine\3fd7550f119d4cbf8dbd476c85dd6bcc\meta.json                                                                                                               2078   
+C:\$RegulatedSpace.Quarantine\3fd7550f119d4cbf8dbd476c85dd6bcc\item\logs                                                                                                                      
+C:\$RegulatedSpace.Quarantine\3fd7550f119d4cbf8dbd476c85dd6bcc\item\logs\4065E64A-DevHub-7940-1cuyyola-1.log                                                                           162    
+C:\$RegulatedSpace.Quarantine\3fd7550f119d4cbf8dbd476c85dd6bcc\item\logs\4065E64A-VsHubClient-7628-hudl3uch-1.log                                                                      468    
+C:\$RegulatedSpace.Quarantine\3fd7550f119d4cbf8dbd476c85dd6bcc\item\logs\F807038C-VsHubClient-4380-asqi5f4f-1.log                                                                      468    
+C:\$RegulatedSpace.Quarantine\4ad56d62a1114506957cc211c5aebe85\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\4ad56d62a1114506957cc211c5aebe85\item                                                                                                                    416    
+C:\$RegulatedSpace.Quarantine\4ad56d62a1114506957cc211c5aebe85\meta.json                                                                                                               2082   
+C:\$RegulatedSpace.Quarantine\4ecfac09b2de4f25a49bd5723c541f2e\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\4ecfac09b2de4f25a49bd5723c541f2e\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\4ecfac09b2de4f25a49bd5723c541f2e\meta.json                                                                                                               2082   
+C:\$RegulatedSpace.Quarantine\5c3deb1d7fd842779c5173e32419f77d\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\5c3deb1d7fd842779c5173e32419f77d\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\5c3deb1d7fd842779c5173e32419f77d\meta.json                                                                                                               2080   
+C:\$RegulatedSpace.Quarantine\611be99bf44b4c44a668accd92ddbc75\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\611be99bf44b4c44a668accd92ddbc75\item                                                                                                                    101    
+C:\$RegulatedSpace.Quarantine\611be99bf44b4c44a668accd92ddbc75\meta.json                                                                                                               1962   
+C:\$RegulatedSpace.Quarantine\66807031b8774d2981540a1bbcc5d9f2\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\66807031b8774d2981540a1bbcc5d9f2\item                                                                                                                    70     
+C:\$RegulatedSpace.Quarantine\66807031b8774d2981540a1bbcc5d9f2\meta.json                                                                                                               1962   
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\content.bin                                                                                                             392    
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\meta.json                                                                                                               2083   
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb                                                                                                                   
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.build.ni.pdb                                                                                            
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.codeanalysis.features.ni.pdb                                                                            
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.codeanalysis.languageserver.protocol.ni.pdb                                                             
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.codeanalysis.workspaces.ni.pdb                                                                          
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.commonide.ni.pdb                                                                           
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.composition.ni.pdb                                                                         
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.interop.ni.pdb                                                                             
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.languageservices.ni.pdb                                                                    
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.languageservices.razor.ni.pdb                                                              
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.shell.15.0.ni.pdb                                                                          
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.shell.ui.internal.ni.pdb                                                                   
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.telemetry.ni.pdb                                                                           
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.visualstudio.threading.ni.pdb                                                                           
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\microsoft.webtools.shared.vs.ni.pdb                                                                               
+C:\$RegulatedSpace.Quarantine\80adce711a0e495ab8ded0af47fbd6a7\item\NgenPdb\mscorlib.ni.pdb                                                                                                   
+C:\$RegulatedSpace.Quarantine\a0e7936dd0564e4fa41fcd0a85b636a4\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\a0e7936dd0564e4fa41fcd0a85b636a4\item                                                                                                                    53     
+C:\$RegulatedSpace.Quarantine\a0e7936dd0564e4fa41fcd0a85b636a4\meta.json                                                                                                               1942   
+C:\$RegulatedSpace.Quarantine\a0eddc3786564100aaf1541c68fabc00\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\a0eddc3786564100aaf1541c68fabc00\item                                                                                                                    956    
+C:\$RegulatedSpace.Quarantine\a0eddc3786564100aaf1541c68fabc00\meta.json                                                                                                               1953   
+C:\$RegulatedSpace.Quarantine\a82ab19d09e74cbc8082aadc588f98e0\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\a82ab19d09e74cbc8082aadc588f98e0\item                                                                                                                    2870   
+C:\$RegulatedSpace.Quarantine\a82ab19d09e74cbc8082aadc588f98e0\meta.json                                                                                                               2116   
+C:\$RegulatedSpace.Quarantine\ba7ba34e36e847038528614f72d129b5\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\ba7ba34e36e847038528614f72d129b5\content.bin                                                                                                             32     
+C:\$RegulatedSpace.Quarantine\ba7ba34e36e847038528614f72d129b5\meta.json                                                                                                               2096   
+C:\$RegulatedSpace.Quarantine\ba7ba34e36e847038528614f72d129b5\item\202612140255_stable_18.13.12503.80_1832_60aab5bd-4a7e-4d88-96e1-8c35e1a09dd8.tcdb                                  49872  
+C:\$RegulatedSpace.Quarantine\c177602ad8a849b7b15b297914471c19\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\c177602ad8a849b7b15b297914471c19\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\c177602ad8a849b7b15b297914471c19\meta.json                                                                                                               3226   
+C:\$RegulatedSpace.Quarantine\c21338981b104d1794b1d27c8fa968da\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\c21338981b104d1794b1d27c8fa968da\item                                                                                                                    416    
+C:\$RegulatedSpace.Quarantine\c21338981b104d1794b1d27c8fa968da\meta.json                                                                                                               2084   
+C:\$RegulatedSpace.Quarantine\c539e545de1f4d09bc03b97cc99eb9bd\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\c539e545de1f4d09bc03b97cc99eb9bd\item                                                                                                                    983    
+C:\$RegulatedSpace.Quarantine\c539e545de1f4d09bc03b97cc99eb9bd\meta.json                                                                                                               1953   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\content.bin                                                                                                             168    
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\meta.json                                                                                                               2079   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.Developer.IdentityService.KWSC.svclog                                                         6962   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.Internal.VisualStudio.Extensibility.Framework.ExtensionPartManager.XQOO.svclog                10951  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.Internal.VisualStudio.Extensibility.Framework.ExtensionPartManagerHotReloadHelper.PAMT.svclog 10951  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.VisualStudio.Extension.Management.ExtensionManagementPackage.ESLT.svclog                      1262499
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.VisualStudio.GlobalBrokeredServiceContainer.JEWH.svclog                                       91926  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.VisualStudio.Services.LogHubReaperService.EOOD.svclog                                         1984   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.VisualStudio.Services.ServiceBroker.GlobalHubClientPackage.PDWB.svclog                        43849  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.VisualStudio.Services.ServiceBroker.ServiceSectionMetadataHotReloadHelper.KNNI.svclog         43849  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4065E64A.Microsoft.VisualStudio.UnifiedSettings.1.0.BrokeredService.SIWO.svclog                                  1235   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4D772985.Microsoft.Developer.IdentityService.DBNR.svclog                                                         6960   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4D772985.Microsoft.Internal.VisualStudio.Extensibility.Framework.ExtensionResourceDictionaryStore.TPHH.svclog    25220  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4D772985.Microsoft.VisualStudio.Extension.Management.ExtensionManagementPackage.UVII.svclog                      1923   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4D772985.Microsoft.VisualStudio.GlobalBrokeredServiceContainer.KGMR.svclog                                       61083  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VS4D772985.Microsoft.VisualStudio.Services.LogHubReaperService.UMEW.svclog                                         1984   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VSF807038C.Microsoft.Developer.IdentityService.RVPO.svclog                                                         4096   
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VSF807038C.Microsoft.VisualStudio.GlobalBrokeredServiceContainer.EXZV.svclog                                       57344  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VSF807038C.Microsoft.VisualStudio.Services.ServiceBroker.GlobalHubClientPackage.SQDX.svclog                        40960  
+C:\$RegulatedSpace.Quarantine\dcd18c3758cb4d63abcf0356a5a1af5c\item\VSF807038C.Microsoft.VisualStudio.Services.ServiceBroker.ServiceSectionMetadataHotReloadHelper.KFLV.svclog         40960  
+C:\$RegulatedSpace.Quarantine\e76717010c244ae58ba300267882c928\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\e76717010c244ae58ba300267882c928\item                                                                                                                    0      
+C:\$RegulatedSpace.Quarantine\e76717010c244ae58ba300267882c928\meta.json                                                                                                               2128   
+C:\$RegulatedSpace.Quarantine\eab36f7415114f5c953e4afa2d2d4d6c\item                                                                                                                           
+C:\$RegulatedSpace.Quarantine\eab36f7415114f5c953e4afa2d2d4d6c\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\eab36f7415114f5c953e4afa2d2d4d6c\meta.json                                                                                                               718    
+C:\$RegulatedSpace.Quarantine\fdda8369cf124a1f813b9ced18e454e9\content.bin                                                                                                             24     
+C:\$RegulatedSpace.Quarantine\fdda8369cf124a1f813b9ced18e454e9\item                                                                                                                    5      
+C:\$RegulatedSpace.Quarantine\fdda8369cf124a1f813b9ced18e454e9\meta.json                                                                                                               2107

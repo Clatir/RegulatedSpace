@@ -1,0 +1,22 @@
+bez-zrzutu
+limit 120
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 60 <<'XPS'
+Set-Content -Encoding utf8 C:\ProgramData\proba\kopie.ps1 @'
+$l = 'C:\ProgramData\proba\kopie.log'
+robocopy N:\Zdjecia $env:USERPROFILE\Pictures /E /COPY:DAT /DCOPY:T /NP /NFL /NDL >> $l
+robocopy N:\Zdjecia\2024-Mazury "D:\Kopia zdjęć\2024-Mazury" /E /COPY:DAT /DCOPY:T /NP /NFL /NDL >> $l
+robocopy N:\Filmy $env:USERPROFILE\Videos /E /COPY:DAT /DCOPY:T /NP /NFL /NDL >> $l
+robocopy N:\Filmy D:\Filmy Wesele-2023.mp4 Wakacje-2022.mkv /COPY:DAT /NP /NFL /NDL >> $l
+New-Item -ItemType Directory -Force $env:USERPROFILE\Desktop\Rozne, D:\Archiwum | Out-Null
+Copy-Item $env:USERPROFILE\Pictures\2025-Tatry\DSC_000*.jpg $env:USERPROFILE\Desktop\Rozne
+Copy-Item $env:USERPROFILE\Pictures\2025-Tatry\DSC_00*.jpg D:\Archiwum
+foreach ($i in 1..40) { Set-Content -Encoding utf8 "$env:USERPROFILE\Documents\Notatka $i.txt" (("Notatka numer $i. " + (Get-Random)) * (200 * $i)) }
+Get-ChildItem $env:USERPROFILE\Videos, D:\Filmy -File | % { $_.LastAccessTime = $_.LastWriteTime.AddDays(3); $_.CreationTime = $_.LastWriteTime }
+'KONIEC' >> $l
+'@
+Start-Process conhost.exe -ArgumentList '--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\proba\kopie.ps1'
+'ruszylo'
+
+XPS
+XHOST

@@ -1,0 +1,19 @@
+ps <<X
+$t="create vdisk file=C:\ProgramData\dowod\e.vhd maximum=400 type=expandable
+attach vdisk
+create partition primary
+format fs=ntfs quick label=Maly
+assign letter=E
+create vdisk file=C:\ProgramData\dowod\f.vhd maximum=400 type=expandable
+attach vdisk
+create partition primary
+format fs=exfat quick label=Karta
+assign letter=F"
+$t | sc C:\ProgramData\dowod\dp.txt; diskpart /s C:\ProgramData\dowod\dp.txt | select -last 4
+$r=New-Object Random 9; $b=New-Object byte[] (1MB); $r.NextBytes($b)
+foreach($d in 'E:','F:'){ mkdir "$d\Moje rzeczy" | Out-Null; foreach($i in 1..5){ $r.NextBytes($b); $f=[IO.File]::Create("$d\Moje rzeczy\plik $i.dat"); foreach($k in 1..10){$f.Write($b,0,$b.Length)}; $f.Close(); $x=gi "$d\Moje rzeczy\plik $i.dat"; $x.CreationTime='2023-05-05 12:00'; $x.LastWriteTime='2023-05-05 12:34' } }
+Get-Volume | select DriveLetter,FileSystem,Size,SizeRemaining
+foreach($d in 'E:','F:'){ & C:\ProgramData\dowod\odcisk.ps1 "$d\Moje rzeczy" "C:\ProgramData\dowod\rzeczy-$($d[0]).txt" }
+X
+klik 72 85
+czekaj 3

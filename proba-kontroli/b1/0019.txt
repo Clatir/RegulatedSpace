@@ -1,0 +1,15 @@
+> limit 580  [0.0 s]
+> ps & C:\ProgramData\dowod\licz.ps1 C:\ghcup C:\rtools45 C:\Julia C:\Miniconda C:\Strawberry C:\mingw64 C:\Users C:\hostedtoolcache C:\ProgramData C:\User …  [295.2 s]
+C:\ghcup                                      plikow    20814 folderow    1248 na dysku      4544775256 = 4,233 GB, z tego z wieloma nazwami 0, odmowy 0
+C:\rtools45                                   plikow    52479 folderow    3590 na dysku      3404291432 = 3,170 GB, z tego z wieloma nazwami 0, odmowy 0
+C:\Julia                                      plikow     5206 folderow     851 na dysku      1128281136 = 1,051 GB, z tego z wieloma nazwami 0, odmowy 0
+C:\Miniconda                                  plikow    37847 folderow    5426 na dysku      1109749504 = 1,034 GB, z tego z wieloma nazwami 700618648, odmowy 0
+C:\Strawberry                                 plikow    20669 folderow    2102 na dysku      1064211872 = 0,991 GB, z tego z wieloma nazwami 0, odmowy 0
+C:\mingw64                                    plikow    13887 folderow     498 na dysku       799299984 = 0,744 GB, z tego z wieloma nazwami 0, odmowy 0
+C:\Users                                      plikow     5497 folderow    1632 na dysku      4589536688 = 4,274 GB, z tego z wieloma nazwami 1028512, odmowy 0
+C:\hostedtoolcache                            plikow   192727 folderow   23588 na dysku      5504734704 = 5,127 GB, z tego z wieloma nazwami 0, odmowy 0
+C:\ProgramData                                plikow    36808 folderow    8712 na dysku      7409280408 = 6,900 GB, z tego z wieloma nazwami 451026944, odmowy 0
+C:\Users\runneradmin\Desktop\Proba            plikow       20 folderow      13 na dysku         6438976 = 0,006 GB, z tego z wieloma nazwami 905216, odmowy 0
+C:\Recovery                                   plikow        5 folderow       1 na dysku       787152896 = 0,733 GB, z tego z wieloma nazwami 0, odmowy 0
+C:\Program Files (x86)                        plikow   343414 folderow   79114 na dysku     21030259208 = 19,586 GB, z tego z wieloma nazwami 2470359112, odmowy 0
+C:\Windows                                    plikow   170726 folderow   41283 na dysku     17658796424 = 16,446 GB, z tego z wieloma nazwami 3624121280, odmowy 0

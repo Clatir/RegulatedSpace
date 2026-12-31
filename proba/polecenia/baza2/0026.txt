@@ -1,0 +1,5 @@
+bez-zrzutu
+ps whoami
+ps cmd /c echo test
+ps Get-CimInstance Win32_LogicalDisk | select DeviceID,VolumeName,FileSystem,Size,FreeSpace | ft -a
+ps Get-CimInstance Win32_DiskDrive | select Index,Model,Size,Partitions | ft -a

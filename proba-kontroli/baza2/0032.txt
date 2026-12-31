@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && python3 proba/maszyna_a.py --ps 'psu!' 60 <<'XPS' …  [1.0 s]
+
+[błędy] Traceback (most recent call last):
+  File "/opt/r/proba/maszyna_a.py", line 390, in <module>
+    print({'ps': m.do_ps, 'psu': m.do_psu, 'psu!': m.do_psu_adm}[sys.argv[2]](sys.stdin.read()))
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/opt/r/proba/maszyna_a.py", line 375, in do_psu_adm
+    return self.user(arg, 'Highest')
+           ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/opt/r/proba/maszyna_a.py", line 353, in user
+    self.guest_file(r'C:\ProgramData\proba\u.ps1', b'\xef\xbb\xbf' + ("$ProgressPreference='SilentlyContinue'\n& {\n" + code + "\n} *>&1 | Out-String -Width 400 | Set-Content -Encoding utf8 C:\\ProgramData\\proba\\u.txt\nSet-Content C:\\ProgramData\\proba\\u.ok 1\n").encode('utf8'))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/r/proba/maszyna_a.py", line 313, in guest_file
+    h = self.ga('guest-file-open', path=path, mode='wb')
+  File "/opt/r/proba/maszyna_a.py", line 303, in ga
+    raise RuntimeError(m['error']['desc'])
+RuntimeError: failed to open file 'C:\ProgramData\proba\u.ps1': Proces nie może uzyskać dostępu do pliku, ponieważ jest on używany przez inny proces.

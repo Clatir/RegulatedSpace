@@ -1,0 +1,24 @@
+> ps $t='C:\Users\runneradmin\Desktop\Proba\Trudne' …  [0.6 s]
+C:\Users\runneradmin\Desktop\Proba\Trudne : rzeczy 27, bajtow 115135631, odcisk 9D6BB4F0B6FCC695
+> klik 1019 363  [0.2 s]
+> spokoj 40  [2.4 s]
+> czekaj 3  [3.0 s]
+> ps if(Test-Path D:\Filmy\Trudne){ & C:\ProgramData\dowod\odcisk.ps1 D:\Filmy\Trudne C:\ProgramData\dowod\trudne-D.txt …  [0.8 s]
+D:\Filmy\Trudne : rzeczy 27, bajtow 115135631, odcisk DAC1FE4D6ED7C47C
+roznic bez praw: 2
+=> \nazwa C.bin|a=20|len=500000|c=2019-03-05T10:11:12.1234567|w=2019-03-05T10:11:12.1234567|n=1|sha=3E3044E04755BCE4BEED2987|disk=500000
+<= \nazwa C.bin|a=20|len=500000|c=2019-03-05T10:11:12.1234567|w=2019-03-05T10:11:12.1234567|n=2|sha=3E3044E04755BCE4BEED2987|disk=500000
+
+\prawa\inne prawa.txt|a=20|len=9000|c=2019-03-05T10:11:12.1234567|w=2019-03-05T10:11:12.1234567|n=1|sd=O:BAG:S-1-5-21-1
+326781838-1725453237-3268527573-513D:PAI(A;;FR;;;BU)(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=84C5F5EE8B144195B3F35DF3|d
+isk=9000
+\prawa\inne prawa.txt|a=20|len=9000|c=2019-03-05T10:11:12.1234567|w=2019-03-05T10:11:12.1234567|n=1|sd=O:BAG:S-1-5-21-1
+326781838-1725453237-3268527573-513D:PAI(A;;FR;;;BU)(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=84C5F5EE8B144195B3F35DF3|d
+isk=9000
+
+
+
+Name       Attributes
+----       ----------
+Trudne      Directory
+film 1.mkv    Archive

@@ -1,0 +1,5 @@
+klik 203 182
+czekaj 1
+zrzut
+klik 1240 822
+spokoj 5

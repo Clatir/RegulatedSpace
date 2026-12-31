@@ -1,0 +1,11 @@
+klik 1019 315
+spokoj 40
+czekaj 2
+ps <<X
+if(Test-Path D:\Filmy\Trudne){ & C:\ProgramData\dowod\odcisk.ps1 D:\Filmy\Trudne C:\ProgramData\dowod\trudne-D.txt
+$a=gc C:\ProgramData\dowod\trudne-0.txt -enc utf8 | % { ($_ -replace '\|sd=[^|]*','') }
+$b=gc C:\ProgramData\dowod\trudne-D.txt -enc utf8 | % { ($_ -replace '\|sd=[^|]*','') }
+$d=compare $a $b -casesensitive; "roznic bez praw: $($d.Count)"; $d | % { "$($_.SideIndicator) $($_.InputObject)" }
+cmd /c dir /al D:\Filmy\Trudne }
+gci D:\Filmy -force | ft Name,Attributes -auto
+X

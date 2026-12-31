@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS' …  [3.1 s]
+Google.Chrome kod 0 155 s Successfully installed
+KONIEC
+
+DeviceID    FreeSpace
+--------    ---------
+C:       135389315072
+D:        81045340160
+X:

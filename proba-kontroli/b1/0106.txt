@@ -1,0 +1,50 @@
+> klik 240 93  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 327 93  [0.2 s]
+> czekaj 3  [3.0 s]
+> ps gci C:\ProgramData\RegulatedSpace -r -force -ea 0 | select FullName,Length,LastWriteTime | ft -auto | out-string -width 200  [0.3 s]
+
+FullName                                                                               Length LastWriteTime      
+--------                                                                               ------ -------------      
+C:\ProgramData\RegulatedSpace\journal                                                         1.01.2027 00:34:34 
+C:\ProgramData\RegulatedSpace\log                                                             1.01.2027 00:34:34 
+C:\ProgramData\RegulatedSpace\scans                                                           1.01.2027 00:34:34 
+C:\ProgramData\RegulatedSpace\seals                                                           1.01.2027 00:34:34 
+C:\ProgramData\RegulatedSpace\tickets                                                         1.01.2027 00:34:34 
+C:\ProgramData\RegulatedSpace\config.json                                              58     31.12.2026 23:50:53
+C:\ProgramData\RegulatedSpace\journal\changes                                                 1.01.2027 00:34:34 
+C:\ProgramData\RegulatedSpace\journal\changes.lock                                     0      31.12.2026 23:47:34
+C:\ProgramData\RegulatedSpace\journal\operations.jsonl                                 65875  1.01.2027 00:33:04 
+C:\ProgramData\RegulatedSpace\journal\quarantine.lock                                  32     1.01.2027 00:15:07 
+C:\ProgramData\RegulatedSpace\journal\uzywany-374b9766dfed4a4e9ac26a5007790f0a         0      31.12.2026 23:50:53
+C:\ProgramData\RegulatedSpace\journal\changes\uzywany-da294fab983b49bc94b1e3fe4fb268a8 0      31.12.2026 23:50:53
+C:\ProgramData\RegulatedSpace\log\admin.log                                            509    1.01.2027 00:34:34 
+C:\ProgramData\RegulatedSpace\log\service.log                                          1152   1.01.2027 00:28:56 
+C:\ProgramData\RegulatedSpace\log\setup.log                                            268    31.12.2026 23:50:53
+C:\ProgramData\RegulatedSpace\log\uzywany-9e891915e3844ac4ade67a16fbaca096             0      31.12.2026 23:50:53
+C:\ProgramData\RegulatedSpace\scans\uzywany-b16284bc83194121b729c28aaefed314           0      31.12.2026 23:50:53
+C:\ProgramData\RegulatedSpace\seals\0087678fda70414aa98718c511a9d124.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\0ae00fd3de2c462396f7154d85e6a2d3.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\17c685921e734871ac4864cc48877f1d.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\3536a1692aac4d269b0ef2c426aacff1.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\3fd7550f119d4cbf8dbd476c85dd6bcc.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\4ad56d62a1114506957cc211c5aebe85.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\4ecfac09b2de4f25a49bd5723c541f2e.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\5c3deb1d7fd842779c5173e32419f77d.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\611be99bf44b4c44a668accd92ddbc75.json              279    1.01.2027 00:28:31 
+C:\ProgramData\RegulatedSpace\seals\66807031b8774d2981540a1bbcc5d9f2.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\80adce711a0e495ab8ded0af47fbd6a7.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\a0e7936dd0564e4fa41fcd0a85b636a4.json              279    1.01.2027 00:28:31 
+C:\ProgramData\RegulatedSpace\seals\a0eddc3786564100aaf1541c68fabc00.json              279    1.01.2027 00:28:31 
+C:\ProgramData\RegulatedSpace\seals\a82ab19d09e74cbc8082aadc588f98e0.json              279    1.01.2027 00:28:31 
+C:\ProgramData\RegulatedSpace\seals\ba7ba34e36e847038528614f72d129b5.json              279    1.01.2027 00:28:31 
+C:\ProgramData\RegulatedSpace\seals\c177602ad8a849b7b15b297914471c19.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\c21338981b104d1794b1d27c8fa968da.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\c539e545de1f4d09bc03b97cc99eb9bd.json              279    1.01.2027 00:28:31 
+C:\ProgramData\RegulatedSpace\seals\dcd18c3758cb4d63abcf0356a5a1af5c.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\e76717010c244ae58ba300267882c928.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\eab36f7415114f5c953e4afa2d2d4d6c.json              279    1.01.2027 00:25:09 
+C:\ProgramData\RegulatedSpace\seals\fdda8369cf124a1f813b9ced18e454e9.json              279    1.01.2027 00:28:32 
+C:\ProgramData\RegulatedSpace\seals\uzywany-58d5bf145991447c895788717be6e4a8           0      31.12.2026 23:50:53
+C:\ProgramData\RegulatedSpace\tickets\c9943da51d4048c991a305a7dac947a6.result          743    1.01.2027 00:15:07 
+C:\ProgramData\RegulatedSpace\tickets\uzywany-15070eb4dcc9441a91ad137311fad7cb         0      31.12.2026 23:50:53

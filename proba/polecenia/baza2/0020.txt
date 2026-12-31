@@ -1,0 +1,6 @@
+ps <<X
+[Environment]::OSVersion.VersionString; (Get-Culture).Name; (Get-WinSystemLocale).Name
+Get-Volume | ft DriveLetter,FileSystemLabel,Size,SizeRemaining -a
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | select EnableLUA,ConsentPromptBehaviorAdmin,PromptOnSecureDesktop | fl
+fsutil behavior query disablelastaccess
+X

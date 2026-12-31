@@ -1,0 +1,110 @@
+# A single trial run (branch claude/proba-kontroli, removed afterwards): real machines that wait for commands from the branch.
+# A push that changes proba/plan.json starts the machines named there; commands alone start nothing.
+name: Próba kontroli
+
+on:
+  push:
+    branches: ['claude/proba-kontroli']
+    paths: ['proba/plan.json']
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      a: ${{ steps.p.outputs.a }}
+      b: ${{ steps.p.outputs.b }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - id: p
+        run: |
+          echo "a=$(jq -c .a proba/plan.json)" >> "$GITHUB_OUTPUT"
+          echo "b=$(jq -c .b proba/plan.json)" >> "$GITHUB_OUTPUT"
+
+  a:
+    name: Maszyna A (${{ matrix.m.nazwa }})
+    needs: plan
+    if: needs.plan.outputs.a != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ${{ fromJSON(needs.plan.outputs.a) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Miejsce i narzędzia
+        run: bash proba/miejsce.sh
+      - name: Płyta z Windowsem
+        if: matrix.m.obraz == ''
+        run: |
+          sudo bash proba/zbuduj-iso.sh "${DYSKI:?}/iso" "${DYSKI:?}/win.iso"
+          qemu-img create -q -f qcow2 "${DYSKI:?}/c.qcow2" 160G
+          qemu-img create -q -f qcow2 "${DYSKI:?}/d.qcow2" 80G
+          qemu-img convert -f raw -O qcow2 /usr/share/OVMF/OVMF_VARS_4M.fd "${DYSKI:?}/vars.qcow2"
+          echo "PLYTA=${DYSKI:?}/win.iso" >> "$GITHUB_ENV"
+      - name: Gotowy obraz
+        if: matrix.m.obraz != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ matrix.m.artefakt || 'obraz-baza' }}
+          path: ${{ env.DYSKI }}
+          run-id: ${{ matrix.m.obraz }}
+          github-token: ${{ github.token }}
+      - name: Udział sieciowy
+        run: sudo bash proba/samba.sh "${DYSKI:?}"
+      - name: Maszyna
+        id: maszyna
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sudo -E python3 proba/maszyna_a.py "${{ matrix.m.nazwa }}" "${DYSKI:?}" "${{ matrix.m.godziny }}"
+      - name: Obraz do zapisania
+        if: steps.maszyna.outputs.zapisz == 'true'
+        run: sudo bash proba/obraz.sh "${DYSKI:?}"
+      - if: steps.maszyna.outputs.zapisz == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: obraz-${{ matrix.m.nazwa }}
+          path: ${{ env.DYSKI }}/obraz/
+          compression-level: 0
+          retention-days: 3
+
+  b:
+    name: Maszyna B (${{ matrix.m.nazwa }})
+    needs: plan
+    if: needs.plan.outputs.b != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ${{ fromJSON(needs.plan.outputs.b) }}
+    runs-on: windows-latest
+    timeout-minutes: 358
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Ekran, strefa, język
+        shell: pwsh
+        run: |
+          tzutil /s "Central European Standard Time"
+          Set-Culture pl-PL
+          Set-DisplayResolution -Width 1440 -Height 900 -Force
+          python -m pip install -q pillow
+          Get-PSDrive C, D -ErrorAction Ignore
+      - name: Maszyna
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python proba/maszyna_b.py "${{ matrix.m.nazwa }}" "${{ matrix.m.godziny }}"

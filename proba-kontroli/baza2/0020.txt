@@ -1,0 +1,2 @@
+> ps [Environment]::OSVersion.VersionString; (Get-Culture).Name; (Get-WinSystemLocale).Name …  [20.4 s]
+BŁĄD: TimeoutError: timed out

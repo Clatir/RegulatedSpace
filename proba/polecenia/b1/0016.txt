@@ -1,0 +1,5 @@
+klik 906 298
+czekaj 4
+zrzut
+spokoj 120
+ps fsutil volume diskfree C:

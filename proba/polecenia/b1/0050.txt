@@ -1,0 +1,7 @@
+klik 1016 315
+czekaj 1
+zrzut
+czekaj 2
+zrzut
+ps gci D:\Filmy -force | ft Name,Length,LastWriteTime -auto
+czekaj 1

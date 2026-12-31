@@ -1,0 +1,14 @@
+> klik 1088 822  [0.2 s]
+> spokoj 30  [1.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> ps gci E:\ -force | select Name,Attributes; fsutil volume diskfree E: | select -first 1 …  [0.5 s]
+
+Name                                     Attributes
+----                                     ----------
+Moje rzeczy                               Directory
+System Volume Information Hidden, System, Directory
+zapychacz.bin                               Archive
+zapychacz3.bin                              Archive
+Total free bytes                :           0 (  0,0 KB)
+E:\Moje rzeczy : rzeczy 6, bajtow 52428800, odcisk B95EE1774616ECE7

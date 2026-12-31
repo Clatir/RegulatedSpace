@@ -1,0 +1,10 @@
+klawisz esc
+ps <<X
+$fs=[IO.File]::Create('E:\zapychacz.bin'); $b=New-Object byte[] 65536; try{ while($true){$fs.Write($b,0,65536);$fs.Flush()} }catch{}; try{$fs.Close()}catch{}
+$fs=[IO.File]::Create('E:\zapychacz2.bin'); $b=New-Object byte[] 4096; try{ while($true){$fs.Write($b,0,4096);$fs.Flush($true)} }catch{}; try{$fs.Close()}catch{}
+fsutil volume diskfree E: | select -first 1
+X
+klik 1067 106
+czekaj 5
+klik 232 296
+czekaj 2

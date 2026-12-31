@@ -1,0 +1,52 @@
+> klik 230 828  [0.2 s]
+> spokoj 30  [1.6 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps & C:\ProgramData\dowod\stan.ps1 po …  [2.9 s]
+== uslugi
+=> SQLWriter|Disabled|False|"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+<= SQLWriter|Auto|False|"C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+== zadania
+=> \GoogleSystem\GoogleUpdater\GoogleUpdaterTaskSystem159.0.8140.0{42715102-4209-4064-950A-013C35159F18}|False
+=> \RegulatedSpace\ServiceFabricLocalClusterManager (172fccc7)|True
+<= \GoogleSystem\GoogleUpdater\GoogleUpdaterTaskSystem159.0.8140.0{42715102-4209-4064-950A-013C35159F18}|True
+== autostart
+=> HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run|AzureArcSetup|03000000475289b38099dd01
+=> HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder|Service Fabric Local Cluster Manager.lnk|03000000f576dbb68099dd01
+<= HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run|AzureArcSetup|040000000000000000000000
+<= HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder|Service Fabric Local Cluster Manager.lnk|040000000000000000000000
+== zasilanie
+stan SQLWriter: Stopped
+
+
+Execute          : C:\Program Files\Microsoft SDKs\Service Fabric\Tools\ServiceFabricLocalClusterManager\ServiceFabricL
+                   ocalClusterManager.exe
+Arguments        : 
+WorkingDirectory : C:\Program Files\Microsoft SDKs\Service Fabric\Tools\ServiceFabricLocalClusterManager\
+
+
+
+
+
+Delay   : PT3M
+UserId  : 
+Enabled : True
+
+
+
+
+
+UserId    : 
+GroupId   : Users
+RunLevel  : Limited
+LogonType : Group
+
+
+
+
+Name                                    
+----                                    
+desktop.ini                             
+Service Fabric Local Cluster Manager.lnk
+> klik 928 123  [0.2 s]
+> czekaj 4  [4.0 s]

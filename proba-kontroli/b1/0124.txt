@@ -1,0 +1,7 @@
+> klawisz esc  [0.1 s]
+> ps $fs=[IO.File]::Create('E:\zapychacz.bin'); $b=New-Object byte[] 65536; try{ while($true){$fs.Write($b,0,65536);$fs.Flush()} }catch{}; try{$fs.Close()} …  [1.1 s]
+Total free bytes                :           0 (  0,0 KB)
+> klik 1067 106  [0.2 s]
+> czekaj 5  [5.0 s]
+> klik 232 296  [0.2 s]
+> czekaj 2  [2.0 s]

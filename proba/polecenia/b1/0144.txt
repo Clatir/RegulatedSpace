@@ -1,0 +1,8 @@
+klik 485 702
+czekaj 3
+zrzut
+klik 1021 157
+czekaj 4
+tekst E:\
+klawisz enter
+czekaj 3

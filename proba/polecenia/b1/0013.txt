@@ -1,0 +1,4 @@
+ps <<X
+& C:\ProgramData\dowod\odcisk.ps1 C:\Users\runneradmin\Desktop\Proba\Trudne C:\ProgramData\dowod\trudne-0.txt
+gc C:\ProgramData\dowod\trudne-0.txt -Encoding UTF8 | % { $_.Substring(0,[Math]::Min(230,$_.Length)) }
+X

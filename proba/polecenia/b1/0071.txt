@@ -1,0 +1,7 @@
+klik 832 596
+czekaj 5
+zrzut
+klawisz esc
+czekaj 2
+kolko 800 600 -30
+czekaj 1

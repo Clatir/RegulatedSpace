@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu!' 60 <<'XPS' …  [9.4 s]
+v1.9.25200

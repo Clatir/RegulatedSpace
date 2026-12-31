@@ -1,0 +1,4 @@
+klik 700 160
+czekaj 2
+klik 640 106
+czekaj 2

@@ -1,0 +1,18 @@
+> klik 1003 246  [0.2 s]
+> spokoj 60  [1.6 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps gci 'C:\$Recycle.Bin','D:\$Recycle.Bin' -r -force -file -ea 0 | select FullName,Length  [0.3 s]
+
+FullName                                                                  Length
+--------                                                                  ------
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\desktop.ini    129
+C:\$Recycle.Bin\S-1-5-21-1606145376-207445221-642676165-500\desktop.ini      129
+C:\$Recycle.Bin\S-1-5-21-3071899425-1618297704-157670094-500\desktop.ini     129
+D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\desktop.ini    129
+> klawisz esc  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 82 255  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 327 93  [0.2 s]
+> czekaj 2  [2.0 s]

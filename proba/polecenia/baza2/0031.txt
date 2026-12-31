@@ -1,0 +1,10 @@
+bez-zrzutu
+limit 180
+host <<XHOST
+cd /opt/r && python3 proba/maszyna_a.py --ps 'ps' 120 <<'XPS'
+Get-CimInstance Win32_LogicalDisk | select DeviceID,VolumeName,FileSystem,Size,FreeSpace | ft -a
+Get-Content C:\ProgramData\proba\programy.log -ErrorAction Ignore
+Get-Process winget -ErrorAction Ignore | select Id,StartTime
+
+XPS
+XHOST

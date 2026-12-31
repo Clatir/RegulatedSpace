@@ -1,0 +1,27 @@
+> kolko 700 220 10  [0.4 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> ps gci 'C:\$Recycle.Bin' -r -force -file -ea 0 | select FullName,Length  [0.3 s]
+
+FullName                                                                     Length
+--------                                                                     ------
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$IULON9M.txt      120
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$IWQLDPG.bin      112
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$RULON9M.txt        7
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$RWQLDPG.bin 26214400
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\desktop.ini       129
+C:\$Recycle.Bin\S-1-5-21-1606145376-207445221-642676165-500\desktop.ini         129
+C:\$Recycle.Bin\S-1-5-21-3071899425-1618297704-157670094-500\desktop.ini        129
+> klik 386 383  [0.2 s]
+> spokoj 30  [1.6 s]
+> czekaj 3  [3.0 s]
+> ps foreach($p in 'C:\Windows\SoftwareDistribution\Download\SharedFileCache','C:\Users\runneradmin\AppData\Local\CrashDumps\powershell.exe.9852.dmp','C:\W …  [0.3 s]
+True C:\Windows\SoftwareDistribution\Download\SharedFileCache
+True C:\Users\runneradmin\AppData\Local\CrashDumps\powershell.exe.9852.dmp
+True C:\Windows\Logs\CBS\CbsPersist_20261214014810.cab
+True C:\Users\runneradmin\Downloads\stary instalator.exe
+True C:\Users\runneradmin\AppData\Local\Microsoft\Edge\User Data\Default\History
+
+FullName                                                                                             
+--------                                                                                             
+C:\Users\runneradmin\AppData\Roaming\Mozilla\Firefox\Profiles\lv42kwin.default-release\cookies.sqlite

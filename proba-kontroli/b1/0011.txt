@@ -1,0 +1,8 @@
+> ps & C:\ProgramData\dowod\dane.ps1 C:\Users\runneradmin\Desktop\Proba …  [40.5 s]
+gotowe:      Total Files Listed:
+              20 File(s)    115 138 099 bytes
+              35 Dir(s)  29 291 204 608 bytes free
+
+
+[błędy] 
+Process is terminated due to StackOverflowException.

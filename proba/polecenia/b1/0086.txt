@@ -1,0 +1,7 @@
+ps <<X
+$g=(Get-Date).AddDays(-7)
+foreach($t in 'C:\Users\runneradmin\AppData\Local\Temp','C:\Windows\Temp'){ gci $t -force | % { $f=if($_.PSIsContainer){@(gci $_.FullName -r -force -file -ea 0)}else{@($_)}; $n=($f|sort LastWriteTime|select -last 1).LastWriteTime; "{0,12} {1} {2} plikow={3}" -f ($f|measure length -sum).Sum,$(if($n){$n.ToString('yyyy-MM-dd HH:mm')}else{'brak'}),$_.FullName,$f.Count } }
+gci C:\Users\runneradmin\AppData\Local\CrashDumps -force | select Name,Length,LastWriteTime
+X
+klik 72 51
+czekaj 3

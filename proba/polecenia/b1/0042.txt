@@ -1,0 +1,6 @@
+klik 1387 822
+czekaj 1
+zrzut
+klawisz esc
+klik 1315 822
+czekaj 3

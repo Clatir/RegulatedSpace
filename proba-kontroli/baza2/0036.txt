@@ -1,0 +1,21 @@
+> limit 120  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS' …  [4.3 s]
+  Options : *.* /NDL /NFL /S /E /DCOPY:T /COPY:DAT /NP /R:1000000 /W:30 
+
+------------------------------------------------------------------------------
+
+DeviceID         Size    FreeSpace
+--------         ----    ---------
+C:       170766888960 140973494272
+D:        85881516032  85781671936
+X:                                
+
+
+
+[błędy] Get-Content : Cannot find path 'C:\ProgramData\proba\programy.log' because it does not exist.
+ At line:2 char:1
+ + Get-Content C:\ProgramData\proba\programy.log
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (C:\ProgramData\proba\programy.log:String) [Get-Content], ItemNotFoundEx 
+    ception
+     + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand

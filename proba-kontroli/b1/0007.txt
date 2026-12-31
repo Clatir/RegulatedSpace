@@ -1,0 +1,5 @@
+> klik 379 749  [0.2 s]
+> spokoj 30  [2.0 s]
+> zrzut   [0.2 s]
+> klik 335 480  [0.2 s]
+> spokoj 40  [2.4 s]

@@ -1,0 +1,12 @@
+klik 967 271
+spokoj 20
+zrzut
+klik 82 255
+spokoj 10
+klik 500 256
+czekaj 1
+ps <<X
+Test-Path 'C:\Users\runneradmin\Desktop\Proba\Trudne'
+gci 'C:\$RegulatedSpace.Quarantine' -force -recurse -depth 1 | select FullName,Attributes | ft -auto -wrap
+fsutil hardlink list 'C:\Users\runneradmin\Desktop\Proba\oryginal poza.bin'
+X

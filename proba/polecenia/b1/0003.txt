@@ -1,0 +1,15 @@
+ps <<X
+mkdir C:\Users\Public\Downloads -Force | Out-Null
+[Net.ServicePointManager]::SecurityProtocol='Tls12'
+curl.exe -sL -o C:\Users\Public\Downloads\RegulatedSpace-Setup-112.exe https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.2/RegulatedSpace-Setup.exe
+(Get-FileHash C:\Users\Public\Downloads\RegulatedSpace-Setup-112.exe).Hash
+curl.exe -sL https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.2/SHA256SUMS.txt
+Get-Process | group Name | sort Count -desc | select -first 15 Count,Name | ft -auto
+(gci C:\ -force).FullName -join '; '
+(gci D:\ -force).FullName -join '; '
+X
+klawisz win-r
+czekaj 2
+tekst C:\Users\Public\Downloads
+klawisz enter
+czekaj 3

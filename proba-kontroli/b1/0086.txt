@@ -1,0 +1,31 @@
+> ps $g=(Get-Date).AddDays(-7) …  [0.5 s]
+      883705 2027-01-01 00:22 C:\Users\runneradmin\AppData\Local\Temp\2 plikow=5
+    97502875 2027-01-01 00:20 C:\Users\runneradmin\AppData\Local\Temp\chocolatey plikow=6
+             brak C:\Users\runneradmin\AppData\Local\Temp\DataLakeTemp plikow=0
+    54835289 2027-01-01 00:27 C:\Users\runneradmin\AppData\Local\Temp\kanal1a8o11si plikow=1400
+             brak C:\Users\runneradmin\AppData\Local\Temp\NuGetScratch plikow=0
+      187972 2026-12-31 23:43 C:\Users\runneradmin\AppData\Local\Temp\remoteIpMoProxy_ServerCore_1.0.0.0_localhost_e45fe70d-43b2-487f-a74b-fe68d96faa76 plikow=3
+        1098 2026-12-14 03:57 C:\Users\runneradmin\AppData\Local\Temp\servicehub plikow=3
+       49872 2026-12-14 03:55 C:\Users\runneradmin\AppData\Local\Temp\VSFeedbackPerfWatsonData plikow=1
+     1714736 2026-12-14 03:57 C:\Users\runneradmin\AppData\Local\Temp\VSLogs plikow=18
+   341799936 2026-12-14 03:55 C:\Users\runneradmin\AppData\Local\Temp\VSTelem plikow=15
+             brak C:\Users\runneradmin\AppData\Local\Temp\VSTelem.Out plikow=0
+        2870 2026-12-14 03:54 C:\Users\runneradmin\AppData\Local\Temp\dd_BackgroundDownload_20261214025442.log plikow=1
+           0 2026-12-14 03:54 C:\Users\runneradmin\AppData\Local\Temp\dd_BackgroundDownload_20261214025442_result_Success.log plikow=1
+    44265472 2026-12-31 23:43 C:\Users\runneradmin\AppData\Local\Temp\provjobd.exe4098332968 plikow=1
+         416 2026-12-14 03:57 C:\Users\runneradmin\AppData\Local\Temp\TFR259.tmp plikow=1
+         416 2026-12-14 03:50 C:\Users\runneradmin\AppData\Local\Temp\TFRE7E9.tmp plikow=1
+           5 2026-12-14 03:53 C:\Users\runneradmin\AppData\Local\Temp\UnrealEngineServerModeFallback.txt plikow=1
+          53 2026-12-14 03:01 C:\Windows\Temp\bb3a785178f443fda931098a5a9a306b.db.ses plikow=1
+       95158 2026-12-31 23:52 C:\Windows\Temp\MpSigStub.log plikow=1
+         101 2026-12-14 03:01 C:\Windows\Temp\packer-ps-env-vars-6b1f4b9f-12f6-30ef-d497-7dba52b81206.ps1 plikow=1
+          70 2026-12-14 03:01 C:\Windows\Temp\packer-ps-env-vars-6b1f4e15-ce75-78b1-1acc-be1906e312b6.ps1 plikow=1
+         983 2026-12-14 03:01 C:\Windows\Temp\script-6b1f4b9f-bd07-e212-0be2-3afc4d1d674f.ps1 plikow=1
+         956 2026-12-14 03:02 C:\Windows\Temp\script-6b1f4e15-398f-00b0-378e-a3eb15a6652e.ps1 plikow=1
+         102 2026-12-31 23:42 C:\Windows\Temp\silconfig.log plikow=1
+
+Name                      Length LastWriteTime      
+----                      ------ -------------      
+powershell.exe.9852.dmp 40009443 31.12.2026 23:50:04
+> klik 72 51  [0.4 s]
+> czekaj 3  [3.0 s]

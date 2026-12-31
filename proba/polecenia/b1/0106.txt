@@ -1,0 +1,5 @@
+klik 240 93
+czekaj 2
+klik 327 93
+czekaj 3
+ps gci C:\ProgramData\RegulatedSpace -r -force -ea 0 | select FullName,Length,LastWriteTime | ft -auto | out-string -width 200

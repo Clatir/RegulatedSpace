@@ -1,0 +1,2 @@
+bez-zrzutu
+ps (Get-Process explorer -ErrorAction Ignore).ProcessName; Get-Service QEMU-GA | % Status

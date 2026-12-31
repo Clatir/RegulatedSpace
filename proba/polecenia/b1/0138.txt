@@ -1,0 +1,8 @@
+klik 1016 285
+spokoj 60
+czekaj 5
+zrzut
+ps <<X
+gci E:\ -force | select Name,Length; gci D:\Filmy | select Name,Length; fsutil volume diskfree E: | select -first 1
+if(Test-Path D:\Filmy\film.mkv){ (Get-FileHash D:\Filmy\film.mkv).Hash }; (Get-FileHash E:\film.mkv).Hash
+X

@@ -1,0 +1,22 @@
+> ps auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable; auditpol /set /subcategory:"{0CCE922C-69AE-11D9-BED3-505054503030 …  [0.2 s]
+The command was successfully executed.
+The command was successfully executed.
+> klik 391 309  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 400 335  [0.2 s]
+> czekaj 1  [1.0 s]
+> klik 243 832  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 920 267  [0.2 s]
+> czekaj 6  [6.0 s]
+> ps & C:\ProgramData\dowod\proc.ps1 30  [1.1 s]
+00:18:35.188 START   4532 rodzic   7804 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+00:18:37.678 START   1664 rodzic   3700 C:\Windows\System32\wsl.exe
+00:18:37.690 START   9728 rodzic   1664 C:\Program Files\WSL\wsl.exe
+00:18:41.885 START   8392 rodzic   7804 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+00:18:42.063 START   8808 rodzic   8392 C:\Windows\System32\auditpol.exe
+00:18:42.099 START   9236 rodzic   8392 C:\Windows\System32\auditpol.exe
+00:18:42.110 KONIEC  9236                C:\Windows\System32\auditpol.exe
+00:18:42.120 KONIEC  8392                C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+00:18:48.903 START   9436 rodzic   6864 C:\Program Files\LLVM\Uninstall.exe
+00:18:48.989 KONIEC  9436                C:\Program Files\LLVM\Uninstall.exe

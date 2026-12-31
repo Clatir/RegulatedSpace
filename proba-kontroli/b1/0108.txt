@@ -1,0 +1,42 @@
+> ps "zadania: $((Get-ScheduledTask).Count)  uslugi: $((Get-CimInstance Win32_Service).Count) (razem z uzytkownika)" …  [1.9 s]
+zadania: 209  uslugi: 259 (razem z uzytkownika)
+\HostedComputeAgent | Running | ost 31.12.2026 23:42:56 | nast 
+\MicrosoftEdgeUpdateBrowserReplacementTask | Disabled | ost 14.12.2026 02:13:30 | nast 
+\MicrosoftEdgeUpdateTaskMachineCore{386EB828-4B9D-4E98-A4F6-79C7C2A84FCA} | Disabled | ost 13.12.2026 23:23:29 | nast 1.01.2027 21:40:12
+\MicrosoftEdgeUpdateTaskMachineUA{54B524B1-C376-4135-BEF5-4D347987C0A0} | Disabled | ost 14.12.2026 02:10:13 | nast 1.01.2027 01:10:12
+\primer | Ready | ost 31.12.2026 23:41:35 | nast 
+\GoogleSystem\GoogleUpdater\GoogleUpdaterTaskSystem159.0.8140.0{42715102-4209-4064-950A-013C35159F18} | Ready | ost 1.01.2027 00:13:22 | nast 1.01.2027 01:13:22
+Apache | Stopped | Disabled | "C:\tools\Apache24\bin\httpd.exe" -k runservice
+edgeupdate | Stopped | Auto | "C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe" /svc
+edgeupdatem | Stopped | Manual | "C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe" /medsvc
+FabricHostSvc | Stopped | Manual | "C:\Program Files\Microsoft Service Fabric\bin\FabricHost.exe"
+GoogleChromeElevationService | Stopped | Manual | "C:\Program Files\Google\Chrome\Application\159.0.8154.59\elevation_service.exe"
+GoogleUpdaterInternalService159.0.8140.0 | Stopped | Disabled | "C:\Program Files (x86)\Google\GoogleUpdater\159.0.8140.0\updater.exe" --system --windows-service --service=update-internal
+GoogleUpdaterService159.0.8140.0 | Stopped | Disabled | "C:\Program Files (x86)\Google\GoogleUpdater\159.0.8140.0\updater.exe" --system --windows-service --service=update
+MDCoreSvc | Running | Auto | "C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.10-0\MpDefenderCoreService.exe"
+MicrosoftEdgeElevationService | Stopped | Manual | "C:\Program Files (x86)\Microsoft\Edge\Application\159.0.4402.55\elevation_service.exe"
+MongoDB | Stopped | Disabled | "C:\Program Files\MongoDB\Server\7.0\bin\mongod.exe" --config "C:\Program Files\MongoDB\Server\7.0\bin\mongod.cfg" --service
+nginx | Stopped | Disabled | C:\ProgramData\Chocolatey\lib\NSSM\tools\nssm.exe
+postgresql-x64-17 | Stopped | Disabled | "C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe" runservice -N "postgresql-x64-17" -D "C:\PostgreSQL\17\data" -w
+RdAgent | Running | Auto | C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_210341\WaAppAgent.exe
+Sense | Stopped | Manual | "C:\Program Files\Windows Defender Advanced Threat Protection\MsSense.exe"
+SQLWriter | Running | Auto | "C:\Program Files\Microsoft SQL Server\90\Shared\sqlwriter.exe"
+VSInstallerElevationService | Stopped | Manual | "C:\Program Files (x86)\Microsoft Visual Studio\Installer\VSInstallerElevationService.exe"
+VSStandardCollectorService150 | Stopped | Manual | "C:\Program Files (x86)\Microsoft Visual Studio\Shared\Common\DiagnosticsHub.Collection.Service\StandardCollector.Service.exe"
+WdNisSvc | Stopped | Manual | "C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.10-0\NisSrv.exe"
+WinDefend | Running | Auto | "C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.10-0\MsMpEng.exe"
+WindowsAzureGuestAgent | Running | Auto | C:\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_210341\WindowsAzureGuestAgent.exe
+WMPNetworkSvc | Stopped | Manual | "C:\Program Files\Windows Media Player\wmpnetwk.exe"
+WSLService | Running | Auto | "C:\Program Files\WSL\wslservice.exe"
+RegulatedSpaceHelper | Running | Manual | "C:\Program Files\RegulatedSpace\rs-service.exe"
+> klik 455 123  [0.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> klik 528 123  [0.2 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.2 s]
+> klik 607 123  [0.2 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.2 s]
+> klik 720 123  [0.2 s]
+> czekaj 4  [4.0 s]

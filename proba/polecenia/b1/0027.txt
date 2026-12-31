@@ -1,0 +1,11 @@
+klik 290 338 3
+tekst notepad.exe
+czekaj 3
+klik 300 436
+czekaj 1
+zrzut
+klik 290 338 3
+tekst explorer.exe
+czekaj 3
+klik 300 436
+czekaj 1

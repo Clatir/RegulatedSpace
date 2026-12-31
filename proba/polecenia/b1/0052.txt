@@ -1,0 +1,14 @@
+klik 1016 315
+czekaj 1
+ps <<X
+Get-Process rs-* | ft Id,Name,Path -auto
+Stop-Process -Name rs-agent -Force
+gci D:\Filmy -force | ft Name,Length -auto
+Test-Path 'C:\Users\runneradmin\Videos\film 3.mkv'
+X
+czekaj 3
+zrzut
+klawisz esc
+czekaj 1
+klik 72 221
+czekaj 5

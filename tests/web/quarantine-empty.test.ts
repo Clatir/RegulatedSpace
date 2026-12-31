@@ -85,6 +85,12 @@ describe('„Opróżnij kwarantannę”', () => {
     expect(document.querySelectorAll('[data-testid="purge-paths"] [data-testid="path-row"]')).toHaveLength(2)
   })
 
+  it('says first how much of it somebody else has put there', async () => {
+    await show([OLD, { ...OLD, id: 'a', foreign: 'obca' }, { ...OLD, id: 'b', foreign: 'obca' }, { ...OLD, id: 'c', foreign: 'nie wiadomo' }])
+    await click('bin-empty-all')
+    expect(plain('purge-note')).toBe('Przeniesione na innym komputerze albo przez kogoś innego: 2 pozycje. Nie wiadomo, kto przeniósł: 1 pozycja.')
+  })
+
   it('waits while something else is being removed or put back', async () => {
     await show([OLD, NEW])
     await act(async () => useBin.setState({ progress: { what: 'przywrocenie', done: 0, total: 1 } }))

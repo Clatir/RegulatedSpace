@@ -67,6 +67,16 @@ describe('the order of „Autostart”', () => {
     expect(document.querySelector('[data-testid="startup-table"]')!.textContent!.replaceAll('\u00a0', ' ')).toContain('procesor 6,2 s')
   })
 
+  it('an error left from before is not the answer of this visit: the helper has been installed since', async () => {
+    useSlow.setState((s) => ({ read: { ...s.read, startup: { data: { entries: ENTRIES, gaps: [], newSince: null }, error: null }, impact: { data: null, error: 'Pomocnik nie jest zainstalowany.' } } }))
+    let answer: (r: unknown) => void = () => undefined
+    impact.mockReturnValue(new Promise((r) => (answer = r)))
+    await open()
+    expect(names()).toEqual([])
+    await act(async () => answer({ ok: true, value: IMPACT }))
+    expect(names()).toEqual(['Czajka', 'Delfin', 'Atlas', 'Bursztyn'])
+  })
+
   it('without a measurement goes by the name and says why', async () => {
     impact.mockResolvedValue({ ok: false, error: 'Pomocnik nie jest zainstalowany.' })
     await open()

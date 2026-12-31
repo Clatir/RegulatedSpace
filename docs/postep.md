@@ -4,14 +4,14 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
-- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość). Żaden etap nie jest otwarty.
+- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie). Żaden etap nie jest otwarty.
 - **1.1.2, szybkość:** okno czyszczenia stało minutami przy „ile tego jest teraz”, bo pomocnik przy każdej setce ścieżek czytał listę
   programów, usług i procesów. Poprawione razem z kwarantanną, dziennikiem i listami programów (T611–T618). Czasów pilnuje
   `tests/windows/system-czyszczenie-czas.spec.ts` i wypisuje je w dzienniku CI. Do sprawdzenia u właściciela: O62.
 - **1.1.3, trwałe usuwanie i szybkość (30.12.2026):** właściciel zgłosił, że „Usuń trwale” kręci się kwadrans i kończy błędem. Przyczyna:
   wszystko szło najpierw do kwarantanny, zgoda na końcu, a jedna zła rzecz albo brak odpowiedzi cofały całość. Przegląd całego programu
   i poprawki: T619–T627 (kwarantanna), T640–T650 (programy, „Co zamula”), T660–T669 (skan, „Do zrobienia”), T680–T699 (czyszczenie, duplikaty, przenoszenie).
-  Na prośbę właściciela doszły stały przycisk „Opróżnij kwarantannę” (D57, T700) i nowy układ „Co zamula” (D58, T701, T702). Jeszcze niewydane.
+  Na prośbę właściciela doszły stały przycisk „Opróżnij kwarantannę” (D57, T700) i nowy układ „Co zamula” (D58, T701, T702). PR 12.
   Do sprawdzenia u właściciela: O63–O66. Dziennika programu z jego komputera nie czytano.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 

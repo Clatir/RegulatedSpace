@@ -43,7 +43,11 @@ export function returnWords(items: readonly Waiting[]): string | null {
 export function emptyNote(items: readonly QuarantineItem[], shown: number): string | null {
   const early = items.filter((i) => !i.expired)
   const covered = items.length - shown
+  const others = items.filter((i) => i.foreign === 'obca').length
+  const whose = items.filter((i) => i.foreign && i.foreign !== 'obca').length
   const out = [
+    others > 0 && `Przeniesione na innym komputerze albo przez kogoś innego: ${counted(others, 'pozycja', 'pozycje', 'pozycji')}.`,
+    whose > 0 && `Nie wiadomo, kto przeniósł: ${counted(whose, 'pozycja', 'pozycje', 'pozycji')}.`,
     early.length > 0 && `Od przeniesienia nie minęło jeszcze ${QUARANTINE_DAYS} dni: ${counted(early.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(early).bytes)}.`,
     covered > 0 && `Zniknie też to, co zasłania szukanie: ${counted(covered, 'pozycja', 'pozycje', 'pozycji')}.`
   ].filter(Boolean)

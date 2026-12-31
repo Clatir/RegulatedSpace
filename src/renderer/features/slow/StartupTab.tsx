@@ -134,16 +134,21 @@ const MOST_WAIT_MS = 3000
 
 export function StartupTab() {
   const read = useSlow((s) => s.read.startup)
-  const measured = useSlow((s) => s.read.impact.data !== null || s.read.impact.error !== null)
+  const measured = useSlow((s) => s.read.impact.data !== null)
   const chosen = useSlow((s) => s.order.startup)
+  // An error in the store may be from before the helper was installed: only the reading of this visit answers.
+  const [answered, setAnswered] = useState(false)
   const [late, setLate] = useState(false)
-  useEffect(() => void load('startup', 'impact', 'delays'), [])
+  useEffect(() => {
+    void load('startup', 'delays')
+    void load('impact').then(() => setAnswered(true))
+  }, [])
   useEffect(() => {
     const t = setTimeout(() => setLate(true), MOST_WAIT_MS)
     return () => clearTimeout(t)
   }, [])
   if (!read.data) return <Waiting of={read} id="startup" />
-  if (!measured && !late && (chosen ?? BY_IMPACT).key === BY_IMPACT.key)
+  if (!measured && !answered && !late && (chosen ?? BY_IMPACT).key === BY_IMPACT.key)
     return (
       <p className="px-5 py-4 text-muted">
         <Reading id="impact" />

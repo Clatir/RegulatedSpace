@@ -461,6 +461,6 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T697 | Po „Nie” zaznaczone zostaje wszystko, co wróciło, a „Spróbuj jeszcze raz…” pyta o to samo. Plik pominięty przy sprawdzaniu też zostaje zaznaczony. |
 | T698 | „Przerwij” przy szukaniu folderów po programie i duplikatów działa od pierwszego pytania, a przerwany wynik nie zastępuje wcześniejszego. |
 | T699 | Oryginał po ponownej kopii liczony jest do godziny, jak za pierwszym razem, a „Przerwij” kończy to liczenie. |
-| T700 | „Opróżnij kwarantannę” bierze też to, co zasłania szukanie, bo ma na sobie rozmiar całości. Okno mówi wtedy, ile tego jest i czemu nie minęło 14 dni. Gdy wszystko jest po terminie, zostaje jeden przycisk. |
-| T701 | Autostart układa się raz, przy otwarciu karty, według czasu procesora, jak „Szybkość” (T264). Na pomiar czeka najwyżej 3 s; późniejszy tylko wypełnia kolumnę, a bez niego lista idzie po nazwie. |
+| T700 | „Opróżnij kwarantannę” bierze też to, co zasłania szukanie, bo ma na sobie rozmiar całości. Okno mówi wtedy, ile tego jest, ile rzeczy nie ma jeszcze 14 dni i ile przeniósł ktoś inny. Gdy wszystko jest po terminie, zostaje jeden przycisk. |
+| T701 | Autostart układa się raz, przy otwarciu karty, według czasu procesora, jak „Szybkość” (T264). Na pomiar z tej wizyty czeka najwyżej 3 s; późniejszy tylko wypełnia kolumnę, a bez niego lista idzie po nazwie. |
 | T702 | „Stan systemu” w „Diagnozie” nazywa też to, czego Windows nie podał. O planie zasilania mówią „Hamulce”, które znają go po numerze, a nie po nazwie. |

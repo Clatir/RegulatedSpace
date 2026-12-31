@@ -1,0 +1,9 @@
+klik 1171 182
+spokoj 60
+czekaj 2
+ps <<X
+& C:\Users\runneradmin\.cargo\bin\rustc.exe --version
+& C:\ProgramData\dowod\odcisk.ps1 C:\Users\runneradmin\.cargo C:\ProgramData\dowod\cargo-1.txt
+& C:\ProgramData\dowod\roznice.ps1 C:\ProgramData\dowod\cargo-0.txt C:\ProgramData\dowod\cargo-1.txt
+Test-Path 'C:\$RegulatedSpace.Quarantine'
+X

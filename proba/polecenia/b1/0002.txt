@@ -1,0 +1,9 @@
+ps <<X
+Get-Volume | Format-Table -Auto DriveLetter,FileSystem,Size,SizeRemaining,FileSystemLabel
+Get-PSDrive -PSProvider FileSystem | ft -Auto
+whoami
+[Environment]::OSVersion.Version; (Get-ComputerInfo OsName,OsLocale,CsProcessors,CsTotalPhysicalMemory | fl | Out-String)
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | select EnableLUA,ConsentPromptBehaviorAdmin
+ls C:\
+Get-Date; Get-TimeZone | select Id
+X

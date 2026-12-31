@@ -1,0 +1,11 @@
+> ps & C:\ProgramData\dowod\dane2.ps1 C:\Users\runneradmin …  [60.1 s]
+gotowe
+C:\Users\runneradmin\Documents\Duzo : rzeczy 20101, bajtow 201774094, odcisk 8234CC6A6214D88C
+C:\Users\runneradmin\Videos : rzeczy 6, bajtow 2044723704, odcisk CA86324924BA8B9A
+C:\Users\runneradmin\Desktop\Proba\Trudne : rzeczy 30, bajtow 115135631, odcisk 18E4AAB1C9039EF9
+C:\Users\runneradmin\Desktop\Proba\Trudne     plikow       18 folderow      11 na dysku         6434880 = 0,006 GB, z tego z wieloma nazwami 905216, odmowy 0
+C:\Users\runneradmin\Documents\Duzo           plikow    20000 folderow     100 na dysku       242076184 = 0,225 GB, z tego z wieloma nazwami 0, odmowy 0
+> klik 72 85  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 451 105  [0.2 s]
+> spokoj 90  [7.8 s]

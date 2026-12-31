@@ -1,0 +1,7 @@
+ps <<X
+& C:\Users\runneradmin\.cargo\bin\rustc.exe --version
+& C:\ProgramData\dowod\odcisk.ps1 C:\Users\runneradmin\.cargo C:\ProgramData\dowod\cargo-0.txt
+fsutil volume diskfree C: | select -first 1
+X
+klik 1346 823
+czekaj 3

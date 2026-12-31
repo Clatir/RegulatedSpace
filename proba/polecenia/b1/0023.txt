@@ -1,0 +1,6 @@
+klik 338 338
+czekaj 8
+zrzut
+ps & C:\ProgramData\dowod\atryb.ps1 C:
+zrzut
+klik 547 116

@@ -1,0 +1,14 @@
+klik 1368 287
+czekaj 2
+prawy 400 469
+czekaj 2
+zrzut
+klik 485 658
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst G:\
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 3

@@ -1,0 +1,12 @@
+kolko 700 260 4
+czekaj 1
+zrzut
+klik 964 443
+spokoj 60
+czekaj 3
+zrzut
+ps <<X
+& C:\Users\runneradmin\.cargo\bin\rustc.exe --version
+dir C:\Users\runneradmin\.cargo\bin | ft Name,Length -auto
+(gci 'C:\$RegulatedSpace.Quarantine' -force).Count
+X

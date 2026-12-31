@@ -1,0 +1,11 @@
+klik 1003 246
+spokoj 60
+czekaj 3
+zrzut
+ps gci 'C:\$Recycle.Bin','D:\$Recycle.Bin' -r -force -file -ea 0 | select FullName,Length
+klawisz esc
+czekaj 1
+klik 82 255
+czekaj 2
+klik 327 93
+czekaj 2

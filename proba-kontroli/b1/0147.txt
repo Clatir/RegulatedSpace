@@ -1,0 +1,10 @@
+> klawisz esc  [0.1 s]
+> limit 250  [0.0 s]
+> ps "select vdisk file=C:\ProgramData\dowod\e.vhd …  [14.8 s]
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+00:00:04.8642214
+fca071c1190c5271df29eaa2a6e1d058506e1cc4bd0198a7dfdd7def7ae56c22
+> klik 640 106  [0.2 s]
+> czekaj 6  [6.0 s]

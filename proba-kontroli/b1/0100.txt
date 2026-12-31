@@ -1,0 +1,17 @@
+> ps 'wazne' | sc 'C:\Users\runneradmin\Desktop\nowy w koszu.txt' …  [0.4 s]
+> klik 1019 710  [0.2 s]
+> spokoj 60  [1.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps gci 'C:\$Recycle.Bin\*-500','D:\$Recycle.Bin' -r -force -file -ea 0 | select FullName,Length …  [0.3 s]
+
+FullName                                                                     Length
+--------                                                                     ------
+D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$I7MS16G.bin       64
+D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$R7MS16G.bin 15728640
+D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\desktop.ini       129
+False C:\Windows\SoftwareDistribution\Download\SharedFileCache
+False C:\Users\runneradmin\AppData\Local\CrashDumps\powershell.exe.9852.dmp
+False C:\Windows\Logs\CBS\CbsPersist_20261214014810.cab
+False C:\Users\runneradmin\Downloads\stary instalator.exe
+False C:\Users\runneradmin\AppData\Local\Microsoft\Edge\User Data\Default\History

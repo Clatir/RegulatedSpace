@@ -1,0 +1,9 @@
+ps <<X
+$r='HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+$l=gp $r -ea 0 | ? { $_.DisplayName -and -not $_.SystemComponent -and -not $_.ParentKeyName -and $_.UninstallString }
+"wpisow: $($l.Count)"
+$l | sort DisplayName | % { "$($_.DisplayName) | $($_.UninstallString)" }
+"appx:"; Get-AppxPackage | ? { -not $_.IsFramework -and $_.SignatureKind -ne 'System' } | % Name
+X
+klik 1368 93
+czekaj 3

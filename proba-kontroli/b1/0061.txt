@@ -1,0 +1,70 @@
+> klik 551 465  [0.2 s]
+> czekaj 3  [3.0 s]
+> ps gc 'C:\Users\runneradmin\Documents\Programy 2027-01-01.csv' -enc utf8  [0.3 s]
+Nazwa;Wydawca;Wersja;Źródło;Folder;Rozmiar na dysku (bajty);Ostatnie użycie;Skąd wiadomo;Stan
+Visual Studio Enterprise 2026;Microsoft Corporation;18.13.0;Windows;C:\Program Files\Microsoft Visual Studio\18\Enterprise;33401012224;;;nie wiadomo
+Rtools 4.5 (6768-6492);The R Foundation;4.5.6768;Windows;C:\rtools45;3401142272;;;nie wiadomo
+Azure Cosmos DB Emulator;Microsoft® Corporation;2.14.29;Windows;C:\Program Files\Azure Cosmos DB Emulator;2702319616;;;nie wiadomo
+LLVM;LLVM;20.1.8;Windows;C:\Program Files\LLVM;2545655808;;;nie wiadomo
+Miniconda3 py314_26.10.0-0 (Python 3.14.10 64-bit);Anaconda, Inc.;py314_26.10.0-0;Windows;C:\Miniconda;1108348928;;;nie wiadomo
+PostgreSQL 17;PostgreSQL Global Development Group;17.12-4;Windows;C:\Program Files\PostgreSQL\17;1093869568;;;nie wiadomo
+Strawberry Perl (64-bit);strawberryperl.com project;5.42.1;Windows;C:\Strawberry;1063092224;;;nie wiadomo
+OpenSSL 3.6.5 (64-bit);OpenSSL Win64 Installer Team;3.6.5;Windows;C:\Program Files\OpenSSL;881643520;;;nie wiadomo
+Microsoft Azure Service Fabric;Microsoft Corporation;11.7.157.1;Windows;C:\Program Files\Microsoft Service Fabric;655716352;;;nie wiadomo
+MySQL Server 8.4;Oracle Corporation;8.4.13;Windows;C:\Program Files\MySQL\MySQL Server 8.4;604553216;;;nie wiadomo
+Git;The Git Development Community;2.56.1.2;Windows;C:\Program Files\Git;409944064;;;nie wiadomo
+Mozilla Firefox (x64 en-US);Mozilla;162.0;Windows;C:\Program Files\Mozilla Firefox;379592704;;;nie wiadomo
+RegulatedSpace;RegulatedSpace;1.1.3;Windows;C:\Users\runneradmin\AppData\Local\Programs\regulated-space;330784768;2026-12-31 23:50;spis ostatnio działających programów w Windowsie;używany
+MongoDB Shell;MongoDB Inc.;2.14.4;Windows;C:\Program Files\mongosh;208297984;;;nie wiadomo
+R for Windows 4.6.2;R Core Team;4.6.2;Windows;C:\Program Files\R\R-4.6.2;205987840;;;nie wiadomo
+Microsoft Visual Studio Installer;Microsoft Corporation;4.13.39.59135;Windows;C:\Program Files (x86)\Microsoft Visual Studio\Installer;184836096;2026-12-14 00:16;spis ostatnio działających programów w Windowsie;używany
+CMake;Kitware;4.5.0;Windows;C:\Program Files\CMake;159879168;;;nie wiadomo
+App Installer;Microsoft Corporation;1.26.510.0;Sklep Microsoft;C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.26.510.0_x64__8wekyb3d8bbwe;145059840;;;nie wiadomo
+ImageMagick 7.1.2-25 Q16-HDRI (64-bit) (2026-06-04);ImageMagick Studio LLC;7.1.2.25;Windows;C:\Program Files\ImageMagick-7.1.2-Q16-HDRI;64700416;;;nie wiadomo
+Feedback Hub;Microsoft Corporation;1.2512.16303.0;Sklep Microsoft;C:\Program Files\WindowsApps\Microsoft.WindowsFeedbackHub_1.2512.16303.0_x64__8wekyb3d8bbwe;41889792;2026-12-31 23:40;menu Start i skróty;używany
+Inno Setup version 6.7.1;jrsoftware.org;6.7.1;Windows;C:\Program Files (x86)\Inno Setup 6;34320384;;;nie wiadomo
+Windows Security;Microsoft Corporation;1000.29700.1004.0;Sklep Microsoft;C:\Program Files\WindowsApps\Microsoft.SecHealthUI_1000.29700.1004.0_x64__8wekyb3d8bbwe;30474240;;;nie wiadomo
+Windows Terminal;Microsoft Corporation;1.23.20211.0;Sklep Microsoft;C:\Program Files\WindowsApps\Microsoft.WindowsTerminal_1.23.20211.0_x64__8wekyb3d8bbwe;17981440;;;nie wiadomo
+Windows Subsystem for Linux;Microsoft Corp.;3.0.5.0;Sklep Microsoft;C:\Program Files\WindowsApps\MicrosoftCorporationII.WindowsSubsystemForLinux_3.0.5.0_x64__8wekyb3d8bbwe;9592832;;;nie wiadomo
+7-Zip 26.06 (x64);Igor Pavlov;26.06;Windows;C:\Program Files\7-Zip;6135808;;;nie wiadomo
+Windows Software Development Kit - Windows 10.0.26100.7705;Microsoft Corporation;10.1.26100.7705;Windows;C:\ProgramData\Package Cache\{c0b93b80-d0a4-47fc-a4d1-21a4008a63ca};1523712;;;nie wiadomo
+Windows Software Development Kit - Windows 10.0.26100.9457;Microsoft Corporation;10.1.26100.9457;Windows;C:\ProgramData\Package Cache\{45e335f3-c807-43b8-9ed1-43666cfcf939};1523712;;;nie wiadomo
+WiX Toolset v3.14.1.8722;.NET Foundation;3.14.1.8722;Windows;C:\ProgramData\Package Cache\{87475ca3-0418-47e5-a51f-de5bd3d0d9fb};1126400;;;nie wiadomo
+Microsoft Visual Studio Tools for Applications 2022;Microsoft Corporation;17.1.37110;Windows;C:\ProgramData\Package Cache\{C0A2B576-1630-4449-93B8-06C8FBBAF369};1122304;;;nie wiadomo
+Microsoft SQL Server Integration Services Projects;Microsoft Corporation;17.0.1016.0;Windows;C:\ProgramData\Package Cache\{74995560-eb15-4f17-aaf1-15437f5be64b};958464;;;nie wiadomo
+Microsoft Visual C++ v14 Redistributable (x64) - 14.52.37029;Microsoft Corporation;14.52.37029.0;Windows;C:\ProgramData\Package Cache\{be2c4202-8de2-4274-95c7-ef71b2bfdcad};634880;;;nie wiadomo
+Microsoft Visual C++ v14 Redistributable (x86) - 14.52.37029;Microsoft Corporation;14.52.37029.0;Windows;C:\ProgramData\Package Cache\{a88f8d56-9d66-4c09-a714-3c6d83981361};634880;;;nie wiadomo
+Session Manager Plugin;Amazon Web Services;1.2.896.0;Windows;C:\ProgramData\Package Cache\{cef0d74c-33bc-432b-941f-6e17bea1f9d3};630784;;;nie wiadomo
+Microsoft Visual C++ 2013 Redistributable (x64) - 12.0.40660;Microsoft Corporation;12.0.40660.0;Windows;C:\ProgramData\Package Cache\{ef6b00ec-13e1-4c25-9064-b2f383cb8412};466944;;;nie wiadomo
+Mozilla Maintenance Service;Mozilla;162.0;Windows;C:\Program Files (x86)\Mozilla Maintenance Service;393216;;;nie wiadomo
+AWS Command Line Interface v2;Amazon Web Services;2.43.7.0;Windows;;;;;nie wiadomo
+AWS SAM Command Line Interface;AWS Serverless Applications;1.175.0;Windows;;;;;nie wiadomo
+GitHub CLI;GitHub, Inc.;2.107.0;Windows;;;;;nie wiadomo
+Google Chrome;Google LLC;159.0.8154.59;Windows;;;;;nie wiadomo
+IIS 10.0 Express;Microsoft Corporation;10.0.11304;Windows;;;;;nie wiadomo
+Microsoft .NET SDK 11.0.101 (x64) from Visual Studio;Microsoft Corporation;44.11.52492;Windows;;;;;nie wiadomo
+Microsoft Azure CLI (64-bit);Microsoft Corporation;2.94.1;Windows;;;;;nie wiadomo
+Microsoft Azure Service Fabric SDK;Microsoft Corporation;8.7.157.1;Windows;;;;;nie wiadomo
+Microsoft Edge;Microsoft Corporation;159.0.4402.55;Windows;;;;;nie wiadomo
+Microsoft Edge WebView2 Runtime;;158.0.4370.61;Windows;;;;;nie wiadomo
+Microsoft ODBC Driver 17 for SQL Server;Microsoft Corporation;17.10.6.1;Windows;;;;;nie wiadomo
+Microsoft OLE DB Driver 19 for SQL Server;Microsoft Corporation;19.4.1.0;Windows;;;;;nie wiadomo
+Microsoft SQL Server 2016 Management Objects  (x64);Microsoft Corporation;13.2.5026.0;Windows;;;;;nie wiadomo
+Microsoft SQL Server 2025 LocalDB;Microsoft Corporation;17.0.4025.3;Windows;;;;;nie wiadomo
+Microsoft SQL Server Data-Tier Application Framework;Microsoft Corporation;170.6.60.2;Windows;;;;;nie wiadomo
+Microsoft System CLR Types for SQL Server 2016;Microsoft Corporation;13.2.5026.0;Windows;;;;;nie wiadomo
+Microsoft System CLR Types for SQL Server 2019;Microsoft Corporation;15.0.2000.5;Windows;;;;;nie wiadomo
+Microsoft Web Deploy 4.0;Microsoft Corporation;10.0.9419;Windows;;;;;nie wiadomo
+Microsoft Web Platform Installer 5.1;Microsoft Corporation;5.1.51515.0;Windows;;;;;nie wiadomo
+Microsoft Windows Application Compatibility Fix Database;;;Windows;;;;;nie wiadomo
+MongoDB 7.0.50 2008R2Plus SSL (64 bit);MongoDB Inc.;7.0.50;Windows;;;;;nie wiadomo
+Node.js;Node.js Foundation;22.24.0;Windows;;;;;nie wiadomo
+PowerShell 7-x64;Microsoft Corporation;7.6.11.0;Windows;;;;;nie wiadomo
+PowerShell Extensions for SQL Server 2016;Microsoft Corporation;13.2.5026.0;Windows;;;;;nie wiadomo
+Python Launcher;Python Software Foundation;3.15.3150.0;Windows;;;;;nie wiadomo
+sbt 1.12.12;Scala Center;1.12.12;Windows;;;;;nie wiadomo
+vs_CoreEditorFonts;Microsoft Corporation;17.7.40001;Windows;;;;;nie wiadomo
+Windows Application Driver;Microsoft Corporation;1.2.1.0;Windows;;;;;nie wiadomo
+Windows SDK AddOn;Microsoft Corporation;10.1.0.0;Windows;;;;;nie wiadomo
+> klik 400 688  [0.2 s]
+> czekaj 1  [1.0 s]

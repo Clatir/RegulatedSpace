@@ -1,0 +1,2 @@
+klik 842 123
+czekaj 3

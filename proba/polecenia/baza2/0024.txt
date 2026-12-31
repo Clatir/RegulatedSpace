@@ -1,0 +1,7 @@
+ps <<X
+Get-CimInstance Win32_DiskDrive | select Index,Model,Size,Partitions | ft -a
+Get-CimInstance Win32_LogicalDisk | select DeviceID,VolumeName,FileSystem,Size,FreeSpace | ft -a
+fsutil behavior query disablelastaccess
+Get-Content C:\Windows\System32\drivers\etc\hosts | select -Last 2
+powercfg /query SCHEME_CURRENT SUB_VIDEO VIDEOIDLE | select -Last 4
+X

@@ -1,0 +1,16 @@
+ps <<X
+"zadania: $((Get-ScheduledTask).Count)  uslugi: $((Get-CimInstance Win32_Service).Count) (razem z uzytkownika)"
+Get-ScheduledTask | ? TaskPath -notlike '\Microsoft\*' | % { $i=$_|Get-ScheduledTaskInfo; "{0}{1} | {2} | ost {3} | nast {4}" -f $_.TaskPath,$_.TaskName,$_.State,$i.LastRunTime,$i.NextRunTime }
+Get-CimInstance Win32_Service | ? { $_.PathName -notmatch 'windows\\' } | % { "$($_.Name) | $($_.State) | $($_.StartMode) | $($_.PathName)" }
+X
+klik 455 123
+czekaj 2
+zrzut
+klik 528 123
+czekaj 6
+zrzut
+klik 607 123
+czekaj 6
+zrzut
+klik 720 123
+czekaj 4

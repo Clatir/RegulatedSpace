@@ -1,0 +1,4 @@
+limit 580
+ps <<X
+& C:\ProgramData\dowod\licz.ps1 C:\ghcup C:\rtools45 C:\Julia C:\Miniconda C:\Strawberry C:\mingw64 C:\Users C:\hostedtoolcache C:\ProgramData C:\Users\runneradmin\Desktop\Proba C:\Recovery 'C:\Program Files (x86)' C:\Windows
+X

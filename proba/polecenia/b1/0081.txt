@@ -1,0 +1,5 @@
+klik 512 338
+czekaj 10
+spokoj 90
+czekaj 2
+zrzut

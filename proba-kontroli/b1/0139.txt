@@ -1,0 +1,8 @@
+> klik 927 219  [0.2 s]
+> ps cmd /c del E:\film2.mkv; fsutil volume diskfree E: | select -first 1  [0.3 s]
+Total free bytes                :       8 192 (  8,0 KB)
+> klik 1240 160  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 232 356  [0.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]

@@ -1,0 +1,16 @@
+klik 745 219
+czekaj 1
+klik 290 317 3
+tekst duzo
+czekaj 3
+klik 300 415
+czekaj 1
+klik 1315 822
+czekaj 3
+klik 967 271
+czekaj 2
+zrzut
+spokoj 60
+klik 82 255
+czekaj 3
+ps fsutil volume diskfree C: | select -first 1; fsutil volume diskfree D: | select -first 1

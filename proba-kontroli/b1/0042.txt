@@ -1,0 +1,6 @@
+> klik 1387 822  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> klawisz esc  [0.1 s]
+> klik 1315 822  [0.2 s]
+> czekaj 3  [3.0 s]

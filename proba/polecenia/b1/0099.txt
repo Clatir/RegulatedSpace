@@ -1,0 +1,6 @@
+klik 257 239
+klik 219 721
+klik 219 792
+klik 1374 825
+spokoj 60
+czekaj 2

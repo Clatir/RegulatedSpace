@@ -1,0 +1,6 @@
+klik 82 255
+czekaj 3
+zrzut
+klik 327 93
+czekaj 2
+ps gci C:\Users\runneradmin\AppData\Local\Temp,C:\Windows\Temp -force | select FullName,LastWriteTime | ft -auto; fsutil volume diskfree C: | select -first 1

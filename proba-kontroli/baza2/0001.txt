@@ -1,0 +1,12 @@
+> host df -h /; tail -5 /tmp/proba-gniazda/qemu.log; ls -la $DYSKI  [0.0 s]
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   34G  111G  24% /
+total 5322048
+drwxr-xr-x  4 runner root         4096 Dec 31 23:21 .
+drwxr-xr-x 21 root   root         4096 Dec 31 23:19 ..
+-rw-r--r--  1 runner runner     393216 Dec 31 23:21 c.qcow2
+-rw-r--r--  1 runner runner     197888 Dec 31 23:21 d.qcow2
+drwxr-xr-x  3 root   root         4096 Dec 31 23:21 iso
+drwxr-xr-x  2 nas    root         4096 Dec 31 23:21 nas
+-rw-r--r--  1 runner runner     917504 Dec 31 23:21 vars.qcow2
+-rw-r--r--  1 root   root   5448368128 Dec 31 23:21 win.iso

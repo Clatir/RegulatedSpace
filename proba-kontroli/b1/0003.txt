@@ -1,0 +1,37 @@
+> ps mkdir C:\Users\Public\Downloads -Force | Out-Null …  [2.7 s]
+b8b12f67e2742f93245d31ecd4175008c9951f020ed93b9aa27c383e6fd9e718  RegulatedSpace-Setup.exe
+
+Count Name                            
+----- ----                            
+   80 svchost                         
+    3 WmiPrvSE                        
+    3 taskhostw                       
+    3 conhost                         
+    2 fontdrvhost                     
+    2 SMSvcHost                       
+    2 csrss                           
+    1 StartMenuExperienceHost         
+    1 sqlwriter                       
+    1 ServiceFabricLocalClusterManager
+    1 sshd                            
+    1 spoolsv                         
+    1 ShellHost                       
+    1 services                        
+    1 sihost                          
+
+
+C:\$Recycle.Bin; C:\actionarchivecache; C:\actions-runner; C:\Android; C:\azureCli; C:\azureDevOpsCli; C:\cobertura-2.1.1; C:\Documents and Settings; C:\ghcup; C:\hostedtoolcache; C:\image; C:\inetpub; C:\Julia; C:\mingw32; C:\mingw64; C:\Miniconda; C:\Modules; C:\msys64; C:\npm; C:\Packages; C:\PerfLogs; C:\post-generation; C:\PostgreSQL; C:\Program Files; C:\Program Files (x86); C:\ProgramData; C:\PSModuleAnalysisCachePath; C:\Recovery; C:\rtools45; C:\selenium; C:\SeleniumWebDrivers; C:\shells; C:\Strawberry; C:\System Volume Information; C:\Temp; C:\tools; C:\Users; C:\vcpkg; C:\Windows; C:\WindowsAzure; C:\imagedata.json; C:\software-report.json; C:\software-report.md
+D:\$RECYCLE.BIN; D:\a; D:\CollectGuestLogsTemp; D:\System Volume Information; D:\DATALOSS_WARNING_README.txt; D:\DumpStack.log.tmp; D:\pagefile.sys
+
+[błędy] Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\ProgramData\proba-s.ps1:5 char:2
++ (Get-FileHash C:\Users\Public\Downloads\RegulatedSpace-Setup-112.exe) ...
++  ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+> klawisz win-r  [0.1 s]
+> czekaj 2  [2.0 s]
+> tekst C:\Users\Public\Downloads  [1.5 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]

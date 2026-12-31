@@ -1,0 +1,28 @@
+> ps Get-CimInstance Win32_Process | ? { $_.Name -match 'Un_|helper|au_|uninst|rs-' } | select ProcessId,ParentProcessId,Name,CommandLine | fl  [0.4 s]
+
+
+ProcessId       : 8008
+ParentProcessId : 960
+Name            : rs-service.exe
+CommandLine     : "C:\Program Files\RegulatedSpace\rs-service.exe"
+
+ProcessId       : 384
+ParentProcessId : 6428
+Name            : DefenderSessionHelper.exe
+CommandLine     : 
+
+ProcessId       : 6864
+ParentProcessId : 4292
+Name            : rs-agent.exe
+CommandLine     : C:\Users\runneradmin\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe
+
+ProcessId       : 4608
+ParentProcessId : 3596
+Name            : Un_A.exe
+CommandLine     : "C:\Users\RUNNER~1\AppData\Local\Temp\2\~nsuA.tmp\Un_A.exe"  _?=C:\Program Files\Mozilla Firefox\unin
+                  stall\
+> klik 832 596  [0.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> klik 832 596  [0.2 s]
+> czekaj 8  [8.0 s]

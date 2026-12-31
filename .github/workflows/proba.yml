@@ -67,7 +67,7 @@ jobs:
         id: maszyna
         env:
           GH_TOKEN: ${{ github.token }}
-        run: sudo -E python3 proba/maszyna_a.py "${{ matrix.m.nazwa }}" "${DYSKI:?}" "${{ matrix.m.godziny }}"
+        run: python3 proba/maszyna_a.py "${{ matrix.m.nazwa }}" "${DYSKI:?}" "${{ matrix.m.godziny }}"
       - name: Obraz do zapisania
         if: steps.maszyna.outputs.zapisz == 'true'
         run: sudo bash proba/obraz.sh "${DYSKI:?}"

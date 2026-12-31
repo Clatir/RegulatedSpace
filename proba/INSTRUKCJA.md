@@ -44,7 +44,7 @@ prad                  odcięcie prądu w tej chwili i ponowny start   (`prad zos
 migawka nazwa         zapis całej maszyny razem z pamięcią     wroc nazwa      usun-migawke nazwa      migawki
 siec off / siec on    wyjęty kabel sieciowy                    host systemctl stop smbd   (sam serwer znika)
 zegar 2027-01-07T12:00:00   zegar płyty głównej przy następnym starcie (najpierw `zamknij`, potem `zegar`, `start`)
-host <<X … X          polecenie na maszynie pod spodem (root, bash): Samba, pliki na udziale, miejsce na dysku
+host <<X … X          polecenie na maszynie pod spodem (root, bash; $DYSKI to folder z dyskami): Samba, pliki na udziale, miejsce na dysku
 ```
 Zegar Windows wyrównuje sam z internetem: przy próbach z zegarem wyłącz to (`ps Stop-Service w32time; Set-Service w32time -StartupType Disabled`).
 Po `wroc` zegar Windowsa stoi na chwili migawki. Migawka zajmuje kilka GB na maszynie pod spodem: `migawki` pokazuje, ile zostało. Usuwaj zbędne.

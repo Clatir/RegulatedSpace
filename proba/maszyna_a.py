@@ -4,7 +4,7 @@ import base64, io, json, os, re, socket, subprocess, sys, time
 from PIL import Image
 import kanal
 
-W = '/run/proba'
+W = '/tmp/proba-gniazda'
 SHIFT = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0', '_': 'minus',
          '+': 'equal', '{': 'bracket_left', '}': 'bracket_right', ':': 'semicolon', '"': 'apostrophe', '|': 'backslash',
          '<': 'comma', '>': 'dot', '?': 'slash'}
@@ -338,7 +338,7 @@ Unregister-ScheduledTask Proba -Confirm:$false
         return self.user(arg, 'Highest')
 
     def do_host(self, arg):
-        r = subprocess.run(['bash', '-c', arg], capture_output=True, text=True, timeout=self.limit)
+        r = subprocess.run(['sudo', f'DYSKI={self.d}', 'bash', '-c', arg], capture_output=True, text=True, timeout=self.limit)
         return (r.stdout + (f'\n[błędy] {r.stderr}' if r.stderr.strip() else '')).rstrip()
 
     def do_plyta(self, arg):

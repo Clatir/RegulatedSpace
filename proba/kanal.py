@@ -71,6 +71,8 @@ class Channel:
                 print('ponawiam zapis:', str(e)[:300], flush=True)
                 time.sleep(1 + t)
         print('::warning::wynik nie zapisany', msg, flush=True)
+        if msg.endswith('gotowa'):
+            sys.exit('bez zapisu wyników maszyna jest bezużyteczna')
 
 
 def webp(img, quality=58):

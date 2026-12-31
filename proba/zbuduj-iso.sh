@@ -14,9 +14,9 @@ print(re.search('<FilePath>(.*?)<', f).group(1), re.search('<Sha1>(.*?)<', f).gr
 P
 read -r url sum <adres.txt
 echo "$url"
-curl -fsSL --retry 5 -o w.esd "$url" & a=$!
-curl -fsSL --retry 5 -o virtio.iso https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso & b=$!
-wait $a; wait $b
+aria2c -q -x 12 -s 12 -k 8M --max-tries=8 -o w.esd "$url" & a=$!
+aria2c -q -x 8 -s 8 -k 4M --max-tries=8 -o virtio.iso https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso & b=$!
+wait $a; date; wait $b; date
 echo "$sum  w.esd" | sha1sum -c
 wiminfo w.esd | grep -E '^(Index|Name)'
 mkdir -p t v

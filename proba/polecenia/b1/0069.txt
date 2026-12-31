@@ -1,0 +1,1 @@
+ps & C:\ProgramData\dowod\proc.ps1 90 | select-string 'LLVM|Un_|rs-'; Get-Process Un_* | select Id,Name,MainWindowTitle,StartTime

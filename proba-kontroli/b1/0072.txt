@@ -1,0 +1,14 @@
+> klik 195 335  [0.2 s]
+> klik 195 423  [0.2 s]
+> klik 195 467  [0.2 s]
+> klik 195 731  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> limit 240  [0.0 s]
+> ps choco install firefox -y --no-progress 2>&1 | select -last 6  [29.1 s]
+  Firefox may be able to be automatically uninstalled.
+ The install of Firefox was successful.
+  Deployed to 'C:\Program Files\Mozilla Firefox'
+
+Chocolatey installed 1/1 packages. 
+ See the log for details (C:\ProgramData\chocolatey\logs\chocolatey.log).

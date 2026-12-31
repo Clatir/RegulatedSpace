@@ -1,0 +1,11 @@
+kolko 700 220 10
+czekaj 1
+zrzut
+ps gci 'C:\$Recycle.Bin' -r -force -file -ea 0 | select FullName,Length
+klik 386 383
+spokoj 30
+czekaj 3
+ps <<X
+foreach($p in 'C:\Windows\SoftwareDistribution\Download\SharedFileCache','C:\Users\runneradmin\AppData\Local\CrashDumps\powershell.exe.9852.dmp','C:\Windows\Logs\CBS\CbsPersist_20261214014810.cab','C:\Users\runneradmin\Downloads\stary instalator.exe','C:\Users\runneradmin\AppData\Local\Microsoft\Edge\User Data\Default\History'){ "$(Test-Path $p) $p" }
+gci C:\Users\runneradmin\AppData\Roaming\Mozilla\Firefox\Profiles -r -filter cookies* | select FullName
+X

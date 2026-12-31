@@ -1,0 +1,7 @@
+klik 824 275
+czekaj 1
+klik 290 317 3
+tekst trudne
+czekaj 3
+klik 300 415
+czekaj 1

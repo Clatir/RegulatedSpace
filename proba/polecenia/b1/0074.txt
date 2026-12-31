@@ -1,0 +1,4 @@
+klik 1014 343
+czekaj 8
+zrzut
+ps & C:\ProgramData\dowod\proc.ps1 30

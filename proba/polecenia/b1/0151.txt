@@ -1,0 +1,11 @@
+ps diskpart /s C:\ProgramData\dowod\podlacz.txt | select -last 1; sleep 2; gci G:\ -force | select Name,Length
+klik 1019 330
+czekaj 3
+klik 392 246
+czekaj 3
+zrzut
+ps gci G:\ -force | select Name,Length
+klawisz esc
+czekaj 1
+klik 1067 106
+czekaj 4

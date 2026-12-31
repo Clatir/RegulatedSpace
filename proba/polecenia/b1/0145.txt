@@ -1,0 +1,13 @@
+klik 526 465
+czekaj 3
+zrzut
+klik 1016 330
+czekaj 3
+zrzut
+klik 1021 157
+czekaj 4
+tekst F:\
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 3

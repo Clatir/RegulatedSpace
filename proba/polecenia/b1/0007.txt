@@ -1,0 +1,5 @@
+klik 379 749
+spokoj 30
+zrzut
+klik 335 480
+spokoj 40

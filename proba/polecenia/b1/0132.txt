@@ -1,0 +1,9 @@
+klik 1088 822
+spokoj 30
+czekaj 2
+zrzut
+ps <<X
+gci E:\ -force | select Name,Attributes; fsutil volume diskfree E: | select -first 1
+& C:\ProgramData\dowod\odcisk.ps1 'E:\Moje rzeczy' C:\ProgramData\dowod\rzeczy-E2.txt
+compare (gc C:\ProgramData\dowod\rzeczy-E.txt) (gc C:\ProgramData\dowod\rzeczy-E2.txt)
+X

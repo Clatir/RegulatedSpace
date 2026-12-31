@@ -1,0 +1,13 @@
+> klik 1097 820  [0.2 s]
+> spokoj 20  [1.2 s]
+> ps $u='C:\Users\runneradmin' …  [0.6 s]
+C:\Users\runneradmin\Desktop\Proba\Trudne : rzeczy 30, bajtow 115135631, odcisk 18E4AAB1C9039EF9
+IDENTYCZNE (30 wierszy)
+\Users\runneradmin\Desktop\Proba\oryginal poza.bin
+\Users\runneradmin\Desktop\Proba\Trudne\nazwa C.bin
+False
+> klik 72 85  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 290 317 3  [0.4 s]
+> tekst duzo  [0.2 s]
+> czekaj 3  [3.0 s]

@@ -1,0 +1,944 @@
+> ps Get-Volume | Format-Table -Auto DriveLetter,FileSystem,Size,SizeRemaining,FileSystemLabel …  [35.6 s]
+
+DriveLetter FileSystem         Size SizeRemaining FileSystemLabel  
+----------- ----------         ---- ------------- ---------------  
+            FAT32          99614720      63617024                  
+C           NTFS       160939618304   29593337856 Windows          
+D           NTFS       161059172352  157843845120 Temporary Storage
+
+
+
+Name Used (GB) Free (GB) Provider   Root                 CurrentLocation
+---- --------- --------- --------   ----                 ---------------
+C       122,33     27,56 FileSystem C:\                                 
+D         2,99    147,00 FileSystem D:\  a\RegulatedSpace\RegulatedSpace
+
+
+runnervm8z2it\runneradmin
+
+Major Minor Build Revision
+----- ----- ----- --------
+10    0     26100 0       
+
+
+OsName                : Microsoft Windows Server 2025 Datacenter
+OsLocale              : en-US
+CsProcessors          : {AMD EPYC 7763 64-Core Processor                }
+CsTotalPhysicalMemory : 17174360064
+
+
+
+
+
+EnableLUA                  : 1
+ConsentPromptBehaviorAdmin : 0
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\actionarchivecache
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : actionarchivecache
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : actionarchivecache
+FullName          : C:\actionarchivecache
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:32:06
+CreationTimeUtc   : 13.12.2026 23:32:06
+LastAccessTime    : 14.12.2026 00:32:10
+LastAccessTimeUtc : 13.12.2026 23:32:10
+LastWriteTime     : 14.12.2026 00:32:10
+LastWriteTimeUtc  : 13.12.2026 23:32:10
+Attributes        : Directory
+Mode              : d-----
+BaseName          : actionarchivecache
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\actions-runner
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : actions-runner
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : actions-runner
+FullName          : C:\actions-runner
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 31.12.2026 23:42:32
+CreationTimeUtc   : 31.12.2026 22:42:32
+LastAccessTime    : 31.12.2026 23:42:44
+LastAccessTimeUtc : 31.12.2026 22:42:44
+LastWriteTime     : 31.12.2026 23:42:32
+LastWriteTimeUtc  : 31.12.2026 22:42:32
+Attributes        : Directory
+Mode              : d-----
+BaseName          : actions-runner
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Android
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Android
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Android
+FullName          : C:\Android
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:41:51
+CreationTimeUtc   : 13.12.2026 23:41:51
+LastAccessTime    : 14.12.2026 00:41:52
+LastAccessTimeUtc : 13.12.2026 23:41:52
+LastWriteTime     : 14.12.2026 00:41:51
+LastWriteTimeUtc  : 13.12.2026 23:41:51
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Android
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\azureCli
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : azureCli
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : azureCli
+FullName          : C:\azureCli
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:18:00
+CreationTimeUtc   : 13.12.2026 23:18:00
+LastAccessTime    : 14.12.2026 02:43:21
+LastAccessTimeUtc : 14.12.2026 01:43:21
+LastWriteTime     : 14.12.2026 02:43:20
+LastWriteTimeUtc  : 14.12.2026 01:43:20
+Attributes        : Directory
+Mode              : d-----
+BaseName          : azureCli
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\azureDevOpsCli
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : azureDevOpsCli
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : azureDevOpsCli
+FullName          : C:\azureDevOpsCli
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:18:22
+CreationTimeUtc   : 13.12.2026 23:18:22
+LastAccessTime    : 14.12.2026 00:18:22
+LastAccessTimeUtc : 13.12.2026 23:18:22
+LastWriteTime     : 14.12.2026 00:18:22
+LastWriteTimeUtc  : 13.12.2026 23:18:22
+Attributes        : Directory
+Mode              : d-----
+BaseName          : azureDevOpsCli
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\cobertura-2.1.1
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : cobertura-2.1.1
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : cobertura-2.1.1
+FullName          : C:\cobertura-2.1.1
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : .1
+CreationTime      : 14.12.2026 00:26:53
+CreationTimeUtc   : 13.12.2026 23:26:53
+LastAccessTime    : 14.12.2026 00:26:53
+LastAccessTimeUtc : 13.12.2026 23:26:53
+LastWriteTime     : 27.02.2015 00:23:10
+LastWriteTimeUtc  : 26.02.2015 23:23:10
+Attributes        : Directory
+Mode              : d-----
+BaseName          : cobertura-2.1.1
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\ghcup
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : ghcup
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : ghcup
+FullName          : C:\ghcup
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:42:28
+CreationTimeUtc   : 14.12.2026 00:42:28
+LastAccessTime    : 14.12.2026 01:45:56
+LastAccessTimeUtc : 14.12.2026 00:45:56
+LastWriteTime     : 14.12.2026 01:45:56
+LastWriteTimeUtc  : 14.12.2026 00:45:56
+Attributes        : Directory
+Mode              : d-----
+BaseName          : ghcup
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\hostedtoolcache
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : hostedtoolcache
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : hostedtoolcache
+FullName          : C:\hostedtoolcache
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:24:51
+CreationTimeUtc   : 13.12.2026 23:24:51
+LastAccessTime    : 14.12.2026 00:27:04
+LastAccessTimeUtc : 13.12.2026 23:27:04
+LastWriteTime     : 14.12.2026 00:24:51
+LastWriteTimeUtc  : 13.12.2026 23:24:51
+Attributes        : Directory
+Mode              : d-----
+BaseName          : hostedtoolcache
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\image
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : image
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : image
+FullName          : C:\image
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 13.12.2026 22:02:54
+CreationTimeUtc   : 13.12.2026 21:02:54
+LastAccessTime    : 13.12.2026 22:09:00
+LastAccessTimeUtc : 13.12.2026 21:09:00
+LastWriteTime     : 13.12.2026 22:09:00
+LastWriteTimeUtc  : 13.12.2026 21:09:00
+Attributes        : Directory
+Mode              : d-----
+BaseName          : image
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\inetpub
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : inetpub
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : inetpub
+FullName          : C:\inetpub
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 9.12.2026 21:23:00
+CreationTimeUtc   : 9.12.2026 20:23:00
+LastAccessTime    : 13.12.2026 23:08:59
+LastAccessTimeUtc : 13.12.2026 22:08:59
+LastWriteTime     : 13.12.2026 23:08:59
+LastWriteTimeUtc  : 13.12.2026 22:08:59
+Attributes        : Directory
+Mode              : d-----
+BaseName          : inetpub
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Julia
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Julia
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Julia
+FullName          : C:\Julia
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:21:00
+CreationTimeUtc   : 13.12.2026 23:21:00
+LastAccessTime    : 14.12.2026 00:21:16
+LastAccessTimeUtc : 13.12.2026 23:21:16
+LastWriteTime     : 14.12.2026 00:21:16
+LastWriteTimeUtc  : 13.12.2026 23:21:16
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Julia
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\mingw32
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : mingw32
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : mingw32
+FullName          : C:\mingw32
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:41:35
+CreationTimeUtc   : 14.12.2026 00:41:35
+LastAccessTime    : 14.12.2026 01:41:37
+LastAccessTimeUtc : 14.12.2026 00:41:37
+LastWriteTime     : 19.02.2026 13:59:53
+LastWriteTimeUtc  : 19.02.2026 12:59:53
+Attributes        : Directory
+Mode              : d-----
+BaseName          : mingw32
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\mingw64
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : mingw64
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : mingw64
+FullName          : C:\mingw64
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:41:50
+CreationTimeUtc   : 14.12.2026 00:41:50
+LastAccessTime    : 14.12.2026 01:41:52
+LastAccessTimeUtc : 14.12.2026 00:41:52
+LastWriteTime     : 19.02.2026 19:43:50
+LastWriteTimeUtc  : 19.02.2026 18:43:50
+Attributes        : Directory
+Mode              : d-----
+BaseName          : mingw64
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Miniconda
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Miniconda
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Miniconda
+FullName          : C:\Miniconda
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:46:43
+CreationTimeUtc   : 14.12.2026 00:46:43
+LastAccessTime    : 14.12.2026 01:47:28
+LastAccessTimeUtc : 14.12.2026 00:47:28
+LastWriteTime     : 14.12.2026 01:47:28
+LastWriteTimeUtc  : 14.12.2026 00:47:28
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Miniconda
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Modules
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Modules
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Modules
+FullName          : C:\Modules
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:58:26
+CreationTimeUtc   : 13.12.2026 23:58:26
+LastAccessTime    : 14.12.2026 01:00:43
+LastAccessTimeUtc : 14.12.2026 00:00:43
+LastWriteTime     : 14.12.2026 00:58:32
+LastWriteTimeUtc  : 13.12.2026 23:58:32
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Modules
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\msys64
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : msys64
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : msys64
+FullName          : C:\msys64
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:13:13
+CreationTimeUtc   : 14.12.2026 00:13:13
+LastAccessTime    : 14.12.2026 01:13:41
+LastAccessTimeUtc : 14.12.2026 00:13:41
+LastWriteTime     : 14.12.2026 01:13:41
+LastWriteTimeUtc  : 14.12.2026 00:13:41
+Attributes        : Directory
+Mode              : d-----
+BaseName          : msys64
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\npm
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : npm
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : npm
+FullName          : C:\npm
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:40:25
+CreationTimeUtc   : 13.12.2026 23:40:25
+LastAccessTime    : 14.12.2026 00:40:43
+LastAccessTimeUtc : 13.12.2026 23:40:43
+LastWriteTime     : 14.12.2026 00:40:25
+LastWriteTimeUtc  : 13.12.2026 23:40:25
+Attributes        : Directory
+Mode              : d-----
+BaseName          : npm
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Packages
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Packages
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Packages
+FullName          : C:\Packages
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 13.12.2026 22:02:23
+CreationTimeUtc   : 13.12.2026 21:02:23
+LastAccessTime    : 13.12.2026 22:03:51
+LastAccessTimeUtc : 13.12.2026 21:03:51
+LastWriteTime     : 13.12.2026 22:03:51
+LastWriteTimeUtc  : 13.12.2026 21:03:51
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Packages
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\PerfLogs
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : PerfLogs
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : PerfLogs
+FullName          : C:\PerfLogs
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 1.04.2024 09:02:26
+CreationTimeUtc   : 1.04.2024 07:02:26
+LastAccessTime    : 1.04.2024 09:02:26
+LastAccessTimeUtc : 1.04.2024 07:02:26
+LastWriteTime     : 1.04.2024 09:02:26
+LastWriteTimeUtc  : 1.04.2024 07:02:26
+Attributes        : Directory
+Mode              : d-----
+BaseName          : PerfLogs
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\post-generation
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : post-generation
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : post-generation
+FullName          : C:\post-generation
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 13.12.2026 22:02:59
+CreationTimeUtc   : 13.12.2026 21:02:59
+LastAccessTime    : 14.12.2026 03:57:30
+LastAccessTimeUtc : 14.12.2026 02:57:30
+LastWriteTime     : 14.12.2026 03:57:30
+LastWriteTimeUtc  : 14.12.2026 02:57:30
+Attributes        : Directory
+Mode              : d-----
+BaseName          : post-generation
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\PostgreSQL
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : PostgreSQL
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : PostgreSQL
+FullName          : C:\PostgreSQL
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:59:44
+CreationTimeUtc   : 14.12.2026 00:59:44
+LastAccessTime    : 14.12.2026 01:59:44
+LastAccessTimeUtc : 14.12.2026 00:59:44
+LastWriteTime     : 14.12.2026 01:59:44
+LastWriteTimeUtc  : 14.12.2026 00:59:44
+Attributes        : Directory
+Mode              : d-----
+BaseName          : PostgreSQL
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Program Files
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Program Files
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Program Files
+FullName          : C:\Program Files
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 1.04.2024 09:02:26
+CreationTimeUtc   : 1.04.2024 07:02:26
+LastAccessTime    : 14.12.2026 01:59:59
+LastAccessTimeUtc : 14.12.2026 00:59:59
+LastWriteTime     : 14.12.2026 01:59:59
+LastWriteTimeUtc  : 14.12.2026 00:59:59
+Attributes        : ReadOnly, Directory
+Mode              : d-r---
+BaseName          : Program Files
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Program Files (x86)
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Program Files (x86)
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Program Files (x86)
+FullName          : C:\Program Files (x86)
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 1.04.2024 09:02:26
+CreationTimeUtc   : 1.04.2024 07:02:26
+LastAccessTime    : 14.12.2026 01:21:30
+LastAccessTimeUtc : 14.12.2026 00:21:30
+LastWriteTime     : 14.12.2026 01:21:30
+LastWriteTimeUtc  : 14.12.2026 00:21:30
+Attributes        : ReadOnly, Directory
+Mode              : d-r---
+BaseName          : Program Files (x86)
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\PSModuleAnalysisCachePath
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : PSModuleAnalysisCachePath
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : PSModuleAnalysisCachePath
+FullName          : C:\PSModuleAnalysisCachePath
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 13.12.2026 22:09:54
+CreationTimeUtc   : 13.12.2026 21:09:54
+LastAccessTime    : 13.12.2026 22:10:30
+LastAccessTimeUtc : 13.12.2026 21:10:30
+LastWriteTime     : 13.12.2026 22:09:54
+LastWriteTimeUtc  : 13.12.2026 21:09:54
+Attributes        : Directory
+Mode              : d-----
+BaseName          : PSModuleAnalysisCachePath
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\rtools45
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : rtools45
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : rtools45
+FullName          : C:\rtools45
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:15:11
+CreationTimeUtc   : 14.12.2026 00:15:11
+LastAccessTime    : 14.12.2026 01:15:11
+LastAccessTimeUtc : 14.12.2026 00:15:11
+LastWriteTime     : 14.12.2026 01:15:11
+LastWriteTimeUtc  : 14.12.2026 00:15:11
+Attributes        : Directory
+Mode              : d-----
+BaseName          : rtools45
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\selenium
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : selenium
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : selenium
+FullName          : C:\selenium
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:11:10
+CreationTimeUtc   : 14.12.2026 00:11:10
+LastAccessTime    : 14.12.2026 01:11:12
+LastAccessTimeUtc : 14.12.2026 00:11:12
+LastWriteTime     : 14.12.2026 01:11:12
+LastWriteTimeUtc  : 14.12.2026 00:11:12
+Attributes        : Directory
+Mode              : d-----
+BaseName          : selenium
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\SeleniumWebDrivers
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : SeleniumWebDrivers
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : SeleniumWebDrivers
+FullName          : C:\SeleniumWebDrivers
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:08:53
+CreationTimeUtc   : 14.12.2026 00:08:53
+LastAccessTime    : 14.12.2026 01:11:33
+LastAccessTimeUtc : 14.12.2026 00:11:33
+LastWriteTime     : 14.12.2026 01:11:33
+LastWriteTimeUtc  : 14.12.2026 00:11:33
+Attributes        : Directory
+Mode              : d-----
+BaseName          : SeleniumWebDrivers
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\shells
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : shells
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : shells
+FullName          : C:\shells
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 02:12:52
+CreationTimeUtc   : 14.12.2026 01:12:52
+LastAccessTime    : 14.12.2026 02:12:52
+LastAccessTimeUtc : 14.12.2026 01:12:52
+LastWriteTime     : 14.12.2026 02:12:52
+LastWriteTimeUtc  : 14.12.2026 01:12:52
+Attributes        : Directory
+Mode              : d-----
+BaseName          : shells
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Strawberry
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Strawberry
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Strawberry
+FullName          : C:\Strawberry
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:23:08
+CreationTimeUtc   : 13.12.2026 23:23:08
+LastAccessTime    : 14.12.2026 00:24:00
+LastAccessTimeUtc : 13.12.2026 23:24:00
+LastWriteTime     : 14.12.2026 00:24:00
+LastWriteTimeUtc  : 13.12.2026 23:24:00
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Strawberry
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Temp
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Temp
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Temp
+FullName          : C:\Temp
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 9.12.2026 22:17:40
+CreationTimeUtc   : 9.12.2026 21:17:40
+LastAccessTime    : 9.12.2026 22:17:42
+LastAccessTimeUtc : 9.12.2026 21:17:42
+LastWriteTime     : 9.12.2026 22:17:42
+LastWriteTimeUtc  : 9.12.2026 21:17:42
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Temp
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\tools
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : tools
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : tools
+FullName          : C:\tools
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 00:27:21
+CreationTimeUtc   : 13.12.2026 23:27:21
+LastAccessTime    : 14.12.2026 01:48:58
+LastAccessTimeUtc : 14.12.2026 00:48:58
+LastWriteTime     : 14.12.2026 01:48:58
+LastWriteTimeUtc  : 14.12.2026 00:48:58
+Attributes        : Directory
+Mode              : d-----
+BaseName          : tools
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Users
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Users
+FullName          : C:\Users
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 1.04.2024 08:58:25
+CreationTimeUtc   : 1.04.2024 06:58:25
+LastAccessTime    : 14.12.2026 03:29:22
+LastAccessTimeUtc : 14.12.2026 02:29:22
+LastWriteTime     : 14.12.2026 03:29:22
+LastWriteTimeUtc  : 14.12.2026 02:29:22
+Attributes        : ReadOnly, Directory
+Mode              : d-r---
+BaseName          : Users
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\vcpkg
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : vcpkg
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : vcpkg
+FullName          : C:\vcpkg
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 14.12.2026 01:49:18
+CreationTimeUtc   : 14.12.2026 00:49:18
+LastAccessTime    : 14.12.2026 01:49:44
+LastAccessTimeUtc : 14.12.2026 00:49:44
+LastWriteTime     : 14.12.2026 01:49:43
+LastWriteTimeUtc  : 14.12.2026 00:49:43
+Attributes        : Directory
+Mode              : d-----
+BaseName          : vcpkg
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Windows
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : Windows
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Windows
+FullName          : C:\Windows
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 1.07.2026 06:22:21
+CreationTimeUtc   : 1.07.2026 04:22:21
+LastAccessTime    : 14.12.2026 03:33:47
+LastAccessTimeUtc : 14.12.2026 02:33:47
+LastWriteTime     : 14.12.2026 03:33:47
+LastWriteTimeUtc  : 14.12.2026 02:33:47
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Windows
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\WindowsAzure
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\
+PSChildName       : WindowsAzure
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : WindowsAzure
+FullName          : C:\WindowsAzure
+Parent            : 
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 13.12.2026 22:02:21
+CreationTimeUtc   : 13.12.2026 21:02:21
+LastAccessTime    : 14.12.2026 03:29:23
+LastAccessTimeUtc : 14.12.2026 02:29:23
+LastWriteTime     : 14.12.2026 03:29:23
+LastWriteTimeUtc  : 14.12.2026 02:29:23
+Attributes        : Directory
+Mode              : d-----
+BaseName          : WindowsAzure
+Target            : {}
+LinkType          : 
+
+
+LastWriteTime : 13.12.2026 23:08:38
+Length        : 454
+Name          : imagedata.json
+
+
+LastWriteTime : 14.12.2026 02:51:10
+Length        : 49737
+Name          : software-report.json
+
+
+LastWriteTime : 14.12.2026 02:51:10
+Length        : 36019
+Name          : software-report.md
+
+
+DisplayHint : DateTime
+Date        : 31.12.2026 00:00:00
+Day         : 31
+DayOfWeek   : Thursday
+DayOfYear   : 365
+Hour        : 23
+Kind        : Local
+Millisecond : 246
+Minute      : 45
+Month       : 12
+Second      : 45
+Ticks       : 639343575452468998
+TimeOfDay   : 23:45:45.2468998
+Year        : 2026
+DateTime    : czwartek, 31 grudnia 2026 23:45:45
+
+
+Id : Central European Standard Time

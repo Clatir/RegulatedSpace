@@ -1,0 +1,9 @@
+klik 832 596
+czekaj 4
+zrzut
+klik 391 171
+czekaj 5
+ps <<X
+foreach($p in "$env:APPDATA\Mozilla","$env:LOCALAPPDATA\Mozilla",'C:\ProgramData\Mozilla*','C:\Program Files\Mozilla Firefox'){ gi $p -ea 0 | % { "$($_.FullName) $((gci $_.FullName -r -force -file -ea 0 | measure length -sum).Sum)" } }
+gp 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mozilla*' -ea 0 | select DisplayName
+X

@@ -1,0 +1,1 @@
+host df -h /; tail -5 /tmp/proba-gniazda/qemu.log; ls -la $DYSKI

@@ -1,0 +1,13 @@
+klik 960 160
+czekaj 3
+klik 232 275
+czekaj 2
+klik 400 375
+czekaj 1
+klik 1315 822
+czekaj 3
+klik 757 271
+spokoj 30
+czekaj 3
+zrzut
+ps gci E:\ -force | select Name,Attributes; fsutil volume diskfree E: | select -first 1

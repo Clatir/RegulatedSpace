@@ -1,0 +1,19 @@
+> klik 82 255  [0.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> klik 327 93  [0.2 s]
+> czekaj 2  [2.0 s]
+> ps gci C:\Users\runneradmin\AppData\Local\Temp,C:\Windows\Temp -force | select FullName,LastWriteTime | ft -auto; fsutil volume diskfree C: | select -first 1  [0.3 s]
+
+FullName                                                                                                               
+--------                                                                                                               
+C:\Users\runneradmin\AppData\Local\Temp\2                                                                              
+C:\Users\runneradmin\AppData\Local\Temp\chocolatey                                                                     
+C:\Users\runneradmin\AppData\Local\Temp\kanal1a8o11si                                                                  
+C:\Users\runneradmin\AppData\Local\Temp\remoteIpMoProxy_ServerCore_1.0.0.0_localhost_e45fe70d-43b2-487f-a74b-fe68d96...
+C:\Users\runneradmin\AppData\Local\Temp\provjobd.exe4098332968                                                         
+C:\Windows\Temp\MpSigStub.log                                                                                          
+C:\Windows\Temp\silconfig.log                                                                                          
+
+
+Total free bytes                :  31 333 572 608 ( 29,2 GB)

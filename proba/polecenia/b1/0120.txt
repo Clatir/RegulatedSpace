@@ -1,0 +1,16 @@
+klik 1010 685
+czekaj 4
+klik 1010 512
+czekaj 4
+zrzut
+klik 1010 339
+czekaj 4
+klik 1010 184
+czekaj 6
+ps <<X
+& C:\ProgramData\dowod\stan.ps1 cofniete
+foreach($f in 'uslugi','zadania','autostart','zasilanie'){ "== $f"; compare (gc C:\ProgramData\dowod\przed\$f.txt) (gc C:\ProgramData\dowod\cofniete\$f.txt) | % { "$($_.SideIndicator) $($_.InputObject)" } }
+"stan SQLWriter: $((gsv SQLWriter).Status)"
+"== od samego poczatku"
+foreach($f in 'uslugi','zadania','autostart','zasilanie'){ "== $f"; compare (gc C:\ProgramData\dowod\start\$f.txt) (gc C:\ProgramData\dowod\cofniete\$f.txt) | % { "$($_.SideIndicator) $($_.InputObject)" } }
+X

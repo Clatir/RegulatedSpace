@@ -1,0 +1,18 @@
+ps <<X
+Format-Volume -DriveLetter E -FileSystem NTFS -NewFileSystemLabel Maly -Confirm:$false | Out-Null
+mkdir 'E:\Dokumenty' | Out-Null; 1..5 | %{ [IO.File]::WriteAllBytes("E:\Dokumenty\pismo $_.dat",(New-Object byte[] 200000)) }
+$fs=[IO.File]::Create('E:\film.mkv'); $b=New-Object byte[] 65536; try{ while($true){$fs.Write($b,0,65536);$fs.Flush()} }catch{}; try{$fs.Close()}catch{}
+$fs=[IO.File]::Create('E:\film2.mkv'); $b=New-Object byte[] 4096; try{ while($true){$fs.Write($b,0,4096);$fs.Flush($true)} }catch{}; try{$fs.Close()}catch{}
+gci E:\ -force | select Name,Length; fsutil volume diskfree E: | select -first 1
+X
+klik 72 85
+czekaj 2
+klik 1067 106
+czekaj 6
+klik 232 275
+czekaj 2
+klik 400 343
+czekaj 1
+klik 1315 822
+czekaj 3
+zrzut

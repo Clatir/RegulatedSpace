@@ -1,0 +1,11 @@
+> klik 1016 315  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> ps gci D:\Filmy -force | ft Name,Length,LastWriteTime -auto  [0.3 s]
+
+Name                                                    Length LastWriteTime      
+----                                                    ------ -------------      
+~RegulatedSpace 1a4fae36a8204a6ab298308fa963a843.tmp 629145600 15.06.2021 14:34:56
+> czekaj 1  [1.0 s]

@@ -1,0 +1,1133 @@
+> klik 264 167  [0.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> limit 180  [0.0 s]
+> ps $a=(Get-Process rs-agent).CPU; $w=(Get-Process RegulatedSpace | measure CPU -sum).Sum; $t=Get-Date …  [90.6 s]
+cpu start 00:37:43.1
+cpu koniec 00:38:13.2
+dysk start 00:38:23.2
+dysk koniec 00:38:48.3 zapisano 51252 MB
+agent: 4,03 % jednego rdzenia, okno 0,09 %, rdzeni 4
+
+[błędy] New-Object : Multiple ambiguous overloads found for "FileStream" and the argument count: "6".
+At C:\ProgramData\dowod\obciaz.ps1:10 char:4
++ $f=New-Object IO.FileStream('C:\ProgramData\dowod\duzy.tmp','Create', ...
++    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on
+…(ucięte)…
+.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:11 char:27
++ while((Get-Date) -lt $k){ $f.Write($b,0,$b.Length); $n++; if($n%500 - ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\dowod\obciaz.ps1:12 char:1
++ $f.Close(); del C:\ProgramData\dowod\duzy.tmp; "dysk koniec $(Get-Dat ...
++ ~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+del : Cannot find path 'C:\ProgramData\dowod\duzy.tmp' because it does not exist.
+At C:\ProgramData\dowod\obciaz.ps1:12 char:13
++ $f.Close(); del C:\ProgramData\dowod\duzy.tmp; "dysk koniec $(Get-Dat ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\ProgramData\dowod\duzy.tmp:String) [Remove-Item], ItemNotFoundExcept 
+   ion
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand
+> klawisz ctrl-shift-f9  [0.3 s]
+> czekaj 6  [6.0 s]

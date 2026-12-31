@@ -1,0 +1,9 @@
+klik 1365 338
+czekaj 2
+zrzut
+kolko 700 650 4
+czekaj 1
+zrzut
+kolko 700 650 4
+czekaj 1
+ps gci C:\Users\runneradmin\Narzedzia,C:\Users\runneradmin\Narzedzia2 | select FullName,Length,CreationTime,LastWriteTime | ft -auto

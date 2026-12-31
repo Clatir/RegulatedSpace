@@ -1,0 +1,5 @@
+> klik 1330 138  [0.2 s]
+> tekst Moje rzeczy  [0.7 s]
+> czekaj 2  [2.0 s]
+> klik 400 256  [0.2 s]
+> czekaj 2  [2.0 s]

@@ -1,0 +1,13 @@
+bez-zrzutu
+limit 120
+host <<XHOST
+cd /opt/r && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS'
+# The CD takes D:, so it moves away first: the second disk is D: like on a normal computer.
+Get-CimInstance Win32_Volume -Filter "DriveLetter='D:'" | Set-CimInstance -Property @{DriveLetter='X:'}
+Set-Content C:\ProgramData\proba\dp.txt "select disk 1`r`nclean`r`nconvert gpt`r`ncreate partition primary`r`nformat fs=ntfs label=Dane quick`r`nassign letter=D"
+diskpart /s C:\ProgramData\proba\dp.txt | select -Last 6
+Get-CimInstance Win32_LogicalDisk | select DeviceID,VolumeName,FileSystem,Size,FreeSpace | ft -a
+Get-Content C:\ProgramData\proba\programy.log -ErrorAction Ignore
+
+XPS
+XHOST

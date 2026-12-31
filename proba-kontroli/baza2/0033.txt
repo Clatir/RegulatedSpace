@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS' …  [5.2 s]
+  100 percent completed
+
+
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+
+DeviceID VolumeName FileSystem         Size    FreeSpace
+-------- ---------- ----------         ----    ---------
+C:       Windows    NTFS       170766888960 141887225856
+D:       Dane       NTFS        85881516032  85781671936
+X:

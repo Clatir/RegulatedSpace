@@ -1,0 +1,11 @@
+ps <<X
+& C:\ProgramData\dowod\odcisk.ps1 C:\Users\runneradmin\Desktop\Proba\Trudne C:\ProgramData\dowod\trudne-0.txt
+gc C:\ProgramData\dowod\trudne-0.txt -Encoding UTF8 | ? { $_ -match 'strumienie|zwykly|wof|kropka|rzadki' } | % { $_ -replace 'sd=[^|]+','' }
+X
+klik 1045 162
+spokoj 30
+zrzut
+klik 145 119
+spokoj 10
+klik 1253 81
+spokoj 10

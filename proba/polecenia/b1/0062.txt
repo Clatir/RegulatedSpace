@@ -1,0 +1,9 @@
+ps <<X
+Start-Process 'C:\Program Files\Mozilla Firefox\firefox.exe' 'about:blank'
+Start-Sleep 12
+Get-Process firefox -ea 0 | Stop-Process -Force
+Start-Sleep 2
+foreach($p in "$env:APPDATA\Mozilla","$env:LOCALAPPDATA\Mozilla",'C:\ProgramData\Mozilla*','C:\Program Files\Mozilla Firefox'){ gi $p -ea 0 | % { "$($_.FullName) $((gci $_.FullName -r -force -file -ea 0 | measure length -sum).Sum)" } }
+X
+klik 243 832
+czekaj 3

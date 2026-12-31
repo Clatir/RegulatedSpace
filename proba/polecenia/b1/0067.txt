@@ -1,0 +1,10 @@
+ps auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable; auditpol /set /subcategory:"{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable
+klik 391 309
+czekaj 2
+klik 400 335
+czekaj 1
+klik 243 832
+czekaj 3
+klik 920 267
+czekaj 6
+ps & C:\ProgramData\dowod\proc.ps1 30

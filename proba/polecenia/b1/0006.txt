@@ -1,0 +1,17 @@
+ps <<X
+@'
+param($n)
+$o="C:\ProgramData\dowod\$n"; mkdir $o -Force | Out-Null
+Get-CimInstance Win32_Service | sort Name | % { "$($_.Name)|$($_.StartMode)|$($_.DelayedAutoStart)|$($_.PathName)" } | sc "$o\uslugi.txt" -Encoding utf8
+Get-ScheduledTask | sort TaskPath,TaskName | % { "$($_.TaskPath)$($_.TaskName)|$($_.State -ne 'Disabled')" } | sc "$o\zadania.txt" -Encoding utf8
+$r='HKLM:\Software\Microsoft\Windows\CurrentVersion\Run','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run','HKCU:\Software\Microsoft\Windows\CurrentVersion\Run','HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run','HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32','HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run','HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder','HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder' | % { $k=$_; $i=Get-Item $k -ea 0; if($i){ $i.GetValueNames() | sort | % { $v=$i.GetValue($_,$null,'DoNotExpandEnvironmentNames'); if($v -is [byte[]]){$v=($v|%{$_.ToString('x2')}) -join ''}; "$k|$_|$v" } } }
+$r | sc "$o\autostart.txt" -Encoding utf8
+powercfg /getactivescheme | sc "$o\zasilanie.txt"
+powercfg /a | ac "$o\zasilanie.txt"
+fsutil volume diskfree C: | sc "$o\wolne.txt"
+'@ | sc C:\ProgramData\dowod\stan.ps1 -Encoding utf8
+& C:\ProgramData\dowod\stan.ps1 start
+gc C:\ProgramData\dowod\start\wolne.txt; gc C:\ProgramData\dowod\start\autostart.txt; gc C:\ProgramData\dowod\start\zasilanie.txt
+X
+klik 163 323
+spokoj 10

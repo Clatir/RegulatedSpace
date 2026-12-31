@@ -1,0 +1,10 @@
+klik 1010 416
+czekaj 1
+zrzut
+czekaj 1
+zrzut
+czekaj 1
+zrzut
+spokoj 60
+czekaj 2
+ps fsutil volume diskfree C: | select -first 1; fsutil volume diskfree D: | select -first 1; gci C:\,D:\ -force | ? Name -like '*Regulated*' | select FullName; Get-Item 'C:\Users\runneradmin\Desktop\Proba\oryginal poza.bin' | select Length; gci D:\Filmy\Trudne | measure | select count

@@ -1,0 +1,5 @@
+klik 240 93
+czekaj 3
+ps <<X
+gci 'C:\$RegulatedSpace.Quarantine' -force -r -depth 3 | select FullName,Length | ft -auto | out-string -width 220
+X

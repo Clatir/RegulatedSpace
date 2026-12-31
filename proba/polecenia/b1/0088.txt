@@ -1,0 +1,6 @@
+kolko 700 600 2
+czekaj 1
+zrzut
+klik 1374 825
+spokoj 60
+czekaj 2

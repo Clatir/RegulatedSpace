@@ -350,20 +350,23 @@ class A(kanal.Machine):
         return self.ps(arg, self.limit)
 
     def user(self, code, level):
-        self.guest_file(r'C:\ProgramData\proba\u.ps1', b'\xef\xbb\xbf' + ("$ProgressPreference='SilentlyContinue'\n& {\n" + code + "\n} *>&1 | Out-String -Width 400 | Set-Content -Encoding utf8 C:\\ProgramData\\proba\\u.txt\nSet-Content C:\\ProgramData\\proba\\u.ok 1\n").encode('utf8'))
+        # A name of its own: a handle lost with an answer would keep the file locked.
+        u = f'u{int(time.time() * 10) % 1000000}'
+        self.guest_file(rf'C:\ProgramData\proba\{u}.ps1', b'\xef\xbb\xbf' + ("$ProgressPreference='SilentlyContinue'\n& {\n" + code + "\n} *>&1 | Out-String -Width 400 | Set-Content -Encoding utf8 C:\\ProgramData\\proba\\U.txt\nSet-Content C:\\ProgramData\\proba\\U.ok 1\n").replace('\\U.', f'\\{u}.').encode('utf8'))
         return self.ps(rf"""
-Remove-Item C:\ProgramData\proba\u.txt, C:\ProgramData\proba\u.ok -ErrorAction Ignore
+Remove-Item C:\ProgramData\proba\{u}.txt, C:\ProgramData\proba\{u}.ok -ErrorAction Ignore
 icacls C:\ProgramData\proba /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
-$a = New-ScheduledTaskAction -Execute conhost.exe -Argument '--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\proba\u.ps1'
+$a = New-ScheduledTaskAction -Execute conhost.exe -Argument '--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\proba\{u}.ps1'
 $p = New-ScheduledTaskPrincipal -UserId Test -LogonType Interactive -RunLevel {level}
 $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -ExecutionTimeLimit 0
 Register-ScheduledTask -TaskName Proba -Action $a -Principal $p -Settings $s -Force | Out-Null
 Start-ScheduledTask Proba
 $t = Get-Date
-while (-not (Test-Path C:\ProgramData\proba\u.ok) -and ((Get-Date) - $t).TotalSeconds -lt {self.limit}) {{ Start-Sleep -Milliseconds 300 }}
-if (-not (Test-Path C:\ProgramData\proba\u.ok)) {{ '(nadal pracuje)' }}
-Get-Content C:\ProgramData\proba\u.txt -Encoding utf8 -ErrorAction Ignore
+while (-not (Test-Path C:\ProgramData\proba\{u}.ok) -and ((Get-Date) - $t).TotalSeconds -lt {self.limit}) {{ Start-Sleep -Milliseconds 300 }}
+if (-not (Test-Path C:\ProgramData\proba\{u}.ok)) {{ '(nadal pracuje)' }}
+Get-Content C:\ProgramData\proba\{u}.txt -Encoding utf8 -ErrorAction Ignore
 Unregister-ScheduledTask Proba -Confirm:$false
+Remove-Item C:\ProgramData\proba\{u}.* -ErrorAction Ignore
 """, self.limit + 30)
 
     def do_psu(self, arg):

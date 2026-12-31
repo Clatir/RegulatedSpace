@@ -1,0 +1,16 @@
+> ps Get-PSDrive C, D -ErrorAction Ignore | Format-Table Name,Used,Free …  [0.8 s]
+
+Name         Used         Free
+----         ----         ----
+C    131344629760  29594988544
+D      3215327232 157843845120
+
+
+Microsoft Windows Server 2025 Datacenter
+runnervm8z2it\runneradmin
+1
+
+  Id SessionId
+  -- ---------
+3472         2
+2

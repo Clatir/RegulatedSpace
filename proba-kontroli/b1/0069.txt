@@ -1,0 +1,10 @@
+> ps & C:\ProgramData\dowod\proc.ps1 90 | select-string 'LLVM|Un_|rs-'; Get-Process Un_* | select Id,Name,MainWindowTitle,StartTime  [2.9 s]
+
+00:18:48.903 START   9436 rodzic   6864 C:\Program Files\LLVM\Uninstall.exe
+00:18:48.977 START   2848 rodzic   9436 C:\Users\RUNNER~1\AppData\Local\Temp\2\~nsuA.tmp\Un_A.exe
+00:18:48.989 KONIEC  9436                C:\Program Files\LLVM\Uninstall.exe
+
+Id              : 2848
+Name            : Un_A
+MainWindowTitle : LLVM Uninstall 
+StartTime       : 1.01.2027 00:18:48

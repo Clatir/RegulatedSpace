@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps (Get-Process explorer -ErrorAction Ignore).ProcessName; Get-Service QEMU-GA | % Status  [2.9 s]
+explorer
+Running

@@ -1,0 +1,33 @@
+klik 640 160
+czekaj 3
+prawy 400 513
+czekaj 2
+klik 485 702
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst E:\
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 3
+klik 1016 285
+czekaj 4
+zrzut
+klawisz esc
+czekaj 1
+prawy 400 513
+czekaj 2
+klik 485 702
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst F:\
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 3
+zrzut
+klik 1016 285
+czekaj 4
+ps gci E:\,F:\,D:\Filmy | select FullName,Length

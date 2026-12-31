@@ -1,0 +1,3 @@
+> limit 60  [0.0 s]
+> psu! New-Item -ItemType Directory -Force C:\ProgramData\proba | Out-Null …  [6.8 s]
+v1.9.25200

@@ -1,0 +1,7 @@
+> klik 824 275  [0.2 s]
+> czekaj 1  [1.0 s]
+> klik 290 317 3  [0.4 s]
+> tekst trudne  [0.4 s]
+> czekaj 3  [3.0 s]
+> klik 300 415  [0.2 s]
+> czekaj 1  [1.0 s]

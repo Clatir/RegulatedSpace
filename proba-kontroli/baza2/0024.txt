@@ -1,0 +1,2 @@
+> ps Get-CimInstance Win32_DiskDrive | select Index,Model,Size,Partitions | ft -a …  [20.0 s]
+BŁĄD: TimeoutError: timed out

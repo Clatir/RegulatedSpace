@@ -1,0 +1,22 @@
+> ps diskpart /s C:\ProgramData\dowod\podlacz.txt | select -last 1; sleep 2; gci G:\ -force | select Name,Length  [3.5 s]
+DiskPart successfully attached the virtual disk file.
+
+Name                                                 Length    
+----                                                 ------    
+System Volume Information                                      
+~RegulatedSpace d77c7fab594242e6becf117f25a5b941.tmp 6291456000
+> klik 1019 330  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 392 246  [0.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps gci G:\ -force | select Name,Length  [0.3 s]
+
+Name                                                 Length    
+----                                                 ------    
+System Volume Information                                      
+~RegulatedSpace d77c7fab594242e6becf117f25a5b941.tmp 6291456000
+> klawisz esc  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 1067 106  [0.2 s]
+> czekaj 4  [4.0 s]

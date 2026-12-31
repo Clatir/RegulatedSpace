@@ -1,0 +1,31 @@
+> klik 1010 685  [0.2 s]
+> czekaj 4  [4.0 s]
+> klik 1010 512  [0.2 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> klik 1010 339  [0.2 s]
+> czekaj 4  [4.0 s]
+> klik 1010 184  [0.2 s]
+> czekaj 6  [6.0 s]
+> ps & C:\ProgramData\dowod\stan.ps1 cofniete …  [1.5 s]
+== uslugi
+== zadania
+== autostart
+== zasilanie
+stan SQLWriter: Running
+== od samego poczatku
+== uslugi
+=> MDCoreSvc|Auto|False|"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.10-0\MpDefenderCoreService.exe"
+=> RegulatedSpaceHelper|Manual|False|"C:\Program Files\RegulatedSpace\rs-service.exe"
+=> WdNisSvc|Manual|False|"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.10-0\NisSrv.exe"
+=> WinDefend|Auto|False|"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.10-0\MsMpEng.exe"
+<= MDCoreSvc|Auto|False|"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26100.4-0\MpDefenderCoreService.exe"
+<= MozillaMaintenance|Manual|False|"C:\Program Files (x86)\Mozilla Maintenance Service\maintenanceservice.exe"
+<= WdNisSvc|Manual|False|"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26100.4-0\NisSrv.exe"
+<= WinDefend|Auto|False|"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26100.4-0\MsMpEng.exe"
+== zadania
+=> \Microsoft\Windows\Printing\PrintJobCleanupTask|False
+<= \Microsoft\Windows\Printing\PrintJobCleanupTask|True
+<= \Mozilla\Firefox Default Browser Agent 308046B0AF4A39CB|True
+== autostart
+== zasilanie

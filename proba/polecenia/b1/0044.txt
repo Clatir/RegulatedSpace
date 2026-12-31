@@ -1,0 +1,14 @@
+klik 1097 820
+spokoj 20
+ps <<X
+$u='C:\Users\runneradmin'
+& C:\ProgramData\dowod\odcisk.ps1 $u\Desktop\Proba\Trudne C:\ProgramData\dowod\trudne-1.txt
+& C:\ProgramData\dowod\roznice.ps1 C:\ProgramData\dowod\trudne-0.txt C:\ProgramData\dowod\trudne-1.txt
+fsutil hardlink list 'C:\Users\runneradmin\Desktop\Proba\oryginal poza.bin'
+Test-Path 'C:\$RegulatedSpace.Quarantine'
+X
+klik 72 85
+czekaj 2
+klik 290 317 3
+tekst duzo
+czekaj 3

@@ -13,6 +13,7 @@ import type { Change, Listed, SlowApi } from '@shared/slow'
 import { DISPLAY_CHANGE, displayTarget, stillRate, type RefreshDisplay, type RefreshTrial, type SystemSettings } from '@shared/system'
 import type { HelperLink } from '../helper'
 import { jsonFile } from '../jsonFile'
+import { READ_MS } from './sharing'
 
 type SystemApi = Pick<SlowApi, 'system' | 'tryRefresh' | 'keepRefresh' | 'dropRefresh' | 'changes' | 'undo'>
 
@@ -145,7 +146,7 @@ export function createSystem(d: SystemDeps): SystemApi {
 
   return {
     system: async (reading) => {
-      const r = await d.link.agent('system.settings', reading ? { wakeReading: reading } : {})
+      const r = await d.link.agent('system.settings', reading ? { wakeReading: reading } : {}, READ_MS)
       if (!r.ok) return said(r, 'Nie udało się odczytać ustawień Windowsa.')
       const { plans, mode, displays, hibernation, wake, wakeReading, gaps } = r as unknown as SystemSettings
       for (const x of displays ?? []) names.set(x.id, x.name)

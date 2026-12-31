@@ -16,12 +16,18 @@
 //                             back (q.restore) Windows has to be asked (q.allow, q.allowBack)
 //   RS_FAKE_BIN_FAIL=1        the quarantine cannot be read
 //   RS_FAKE_UNINSTALL_MS      how long an uninstaller takes (default 200)
+//   RS_FAKE_UNINSTALL_START_MS  how long until its window is open (default 0)
+//   RS_FAKE_MEASURE_FAIL=<n>  the first n times the folders left behind cannot be measured
+//   RS_FAKE_PROGRAMS_MS       how long the list of programs is read
 //   RS_FAKE_UNINSTALL=stays   the uninstaller ends and the program is still on the list
 //   RS_FAKE_UNINSTALL_FAIL=<text>    the uninstaller of a program with this text in its name does not start
 //   RS_FAKE_UNINSTALL_STAYS=<text>   it ends and this one program is still on the list
 //   RS_FAKE_OWN=1             RegulatedSpace is on the list itself, as after its installer
 //   RS_FAKE_CONSENT=deny      the consent window is refused
-//   RS_FAKE_CONSENT=part      the removal starts and stops half-way: some of it is gone, the rest lies in the quarantine
+//   RS_FAKE_CONSENT=part      the removal takes the first thing and cannot take the others: they lie in the quarantine, with the reason
+//   RS_FAKE_CONSENT=busy      the first removal finds the quarantine taken by another operation, the next one does not
+//   RS_FAKE_PURGE_MS=<n>      how long rs-admin removes, after a tenth of it for the consent and one for the check
+//   RS_FAKE_PURGE_KEEPS=<text>   a path with this text may not be removed: q.ticket says so
 import { randomBytes } from 'node:crypto'
 import { WARNINGS } from './slow-data.mjs'
 
@@ -88,7 +94,8 @@ const slowComputer = () => ({
   coverage: []
 })
 
-export function createProgramsData(env) {
+/** `tell` sends an event of the agent. */
+export function createProgramsData(env, tell = () => undefined) {
   const started = Date.now()
   const ago = (days) => started - days * DAY
   const full = env.RS_FAKE_PROGRAMS === '1'
@@ -101,6 +108,9 @@ export function createProgramsData(env) {
   const journal = []
   const tickets = new Map()
   let number = 0
+  let unmeasured = Number(env.RS_FAKE_MEASURE_FAIL ?? 0)
+  /** Ends the waiting for the uninstaller that works now; it is left working. */
+  let giveUp = null
 
   const has = (path, what) => !!what && path.toLowerCase().includes(what.toLowerCase())
   const note = (what, summary, o = {}) => journal.unshift({ id: `j${++number}`, at: Date.now(), what, summary, path: null, files: 0, bytes: 0, ok: true, undo: null, ...o })
@@ -129,6 +139,7 @@ export function createProgramsData(env) {
   const ok = (extra = {}) => ({ ok: true, ...extra })
   const no = (code, error) => ({ ok: false, code, error })
 
+  const slowlyBy = (ms, reply) => (ms ? { delay: Number(ms), reply } : reply())
   const slowly = (reply) => (env.RS_FAKE_BIN_MS ? { delay: Number(env.RS_FAKE_BIN_MS), reply } : reply())
 
   const theirs = (path) => has(path, env.RS_FAKE_ADMIN)
@@ -200,11 +211,71 @@ export function createProgramsData(env) {
     return ok({ results })
   }
 
+  /** Tickets that wait for the rest of their things (`more`). */
+  const drafts = new Map()
+  /** Removals of rs-admin by their ticket, under way and ended. */
+  const removals = new Map()
+  let taken = env.RS_FAKE_CONSENT === 'busy'
+
   function ticket(call) {
-    const items = call.ids.map((id) => bin.get(id))
-    if (items.some((i) => !i)) return no('brak', 'Części pozycji nie ma już w kwarantannie.')
-    const files = sum(items, 'files')
-    return ask('purge', `Usunięcie na stałe: ${files} plików`, call, { files, bytes: sum(items, 'bytes'), paths: items.slice(0, 200).map((i) => i.path), morePaths: Math.max(0, items.length - 200) })
+    const before = call.draft === undefined ? [] : drafts.get(call.draft)
+    if (!before) return no('zmienione', 'Przygotowane usuwanie jest już nieaktualne. Zacznij jeszcze raz.')
+    drafts.delete(call.draft)
+    const left = call.ids.flatMap((id) => {
+      const item = bin.get(id)
+      if (!item) return [{ id, code: 'brak', error: 'Tej pozycji nie ma już w kwarantannie.' }]
+      return has(item.path, env.RS_FAKE_PURGE_KEEPS) ? [{ id, path: item.path, code: 'zmienione', error: 'Ktoś zmienił tę rzecz w kwarantannie, więc nie wiadomo, co by zniknęło.' }] : []
+    })
+    const ids = [...before, ...call.ids.filter((id) => !left.some((l) => l.id === id))]
+    const items = ids.map((id) => bin.get(id))
+    const [files, bytes] = [sum(items, 'files'), sum(items, 'bytes')]
+    if (call.more) {
+      const draft = randomBytes(8).toString('hex')
+      drafts.set(draft, ids)
+      return ok({ left, files, bytes, draft })
+    }
+    if (!ids.length) return no(left[0].code, left[0].error)
+    return ask('purge', `Usunięcie na stałe: ${files} plików`, { ids }, { left, files, bytes, paths: items.slice(0, 200).map((i) => i.path), morePaths: Math.max(0, items.length - 200) })
+  }
+
+  /** What rs-admin does with a ticket somebody has agreed to: `share` of the time has gone when it was stopped, or all of it. */
+  function remove(ticketId, ids, ms) {
+    const from = Date.now()
+    const work = { ids, from, ms, items: ids.map((id) => bin.get(id)), stopped: null, end: null }
+    removals.set(ticketId, work)
+    const finish = () => {
+      if (work.stopped === null && Date.now() - from < ms) return { delay: 50, reply: finish }
+      version++
+      const count = work.stopped ?? (env.RS_FAKE_CONSENT === 'part' ? 1 : ids.length)
+      const why = work.stopped === null ? 'Plik jest używany przez inny program.' : 'usuwanie zostało przerwane'
+      for (const id of ids.slice(0, count)) {
+        const item = bin.get(id)
+        bin.delete(id)
+        note('usuniecie', 'Usunięto trwale.', { path: item.path, files: item.files, bytes: item.bytes, movedAt: item.movedAt })
+      }
+      const [gone, stays] = [work.items.slice(0, count), work.items.slice(count)]
+      work.end = { state: 'koniec', gone: gone.length, files: sum(gone, 'files'), bytes: sum(gone, 'bytes'), left: stays.map((i) => ({ id: i.id, path: i.path, error: why })) }
+      if (work.stopped !== null) return no('przerwane', 'Przerwano. To, co nie zdążyło zniknąć, nadal leży w kwarantannie.')
+      return stays.length ? no('czesciowo', 'Części rzeczy nie udało się usunąć.') : ok()
+    }
+    return finish()
+  }
+
+  function purging(call) {
+    const w = removals.get(call.ticketId)
+    if (!w) return ok({ state: 'zgoda' })
+    if (w.end) return ok(w.end)
+    const share = (Date.now() - w.from) / w.ms
+    if (share < 0.1) return ok({ state: 'zgoda' })
+    const [things, files] = [w.items.length, sum(w.items, 'files')]
+    const at = share < 0.2 ? 0 : Math.min(1, (share - 0.2) / 0.8)
+    return ok({ state: share < 0.2 ? 'sprawdzanie' : 'usuwanie', things: Math.floor(at * things), ofThings: things, files: Math.floor(at * files), ofFiles: files })
+  }
+
+  function purgeStop(call) {
+    const w = removals.get(call.ticketId)
+    if (w && !w.end) w.stopped = purging(call).things ?? 0
+    return ok({ stopping: !!w && !w.end })
   }
 
   /** Null for a ticket that is not of the quarantine: „Co zamula” has tickets of its own. */
@@ -221,16 +292,11 @@ export function createProgramsData(env) {
       return ok()
     }
     tickets.delete(m.ticketId)
-    const { ids } = t.work
-    version++
-    // Half of the work: a file held by another program stays.
-    const all = env.RS_FAKE_CONSENT !== 'part'
-    for (const id of all ? ids : ids.slice(0, 1)) {
-      const item = bin.get(id)
-      bin.delete(id)
-      note('usuniecie', 'Usunięto trwale.', { path: item.path, files: item.files, bytes: item.bytes })
+    if (taken) {
+      taken = false
+      return no('zajete', 'Trwa inna operacja na kwarantannie. Nic nie zostało usunięte. Spróbuj za chwilę.')
     }
-    return all ? ok() : no('blad', 'Części rzeczy nie udało się usunąć.')
+    return remove(m.ticketId, t.work.ids, Number(env.RS_FAKE_PURGE_MS ?? 0))
   }
 
   let doubles = null
@@ -244,15 +310,18 @@ export function createProgramsData(env) {
     switch (m.cmd) {
       case 'programs.list':
         if (env.RS_FAKE_PROGRAMS === 'fail') return no('blad', 'Lista programów Windowsa nie odpowiada.')
-        return ok({ entries: pc.entries, gaps: full ? ['Nie udało się odczytać listy gier z jednej biblioteki.'] : [] })
+        return slowlyBy(env.RS_FAKE_PROGRAMS_MS, () => ok({ entries: pc.entries, gaps: full ? ['Nie udało się odczytać listy gier z jednej biblioteki.'] : [] }))
       case 'usage.user':
         return ok({ traces: pc.traces.user })
       case 'programs.uninstall': {
         const entry = pc.entries.find((e) => e.id === m.program)
         if (!entry) return no('brak', 'Tego programu nie ma na liście.')
+        setTimeout(() => tell({ type: 'uninstall.started', program: entry.id }), Number(env.RS_FAKE_UNINSTALL_START_MS ?? 0))
         return {
           delay: Number(env.RS_FAKE_UNINSTALL_MS ?? 200),
+          early: (done) => (giveUp = { id: entry.id, end: () => done(ok({ gone: !pc.entries.includes(entry), launcher: false, waited: false })) }),
           reply: () => {
+            giveUp = null
             if (entry.source === 'steam') {
               // The person removes it there a moment later.
               if (env.RS_FAKE_UNINSTALL !== 'stays') setTimeout(() => (pc.entries = pc.entries.filter((e) => e !== entry)), 600)
@@ -266,6 +335,11 @@ export function createProgramsData(env) {
           }
         }
       }
+      case 'programs.uninstall.stop':
+        if (giveUp?.id === m.program) giveUp.end()
+        return ok()
+      case 'programs.there':
+        return ok({ there: pc.entries.some((e) => e.id === m.program) })
       // „film (1).mp4” and „film - kopia.mp4” have the content of „film.mp4”.
       case 'files.digest':
         return { delay: Number(env.RS_FAKE_DIGEST_MS ?? 20), reply: () => ok({ items: m.paths.map((path) => ({ path, ...digests(path) })) }) }
@@ -273,7 +347,8 @@ export function createProgramsData(env) {
         return ok()
       case 'files.measure':
         if (env.RS_FAKE_DOUBLES) return ok({ items: m.paths.map((path) => ({ path, dir: false, record: 1000 + [...path].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1e9, 7), seq: 1, bytes: doublesOf().get(path) ?? 0, files: 1, stamp: 'p' })) })
-        return ok({ items: m.paths.map((path, k) => ({ path, dir: true, record: 100 + k, seq: 1, bytes: (k + 1) * 150 * MB, files: (k + 1) * 42, stamp: String(k + 1) })) })
+        if (unmeasured-- > 0) return no('blad', 'Dysk nie odpowiada.')
+        return ok({ ...(m.beside && { beside: m.beside.map((path) => ({ path, names: [] })) }), items: m.paths.map((path, k) => ({ path, dir: true, record: 100 + k, seq: 1, bytes: (k + 1) * 150 * MB, files: (k + 1) * 42, stamp: String(k + 1) })) })
       case 'admin.run':
         return admin(m)
       default:
@@ -304,6 +379,10 @@ export function createProgramsData(env) {
         return allowBack(call)
       case 'q.ticket':
         return ticket(call)
+      case 'q.purging':
+        return purging(call)
+      case 'q.purgeStop':
+        return purgeStop(call)
       case 'journal.list':
         return ok({ entries: journal.slice(call.offset, call.offset + call.limit), total: journal.length })
       default:

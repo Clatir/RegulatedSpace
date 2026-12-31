@@ -1,36 +1,48 @@
 /** „Do zrobienia”: what the last scan of each disk says is worth a look, the largest first, space and speed apart. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { ScanOverview } from '@shared/api'
 import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
-import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, scanWords, seenElsewhere, sortTodos, takesNow, type OldTodoInput, type TodoItem } from '@shared/todo'
+import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, scanWords, seenElsewhere, sortTodos, steady, takesNow, type OldTodoInput, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { diskList } from '../scan/disks'
+import { HelperBanner, useHelperInTheWay } from '../scan/HelperBanner'
 import { loadDisk, openTodo, reloadScans, useDisk } from '../scan/store'
 import { useAsked } from '../scan/useAsked'
-import { openSlow } from '../slow/store'
+import { openSlow, useSlow } from '../slow/store'
 import { loadPrograms, usePrograms } from '../programs/store'
-import { loadClean, useClean } from '../clean/store'
+import { loadClean, showCategory, useClean } from '../clean/store'
 import { LeftCopies } from '../move/LeftCopies'
 import { USUAL } from '../old/store'
 import { loadBin, useBin } from '../quarantine/store'
-import { speed, type Speed } from './speed'
-
-let visits = 0
+import { loadSpeed, useSpeed } from './speed'
 
 const GROUPS = [
   { id: 'miejsce', name: 'Miejsce' },
   { id: 'szybkosc', name: 'Szybkość' }
 ] as const
 
+function follow(item: TodoItem): void {
+  if (item.page === 'slow') openSlow(item.open)
+  else if (item.open?.category) showCategory(item.open.category)
+  else openTodo(item)
+}
+
+/** The helper's own words for its absence stand in the banner; here stays what was not checked because of it. */
+const withoutHelper = (text: string): string =>
+  text
+    .split(/(?<=[.!?])\s+/)
+    .filter((s) => !/pomocnik/i.test(s))
+    .join(' ')
+
 function Item({ item, path }: { item: TodoItem; path: string | null }) {
   const amount = item.bytes !== null ? <Size bytes={item.bytes} /> : item.seconds !== null ? formatDuration(item.seconds * 1000) : null
   return (
     <li className="border-b border-line last:border-b-0">
-      <button type="button" className="flex w-full items-center gap-4 px-4 py-2.5 text-left hover:bg-hover" onClick={() => (item.page === 'slow' ? openSlow(item.open) : openTodo(item))} data-testid="todo-item">
+      <button type="button" className="flex w-full items-center gap-4 px-4 py-2.5 text-left hover:bg-hover" onClick={() => follow(item)} data-testid="todo-item">
         <span className="min-w-0 flex-1">
           <span className="block font-medium" data-testid="todo-title">
             {item.title}
@@ -91,20 +103,42 @@ export function TodoPage() {
     }
   })
   const helper = useApp((s) => s.helper?.helper?.state)
-  // Asked on every visit: what starts with Windows may have been changed on its page.
-  const [visit] = useState(() => ++visits)
-  const fast = useAsked<Speed>(agent === 'running' ? `todo speed ${visit} ${helper ?? ''}` : null, 0, speed)
+  const inTheWay = useHelperInTheWay()
+  const changes = useSlow((s) => s.rev)
+  const fast = useSpeed()
+  useEffect(() => {
+    if (agent === 'running') void loadSpeed(`${helper ?? ''} ${changes}`)
+  }, [agent, helper, changes])
   const programs = usePrograms((s) => s.data)
+  const readingPrograms = usePrograms((s) => s.loading)
   const noPrograms = usePrograms((s) => s.error)
   const binned = useBin((s) => s.items)
   const clean = useClean((s) => s.data)
+  const noClean = useClean((s) => s.error)
+  const readingClean = useClean((s) => s.loading)
   const noBin = useBin((s) => s.error)
   const hidden = useBin((s) => s.gaps)
   // The list of places does not wait for the measurements or the programs; they join it when they come.
   const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows, new Map(disks.map((d) => [`${d.letter}:`, d.last.finishedAt]))) : []), ...oldTodos(aged.data?.disks ?? [])]) : null
-  const items = space ? [...space, ...(fast.data?.todos ?? [])] : null
+  const sorted = space ? [...space, ...(fast.data?.todos ?? [])] : null
+  const sources = [
+    { name: 'programy', here: programs !== null || noPrograms !== null, again: readingPrograms },
+    { name: 'kwarantannę', here: binned !== null || noBin !== null, again: false },
+    { name: 'czyszczenie', here: clean !== null || noClean !== null, again: readingClean },
+    { name: 'stare pliki', here: !overviews?.length || aged.data !== null || aged.error !== null, again: false },
+    { name: 'pomiary szybkości', here: fast.data !== null || fast.error !== null, again: fast.loading }
+  ]
   // Without the agent nothing more is coming.
-  const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null) && (!overviews?.length || aged.data !== null || aged.error !== null)) || (agent !== undefined && agent !== 'running')
+  const off = agent !== undefined && agent !== 'running' && agent !== 'starting'
+  const missing = off ? [] : sources.filter((s) => !s.here).map((s) => s.name)
+  const again = off ? [] : sources.filter((s) => s.here && s.again).map((s) => s.name)
+  const settled = missing.length === 0
+  // Put in order once, when all is here; until then, and after it, nothing moves away from under the cursor.
+  const placed = useRef<{ ids: string[]; sorted: boolean }>({ ids: [], sorted: false })
+  const items = sorted && (settled && !placed.current.sorted ? sorted : steady(placed.current.ids, sorted))
+  useEffect(() => {
+    placed.current = items ? { ids: items.map((i) => i.id), sorted: placed.current.sorted || settled } : { ids: [], sorted: false }
+  })
   const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
   const unchecked = [
     fast.error,
@@ -113,16 +147,32 @@ export function TodoPage() {
     noPrograms && `Nie udało się sprawdzić programów. ${noPrograms}`,
     programs?.gaps.length ? `Lista programów może być niepełna. ${programs.gaps.join(' ')}` : null,
     noBin && `Nie udało się sprawdzić kwarantanny. ${noBin}`,
-    hidden.length ? `Nie widać całej kwarantanny. ${hidden.join(' ')}` : null
-  ].filter((x): x is string => !!x)
+    hidden.length ? `Nie widać całej kwarantanny. ${hidden.join(' ')}` : null,
+    noClean && `Nie udało się sprawdzić, co można wyczyścić. ${noClean}`,
+    clean?.gaps.length ? `„Czyszczenie” może być niepełne. ${clean.gaps.join(' ')}` : null
+  ]
+    .map((x) => (x && inTheWay ? withoutHelper(x) : x))
+    .filter((x): x is string => !!x)
   const toDisk = { label: 'Przejdź do Dysku', run: () => go('disk') }
 
   return (
-    <PageFrame title="Do zrobienia">
+    <PageFrame
+      title="Do zrobienia"
+      actions={
+        items !== null && (missing.length > 0 || again.length > 0) && (
+          <p className="text-[12px] text-muted" role="status" data-testid="todo-reading">
+            {missing.length > 0 ? `Jeszcze czytam: ${missing.join(', ')}…` : `Odświeżam: ${again.join(', ')}…`}
+          </p>
+        )
+      }
+    >
+      <div className="-mx-5 -mt-2 empty:hidden">
+        <HelperBanner why="Pełny skan dysku, kwarantanna i zmiany w autostarcie potrzebują pomocnika: małej usługi Windowsa. Windows zapyta raz o zgodę na jej instalację." />
+      </div>
       <LeftCopies />
       {items === null ? (
         <p className="text-muted">Czytam listę dysków i ostatnie skany…</p>
-      ) : error || (agent && agent !== 'running' && agent !== 'starting') ? (
+      ) : error || off ? (
         <EmptyState why={`Nie udało się odczytać listy dysków, więc nie wiadomo, co jest do zrobienia. ${error ?? ''}`} action={toDisk} />
       ) : lost ? (
         <EmptyState why={`Nie udało się odczytać historii skanów, więc nie wiadomo, co jest do zrobienia. ${lost}`} action={{ label: 'Spróbuj ponownie', run: () => void reloadScans() }} />

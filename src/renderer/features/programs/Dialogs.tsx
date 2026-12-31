@@ -1,8 +1,8 @@
 /** The windows of „Programy”: the question before an uninstall or a queue of them, what they left behind, and „Zostaw” with its reason. */
 import { useState, type ReactNode } from 'react'
 import { builtInNote } from '@shared/builtin'
-import { counted, formatSize, shownName } from '@shared/format'
-import { isGame, KEEP_REASONS, queueOrder, type KeepReason, type Leftover, type ProgramRow, type QueueRow } from '@shared/programs'
+import { counted, formatSize, shownName, UNKNOWN } from '@shared/format'
+import { isGame, KEEP_REASONS, queueOrder, type KeepReason, type Leftover, type ProgramRow, type QueueRow, type UninstallStep, type Unmeasured } from '@shared/programs'
 import type { PutResult } from '@shared/quarantine'
 import type { Protected } from '@shared/slow'
 import { programsTotal } from '@shared/todo'
@@ -13,10 +13,10 @@ import { errorText } from '../../lib/errors'
 import { keepFocus } from '../../lib/focus'
 import { useApp } from '../../store/app'
 import { BinProgress } from '../quarantine/BinProgress'
-import { toast } from '../../store/toasts'
+import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { toastMoved, apartFromStopped, removedWords } from '../quarantine/store'
 import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
-import { closeResult, forgetLeftovers, keepProgram, skipInQueue, stopQueue, uninstall, uninstallMany, usePrograms } from './store'
+import { checkFolders, closeResult, forgetLeftovers, keepProgram, skipInQueue, stopChecking, stopQueue, stopWaiting, uninstall, uninstallMany, usePrograms } from './store'
 import { ESSENTIAL_WORDS, libraryWindow, queueWords, SOURCE_LABEL, totalWords } from './words'
 
 export const BUILT_IN_WORDS = 'Jest wbudowany w Windowsa. Po odinstalowaniu można go w każdej chwili pobrać ponownie ze Sklepu Microsoft.'
@@ -145,24 +145,53 @@ export function QueueDialog({ rows: chosen, onClose }: { rows: readonly ProgramR
   )
 }
 
+/** How far the uninstaller of this program is; null = not known, so its window may well be open. */
+const stepOf = (id: string, step: UninstallStep | null): UninstallStep['at'] | null => (step?.id === id ? step.at : null)
+
+const PREPARING = 'Przygotowuję deinstalator. Windows może zapytać o zgodę.'
+const LOOKING = 'Program jest odinstalowany. Sprawdzam foldery, które po nim zostały.'
+
+/** It has to be there also when nothing seems to go on: a page of farewell in a browser would hold the rest for an hour. */
+function StopWaiting({ at, queued }: { at: UninstallStep['at'] | null; queued?: boolean }) {
+  if (at === 'przygotowanie') return null
+  return (
+    <button
+      type="button"
+      className="btn"
+      title={at === 'foldery' ? 'Foldery zostaną pokazane bez rozmiarów.' : `Kończy tylko czekanie. Okno deinstalatora zostaje otwarte${queued ? ', a reszta kolejki się nie zacznie' : ''}.`}
+      onClick={(e) => {
+        keepFocus(e.currentTarget)
+        stopWaiting()
+      }}
+      data-testid="stop-waiting"
+    >
+      Nie czekaj dalej
+    </button>
+  )
+}
+
 function QueueStrip() {
   const queue = usePrograms((s) => s.queue)
+  const step = usePrograms((s) => s.step)
   const at = queue.findIndex((r) => r.state === 'trwa')
   const now = queue[at]!
   const waiting = queue.filter((r) => r.state === 'czeka').length
   const skipped = queue.filter((r) => r.state === 'pominiety').length
+  const going = stepOf(now.id, step)
+  const ownWindow = `Dokończ w oknie deinstalatora${isGame({ source: now.source ?? 'windows' }) ? ', a jeśli otworzyło się okno biblioteki, zamknij je na końcu' : ''}.`
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-tint px-5 py-1.5" data-testid="queue-strip">
       <div className="min-w-[200px] flex-1">
         <p className="mb-1" role="status" data-testid="uninstalling">
           Odinstalowanie po kolei, {at + 1} z {queue.length}: <b className="font-medium [overflow-wrap:anywhere]">{shownName(now.name)}</b>.{' '}
-          {now.inLibrary ? `Dokończ w oknie ${libraryWindow(now.source)}. Kolejka czeka, aż gra zniknie z listy.` : `Dokończ w oknie deinstalatora${isGame({ source: now.source ?? 'windows' }) ? ', a jeśli otworzyło się okno biblioteki, zamknij je na końcu' : ''}.`}
+          {now.inLibrary ? `Dokończ w oknie ${libraryWindow(now.source)}. Kolejka czeka, aż gra zniknie z listy.` : going === 'przygotowanie' ? PREPARING : going === 'foldery' ? LOOKING : ownWindow}
           {skipped > 0 && ` Potem kolejka się zatrzyma. Pominięte: ${programs(skipped)}.`}
         </p>
         <ProgressBar value={(at / queue.length) * 100} label={`Odinstalowanie po kolei: ${at + 1} z ${queue.length}`} />
       </div>
-      {(now.inLibrary || waiting > 0) && (
+      {(now.inLibrary || waiting > 0 || going !== 'przygotowanie') && (
         <div className="flex gap-2">
+          {!now.inLibrary && <StopWaiting at={going} queued={waiting > 0} />}
           {now.inLibrary && (
             <button
               type="button"
@@ -198,14 +227,24 @@ function QueueStrip() {
 /** The line of the uninstaller that works now. */
 export function Uninstalling() {
   const running = usePrograms((s) => s.uninstalling)
+  const step = usePrograms((s) => s.step)
   const queued = usePrograms((s) => s.queue.length > 0)
   if (queued) return <QueueStrip />
-  return running ? (
-    <div className="shrink-0 border-b border-line bg-tint px-5 py-1.5" role="status" data-testid="uninstalling">
-      <p className="mb-1">Trwa odinstalowanie „{running.name}”: dokończ w oknie deinstalatora. RegulatedSpace poczeka, aż się skończy.</p>
-      <ProgressBar value={null} label={`Odinstalowanie ${running.name}`} />
+  if (!running) return null
+  const at = stepOf(running.id, step)
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-tint px-5 py-1.5">
+      <div className="min-w-[200px] flex-1" role="status" data-testid="uninstalling">
+        <p className="mb-1">
+          {at === 'przygotowanie' || at === 'foldery'
+            ? `„${running.name}”: ${at === 'foldery' ? LOOKING : PREPARING}`
+            : `Trwa odinstalowanie „${running.name}”: dokończ w oknie deinstalatora. RegulatedSpace poczeka, aż się skończy.`}
+        </p>
+        <ProgressBar value={null} label={`Odinstalowanie ${running.name}`} />
+      </div>
+      <StopWaiting at={at} />
     </div>
-  ) : null
+  )
 }
 
 export function KeepDialog({ program, onClose }: { program: ProgramRow; onClose: () => void }) {
@@ -252,12 +291,23 @@ const under = (path: string, folder: string): boolean => path.toLowerCase() === 
 
 /** A folder that stayed, with the program it is of. */
 type LeftOf = Leftover & { program: string }
+type UnmeasuredOf = Unmeasured & { program: string }
+/** A program whose folders can be asked for again. */
+interface Recheck {
+  id: string
+  name: string
+  /** They are known, only their sizes are not. */
+  found: boolean
+}
+
+/** Another list of folders is another window: what was ticked in the last one was of other sizes. */
+const listKey = (rows: readonly { result?: { leftovers: readonly Leftover[] } }[]): string => rows.flatMap((r) => r.result?.leftovers.map((l) => `${l.path} ${l.bytes} ${l.files} ${l.stamp ?? ''}`) ?? []).join('\n')
 
 export function FinishedDialog() {
   const finished = usePrograms((s) => s.finished)
   const queue = usePrograms((s) => s.queueResult)
-  if (queue) return <QueueFinished rows={queue} />
-  return finished ? <Finished key={`${finished.program.id} ${finished.result.gone}`} {...finished} /> : null
+  if (queue) return <QueueFinished key={listKey(queue)} rows={queue} />
+  return finished ? <Finished key={`${finished.program.id} ${finished.result.gone} ${listKey([finished])}`} {...finished} /> : null
 }
 
 function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
@@ -269,6 +319,8 @@ function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
     <Result
       title={`Odinstalowano ${gone} z ${counted(rows.length, 'programu', 'programów', 'programów')}`}
       leftovers={leftovers}
+      unmeasured={rows.flatMap((r) => (r.result?.unmeasured ?? []).map((l) => ({ ...l, program: r.name })))}
+      recheck={rows.flatMap((r) => (r.result?.recheck ? [{ id: r.id, name: r.name, found: !!r.result.unmeasured }] : []))}
       gaps={[...new Set(rows.flatMap((r) => r.result?.gaps ?? []))]}
       several
       onClose={closeResult}
@@ -287,7 +339,7 @@ function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
           )
         })}
       </ul>
-      {gone > 0 && !leftovers.length && !rows.some((r) => r.result?.gaps.length) && <p className="text-muted">Nie widać folderów, które by po nich zostały.</p>}
+      {gone > 0 && !leftovers.length && !rows.some((r) => r.result?.gaps.length || r.result?.recheck) && <p className="text-muted">Nie widać folderów, które by po nich zostały.</p>}
     </Result>
   )
 }
@@ -296,8 +348,10 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
   const open = result.waited === false
   return (
     <Result
-      title={result.gone ? `Odinstalowano „${program.name}”` : open ? `Deinstalator programu „${program.name}” nadal działa` : result.launcher ? 'Dokończ w bibliotece gier' : `„${program.name}” nadal jest zainstalowany`}
+      title={result.gone ? `Odinstalowano „${program.name}”` : open ? `Deinstalator programu „${program.name}” może nadal działać` : result.launcher ? 'Dokończ w bibliotece gier' : `„${program.name}” nadal jest zainstalowany`}
       leftovers={result.leftovers.map((l) => ({ ...l, program: program.name }))}
+      unmeasured={(result.unmeasured ?? []).map((l) => ({ ...l, program: program.name }))}
+      recheck={result.recheck ? [{ id: program.id, name: program.name, found: !!result.unmeasured }] : []}
       gaps={result.gaps}
       note={program.builtIn && result.gone && builtInNote(program.id) ? 'Wrócisz do niego przez Sklep Microsoft.' : undefined}
       onClose={closeResult}
@@ -306,24 +360,28 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         {result.gone
           ? 'Programu nie ma już na liście zainstalowanych.'
           : open
-            ? 'RegulatedSpace czekał godzinę i przestał, a program jest wciąż na liście Windowsa. Dokończ w oknie deinstalatora. Gdy tu wrócisz, a program zniknie z listy, pokażą się foldery, które po nim zostały.'
+            ? 'Nie wiadomo, czy deinstalator skończył, bo RegulatedSpace przestał na niego czekać. Program jest wciąż na liście Windowsa. Jeśli okno deinstalatora jest otwarte, dokończ w nim. Gdy tu wrócisz, a program zniknie z listy, pokażą się foldery, które po nim zostały.'
             : result.launcher
             ? `${program.source === 'steam' ? 'Resztę zrobisz' : 'Gra jest wciąż na liście. Jeśli otworzyło się okno jej biblioteki, dokończ'} w oknie ${libraryWindow(program.source)}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się foldery, które po niej zostały.`
             : 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa. Niczego więcej nie ruszono.'}
       </p>
-      {result.gone && !result.leftovers.length && !result.gaps.length && <p className="text-muted">Nie widać folderów, które by po nim zostały.</p>}
+      {result.gone && !result.leftovers.length && !result.gaps.length && !result.recheck && <p className="text-muted">Nie widać folderów, które by po nim zostały.</p>}
     </Result>
   )
 }
 
 /** What became of one program or of a queue of them, and the folders that stayed, to be moved, removed or left. */
-function Result({ title, leftovers, gaps, several, note, onClose, children }: { title: string; leftovers: LeftOf[]; gaps: readonly string[]; several?: boolean; note?: string; onClose: () => void; children: ReactNode }) {
+function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, onClose, children }: { title: string; leftovers: LeftOf[]; unmeasured: UnmeasuredOf[]; recheck: Recheck[]; gaps: readonly string[]; several?: boolean; note?: string; onClose: () => void; children: ReactNode }) {
   const kept = useApp((s) => s.settings?.keep ?? [])
+  const checking = usePrograms((s) => s.checking)
+  /** The sizes on view are being read again; those of another program are not in the way. */
+  const measuring = checking !== null && recheck.some((p) => p.id === checking.id)
   // Nothing is ticked: what stays behind is only a proposal to look at.
   const [ticked, setTicked] = useState<string[]>([])
   const [left, setLeft] = useState<LeftOf[]>(leftovers)
   const [refused, setRefused] = useState<PutResult[]>([])
   const [busy, setBusy] = useState(false)
+  const [erasing, setErasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const chosen = left.filter((l) => ticked.includes(l.path))
   const sum = chosen.reduce((a, l) => a + l.bytes, 0)
@@ -334,6 +392,7 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
   const forget = (stayed: readonly string[]) => forgetLeftovers(chosen.map((l) => l.path).filter((p) => !stayed.includes(p)))
   const remove = async (forGood: boolean) => {
     setBusy(true)
+    setErasing(forGood)
     setError(null)
     try {
       const items = chosen.map(({ path, record, seq, bytes, files, stamp }) => ({ path, record, seq, bytes, files, ...(stamp && { stamp }) }))
@@ -351,17 +410,15 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
       if (forGood) {
         const r = await window.rs.bin.eraseMeasured(items, reason)
         if (!r.ok) {
-          setError(r.error)
+          if (r.waiting) askAgain(r.waiting, r.error)
+          else setError(r.error)
           // What is not gone lies in the quarantine, apart from what never moved.
-          if (r.code === 'czesciowo') {
+          if (r.code === 'czesciowo' || r.waiting) {
             forget(r.stayed ?? [])
             setLeft(left.filter((l) => !chosen.includes(l) || r.stayed?.includes(l.path)))
             setTicked([])
           }
-        } else {
-          if (r.value.removed.places) toast(removedWords(r.value.removed))
-          done(r.value.refused)
-        }
+        } else done(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed) : null))
       } else {
         const r = await window.rs.bin.putMeasured(items, reason)
         if (!r.ok) setError(r.error)
@@ -390,10 +447,10 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
           </button>
           {left.length > 0 && (
             <>
-              <button type="button" className="btn" onClick={() => void remove(true)} disabled={busy || !chosen.length} data-testid="leftovers-erase">
+              <button type="button" className="btn" onClick={() => void remove(true)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-erase">
                 {chosen.length ? `Usuń trwale: ${formatSize(sum)}` : 'Usuń trwale'}
               </button>
-              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || !chosen.length} data-testid="leftovers-move">
+              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-move">
                 {chosen.length ? `Przenieś do kwarantanny: ${formatSize(sum)}` : 'Przenieś do kwarantanny'}
               </button>
             </>
@@ -439,6 +496,25 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
           </ul>
         </>
       )}
+      {unmeasured.length > 0 && (
+        <>
+          <p className="leading-snug">{left.length > 0 ? 'Tych folderów nie zmierzono, więc nie można ich stąd usunąć:' : 'Zostały foldery, których nie zmierzono, więc nie można ich stąd usunąć:'}</p>
+          <ul className="max-h-[160px] low:max-h-none shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Foldery bez pomiaru">
+            {unmeasured.map((l) => (
+              <li key={l.path} className="flex items-start gap-2.5 border-b border-line px-3 py-1.5 last:border-b-0" data-testid="leftover-unmeasured">
+                <span className="min-w-0 flex-1">
+                  <span className="selectable block leading-snug break-all">{shownName(l.path)}</span>
+                  <span className="block text-[12px] leading-snug text-muted">
+                    {several && `„${shownName(l.program)}”: `}
+                    {l.why} {l.error}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[12px] text-muted">{UNKNOWN}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {refused.length > 0 && <PathList label="Czego nie udało się usunąć" testId="leftovers-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
       {gaps.length > 0 && (
         <ul className="text-[12px] leading-snug text-warn" data-testid="finished-gaps">
@@ -449,7 +525,33 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
           ))}
         </ul>
       )}
-      {busy && <BinProgress or="przeniesienie" />}
+      {recheck.map((p) => (
+        <div key={p.id} className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn" disabled={busy || checking !== null} aria-busy={checking?.id === p.id} onClick={() => void checkFolders(p.id, p.name)} data-testid="leftovers-recheck">
+            {p.found ? 'Zmierz jeszcze raz' : 'Sprawdź foldery'}
+            {several && `: „${shownName(p.name)}”`}
+          </button>
+        </div>
+      ))}
+      {checking && recheck.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[12px] text-muted" role="status">
+            {measuring ? 'Sprawdzam foldery. Przy bardzo wielu plikach potrwa to kilka minut.' : `Trwa sprawdzanie folderów po „${shownName(checking.name)}”. Następne ruszy, gdy to się skończy.`}
+          </span>
+          <button
+            type="button"
+            className="btn"
+            onClick={(e) => {
+              keepFocus(e.currentTarget)
+              stopChecking()
+            }}
+            data-testid="recheck-stop"
+          >
+            Przerwij
+          </button>
+        </div>
+      )}
+      {busy && <BinProgress or="przeniesienie" steps={erasing} />}
       {note && <p className="text-muted">{note}</p>}
       {error && (
         <p className="text-danger" role="alert">

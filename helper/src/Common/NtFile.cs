@@ -30,6 +30,7 @@ namespace RegulatedSpace
         public const int STATUS_SHARING_VIOLATION = unchecked((int)0xC0000043);
         public const int STATUS_ACCESS_DENIED = unchecked((int)0xC0000022);
         public const int STATUS_NOT_A_DIRECTORY = unchecked((int)0xC0000103);
+        public const int STATUS_FILE_IS_A_DIRECTORY = unchecked((int)0xC00000BA);
         public const int STATUS_DIRECTORY_NOT_EMPTY = unchecked((int)0xC0000101);
         /// <summary>Opened, but whoever has a claim on the file has not let go of it yet: a read would wait for them.</summary>
         public const int STATUS_OPLOCK_BREAK_IN_PROGRESS = 0x108;

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /** The parts of „Czyszczenie” that are not only words: the row of a category, the request to close a program, the question. */
-import { act, createElement as h, type ReactNode } from 'react'
+import { act, createElement as h, Fragment, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG, categoryOf } from '@shared/catalog'
-import type { CleanList, CleanReady, CleanRow, CleanStep, RunningApp } from '@shared/clean'
+import type { CleanDone, CleanList, CleanReady, CleanRow, CleanStep, RunningApp } from '@shared/clean'
 import { CleanPage } from '../../src/renderer/features/clean/CleanPage'
-import { ConfirmDialog, ForceDialog } from '../../src/renderer/features/clean/Dialogs'
-import { closeApp, useClean } from '../../src/renderer/features/clean/store'
+import { ConfirmDialog, DoneDialog, ForceDialog } from '../../src/renderer/features/clean/Dialogs'
+import { askClean, closeApp, loadClean, reloadClean, useClean } from '../../src/renderer/features/clean/store'
 import { useBin } from '../../src/renderer/features/quarantine/store'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -28,7 +28,7 @@ beforeEach(() => {
   const off = () => () => undefined
   const none = async () => ({ ok: true, value: [] })
   Object.assign(window, { rs: { clean: { close, list: async () => ({ ok: true, value: list }), measure: async () => ({ ok: true, value: [ready] }), places: none, onStep: off }, bin: { list: async () => ({ ok: true, value: { items: [], gaps: [] } }), onChange: off, onProgress: off }, scan: { list: async () => [], onProgress: off, onChange: off } } })
-  useClean.setState({ data: list, ticked: new Set(), force: null, running: false, step: null })
+  useClean.setState({ data: list, readAt: 1, readDays: useClean.getState().days, error: null, ticked: new Set(), picked: new Map(), force: null, question: null, finished: null, asked: [], away: false, running: false, step: null })
 })
 afterEach(() => {
   act(() => root.unmount())
@@ -112,16 +112,223 @@ describe('zamykanie programu', () => {
   })
 })
 
+const button = (id: string): HTMLButtonElement | null => document.querySelector(`[data-testid="${id}"]`)
+const press = (id: string): Promise<void> => act(async () => button(id)!.click())
+/** The question as it opens from the page, with the windows that stand beside the pages. */
+const ask = async (...ids: string[]): Promise<void> => {
+  await render(h(Fragment, null, h(CleanPage), h(ConfirmDialog), h(DoneDialog)))
+  await act(async () => void askClean((ids.length ? ids : ['temp']).map((id) => ({ id }))))
+}
+const done = (id: string, o: Partial<CleanDone> = {}): CleanDone => ({ id, moved: { files: 0, bytes: 0 }, removed: { files: 0, bytes: 0, places: 0 }, ids: [], refused: [], skipped: null, going: null, freed: null, shared: false, ...o })
+
+describe('długa praca nie zasłania programu', () => {
+  it('okno da się schować, pasek mówi, co się dzieje, a wynik przychodzi sam i nie zabiera klawiszy', async () => {
+    let finish: (r: unknown) => void = () => undefined
+    const stop = vi.fn(async () => undefined)
+    Object.assign(window.rs.clean, { run: () => new Promise((r) => (finish = r)) })
+    Object.assign(window.rs.bin, { stop })
+    await ask()
+    await press('clean-confirm-go')
+    await act(async () => useClean.setState({ step: { id: 'temp', what: 'przeniesienie', since: 0 } }))
+    expect(document.querySelector('[data-testid="clean-confirm"] h2')!.textContent).toBe('Trwa czyszczenie')
+    await press('clean-hide')
+    expect(button('clean-confirm')).toBeNull()
+    expect(text('clean-strip')).toContain('przenoszę do kwarantanny')
+    // One at a time: the page asks about nothing new meanwhile.
+    expect(button('clean-go')!.disabled).toBe(true)
+    await press('clean-show')
+    await press('clean-stop')
+    expect(stop).toHaveBeenCalledTimes(1)
+    await press('clean-hide')
+    await press('clean-show')
+    expect(button('clean-stop')).toMatchObject({ disabled: true, textContent: 'Kończę bieżącą część…' })
+    await press('clean-hide')
+    await act(async () => finish({ ok: true, value: [done('temp', { moved: { files: 1, bytes: 5 }, ids: ['q1'] })] }))
+    expect(text('clean-done')).toContain('Do kwarantanny trafiło')
+    expect(document.activeElement?.tagName).not.toBe('BUTTON')
+    expect(button('clean-strip')).toBeNull()
+  })
+
+  it('liczenie też: pytanie wraca, gdy jest gotowe, a „Anuluj” je przerywa', async () => {
+    let finish: (r: unknown) => void = () => undefined
+    const measured: unknown[] = []
+    Object.assign(window.rs.clean, { measure: (asks: unknown[]) => (measured.push(asks), asks.length ? new Promise((r) => (finish = r)) : Promise.resolve({ ok: true, value: [] })) })
+    await ask()
+    await press('clean-hide')
+    await act(async () => useClean.setState({ step: { id: 'temp', what: 'sprawdzanie', since: Date.now(), done: 3, total: 9 } }))
+    expect(text('clean-strip')).toContain('3 z 9')
+    await act(async () => finish({ ok: true, value: [ready] }))
+    expect(button('clean-confirm-go')!.disabled).toBe(false)
+    expect(document.activeElement?.tagName).not.toBe('BUTTON')
+    await act(async () => void (Array.from(document.querySelectorAll('[data-testid="clean-confirm"] button')).find((b) => b.textContent === 'Anuluj') as HTMLElement).click())
+    expect(button('clean-confirm')).toBeNull()
+    expect(measured.at(-1)).toEqual([])
+    // An answer that comes after that opens nothing.
+    await act(async () => finish({ ok: true, value: [ready] }))
+    expect(button('clean-confirm')).toBeNull()
+  })
+
+  it('w trakcie narzędzia Windowsa można nie zaczynać następnych, a przy ostatnim nie ma czego obiecywać', async () => {
+    const windows = ['windows-old', 'recycle-bin'].map((id): CleanReady => ({ ...ready, id }))
+    Object.assign(window.rs.clean, { measure: async () => ({ ok: true, value: windows }), run: () => new Promise(() => undefined) })
+    Object.assign(window.rs.bin, { stop: async () => undefined })
+    await ask('windows-old', 'recycle-bin')
+    expect(text('clean-confirm-gone')).toContain('o każdą z tych rzeczy osobno')
+    await press('clean-confirm-go')
+    await act(async () => useClean.setState({ step: { id: 'windows-old', what: 'windows', since: 0 } }))
+    expect(button('clean-stop')).toMatchObject({ disabled: false, textContent: 'Nie zaczynaj następnych' })
+    await press('clean-stop')
+    expect(button('clean-stop')).toMatchObject({ disabled: true, textContent: 'Następne się nie zaczną' })
+    await act(async () => useClean.setState({ step: { id: 'recycle-bin', what: 'windows', since: 0 }, question: { ...useClean.getState().question!, stopping: false } }))
+    expect(button('clean-stop')).toMatchObject({ disabled: true, textContent: 'Przerwij' })
+  })
+})
+
+describe('po „Nie” w oknie Windowsa', () => {
+  it('nic nie jest czerwone, zaznaczenie zostaje, a „Spróbuj jeszcze raz” mierzy to samo od nowa', async () => {
+    const asked: unknown[] = []
+    Object.assign(window.rs.clean, {
+      measure: async (asks: { id: string }[]) => (asked.push(asks), { ok: true, value: asks.map((a) => ({ ...ready, id: a.id })) }),
+      run: async () => ({ ok: true, value: [done('temp', { skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.', why: 'zgoda' }), done('chrome-cache', { skipped: 'Przerwano, zanim przyszła na to kolej.', why: 'przerwane' })] })
+    })
+    useClean.setState({ ticked: new Set(['temp', 'chrome-cache']) })
+    await ask('temp', 'chrome-cache')
+    await press('clean-confirm-erase')
+    expect(document.querySelector('[data-testid="clean-done"] h2')!.textContent).toBe('Nic nie zostało usunięte')
+    expect(document.querySelectorAll('[data-testid="clean-done"] .text-danger')).toHaveLength(0)
+    expect([...useClean.getState().ticked]).toEqual(['temp', 'chrome-cache'])
+    await press('clean-again')
+    expect(asked.at(-1)).toEqual([{ id: 'temp' }, { id: 'chrome-cache' }])
+    expect(button('clean-confirm')).not.toBeNull()
+  })
+
+  it('awaria zostaje czerwona, zaznaczone zostaje tylko to, co jest na miejscu, a z pojedynczych rzeczy te, które nie poszły', async () => {
+    const place = (path: string) => ({ scanId: 's', node: 1, path, dir: false, bytes: 1, files: 1, used: null })
+    Object.assign(window.rs.clean, {
+      measure: async () => ({ ok: true, value: [ready, { ...ready, id: 'chrome-cache' }, { ...ready, id: 'downloads', items: ['C:\\a', 'C:\\b'].map((path) => ({ path, bytes: 1, files: 1 })) }] }),
+      run: async () => ({ ok: true, value: [done('temp', { moved: { files: 1, bytes: 5 }, ids: ['q1'] }), done('chrome-cache', { skipped: 'Kwarantanna nie odpowiada.' }), done('downloads', { moved: { files: 1, bytes: 1 }, ids: ['q2'], refused: [{ path: 'C:\\b', code: 'przerwane', error: 'Przerwano, zanim przyszła na to kolej.' }] })] })
+    })
+    useClean.setState({ ticked: new Set(['temp', 'chrome-cache']), picked: new Map(['C:\\a', 'C:\\b'].map((p) => [p, place(p)])) })
+    await render(h(Fragment, null, h(ConfirmDialog), h(DoneDialog)))
+    await act(async () => void askClean([{ id: 'temp' }, { id: 'chrome-cache' }, { id: 'downloads', only: ['C:\\a', 'C:\\b'] }]))
+    await press('clean-confirm-go')
+    expect(document.querySelectorAll('[data-testid="clean-done-rows"] .text-danger').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('[data-testid="clean-done-refused"] .text-danger')).toHaveLength(0)
+    expect([...useClean.getState().ticked]).toEqual(['chrome-cache'])
+    expect([...useClean.getState().picked.keys()]).toEqual(['C:\\b'])
+    const measure = vi.spyOn(window.rs.clean, 'measure')
+    await press('clean-again')
+    expect(measure.mock.calls[0]![0]).toEqual([{ id: 'downloads', only: ['C:\\b'] }])
+  })
+})
+
+describe('co zostaje do zrobienia', () => {
+  const place = (path: string) => ({ scanId: 's', node: 1, path, dir: false, bytes: 1, files: 1, used: null })
+  const [A, B, C] = ['C:\\a', 'C:\\b', 'C:\\c']
+  /** „Usuń trwale” for the files a, b and c of „Pobrane”, with this answer. */
+  const erase = async (result: Partial<CleanDone>, measured: Partial<CleanReady> = {}): Promise<void> => {
+    Object.assign(window.rs.clean, { measure: async () => ({ ok: true, value: [{ ...ready, id: 'downloads', items: [A, B, C].map((path) => ({ path, bytes: 1, files: 1 })), ...measured }] }), run: async () => ({ ok: true, value: [done('downloads', result)] }) })
+    useClean.setState({ picked: new Map([A, B, C].map((p) => [p, place(p)])) })
+    await render(h(Fragment, null, h(ConfirmDialog), h(DoneDialog)))
+    await act(async () => void askClean([{ id: 'downloads', only: [A, B, C] }]))
+    await press('clean-confirm-erase')
+  }
+  const again = async (): Promise<unknown> => {
+    const measure = vi.spyOn(window.rs.clean, 'measure')
+    await press('clean-again')
+    return measure.mock.calls[0]![0]
+  }
+  const back = { skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.', why: 'zgoda' } as const
+
+  it('po „Nie” są to wszystkie pliki na swoim miejscu, nie tylko ten, którego nie dało się ruszyć', async () => {
+    await erase({ ...back, refused: [{ path: A, code: 'zajete', error: 'Plik jest otwarty.' }] })
+    expect([...useClean.getState().picked.keys()]).toEqual([A, B, C])
+    expect(await again()).toEqual([{ id: 'downloads', only: [A, B, C] }])
+  })
+
+  it('a bez tego, co zmieniło się po drodze i leży w kwarantannie', async () => {
+    await erase({ ...back, ids: ['q1'], refused: [{ path: A, id: 'q1', code: 'zmienione', error: 'Zmienił się po drodze.' }] })
+    expect([...useClean.getState().picked.keys()]).toEqual([B, C])
+    expect(await again()).toEqual([{ id: 'downloads', only: [B, C] }])
+  })
+
+  it('gdy wszystko leży w kwarantannie, nie ma o co pytać drugi raz', async () => {
+    await erase({ ...back, ids: ['q1', 'q2', 'q3'], refused: [A, B, C].map((path, i) => ({ path, id: `q${i + 1}`, code: 'zmienione', error: 'Zmienił się po drodze.' })) })
+    expect(button('clean-again')).toBeNull()
+  })
+
+  it('plik pominięty przy sprawdzaniu zostaje zaznaczony, bo dalej tam leży', async () => {
+    await erase({ removed: { files: 2, bytes: 2, places: 2 } }, { items: [A, C].map((path) => ({ path, bytes: 1, files: 1 })), dropped: [{ path: B, why: 'Nie udało się zmierzyć.' }], droppedCount: 1 })
+    expect([...useClean.getState().picked.keys()]).toEqual([B])
+  })
+
+  it('po usuwaniu urwanym w połowie okno nie mówi, że nic nie zniknęło, i prowadzi do Kwarantanny', async () => {
+    await erase({ unsure: true, skipped: 'Nie wszystko dało się usunąć. Usunięto trwale: 1 pozycja z 3. Reszta leży w kwarantannie.' })
+    expect(document.querySelector('[data-testid="clean-done"] h2')!.textContent).toBe('Sprawdź, co zostało usunięte')
+    expect(button('clean-to-bin')).not.toBeNull()
+    expect(button('clean-again')).toBeNull()
+    expect(useClean.getState().picked.size).toBe(0)
+  })
+})
+
+describe('nieudane odświeżenie', () => {
+  it('zostawia listę i zaznaczenie, mówi, z kiedy to stan, a przy innym wieku plików nie udaje, że to one', async () => {
+    let answer: unknown = { ok: true, value: list }
+    Object.assign(window.rs.clean, { list: async () => answer })
+    loadClean()
+    await render(h(CleanPage))
+    await act(async () => useClean.setState({ ticked: new Set(['temp']) }))
+    answer = { ok: false, error: 'Program pomocniczy uruchamia się od nowa.' }
+    await act(async () => reloadClean())
+    expect(useClean.getState()).toMatchObject({ data: list, error: 'Program pomocniczy uruchamia się od nowa.' })
+    expect(text('clean-old')).toMatch(/Nie udało się odświeżyć listy.*To stan z .*Program pomocniczy uruchamia się od nowa\./)
+    expect(button('clean-component-store')).not.toBeNull()
+    expect([...useClean.getState().ticked]).toEqual(['temp'])
+    answer = { ok: true, value: list }
+    await act(async () => reloadClean())
+    expect(button('clean-old')).toBeNull()
+    answer = { ok: false, error: 'Nie.' }
+    await act(async () => {
+      useClean.setState({ days: 30 })
+      await reloadClean()
+    })
+    expect(useClean.getState().data).toBeNull()
+    expect(text('clean-error')).toContain('Nie.')
+    await act(async () => useClean.setState({ days: 90 }))
+  })
+})
+
 describe('pytanie przed czyszczeniem', () => {
+  it('przy zbyt wielu rzeczach „Usuń trwale” jest od razu niedostępne, z powodem i wyjściem', async () => {
+    const why = 'Trwale usuniesz naraz najwyżej 200 000 rzeczy, a tu jest ich 230 000. Zaznacz mniej albo przenieś wszystko do kwarantanny i opróżnij ją częściami.'
+    Object.assign(window.rs.clean, { measure: async () => ({ ok: true, value: [{ ...ready, noErase: why }] }) })
+    await ask()
+    expect(button('clean-confirm-erase')!.disabled).toBe(true)
+    expect(text('clean-confirm-for-good')).toBe(`„Usuń trwale” jest teraz niedostępne. ${why}`)
+    expect(button('clean-confirm-go')!.disabled).toBe(false)
+  })
+
+  it('mówi, ile rzeczy już sprawdziło, a przy długim liczeniu także od kiedy', async () => {
+    Object.assign(window.rs.clean, { measure: () => new Promise(() => undefined) })
+    await ask()
+    await act(async () => useClean.setState({ step: { id: 'temp', what: 'sprawdzanie', since: Date.now(), done: 1200, total: 30_000 } }))
+    expect(text('clean-measuring').replace(/\u00a0/g, ' ')).toBe('Sprawdzam na dysku, ile tego jest teraz: 1 200 z 30 000.')
+    expect(document.querySelector('[data-testid="clean-measuring"] [role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('4')
+    await act(async () => useClean.setState({ step: { id: 'temp', what: 'sprawdzanie', since: Date.now() - 65_000, done: 0, total: 1 } }))
+    expect(text('clean-measuring')).toMatch(/teraz… Trwa to 1.min/)
+  })
+
   it('zapowiada zgodę Windowsa, a w jej trakcie mówi, o co Windows pyta, i nie obiecuje przerwania', async () => {
-    await render(h(ConfirmDialog, { asks: [{ id: 'temp' }], onClose: () => undefined }))
+    await ask()
     expect(text('clean-confirm-back')).toContain('Windows zapyta o zgodę na końcu')
-    const step: CleanStep = { id: 'temp', what: 'pozwolenie', since: 0 }
+    // More than one question may come of it, so one is not promised.
+    expect(text('clean-confirm-back').replace(/\u00a0/g, ' ')).toContain('obejmuje najwyżej 2 000 rzeczy, więc może być ich kilka.')
+    const step: CleanStep = { id: 'temp', what: 'pozwolenie', since: 0, total: 5200 }
     await act(async () => {
       useClean.setState({ running: true, step })
       useBin.setState({ progress: { what: 'pozwolenie', done: 0, total: 2 } })
     })
-    expect(text('clean-progress')).toContain('Windows pyta o zgodę na przeniesienie tego, co należy do administratora')
+    expect(text('clean-progress').replace(/\u00a0/g, ' ')).toContain('Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem: 5 200 rzeczy. Zapyta co najmniej 3 razy')
     expect(document.querySelector<HTMLButtonElement>('[data-testid="clean-stop"]')!.disabled).toBe(true)
     await act(async () => useBin.setState({ progress: { what: 'przeniesienie', done: 0, total: 2 } }))
     expect(text('clean-progress')).toMatch(/Miejsca administratora: przenoszę do kwarantanny, 0 z 2/)

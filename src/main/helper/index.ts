@@ -10,8 +10,8 @@ import { AgentClient } from './client'
 /** Starting the service and its first answer. The agent tries three times (ServiceLink.cs); an answer after the window gave up would leave a scan nobody waits for. */
 const SERVICE_MS = 130_000
 /** These count and move whole folders: given up on too early, the window would say „failed” about work that goes on. */
-const LONG_MS = 20 * 60_000
-const LONG = new Set(['q.put', 'q.allow', 'q.restore', 'q.allowBack', 'q.ticket', 'files.measure'])
+const LONG_MS = 2 * 60 * 60_000
+const LONG = new Set(['q.put', 'q.allow', 'q.list', 'q.restore', 'q.allowBack', 'q.ticket', 'files.measure', 'journal.list'])
 /** Windows' consent window waits for a person. */
 const CONSENT_MS = 30 * 60_000
 

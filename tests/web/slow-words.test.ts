@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bootWords, effectWords, factWords, momentWords, shortcutRefusal, startupState, whereToEnable } from '../../src/renderer/features/slow/words'
+import { bootWords, effectWords, factWords, momentWords, shortcutRefusal, startupState, unknownFacts, whereToEnable } from '../../src/renderer/features/slow/words'
 import type { BootEffect } from '../../src/shared/effect'
 import type { Moment } from '../../src/shared/recording'
 import type { ChangeEffect, ProcessRow, StartupEntry, SystemFacts } from '../../src/shared/slow'
@@ -24,19 +24,25 @@ describe('bootWords', () => {
 
 describe('factWords', () => {
   const quiet: SystemFacts = { hypervisor: false, coreIsolation: false, fastStartup: false, powerPlan: 'Zrównoważony', memoryTotal: 16 * GB, memoryUsed: 6 * GB, virtualBox: null }
-  it('says only what explains something', () => {
+  it('says only what explains something, and names apart what is not known', () => {
     expect(factWords(quiet)).toEqual([])
-    expect(factWords({ ...quiet, hypervisor: null, coreIsolation: null, fastStartup: null, powerPlan: null })).toEqual([])
+    expect(unknownFacts(quiet)).toBeNull()
+    const none = { ...quiet, hypervisor: null, coreIsolation: null, fastStartup: null, powerPlan: null }
+    expect(factWords(none)).toEqual([])
+    expect(unknownFacts(none)).toBe('Nie wiadomo, czy działa hipernadzorca, izolacja rdzenia i szybkie uruchamianie: Windows tego nie podał.')
+    expect(unknownFacts({ ...quiet, coreIsolation: null })).toBe('Nie wiadomo, czy działa izolacja rdzenia: Windows tego nie podał.')
   })
-  it('names the machine of VirtualBox, the hypervisor, little free memory and the power saver', () => {
-    const text = all(factWords({ ...quiet, hypervisor: true, coreIsolation: true, fastStartup: true, powerPlan: 'Oszczędzanie energii', memoryUsed: 15 * GB, virtualBox: { running: 2, memoryBytes: 6 * GB } }))
+  it('names the machine of VirtualBox, the hypervisor and little free memory', () => {
+    const text = all(factWords({ ...quiet, hypervisor: true, coreIsolation: true, fastStartup: true, memoryUsed: 15 * GB, virtualBox: { running: 2, memoryBytes: 6 * GB } }))
     expect(text).toContain('Działają 2 maszyny VirtualBoxa i trzymają 6,0 GB pamięci.')
     expect(text).toContain('hipernadzorca')
     expect(text).toContain('Izolacja rdzenia')
     expect(text).toContain('Zajęte jest 15,0 GB z 16,0 GB pamięci.')
-    expect(text).toContain('Oszczędzanie energii')
     expect(text).toContain('szybkie uruchamianie')
     expect(text).not.toContain('%')
+  })
+  it('leaves the power plan to „Hamulce”, which knows it by more than its name', () => {
+    expect(factWords({ ...quiet, powerPlan: 'Oszczędzanie energii' })).toEqual([])
   })
 })
 

@@ -15,7 +15,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 const disk = (o: Partial<VolumeInfo>): VolumeInfo => ({ letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: '1', clusterBytes: 4096, totalBytes: 100, kind: 'internal', system: true, usedBytes: 50, freeBytes: 50, method: 'mft', drives: [0], ...o })
 
-function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<string, unknown>) => HelperReply; hello?: HelperReply; silentMs?: number } = {}) {
+function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<string, unknown>) => HelperReply; onCancel?: () => HelperReply; hello?: HelperReply; silentMs?: number; /** When the helper answers that its file is gone. */ release?: Promise<unknown>; /** Before the write of a result; `unsaved`: whether that write finds no room. */ save?: () => Promise<void>; unsaved?: () => boolean } = {}) {
   const events = new Set<(e: HelperEvent) => void>()
   const gone = new Set<() => void>()
   const calls: [string, Record<string, unknown> | undefined][] = []
@@ -30,11 +30,22 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
     calls.push([cmd, args])
     if (cmd === 'volumes') return { re: 1, ok: true, volumes: [disk({}), disk({ letter: 'N', path: '\\\\serwer\\dane\\', kind: 'network', method: 'walk' })], silent: [{ path: 'E:\\', detail: 'Dysk nie odpowiada albo jest zablokowany.' }] }
     if (cmd === 'scan.start' || cmd === 'walk.start') return start(emit, args!)
+    if (cmd === 'scan.cancel' && o.onCancel) return o.onCancel()
     if (cmd === 'hello') return o.hello ?? { re: 1, ok: true }
+    if (cmd === 'scan.release') await o.release
     return { re: 1, ok: true }
   }
   const local = new ScanEngine(join(dir, 'scans'))
-  const engine = new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (local[m as 'list'] as (...x: unknown[]) => unknown).apply(local, a) }) as RemoteEngine
+  const call = async (m: string, a: unknown[]): Promise<unknown> => {
+    if (m === 'save') {
+      const full = o.unsaved?.()
+      await o.save?.()
+      if (full) return { unsaved: 'Na dysku zabrakło na niego miejsca.' }
+    }
+    return (local[m as 'list'] as (...x: unknown[]) => unknown).apply(local, a)
+  }
+  const engine = new Proxy({}, { get: (_, m) => (...a: unknown[]) => call(String(m), a) }) as RemoteEngine
+  const awake = { now: 0, times: 0 }
   const deps: ScanDeps = {
     dir: join(dir, 'scans'),
     engine,
@@ -43,10 +54,15 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
     shell: { showItemInFolder: (p) => opened.push(`show ${p}`), openPath: async (p) => (opened.push(`open ${p}`), '') },
     progress: (p) => progress.push(p),
     programFolders: async () => ({ folders: [], whole: true }),
+    awake: async (work) => {
+      awake.now++
+      awake.times++
+      return work().finally(() => awake.now--)
+    },
     log: () => undefined,
     ...(o.silentMs ? { silentMs: o.silentMs } : {})
   }
-  return { scan: registerScan(deps), calls, progress, opened, emit, agentGone: () => gone.forEach((cb) => cb()), file, settings: () => settings, listeners: events, engine: local }
+  return { scan: registerScan(deps), calls, progress, opened, emit, agentGone: () => gone.forEach((cb) => cb()), file, settings: () => settings, listeners: events, engine: local, awake }
 }
 
 describe('a scan', () => {
@@ -132,6 +148,35 @@ describe('a scan', () => {
     expect(await service.scan.start('C:\\')).toMatchObject({ ok: false, error: 'Usługa nie działa.' })
   })
 
+  it('is called off again when the helper did not hear it the first time', async () => {
+    let send: (e: HelperEvent) => void = () => undefined
+    const deaf: HelperReply[] = [{ re: 1, ok: false, code: 'blad', error: 'Usługa pomocnika nie odpowiada.' }]
+    const t = setup({ onStart: (emit) => ((send = emit), { re: 1, ok: true, scanId: 's' }), onCancel: () => deaf.shift() ?? { re: 1, ok: true } })
+    const p = t.scan.start('C:\\')
+    await new Promise((r) => setTimeout(r, 10))
+    await t.scan.cancel()
+    const cancels = () => t.calls.filter(([c]) => c === 'scan.cancel').length
+    expect(cancels()).toBe(1)
+    await new Promise((r) => setTimeout(r, 5))
+    send({ type: 'scan.progress', scanId: 's', phase: 'mft', done: 1, total: 4 })
+    send({ type: 'scan.progress', scanId: 's', phase: 'mft', done: 2, total: 4 })
+    await new Promise((r) => setTimeout(r, 5))
+    send({ type: 'scan.progress', scanId: 's', phase: 'mft', done: 3, total: 4 })
+    expect(cancels()).toBe(2)
+    send({ type: 'scan.cancelled', scanId: 's' })
+    expect(await p).toMatchObject({ ok: false, code: 'przerwane' })
+  })
+  it('removed from the history while it is written is neither ready nor failed', async () => {
+    let write = (): void => undefined
+    const slow = new Promise<void>((r) => (write = r))
+    const t = setup({ save: () => slow })
+    const p = t.scan.start('C:\\')
+    await vi.waitFor(async () => expect(await t.scan.progress()).toMatchObject([{ phase: 'saving', ready: expect.any(String) }]))
+    await t.scan.remove((await t.scan.progress())[0]!.ready!)
+    write()
+    expect(await p).toMatchObject({ ok: false, code: 'usuniety' })
+    expect(await t.scan.list()).toEqual([])
+  })
   it('can be cancelled, and only one runs at a time', async () => {
     let send: (e: HelperEvent) => void = () => undefined
     const t = setup({ onStart: (emit) => ((send = emit), { re: 1, ok: true, scanId: 's' }) })
@@ -148,6 +193,118 @@ describe('a scan', () => {
     expect(await p).toMatchObject({ ok: false, code: 'przerwane' })
     expect(await t.scan.progress()).toEqual([])
     expect(t.scan.busy()).toBeNull()
+  })
+})
+
+describe('a scan and the time around it', () => {
+  const tick = (ms = 10): Promise<unknown> => new Promise((r) => setTimeout(r, ms))
+  const never = new Promise<never>(() => undefined)
+
+  it('a start answered too late, or never, is called off as soon as its scan is heard of', async () => {
+    let lost = true
+    const t = setup({ onStart: (emit) => (lost ? { re: 0, ok: false, code: 'blad', error: 'Program pomocniczy nie odpowiedział na czas.', lost: true } : (queueMicrotask(() => emit({ type: 'scan.done', scanId: 's1', file: t.file })), { re: 1, ok: true, scanId: 's1' })) })
+    const done = (): string[] => t.calls.filter(([c]) => c !== 'volumes' && c !== 'scan.start').map(([c, a]) => `${c} ${String(a?.scanId)}`)
+    expect(await t.scan.start('C:\\')).toMatchObject({ ok: false, error: 'Program pomocniczy nie odpowiedział na czas.' })
+    expect(done()).toEqual([])
+    for (const done of [1, 2]) t.emit({ type: 'scan.progress', scanId: 'pozny', phase: 'mft', done, total: 4 })
+    expect(done()).toEqual(['scan.cancel pozny'])
+    t.emit({ type: 'scan.cancelled', scanId: 'pozny' })
+    expect(t.listeners.size).toBe(0)
+    // Two of them, and one of ours that is heard of before its own answer comes.
+    await t.scan.start('C:\\')
+    await t.scan.start('C:\\')
+    lost = false
+    expect((await t.scan.start('C:\\')).ok).toBe(true)
+    t.emit({ type: 'scan.done', scanId: 'drugi', file: 'x' })
+    t.emit({ type: 'scan.progress', scanId: 'trzeci', phase: 'mft', done: 1, total: 4 })
+    expect(done()).toEqual(['scan.cancel pozny', 'scan.release s1', 'scan.release drugi', 'scan.cancel trzeci'])
+    expect(t.listeners.size).toBe(0)
+  })
+
+  it('the end does not wait until the helper removes its file', async () => {
+    const t = setup({ release: never })
+    expect((await t.scan.start('C:\\')).ok).toBe(true)
+    expect(t.calls.at(-1)).toEqual(['scan.release', { scanId: 's1' }])
+  })
+
+  it('gives the helper its file back also when the result does not open', async () => {
+    const t = setup()
+    writeFileSync(t.file, 'to nie jest skan')
+    expect(await t.scan.start('C:\\')).toMatchObject({ ok: false })
+    expect(t.calls.at(-1)).toEqual(['scan.release', { scanId: 's1' }])
+  })
+
+  it('the result can be looked at before it lies on the disk, and the program does not end meanwhile', async () => {
+    let write = (): void => undefined
+    const slow = new Promise<void>((r) => (write = r))
+    const t = setup({ save: () => slow })
+    const p = t.scan.start('C:\\')
+    await vi.waitFor(async () => expect(await t.scan.progress()).toMatchObject([{ phase: 'saving', ready: expect.any(String) }]))
+    const { ready } = (await t.scan.progress())[0]!
+    expect((await t.scan.list()).map((s) => s.id)).toEqual([ready])
+    expect((await t.scan.overview(ready!)).balance.files).toBe(5 * MB)
+    expect(t.scan.busy()).toEqual({ what: 'Zapisuje się wynik skanu dysku C:.', loss: 'Gdy zapis nie zdąży się skończyć, tego wyniku nie będzie w historii.' })
+    // There is nothing left to stop: the result is here.
+    await t.scan.cancel()
+    expect((await t.scan.progress())[0]).toMatchObject({ phase: 'saving', ready })
+    let ended = false
+    const written = t.scan.written().then(() => (ended = true))
+    await tick()
+    expect(ended).toBe(false)
+    write()
+    expect(await p).toMatchObject({ ok: true, value: { id: ready } })
+    await written
+    expect(readdirSync(join(dir, 'scans')).sort()).toEqual([`${ready}.json`, `${ready}.rss.gz`])
+  })
+
+  it('a disk too full for both files gets the result once the helper has given its own back', async () => {
+    let full = true
+    const saves: boolean[] = []
+    const t = setup({ release: tick(5).then(() => void (full = false)), save: async () => void saves.push(full), unsaved: () => full })
+    expect(((await t.scan.start('C:\\')) as { value: { unsaved?: string } }).value.unsaved).toBeUndefined()
+    expect(saves).toEqual([true, false])
+  })
+
+  it('says at once that it is being called off, whatever the helper still reports', async () => {
+    const t = setup({ onStart: () => ({ re: 1, ok: true, scanId: 'w' }) })
+    const p = t.scan.start('\\\\serwer\\dane\\')
+    await tick()
+    t.emit({ type: 'scan.progress', scanId: 'w', phase: 'walk', done: 7, total: 0 })
+    expect(t.progress.at(-1)).toEqual([{ volume: '\\\\serwer\\dane\\', phase: 'walk', done: 7, total: 0 }])
+    await t.scan.cancel('\\\\serwer\\dane\\')
+    const stopping = [{ volume: '\\\\serwer\\dane\\', phase: 'cancelling', done: 0, total: 0 }]
+    expect(t.progress.at(-1)).toEqual(stopping)
+    t.emit({ type: 'scan.progress', scanId: 'w', phase: 'walk', done: 9, total: 0 })
+    expect(await t.scan.progress()).toEqual(stopping)
+    t.emit({ type: 'scan.cancelled', scanId: 'w' })
+    expect(await p).toMatchObject({ code: 'przerwane' })
+  })
+
+  it('keeps the computer awake from its turn to the saved result, not while it waits in the queue', async () => {
+    let send: (e: HelperEvent) => void = () => undefined
+    let write = (): void => undefined
+    const slow = new Promise<void>((r) => (write = r))
+    const t = setup({ onStart: (emit) => ((send = emit), { re: 1, ok: true, scanId: 's1' }), save: () => slow })
+    const p = t.scan.start('C:\\')
+    // Its server is read after the disk of Windows.
+    const other = t.scan.start('\\\\serwer\\dane\\')
+    await vi.waitFor(async () => expect((await t.scan.progress()).map((x) => x.phase)).toEqual(['starting', 'waiting']))
+    expect(t.awake).toEqual({ now: 1, times: 1 })
+    await t.scan.cancel('\\\\serwer\\dane\\')
+    await other
+    send({ type: 'scan.done', scanId: 's1', file: t.file })
+    await vi.waitFor(async () => expect((await t.scan.progress())[0]?.ready).toBeDefined())
+    expect(t.awake).toEqual({ now: 1, times: 1 })
+    write()
+    expect((await p).ok).toBe(true)
+    expect(t.awake).toEqual({ now: 0, times: 1 })
+    const failed = setup({ onStart: () => ({ re: 1, ok: false, code: 'odmowa', error: 'Nie.' }) })
+    await failed.scan.start('C:\\')
+    expect(failed.awake).toEqual({ now: 0, times: 1 })
+    const thrown = setup()
+    writeFileSync(thrown.file, 'to nie jest skan')
+    await thrown.scan.start('C:\\')
+    expect(thrown.awake).toEqual({ now: 0, times: 1 })
   })
 })
 
@@ -195,6 +352,7 @@ describe('scans of several disks at once', () => {
       shell: { showItemInFolder: () => undefined, openPath: async () => '' },
       progress: () => undefined,
       programFolders: async () => ({ folders: [], whole: true }),
+    awake: (work) => work(),
       log: () => undefined
     })
     /** The walk has its list and asks for the moment to write it down. */

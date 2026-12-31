@@ -109,6 +109,18 @@ describe('przenoszenie na inny dysk', () => {
     expect(t.seen.at(-1)).toBeNull()
     expect(t.relocate.busy()).toBeNull()
   })
+  it('plik dopisany w trakcie i skopiowany od nowa: kwarantanna dostaje liczby po zmianie, ale tylko tej samej rzeczy', async () => {
+    const { record, seq, bytes, files } = setup().seenBy(FILMY)
+    const later = { path: FILMY, dir: true, record, seq, bytes: bytes + 4096, files, stamp: 's2' }
+    for (const [fresh, stamp] of [[later, 's2'], [{ ...later, record: record + 1 }, 's1'], [{ ...later, stamp: undefined }, 's1'], [undefined, 's1']] as const) {
+      const t = setup({ end: (id) => ({ type: 'move.done', moveId: id, path: FILMY, to: 'D:\\Archiwum\\filmy', record, seq, bytes: 1, files: 1, shared: false, ...(fresh && { fresh }) }) })
+      await t.relocate.pickFolder()
+      const r = await t.relocate.move(S, t.node(FILMY), 'D:\\Archiwum')
+      const size = stamp === 's2' ? bytes + 4096 : bytes
+      expect(t.put[0]!.items).toEqual([{ path: FILMY, record, seq, bytes: size, files, stamp }])
+      expect(r).toMatchObject({ ok: true, value: { original: 'bin', bytes: size } })
+    }
+  })
   it('z dysku sieciowego idzie tak samo: oryginał z pieczęcią sprzed kopiowania, z numerami równymi zero', async () => {
     const t = setup({ network: true })
     t.relocate.trust('D:\\Archiwum')

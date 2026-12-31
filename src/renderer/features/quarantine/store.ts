@@ -1,19 +1,24 @@
 /**
  * What lies in the quarantine and the actions on it, shared by the pages that move things there, list them or count them.
- * It is read from the service, never guessed: null = not read yet, an error = nobody knows what is there.
+ * It is read from the service, never guessed: null = never read. After an error the last content stays with its hour, and the page
+ * says that it may be old.
  */
 import { create } from 'zustand'
-import { STOPPED, type BinProgress, type RemovedTotals } from '@shared/bin'
+import type { Outcome } from '@shared/api'
+import { STOPPED, type BinContent, type BinProgress, type RemovedTotals } from '@shared/bin'
 import { counted, formatSize } from '@shared/format'
 import { onNetwork } from '@shared/net'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
-import { goneWord } from './words'
+import type { Order } from '../../lib/lists'
+import { BIN_ORDER, goneWord } from './words'
 import { useApp } from '../../store/app'
 import { toast, toastError, toastUndo, UNDO_LABEL } from '../../store/toasts'
 
 export interface BinState {
   items: QuarantineItem[] | null
+  /** When `items` were read. */
+  readAt: number
   error: string | null
   /** What lies there and cannot be shown. */
   gaps: string[]
@@ -26,23 +31,30 @@ export interface BinState {
   /** Grows with every change of the content, so that the journal is read again. */
   changes: number
   tab: 'content' | 'journal'
+  /** The choice on the list: it waits while the person looks at another page. */
+  ticked: ReadonlySet<string>
+  selected: string | null
+  search: string
+  order: Order
 }
 
-export const useBin = create<BinState>(() => ({ items: null, error: null, gaps: [], progress: null, stayed: [], asks: [], changes: 0, tab: 'content' }))
+export const useBin = create<BinState>(() => ({ items: null, readAt: 0, error: null, gaps: [], progress: null, stayed: [], asks: [], changes: 0, tab: 'content', ticked: new Set(), selected: null, search: '', order: BIN_ORDER }))
 
 type Listed = Pick<BinState, 'items' | 'error' | 'gaps'>
+const listed = (r: Outcome<BinContent>): Listed => (r.ok ? { items: r.value.items, gaps: r.value.gaps, error: null } : { items: null, gaps: [], error: r.error })
+/** A failed reading takes nothing from the page but the certainty. */
+const shown = (n: Listed): Partial<BinState> => (n.error === null ? { ...n, readAt: Date.now() } : { error: n.error })
 let round = 0
-/** Gives what was read also when a newer reading has the word on the page. */
+/** Gives what was read also when a newer reading has the word on the page: after an error nothing, whatever the page still shows. */
 export async function reloadBin(): Promise<Listed> {
   const mine = ++round
   let next: Listed
   try {
-    const r = await window.rs.bin.list()
-    next = r.ok ? { ...r.value, error: null } : { items: null, gaps: [], error: r.error }
+    next = listed(await window.rs.bin.list())
   } catch (e) {
     next = { items: null, gaps: [], error: errorText(e) }
   }
-  if (mine === round) useBin.setState(next)
+  if (mine === round) useBin.setState(shown(next))
   return next
 }
 
@@ -51,9 +63,10 @@ let started = false
 export function listenToBin(): void {
   if (started) return
   started = true
-  window.rs.bin.onChange(() => {
-    useBin.setState((s) => ({ changes: s.changes + 1 }))
-    void reloadBin()
+  // The change brings what was read after it, and both come to the page at once: whoever counts by `changes` has the content too.
+  window.rs.bin.onChange((now) => {
+    round++
+    useBin.setState((s) => ({ changes: s.changes + 1, ...shown(listed(now)) }))
   })
   window.rs.bin.onProgress((progress) => useBin.setState({ progress }))
   // The agent and the helper come after the window: ask again when they do.
@@ -172,9 +185,9 @@ export function toastMoved(results: readonly PutResult[], sizes: (path: string) 
   toastUndo(`Przeniesiono do kwarantanny: ${what}, ${formatSize(bytes)}. Miejsce wróci dopiero po opróżnieniu kwarantanny.${shared}`, () => restoreInTurn([...paths.keys()], paths))
 }
 
-/** What „Przerwij” left alone is no refusal: it is only counted. */
+/** What „Przerwij” left at its place is no refusal: it is only counted. */
 export function apartFromStopped(refused: readonly PutResult[]): PutResult[] {
-  const waiting = refused.filter((r) => r.code === STOPPED).length
+  const waiting = refused.filter((r) => r.code === STOPPED && !r.id).length
   if (waiting) toast(`Przerwano. Na swoim miejscu zostało: ${positions(waiting)}.`)
   return refused.filter((r) => r.code !== STOPPED)
 }

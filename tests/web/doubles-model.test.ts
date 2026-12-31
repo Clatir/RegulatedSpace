@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { gainOf, type DoubleFile, type DoubleGroup } from '@shared/doubles'
-import { chooseCopies, chosenSum, locked, open } from '@renderer/features/doubles/model'
+import { chooseCopies, chosenSum, copiesIn, locked, open, passedOver } from '@renderer/features/doubles/model'
 
 let id = 0
 const file = (path: string, o: Partial<DoubleFile> = {}): DoubleFile => ({ id: ++id, scanId: 's', node: id, path, alloc: 10, mtime: 5, ctime: 5, kind: 'inne', keep: false, byHand: null, shared: false, away: false, ...o })
@@ -33,6 +33,31 @@ describe('choosing among duplicates', () => {
     const g = group(file('C:\\a.jpg', { byHand: 'wlasne' }), file('C:\\b.jpg', { byHand: 'wlasne' }))
     expect(chooseCopies([g], 'starszy', 'C:\\')).toEqual([])
     expect(locked(g, g.files[1]!, new Set())).toBeNull()
+  })
+
+  it('a whole folder of copies is one click also for pictures: one from each group, and the last one of a group never', () => {
+    const own = { byHand: 'wlasne' as const }
+    const groups = Array.from({ length: 100 }, (_, i) => group(file(`C:\\Zdjecia\\${i}.jpg`, own), file(`C:\\Kopia\\${i}.jpg`, own)))
+    expect(chooseCopies(groups, 'starszy', 'C:\\')).toEqual([])
+    expect(passedOver(groups, 'starszy', 'C:\\')).toEqual({ wlasne: 100, 'obok-programu': 0 })
+    const ids = copiesIn(groups, 'c:\\kopia', new Set(), 'starszy')
+    expect(ids).toEqual(groups.map((g) => g.files[1]!.id))
+    // The other folder after that has nothing left to give.
+    expect(copiesIn(groups, 'C:\\Zdjecia', new Set(ids), 'starszy')).toEqual([])
+    // Not the folder below, nor one that only begins alike.
+    expect(copiesIn([group(file('C:\\Kopia\\a\\1.jpg'), file('C:\\Kopia dwa\\1.jpg'))], 'C:\\Kopia', new Set(), 'starszy')).toEqual([])
+    expect(copiesIn([group(file('C:\\1.jpg'), file('C:\\a\\1.jpg'))], 'C:\\', new Set(), 'starszy')).toHaveLength(1)
+  })
+
+  it('of a group that lies whole in the folder one stays, by the same rule, and „nie ruszać” and files next to a program are left out', () => {
+    const g = group(file('C:\\K\\nowy', { ctime: 9 }), file('C:\\K\\stary', { ctime: 1 }), file('C:\\K\\sredni', { ctime: 5 }))
+    const names = (ids: number[], of: DoubleGroup): string[] => of.files.filter((f) => ids.includes(f.id)).map((f) => f.path.slice(5))
+    expect(names(copiesIn([g], 'C:\\K', new Set(), 'starszy'), g)).toEqual(['nowy', 'sredni'])
+    expect(names(copiesIn([g], 'C:\\K', new Set([g.files[1]!.id]), 'starszy'), g)).toEqual(['nowy'])
+    const held = group(file('C:\\K\\a', { keep: true }), file('C:\\K\\b'), file('C:\\K\\c', { byHand: 'obok-programu' }), file('C:\\K\\d', { away: true }))
+    expect(names(copiesIn([held], 'C:\\K', new Set(), 'starszy'), held)).toEqual(['b'])
+    const only = group(file('C:\\K\\a', { byHand: 'obok-programu' }), file('C:\\Gra\\a', { byHand: 'obok-programu' }))
+    expect(copiesIn([only], 'C:\\K', new Set(), 'starszy')).toEqual([])
   })
 
   it('what has another name elsewhere is chosen without a promise of space', () => {

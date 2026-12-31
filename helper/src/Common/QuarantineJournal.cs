@@ -42,7 +42,10 @@ namespace RegulatedSpace
         }
 
         /// <summary>null = somebody else holds it for longer than this.</summary>
-        public static QuarantineLock Take(int waitMs)
+        public static QuarantineLock Take(int waitMs) { return Take(waitMs, null); }
+
+        /// <summary>The same; `enough` = the person does not want to wait any more.</summary>
+        public static QuarantineLock Take(int waitMs, Func<bool> enough)
         {
             // Without a buffer: a mark that could not be written would wait in it, and fail once more when the lock is given back.
             const int step = 100, unbuffered = 1, sharingViolation = unchecked((int)0x80070020);
@@ -50,7 +53,7 @@ namespace RegulatedSpace
             {
                 try { return new QuarantineLock(new FileStream(Places.Journal + "\\quarantine.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, unbuffered)); }
                 catch (IOException e) { if (System.Runtime.InteropServices.Marshal.GetHRForException(e) != sharingViolation) throw; }
-                if (waited >= waitMs) return null;
+                if (waited >= waitMs || (enough != null && enough())) return null;
                 Thread.Sleep(step);
             }
         }
@@ -73,6 +76,42 @@ namespace RegulatedSpace
         /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
         public static volatile bool Owed;
 
+        /// <summary>The file, open for as long as somebody has `Many` lines to write; both under `Gate`.</summary>
+        static FileStream kept;
+        static int writers;
+
+        sealed class Writing : IDisposable
+        {
+            bool over;
+
+            public void Dispose()
+            {
+                lock (Gate)
+                {
+                    if (over) return;
+                    over = true;
+                    if (--writers == 0) Leave();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Many lines are about to come, one after another: to open the file for each takes longer than to write it. The caller holds
+        /// the lock of the quarantine until it disposes this, so nobody else writes here meanwhile.
+        /// </summary>
+        public static IDisposable Many()
+        {
+            lock (Gate) writers++;
+            return new Writing();
+        }
+
+        static void Leave()
+        {
+            FileStream f = kept;
+            kept = null;
+            if (f != null) f.Dispose();
+        }
+
         static string Sentence(string what, bool ok, string name)
         {
             switch (what)
@@ -84,19 +123,28 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// `path` = where the thing was, or for a restoring, where it is now. Returns the number of the line, which is on the disk
+        /// `path` = where the thing was, or for a restoring, where it is now. `movedAtMs`: of a removal, when the thing had come; the line
+        /// of that move may be far back or gone by now. 0 = not said. Returns the number of the line, which is on the disk
         /// only after `Lasting`. The caller holds the lock.
         /// </summary>
-        static long Add(string what, string item, string path, long files, long bytes, bool ok, long atMs)
+        static long Add(string what, string item, string path, long files, long bytes, bool ok, long atMs, long movedAtMs)
         {
             JObj line = new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", Sentence(what, ok, path.Substring(path.LastIndexOf('\\') + 1)))
                 .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
+            if (movedAtMs > 0) line.Set("movedAt", movedAtMs);
             byte[] b = Lines.Bytes(Json.Write(line));
             if (Full()) lock (Turn) lock (Gate) Shorten();
             lock (Gate)
             {
-                using (FileStream f = Opened(FileMode.OpenOrCreate))
+                bool whole = false;
+                FileStream f = kept;
+                try
                 {
+                    if (f == null)
+                    {
+                        f = Opened(FileMode.OpenOrCreate);
+                        if (writers > 0) kept = f;
+                    }
                     if (f.Length > 0)
                     {
                         // The last line was cut off: ours must not become its end.
@@ -105,6 +153,13 @@ namespace RegulatedSpace
                     }
                     f.Write(b, 0, b.Length);
                     f.Flush();
+                    whole = true;
+                }
+                finally
+                {
+                    // After an error nobody knows what is in its buffer, so the next line opens it anew.
+                    if (kept != null && !whole) kept = null;
+                    if (kept == null && f != null) f.Dispose();
                 }
                 return ++added;
             }
@@ -132,9 +187,11 @@ namespace RegulatedSpace
         /// false = the journal could not be written (a full disk). The operation is done all the same; the entry of the
         /// quarantine stays as it is, and the next run writes the line from it (QuarantineReconcile).
         /// </summary>
-        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs)
+        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs) { return TryAdd(what, item, path, files, bytes, ok, atMs, 0); }
+
+        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs, long movedAtMs)
         {
-            return Tried(delegate() { Lasting(Add(what, item, path, files, bytes, ok, atMs)); });
+            return Tried(delegate() { Lasting(Add(what, item, path, files, bytes, ok, atMs, movedAtMs)); });
         }
 
         /// <summary>
@@ -143,13 +200,13 @@ namespace RegulatedSpace
         /// </summary>
         public static bool TryAddMoved(QuarantineMeta m, string path)
         {
-            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs); });
+            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs, 0); });
         }
 
         /// <summary>The same for a thing that is gone for good, all of it: its entry has to stay until `Save`.</summary>
-        public static bool TryAddPurged(string item, string path, long files, long bytes)
+        public static bool TryAddPurged(string item, string path, long files, long bytes, long movedAtMs)
         {
-            return Tried(delegate() { Add(Purged, item, path, files, bytes, true, Tickets.NowMs()); });
+            return Tried(delegate() { Add(Purged, item, path, files, bytes, true, Tickets.NowMs(), movedAtMs); });
         }
 
         /// <summary>All the lines so far are on the disk after this; false = they may not be.</summary>
@@ -181,6 +238,7 @@ namespace RegulatedSpace
 
         static bool Full()
         {
+            lock (Gate) if (kept != null) return kept.Length >= MostBytes;
             FileInfo now = new FileInfo(File_);
             return now.Exists && now.Length >= MostBytes;
         }
@@ -189,6 +247,7 @@ namespace RegulatedSpace
         static void Shorten()
         {
             if (!Full()) return;
+            Leave();
             byte[] all = File.ReadAllBytes(File_);
             int from = Array.IndexOf(all, (byte)'\n', all.Length / 2) + 1;
             string tmp = File_ + ".new";

@@ -108,6 +108,7 @@ namespace RegulatedSpace.NtfsCli
                     watch.Finish();
                     if (watch.Promised != output.Length) throw new InvalidOperationException("Wynik ma " + output.Length + " B, a miał mieć " + watch.Promised);
                     LiveSource asked = source as LiveSource;
+                    Console.WriteLine(watch.Bar());
                     Console.WriteLine(watch.Summary() + (asked == null ? "" : ", odczyty " + asked.Reads + ", pytania " + asked.Questions));
                 }
             }

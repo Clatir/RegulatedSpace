@@ -4,6 +4,7 @@ import type { DamagedScan, NodeRow, Outcome, ScanProgress, ScanSummary, VolumeIn
 import { diskKey } from '@shared/scanFormat'
 import { useBin } from '../../src/renderer/features/quarantine/store'
 import { usePrograms } from '../../src/renderer/features/programs/store'
+import { useToasts } from '../../src/renderer/store/toasts'
 import { askRemoval, chooseDisk, currentScan, loadDisk, openMenu, reloadScans, reloadVolumes, setView, showOnMap, startScan, startScans, tableMarks, useDisk } from '../../src/renderer/features/scan/store'
 
 const volume = (letter: string): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial: letter, clusterBytes: 4096, totalBytes: 100, usedBytes: 50, freeBytes: 50, kind: 'internal', system: letter === 'C', method: 'mft', drives: [letter === 'C' ? 0 : 1] })
@@ -35,7 +36,8 @@ const engine = {
   removeDamaged: async () => undefined,
   progress: async (): Promise<ScanProgress[]> => [],
   start: (_path: string): Promise<Outcome<ScanSummary>> => Promise.reject(new Error('nie w tym teście')),
-  trail: (_scan: string, node: number): Promise<NodeRow[]> => Promise.resolve([row(0), row(node)])
+  trail: (_scan: string, node: number): Promise<NodeRow[]> => Promise.resolve([row(0), row(node)]),
+  rows: (_scan: string, nodes: number[]): Promise<NodeRow[]> => Promise.resolve(nodes.map((n) => row(n, `C:\\smieci\\${n}`)))
 }
 const usual = { ...engine }
 
@@ -183,11 +185,22 @@ describe('zakres wierszy, których jeszcze nie ma', () => {
   })
 })
 
+it('„Usuń zaznaczone” pyta raz o wszystkie rzeczy, a okno dostaje je takie, jakie są teraz', async () => {
+  const asked: number[][] = []
+  engine.rows = async (_, nodes) => (asked.push(nodes), nodes.map((n) => ({ ...row(n, `C:\\smieci\\${n}`), alloc: 7 })))
+  engine.trail = () => Promise.reject(new Error('nie w tym teście'))
+  useDisk.setState({ marked: Array.from({ length: 300 }, (_, i) => row(i + 1)) })
+  await askRemoval()
+  expect(asked.map((n) => n.length)).toEqual([300])
+  expect(useDisk.getState().removal!.rows.map((r) => [r.id, r.alloc])).toEqual(Array.from({ length: 300 }, (_, i) => [i + 1, 7]))
+})
+
 describe('strona „Dysk” a programy i kwarantanna', () => {
   let read = 0
+  let tell: (p: ScanProgress[]) => void = () => undefined
   beforeEach(() => {
     read = 0
-    Object.assign(engine, { onProgress: () => () => undefined })
+    Object.assign(engine, { onProgress: (cb: typeof tell) => ((tell = cb), () => undefined) })
     Object.assign((globalThis as unknown as { window: { rs: object } }).window.rs, {
       programs: { list: async () => (read++, { ok: true, value: { rows: [], gaps: [], months: 6, historySince: null, profile: null } }) },
       bin: { list: async () => ({ ok: true, value: { items: [], gaps: [] } }), onChange: () => () => undefined, onProgress: () => () => undefined }
@@ -215,5 +228,101 @@ describe('strona „Dysk” a programy i kwarantanna', () => {
     expect(useDisk.getState().rev).toBe(was + 1)
     usePrograms.setState({ finished: { program: {}, result: {} } as never })
     expect(useDisk.getState().rev).toBe(was + 2)
+  })
+
+  const rev = () => useDisk.getState().rev
+  const lying = (...paths: string[]) => paths.map((path, k) => ({ id: `q${k}`, path, movedAt: 1 }) as never)
+  // The listeners stay from the first use on, so the count of what was already told goes on from test to test.
+  const settle = (): void => useBin.setState({ items: lying('C:\\a'), changes: 7 })
+
+  it.each([
+    ['najpierw zmiana, potem lista', (items: never[]) => [() => useBin.setState((s) => ({ changes: s.changes + 1 })), () => useBin.setState({ items })]],
+    ['zmiana i lista naraz', (items: never[]) => [() => useBin.setState((s) => ({ changes: s.changes + 1, items }))]]
+  ])('jedna zmiana w kwarantannie odświeża wiersze raz, z nową listą w ręku: %s', (_, steps) => {
+    loadDisk()
+    settle()
+    const was = rev()
+    const seen: unknown[] = []
+    const off = useDisk.subscribe((now, before) => now.rev !== before.rev && seen.push(useBin.getState().items))
+    const next = lying('C:\\a', 'C:\\b')
+    for (const step of steps(next)) step()
+    // The end of the move is told apart.
+    useBin.setState({ progress: null })
+    expect(rev()).toBe(was + 1)
+    expect(seen).toEqual([next])
+    // Removed for good at once: nothing new lies there, and yet the rows of the scan are not what they were.
+    const same = lying('C:\\a', 'C:\\b')
+    for (const step of steps(same)) step()
+    expect(rev()).toBe(was + 2)
+    off()
+  })
+
+  it('kolejny odczyt tej samej kwarantanny i kroki postępu niczego nie odświeżają', () => {
+    loadDisk()
+    settle()
+    const was = rev()
+    const items = lying('C:\\a')
+    let read = 0
+    Object.defineProperty(items[0], 'path', { get: () => (read++, 'C:\\a') })
+    useBin.setState({ items })
+    expect(rev()).toBe(was)
+    read = 0
+    for (let done = 0; done < 50; done++) useBin.setState({ progress: { done } as never })
+    expect([rev(), read]).toEqual([was, 0])
+    useBin.setState({ items: lying('C:\\inny') })
+    expect(rev()).toBe(was + 1)
+  })
+
+  it('gdy kwarantanny nie da się odczytać, zmiana w niej i tak odświeża wiersze', () => {
+    loadDisk()
+    settle()
+    useBin.setState({ items: null, error: 'Pomocnik nie odpowiada.' })
+    const was = rev()
+    useBin.setState((s) => ({ changes: s.changes + 1 }))
+    useBin.setState({ items: null })
+    expect(rev()).toBe(was + 1)
+  })
+
+  it('nowy wynik jest na ekranie, zanim skończy się jego zapis, i nie wraca po wybraniu starszego', async () => {
+    loadDisk()
+    await vi.waitFor(() => expect(useDisk.getState().scans).toHaveLength(2))
+    const run = later<Outcome<ScanSummary>>()
+    engine.start = () => run.promise
+    const end = startScan(volume('C'))
+    useDisk.setState({ chosen: { [diskKey(volume('C'))]: 'c1' } })
+    scans = [summary('c3', 'C', 40), ...scans]
+    const saving: ScanProgress = { volume: 'C:\\', phase: 'saving', done: 0, total: 0, ready: 'c3' }
+    engine.progress = async () => [saving]
+    tell([{ volume: 'C:\\', phase: 'saving', done: 0, total: 0 }])
+    tell([saving])
+    await vi.waitFor(() => expect(on()).toBe('c3'))
+    expect(useDisk.getState().progress).toEqual([saving])
+    // The person goes back to the older one while the new one is still being written.
+    useDisk.setState({ chosen: { [diskKey(volume('C'))]: 'c1' }, selected: { node: 5 } })
+    engine.progress = async () => []
+    tell([])
+    run.done({ ok: true, value: scans[0]! })
+    await end
+    expect(on()).toBe('c1')
+    expect(useDisk.getState().selected).toEqual({ node: 5 })
+  })
+
+  it('skan usunięty w trakcie zapisu nie jest ogłaszany ani jako gotowy, ani jako nieudany', async () => {
+    useToasts.setState({ toasts: [] })
+    engine.start = async () => ({ ok: false, code: 'usuniety', error: 'Ten skan został usunięty z historii, zanim skończył się jego zapis.' })
+    await startScan(volume('C'))
+    expect(useToasts.getState().toasts).toEqual([])
+    expect(useDisk.getState().failed).toEqual(useDisk.getInitialState().failed)
+  })
+
+  it('o wyniku, którego nie udało się zapisać, mówi także ekran otwarty przed końcem zapisu', async () => {
+    loadDisk()
+    await reloadScans()
+    const was = rev()
+    await reloadScans()
+    expect(rev()).toBe(was)
+    scans = [{ ...scans[0]!, unsaved: 'Na dysku zabrakło na niego miejsca.' }, ...scans.slice(1)]
+    await reloadScans()
+    expect(rev()).toBe(was + 1)
   })
 })

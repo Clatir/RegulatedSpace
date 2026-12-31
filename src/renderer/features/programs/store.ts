@@ -3,7 +3,7 @@
  * may be under way, of one program or of several in a queue: it is followed also while another page is shown.
  */
 import { create } from 'zustand'
-import type { KeepReason, ProgramRow, ProgramsList, QueueRow, UninstallResult } from '@shared/programs'
+import type { KeepReason, ProgramRow, ProgramsList, QueueRow, UninstallResult, UninstallStep } from '@shared/programs'
 import type { Protected } from '@shared/slow'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
@@ -12,10 +12,13 @@ import { toast, toastError, toastUndo } from '../../store/toasts'
 import { guarded, tickBlock, type ProgramFilter, type ProgramSortKey } from './words'
 
 /** What is still known of a program once it is off the list. */
-export type Gone = Pick<ProgramRow, 'id' | 'name' | 'source' | 'builtIn'>
+export type Gone = Pick<ProgramRow, 'id' | 'name' | 'publisher' | 'source' | 'builtIn'>
 
 export interface ProgramsState {
   data: ProgramsList | null
+  /** When `data` was read. */
+  readAt: number | null
+  /** Why the last reading failed. The rows of the one before it stay on view, and the page says from when they are. */
   error: string | null
   loading: boolean
   filter: ProgramFilter
@@ -28,6 +31,8 @@ export interface ProgramsState {
   leftOut: number
   /** The one an uninstaller works on now, alone or in the queue. */
   uninstalling: Pick<ProgramRow, 'id' | 'name'> | null
+  /** How far that is; null = a page loaded anew does not know. */
+  step: UninstallStep | null
   /** Empty = no queue is under way. */
   queue: readonly QueueRow[]
   /** The question before an uninstall, asked away from „Programy”. `guard`: of the file it was pointed at by. */
@@ -40,47 +45,168 @@ export interface ProgramsState {
   lastQueue: readonly QueueRow[] | null
   /** Programs whose removal the person finishes in another window: of a library of games, or of an uninstaller nobody waits for any more. */
   waiting: Gone[]
+  /** Still listed after an uninstaller that has ended: some take the program away a moment later, or with the next start of Windows. */
+  stayed: Gone[]
+  /** The program whose folders are looked for again from the window of the result. */
+  checking: Pick<ProgramRow, 'id' | 'name'> | null
 }
 
-export const usePrograms = create<ProgramsState>(() => ({ data: null, error: null, loading: false, filter: 'wszystkie', query: '', sort: { key: 'bytes', desc: true }, selected: null, ticked: [], leftOut: 0, uninstalling: null, queue: [], asking: null, finished: null, queueResult: null, lastQueue: null, waiting: [] }))
+export const usePrograms = create<ProgramsState>(() => ({ data: null, readAt: null, error: null, loading: false, filter: 'wszystkie', query: '', sort: { key: 'bytes', desc: true }, selected: null, ticked: [], leftOut: 0, uninstalling: null, step: null, queue: [], asking: null, finished: null, queueResult: null, lastQueue: null, waiting: [], stayed: [], checking: null }))
 
 const set = usePrograms.setState
 
-let round = 0
+/** The numbers of the readings: the last one asked for, the one on view, and the first that knows of every uninstall. */
+let asked = 0
+let shown = 0
+let after = 0
+/** The helper has come while the list was being read. */
+let cameBack = false
+
 /** The rows on view stay while they are read again. */
 export async function reloadPrograms(): Promise<void> {
-  const mine = ++round
+  const mine = ++asked
   set({ loading: true })
-  let next: Partial<ProgramsState>
+  let data: ProgramsList | null = null
+  let error: string | null = null
   try {
     const r = await window.rs.programs.list()
-    next = r.ok ? { data: r.value, error: null } : { data: null, error: r.error }
+    if (r.ok) data = r.value
+    else error = r.error
   } catch (e) {
-    next = { data: null, error: errorText(e) }
+    error = errorText(e)
   }
-  if (mine !== round) return
-  set({ ...next, loading: false })
-  if (next.data) await lookForWaited(next.data.rows)
+  const last = mine === asked
+  // An earlier answer is better than none while a later one is still being read.
+  if (data && mine > shown && mine >= after) {
+    shown = mine
+    set({ data, readAt: Date.now(), error: null })
+  } else if (error !== null && last) set({ error })
+  if (!last) return
+  set({ loading: false })
+  if (cameBack) {
+    cameBack = false
+    readIfMissing()
+  }
+  if (data) await lookForGone(data.rows)
 }
 
-/** A game that left the list since its library was opened: now what it left behind can be looked for. */
-async function lookForWaited(rows: readonly ProgramRow[]): Promise<void> {
-  for (const program of usePrograms.getState().waiting) {
-    if (rows.some((r) => r.id === program.id)) continue
-    const open = usePrograms.getState().finished
-    // The window of another program is being read, or a queue will tell of all at once: this one waits for the next look.
-    if ((open && open.program.id !== program.id) || usePrograms.getState().queueResult || usePrograms.getState().queue.length) return
-    set((s) => ({ waiting: s.waiting.filter((w) => w.id !== program.id) }))
+/** An uninstaller has worked: an answer to a question asked before does not know it. */
+function readAfterUninstall(): Promise<void> {
+  after = asked + 1
+  return reloadPrograms()
+}
+
+/** The helper is there again: read only for what could not be read without it. */
+function readIfMissing(): void {
+  const { loading, error, data } = usePrograms.getState()
+  if (loading) cameBack = true
+  else if (error !== null || !data || (data.withoutHelper && useApp.getState().helper?.helper?.state === 'ready')) void reloadPrograms()
+}
+
+/** After a change of the settings alone. */
+async function recount(): Promise<void> {
+  // The first reading, still under way, takes them by itself.
+  if (!usePrograms.getState().data) return
+  try {
+    const r = await window.rs.programs.recount()
+    if (r.ok) set({ data: r.value })
+    else toastError(r.error)
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+/** The window of another program is being read, or a queue will tell of all at once. */
+function taken(id?: string): boolean {
+  const { finished, queueResult, queue, uninstalling } = usePrograms.getState()
+  return (finished !== null && finished.program.id !== id) || queueResult !== null || queue.length > 0 || uninstalling !== null
+}
+
+/** Results that wait for that window to close. */
+const found: [Gone, UninstallResult][] = []
+
+/** Asked about now: the person may come back to the window again before the answer. */
+const looking = new Set<string>()
+
+/**
+ * A program that left the list since its uninstaller or the library of games was opened: now what it left behind can be looked
+ * for. Without `rows` each is asked about by itself, which reads one entry and not the list.
+ */
+async function lookForGone(rows: readonly ProgramRow[] | null): Promise<void> {
+  if (found.length && !taken()) tellFinished(...found.shift()!)
+  const { waiting, stayed } = usePrograms.getState()
+  /** Another look, or another uninstall, may have dealt with it meanwhile. */
+  const followed = (id: string): boolean => {
+    const now = usePrograms.getState()
+    return [...now.waiting, ...now.stayed].some((w) => w.id === id)
+  }
+  for (const program of [...waiting, ...stayed]) {
+    if (looking.has(program.id) || !followed(program.id) || rows?.some((r) => r.id === program.id)) continue
+    // This one waits for the next look.
+    if (taken(program.id)) return
+    looking.add(program.id)
+    const forget = () => set((s) => ({ waiting: s.waiting.filter((w) => w.id !== program.id), stayed: s.stayed.filter((w) => w.id !== program.id) }))
     try {
       const r = await window.rs.programs.leftovers(program.id)
+      if (!followed(program.id)) continue
       if (r.ok && r.value.gone) {
-        set((s) => ({ lastQueue: s.lastQueue?.map((q): QueueRow => (q.id === program.id ? { id: q.id, name: q.name, source: q.source, state: 'odinstalowany', result: r.value } : q)) ?? null }))
-        tellFinished(program, r.value)
-      } else if (!r.ok) toastError(`Nie udało się sprawdzić, co zostało po „${program.name}”. ${r.error}`)
+        forget()
+        const list = rows ? null : readAfterUninstall()
+        // Under a new entry of its own it was updated or installed again, not removed.
+        const now = rows ?? (stayed.includes(program) ? (await list, usePrograms.getState().data?.rows) : null)
+        if (stayed.includes(program) && now?.some((x) => x.name === program.name && x.publisher === program.publisher)) continue
+        setResult(program.id, r.value)
+        // Measured for minutes: another window may have opened meanwhile.
+        if (taken(program.id)) found.push([program, r.value])
+        else tellFinished(program, r.value)
+      } else if (!r.ok && rows) {
+        forget()
+        toastError(`Nie udało się sprawdzić, co zostało po „${program.name}”. ${r.error}`)
+      }
     } catch (e) {
-      toastError(e)
+      if (rows) toastError(e)
+    } finally {
+      looking.delete(program.id)
     }
   }
+}
+
+/** What is known now of a program of the last queue. */
+function setResult(id: string, result: UninstallResult): void {
+  set((s) => ({ lastQueue: s.lastQueue?.map((q): QueueRow => (q.id === id ? { id: q.id, name: q.name, source: q.source, state: 'odinstalowany', result } : q)) ?? null }))
+}
+
+/** „Sprawdź foldery” and „Zmierz jeszcze raz” in the window of the result. */
+export async function checkFolders(id: string, name: string): Promise<void> {
+  if (usePrograms.getState().checking) return
+  set({ checking: { id, name } })
+  notChecked = false
+  try {
+    const r = await window.rs.programs.leftovers(id)
+    // What was known before the person gave it up is still more than nothing.
+    if (notChecked && (!r.ok || r.value.recheck)) toast(`Przerwano sprawdzanie folderów po „${name}”.`)
+    else if (!r.ok) toastError(`Nie udało się sprawdzić, co zostało po „${name}”. ${r.error}`)
+    else if (!r.value.gone) toast(`„${name}” jest znowu na liście zainstalowanych, więc jego folderów nie sprawdzono.`)
+    else {
+      setResult(id, r.value)
+      const { finished, queueResult, lastQueue } = usePrograms.getState()
+      if (finished?.program.id === id) set({ finished: { ...finished, result: r.value } })
+      // Without the folders already taken care of in this window.
+      if (queueResult) set({ queueResult: lastQueue })
+    }
+  } catch (e) {
+    toastError(e)
+  }
+  set({ checking: null })
+}
+
+/** „Przerwij” was pressed beside the check that goes on. */
+let notChecked = false
+export function stopChecking(): void {
+  const { checking } = usePrograms.getState()
+  if (!checking) return
+  notChecked = true
+  void window.rs.programs.stopWaiting(checking.id).catch(toastError)
 }
 
 /** The pages that show the window with the result. */
@@ -96,15 +222,15 @@ export function loadPrograms(): void {
   if (!started) {
     started = true
     followQueue()
-    // Back from the window of the library: the game may be gone.
-    window.addEventListener('focus', () => {
-      if (usePrograms.getState().waiting.length) void reloadPrograms()
-    })
+    window.rs.programs.onStep((step) => set({ step }))
+    // Back from the window of the library or of the uninstaller: the program may be gone.
+    window.addEventListener('focus', () => void lookForGone(null))
     useApp.subscribe((now, was) => {
-      if ((now.helper?.agent === 'running' && was.helper?.agent !== 'running') || (now.helper?.helper?.state === 'ready' && was.helper?.helper?.state !== 'ready')) void reloadPrograms()
+      if ((now.helper?.agent === 'running' && was.helper?.agent !== 'running') || (now.helper?.helper?.state === 'ready' && was.helper?.helper?.state !== 'ready')) readIfMissing()
     })
   }
-  void reloadPrograms()
+  // One that is under way will do.
+  if (!usePrograms.getState().loading) void reloadPrograms()
 }
 
 export async function setMonths(months: number): Promise<void> {
@@ -112,16 +238,20 @@ export async function setMonths(months: number): Promise<void> {
   if (!now || now.months === months) return
   try {
     useApp.setState({ settings: await window.rs.settings.set({ programs: { ...now, months } }) })
-    await reloadPrograms()
+    await recount()
   } catch (e) {
     toastError(e)
   }
 }
 
-async function mark(id: string, reason: KeepReason | null): Promise<boolean> {
+/** `saved`: said as soon as it is, before the rows are counted anew. */
+async function mark(id: string, reason: KeepReason | null, saved?: () => void): Promise<boolean> {
   const r = await window.rs.programs.keep(id, reason)
   if (!r.ok) toastError(r.error)
-  else await reloadPrograms()
+  else {
+    saved?.()
+    await recount()
+  }
   return r.ok
 }
 
@@ -129,7 +259,7 @@ async function mark(id: string, reason: KeepReason | null): Promise<boolean> {
 export async function keepProgram(row: ProgramRow, reason: KeepReason | null): Promise<void> {
   const before = row.keepReason
   try {
-    if (await mark(row.id, reason)) toastUndo(reason ? `Zostawiono „${row.name}” (${reason}).` : `„${row.name}” nie jest już zostawiony.`, () => mark(row.id, before))
+    await mark(row.id, reason, () => toastUndo(reason ? `Zostawiono „${row.name}” (${reason}).` : `„${row.name}” nie jest już zostawiony.`, () => mark(row.id, before)))
   } catch (e) {
     toastError(e)
   }
@@ -144,20 +274,42 @@ export function uninstallHere(row: ProgramRow, guard: Protected | null = null): 
 /** One at a time (D28); resolves when the program's own uninstaller and all it opened have ended. */
 export async function uninstall(row: ProgramRow): Promise<void> {
   if (usePrograms.getState().uninstalling) return
-  set({ uninstalling: row, finished: null })
+  set({ uninstalling: row, step: { id: row.id, at: 'przygotowanie' }, finished: null })
   try {
     const r = await window.rs.programs.uninstall(row.id)
     // Without the helper nobody knows how it ended, so it is not called a failure.
-    if (!r.ok) toastError(r.code === 'agent' ? r.error : `Nie udało się odinstalować „${row.name}”. ${r.error}`)
-    else {
-      if (!r.value.gone && (r.value.launcher || r.value.waited === false)) set((s) => ({ waiting: [...s.waiting.filter((w) => w.id !== row.id), row] }))
+    if (!r.ok) {
+      if (r.code === 'agent') follow('stayed', [row])
+      toastError(r.code === 'agent' ? r.error : `Nie udało się odinstalować „${row.name}”. ${r.error}`)
+    } else {
+      unfollow([row.id])
+      if (!r.value.gone) follow(r.value.launcher || r.value.waited === false ? 'waiting' : 'stayed', [row])
       tellFinished(row, r.value)
     }
   } catch (e) {
     toastError(e)
   }
-  set({ uninstalling: null })
-  await reloadPrograms()
+  set({ uninstalling: null, step: null })
+  await readAfterUninstall()
+}
+
+/** What an uninstaller has just said of these is newer than anything found out about them before. */
+function unfollow(ids: readonly string[]): void {
+  const without = (all: readonly Gone[]): Gone[] => all.filter((w) => !ids.includes(w.id))
+  set((s) => ({ waiting: without(s.waiting), stayed: without(s.stayed) }))
+  for (let k = found.length - 1; k >= 0; k--) if (ids.includes(found[k]![0].id)) found.splice(k, 1)
+}
+
+/** Looked for whenever the person comes back, each in one of the two lists. */
+function follow(list: 'waiting' | 'stayed', programs: readonly Gone[]): void {
+  unfollow(programs.map((p) => p.id))
+  set((s) => ({ [list]: [...s[list], ...programs] }))
+}
+
+/** Only the waiting ends: the window of the uninstaller stays as it is. */
+export function stopWaiting(): void {
+  const { uninstalling } = usePrograms.getState()
+  if (uninstalling) void window.rs.programs.stopWaiting(uninstalling.id).catch(toastError)
 }
 
 const done = (rows: readonly QueueRow[]): number => rows.filter((r) => r.state === 'odinstalowany').length
@@ -169,17 +321,19 @@ function takeQueue(rows: QueueRow[], before = false): void {
   if (now) {
     set({ queue: rows, uninstalling: { id: now.id, name: now.name }, lastQueue: null, queueResult: null, ...(!was.queue.length && { ticked: [], leftOut: 0 }) })
     // The list and every sum above it are without the ones that are gone.
-    if (done(rows) > done(was.queue)) void reloadPrograms()
+    if (done(rows) > done(was.queue)) void readAfterUninstall()
     return
   }
-  const elsewhere = rows
-    .filter((r) => r.state === 'biblioteka' || (r.state === 'zostal' && r.result?.waited === false))
-    .map((r): Gone => was.data?.rows.find((p) => p.id === r.id) ?? { id: r.id, name: r.name, source: r.source ?? 'windows', builtIn: false })
-  set({ lastQueue: rows, waiting: [...was.waiting.filter((w) => !rows.some((r) => r.id === w.id)), ...elsewhere] })
+  const known = (r: QueueRow): Gone => was.data?.rows.find((p) => p.id === r.id) ?? { id: r.id, name: r.name, publisher: null, source: r.source ?? 'windows', builtIn: false }
+  const elsewhere = (r: QueueRow): boolean => r.state === 'biblioteka' || (r.state === 'zostal' && r.result?.waited === false)
+  set({ lastQueue: rows })
+  unfollow(rows.map((r) => r.id))
+  follow('waiting', rows.filter(elsewhere).map(known))
+  follow('stayed', rows.filter((r) => (r.state === 'zostal' && !elsewhere(r)) || r.code === 'agent').map(known))
   if (before) return
-  set({ queue: [], uninstalling: null, finished: null, queueResult: rows })
+  set({ queue: [], uninstalling: null, step: null, finished: null, queueResult: rows })
   if (!showsResult()) toast('Kolejka odinstalowania się skończyła. Wynik jest na ekranie „Programy”.')
-  void reloadPrograms()
+  void readAfterUninstall()
 }
 
 function followQueue(): void {
@@ -247,7 +401,7 @@ export const skipInQueue = (): void => void window.rs.programs.skipInQueue().cat
 /** Any of the windows with a result: once it is closed, the next game that is gone may have its own. */
 export function closeResult(): void {
   set({ queueResult: null, finished: null })
-  if (usePrograms.getState().waiting.length) void reloadPrograms()
+  void lookForGone(null)
 }
 
 export const showLastQueue = (): void => set((s) => ({ queueResult: s.lastQueue }))

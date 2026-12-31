@@ -1,101 +1,125 @@
-/** Removal for good: how many files, how much and from where, before Windows asks for its consent. */
-import { useState } from 'react'
-import { formatNumber, formatSize } from '@shared/format'
-import { NOTED } from '@shared/bin'
+/** Removal for good: how many files, how much and from where, before Windows asks for its consent; then how far it is, and what stayed. */
+import { useMemo } from 'react'
+import { STOPPED } from '@shared/bin'
+import { counted, formatNumber, formatSize } from '@shared/format'
 import { onNetwork } from '@shared/net'
-import type { QuarantineItem } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
 import { cx } from '../../components/ui'
-import { errorText } from '../../lib/errors'
-import { toast } from '../../store/toasts'
 import { BinProgress } from './BinProgress'
-import { reloadBin, removedWords } from './store'
+import { closePurge, hidePurge, putBack, runPurge, usePurge, type Purge } from './purge'
 import { consentWords, foreignNote, returnWords, sharedNote, totalsOf } from './words'
 
-export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]; title: string; onClose: () => void }) {
-  // As asked: the numbers of the button are the ones the service is held to.
-  const [asked] = useState(() => ({ items, sum: totalsOf(items) }))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<{ text: string; refused: boolean } | null>(null)
-  /** What there is to know of the server, read there after the first click: the second one goes on. */
-  const [noted, setNoted] = useState<string | null>(null)
-  const amount = formatSize(asked.sum.bytes)
-  const returns = returnWords(asked.items)
-  const close = () => {
-    if (!busy) onClose()
-  }
-
-  const purge = async () => {
-    setBusy(true)
-    try {
-      const r = await window.rs.bin.purge(
-        asked.items.map((i) => i.id),
-        { ...asked.sum, ...(noted !== null && { note: noted }) }
-      )
-      if (r.ok) {
-        toast(removedWords(r.value, asked.items.some((i) => i.shared)))
-        return onClose()
-      }
-      if (r.code === NOTED) {
-        setNoted(r.error)
-        return setBusy(false)
-      }
-      setError({ text: r.error, refused: r.code === 'zgoda' })
-      // The list may no longer be what it was: read it again behind the window.
-      void reloadBin()
-    } catch (e) {
-      setError({ text: errorText(e), refused: false })
+/** Things of one removal can be a hundred thousand, and its progress is told every second. */
+function usePaths({ items, left, sum }: Purge) {
+  return useMemo(() => {
+    const why = new Map(left.map((l) => [l.id, l]))
+    const asked = new Set(items.map((i) => i.id))
+    const total = totalsOf(items)
+    // Where the disk says something else than the list, the numbers of its rows are the old ones.
+    const known = total.files === sum.files && total.bytes === sum.bytes
+    return {
+      rows: items.map((i) => {
+        const stays = why.get(i.id)
+        const bad = stays !== undefined && stays.code !== STOPPED
+        return { path: i.path, amount: known ? formatSize(i.bytes) : undefined, note: bad ? stays.error : [sharedNote(i), foreignNote(i)].filter(Boolean).join(' ') || undefined, bad }
+      }),
+      kept: left.filter((l) => !asked.has(l.id)).map((l) => ({ path: l.path, note: l.error, bad: true })),
+      returns: returnWords(items),
+      near: items.some((i) => !onNetwork(i.id)),
+      far: items.some((i) => onNetwork(i.id))
     }
-    setBusy(false)
-  }
+  }, [items, left, sum])
+}
 
+function Window({ purge }: { purge: Purge }) {
+  const { items, sum, title, going, waits, note, why, noted, gone } = purge
+  const { rows, kept, returns, near, far } = usePaths(purge)
+  const amount = formatSize(sum.bytes)
+  const close = (
+    <button type="button" className="btn" onClick={closePurge} data-autofocus="" data-testid="purge-close">
+      {waits ? 'Zostaw w kwarantannie' : why || gone || !items.length ? 'Zamknij' : 'Anuluj'}
+    </button>
+  )
   return (
     <Dialog
-      title={title}
+      title={going ? 'Trwałe usuwanie' : title}
       wide
-      onClose={close}
+      unasked={purge.unasked}
+      onClose={going ? hidePurge : closePurge}
       data-testid="purge-dialog"
       actions={
-        error ? (
-          <button type="button" className="btn" onClick={close} data-autofocus="">
-            Zamknij
+        going ? (
+          <button type="button" className="btn" onClick={hidePurge} data-autofocus="" data-testid="purge-hide">
+            Schowaj okno
           </button>
         ) : (
           <>
-            <button type="button" className="btn" onClick={close} disabled={busy} data-autofocus="">
-              Anuluj
-            </button>
-            <button type="button" className="btn btn-accent" onClick={() => void purge()} disabled={busy} data-testid="purge-confirm">
-              Usuń trwale: {amount}
-            </button>
+            {waits && items.length > 0 && (
+              <button type="button" className="btn mr-auto" onClick={putBack} data-testid="purge-back">
+                Przywróć na miejsce
+              </button>
+            )}
+            {close}
+            {items.length > 0 && (
+              <button type="button" className="btn btn-accent" onClick={() => void runPurge()} data-testid="purge-confirm">
+                Usuń trwale: {amount}
+              </button>
+            )}
           </>
         )
       }
     >
-      <p className="num" data-testid="purge-sum">
-        Liczba plików: {formatNumber(asked.sum.files)}. Rozmiar na dysku: {amount}.
-      </p>
-      <PathList label="Co zniknie" testId="purge-paths" rows={asked.items.map((i) => ({ path: i.path, amount: formatSize(i.bytes), note: [sharedNote(i), foreignNote(i)].filter(Boolean).join(' ') || undefined }))} />
-      {returns && (
-        <p className="num leading-snug" data-testid="purge-returns">
-          {returns}
+      {why && (
+        <p className={cx('leading-snug', !why.calm && 'text-danger')} role="alert" data-testid="purge-error">
+          {why.text}
         </p>
       )}
-      <p className="leading-snug" data-testid="purge-consent">Tego nie da się cofnąć. {consentWords(asked.items.some((i) => !onNetwork(i.id)), asked.items.some((i) => onNetwork(i.id)))}</p>
-      {noted && !error && (
+      {gone && (
+        <p className="num leading-snug" role="status" data-testid="purge-gone">
+          {gone}
+        </p>
+      )}
+      {kept.length > 0 && (
+        <>
+          <p className="leading-snug">Tego nie da się teraz usunąć. Nadal leży w kwarantannie:</p>
+          <PathList label="Czego nie da się usunąć" testId="purge-kept" rows={kept} />
+        </>
+      )}
+      {items.length > 0 && (
+        <>
+          <p className="num" data-testid="purge-sum">
+            {purge.left.length > kept.length && `W kwarantannie zostało: ${counted(items.length, 'pozycja', 'pozycje', 'pozycji')}. `}Liczba plików: {formatNumber(sum.files)}. Rozmiar na dysku: {amount}.
+          </p>
+          <PathList label={going ? 'Co znika' : 'Co zniknie'} testId="purge-paths" rows={rows} />
+          {returns && (
+            <p className="num leading-snug" data-testid="purge-returns">
+              {returns}
+            </p>
+          )}
+          {note && (
+            <p className="num leading-snug" data-testid="purge-note">
+              {note}
+            </p>
+          )}
+          {!going && (
+            <p className="leading-snug" data-testid="purge-consent">
+              Tego nie da się cofnąć. {consentWords(near, far)}
+            </p>
+          )}
+        </>
+      )}
+      {noted && !why && (
         <p className="leading-snug text-warn" role="status" data-testid="purge-noted">
           {noted} Nic jeszcze nie zniknęło. Jeśli mimo to chcesz usunąć, kliknij „Usuń trwale” jeszcze raz.
         </p>
       )}
-      {busy && (
-        <BinProgress or="zgoda" />
-      )}
-      {error && (
-        <p className={cx('leading-snug', !error.refused && 'text-danger')} role="alert" data-testid="purge-error">
-          {error.text}
-        </p>
-      )}
+      {going && <BinProgress or="liczenie" />}
     </Dialog>
   )
+}
+
+export function PurgeDialog() {
+  const purge = usePurge((s) => s.purge)
+  return purge && !purge.hidden ? <Window purge={purge} /> : null
 }

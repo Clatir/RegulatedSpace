@@ -29,6 +29,7 @@ export function Dialog({
   'data-testid'?: string
 }) {
   useEscapeLayer(true, onClose)
+  const scrim = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const heading = useId()
   const mine = useRef(0)
@@ -38,6 +39,7 @@ export function Dialog({
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const modal = onModal()
     mine.current = modal.id
+    if (scrim.current) scrim.current.style.zIndex = `${modal.layer}`
     const named = box.current?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
     const first = named ?? box.current?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])')
     ;((!unasked && first) || box.current)?.focus()
@@ -72,7 +74,7 @@ export function Dialog({
     ;(next ?? b).focus()
   })
   return (
-    <div className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10 low:py-2" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={scrim} className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10 low:py-2" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={box}
         tabIndex={-1}

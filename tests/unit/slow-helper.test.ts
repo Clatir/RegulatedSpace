@@ -51,6 +51,34 @@ it.skipIf(!able)('polecenie do usługi, która właśnie skończyła, idzie do n
   expect(slowly({ slow: 600, patience: 1000 }, 'przed')).toEqual({ ...late, links: 2 })
 })
 
+describe.skipIf(!able)('the processes of an uninstaller', () => {
+  /** Each look: [number, parent, when it was created]; the uninstallation began at 100 with the process 10. */
+  const looks = (list: number[][][], foreign: number[] = []): unknown => one({ of: 'tree', first: 10, started: 100, foreign, looks: list }).looks
+
+  it('are all that it has opened, also after the first of them has ended', () => {
+    expect(looks([[[4, 0, 1], [10, 4, 100]], [[4, 0, 1], [11, 10, 110], [12, 11, 111]], [[4, 0, 1], [12, 11, 111]], [[4, 0, 1]]])).toEqual(['own', 'own', 'own', 'none'])
+    // It ended before the first look: its number alone says whose children the others are.
+    expect(looks([[[11, 10, 101]], []])).toEqual(['own', 'none'])
+  })
+
+  it('and not a program that has got the number of one that ended', () => {
+    // 11 ended, and a browser opened from the desktop (4) is 11 now, with a child of its own.
+    expect(looks([[[4, 0, 1], [10, 4, 100], [11, 10, 110]], [[4, 0, 1], [11, 4, 300]], [[4, 0, 1], [11, 4, 300], [20, 11, 310]]])).toEqual(['own', 'none', 'none'])
+    // The same with the first one, seen or not.
+    expect(looks([[[4, 0, 1], [10, 4, 100]], [[4, 0, 1], [10, 4, 300], [20, 10, 310]]])).toEqual(['own', 'none'])
+    expect(looks([[[4, 0, 1]], [[4, 0, 1], [10, 4, 300], [20, 10, 310]]])).toEqual(['none', 'none'])
+  })
+
+  it('a child that is older than the new owner of the number is still of the uninstaller', () => {
+    expect(looks([[[4, 0, 1], [10, 4, 100]], [[4, 0, 1], [10, 4, 300], [12, 10, 200]]])).toEqual(['own', 'own'])
+  })
+
+  it('a number of a stranger used again by the uninstaller is the uninstaller', () => {
+    expect(looks([[[10, 4, 100], [11, 10, 110]], [[10, 4, 100], [11, 10, 120]]], [])).toEqual(['own', 'own'])
+    expect(looks([[[10, 4, 100], [11, 10, 110]], [[11, 10, 110]]], [11])).toEqual(['own', 'foreign'])
+  })
+})
+
 describe.skipIf(!able)('command line of a startup entry', () => {
   const app = 'C:\\Program Files\\App\\app.exe'
   const split = (command: string, files = [app]): Answer => one({ of: 'split', command, files })

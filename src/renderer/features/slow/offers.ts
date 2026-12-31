@@ -27,36 +27,35 @@ export interface Offer {
   why: string | null
 }
 
-/** `block`: why nothing can be changed now; `told`: the same when it is worth a sentence, so not while a change is under way. */
 export interface Now {
+  /** Why nothing can be changed now: on the buttons, and as a sentence beside them. */
   block: string | null
-  told: string | null
 }
 
 const undo = (changeId: string, now: Now): Action => ({ testId: 'slow-undo', label: 'Cofnij', main: true, off: now.block, run: () => void undoChange(changeId) })
 
 export function startupOffer(e: StartupEntry, now: Now, minutes: number, unknown?: string): Offer {
   if (isOther(e)) return { actions: [], why: otherWords(e.source) }
-  if (e.changeId) return { actions: [undo(e.changeId, now)], why: now.told ?? e.changeTrouble ?? null }
+  if (e.changeId) return { actions: [undo(e.changeId, now)], why: now.block ?? e.changeTrouble ?? null }
   if (!e.enabled) return { actions: [], why: unknown ? unknownWho(unknown) : whereToEnable('startup', e.source) }
   const never = untouchable(e)
   if (never) return { actions: [], why: never }
   return {
     actions: [
-      { testId: 'startup-off', label: 'Wyłącz', main: !e.protected, off: now.block, run: () => change(e, (ack) => window.rs.slow.setStartup(e.id, { state: 'off' }, ack)) },
-      { testId: 'startup-delay', label: `Opóźnij o ${minutes}\u00a0min`, off: now.block, run: () => change(e, (ack) => window.rs.slow.setStartup(e.id, { state: 'delay', minutes }, ack)) }
+      { testId: 'startup-off', label: 'Wyłącz', main: !e.protected, off: now.block, run: () => change(e, 'startup', (ack) => window.rs.slow.setStartup(e.id, { state: 'off' }, ack)) },
+      { testId: 'startup-delay', label: `Opóźnij o ${minutes}\u00a0min`, off: now.block, run: () => change(e, 'startup', (ack) => window.rs.slow.setStartup(e.id, { state: 'delay', minutes }, ack)) }
     ],
-    why: now.told
+    why: now.block
   }
 }
 
 export function taskOffer(t: TaskEntry, now: Now, unknown?: string): Offer {
-  if (t.changeId) return { actions: [undo(t.changeId, now)], why: now.told ?? t.changeTrouble ?? null }
+  if (t.changeId) return { actions: [undo(t.changeId, now)], why: now.block ?? t.changeTrouble ?? null }
   if (!t.enabled) return { actions: [], why: unknown && !t.microsoft ? unknownWho(unknown) : whereToEnable('task') }
   const never = untouchable(t)
   if (never) return { actions: [], why: never }
   const why = switchBlock({ kind: 'task', entry: t })
-  return { actions: [{ testId: 'task-off', label: 'Wyłącz', main: !t.protected, off: why ?? now.block, run: () => change(t, (ack) => window.rs.slow.disableTask(t.id, ack)) }], why: why ?? now.told }
+  return { actions: [{ testId: 'task-off', label: 'Wyłącz', main: !t.protected, off: why ?? now.block, run: () => change(t, 'tasks', (ack) => window.rs.slow.disableTask(t.id, ack)) }], why: why ?? now.block }
 }
 
 /** The same words for the services of programs and of Windows. */
@@ -71,10 +70,10 @@ export const nothingToChange = (s: ServiceEntry): boolean => !!s.only && !s.chan
 /** A service of Windows: the one change that was checked (D20), with what it does. */
 function windowsServiceOffer(s: ServiceEntry, only: 'delayed' | 'manual', now: Now): Offer {
   const already = s.start === 'manual' ? 'Ta usługa i tak rusza tylko na żądanie.' : s.start === only ? 'Ta usługa już rusza z opóźnieniem.' : null
-  const run = () => change(s, (ack) => window.rs.slow.setService(s.id, only, false, ack))
+  const run = () => change(s, 'services', (ack) => window.rs.slow.setService(s.id, only, false, ack))
   return {
     actions: [{ testId: `service-${only}`, label: SERVICE_START[only], main: true, off: already ?? now.block, ...(s.why && { note: s.why }), run }],
-    why: already ?? now.told ?? ([s.why, RESTART, 'Windows zapyta o zgodę.'].filter(Boolean).join(' '))
+    why: already ?? now.block ?? ([s.why, RESTART, 'Windows zapyta o zgodę.'].filter(Boolean).join(' '))
   }
 }
 
@@ -88,15 +87,15 @@ export function serviceOffer(s: ServiceEntry, now: Now, unknown?: string): Offer
   const say = (...parts: (string | null | undefined)[]): string | null => parts.filter(Boolean).join(' ') || null
   if (s.changeId) {
     const still = s.start === 'disabled' && s.running ? 'Usługa jest wyłączona, ale jeszcze działa.' : null
-    return { actions: [undo(s.changeId, now), ...(s.running && !no && !s.only ? [stop] : [])], why: now.told ?? say(s.changeTrouble ?? still, s.only && s.why, consent) }
+    return { actions: [undo(s.changeId, now), ...(s.running && !no && !s.only ? [stop] : [])], why: now.block ?? say(s.changeTrouble ?? still, s.only && s.why, consent) }
   }
   if (s.start === 'disabled' && !no) {
     const elsewhere = unknown ? unknownWho(unknown) : `Ta usługa jest wyłączona poza programem. ${whereToEnable('service')}`
-    return { actions: s.running && !s.only ? [stop] : [], why: now.told && s.running && !s.only ? now.told : elsewhere }
+    return { actions: s.running && !s.only ? [stop] : [], why: now.block && s.running && !s.only ? now.block : elsewhere }
   }
   if (s.only && !no) return windowsServiceOffer(s, s.only, now)
   const later = s.start === 'manual' ? 'Ta usługa i tak rusza tylko na żądanie.' : null
-  const set = (start: 'delayed' | 'manual' | 'disabled', stopNow: boolean) => () => change(s, (ack) => window.rs.slow.setService(s.id, start, stopNow, ack))
+  const set = (start: 'delayed' | 'manual' | 'disabled', stopNow: boolean) => () => change(s, 'services', (ack) => window.rs.slow.setService(s.id, start, stopNow, ack))
   return {
     actions: [
       { testId: 'service-off', label: 'Wyłącz', main: !s.protected, off: no ?? now.block, note: 'Zatrzyma ją teraz i nie pozwoli jej ruszyć.', run: set('disabled', true) },
@@ -104,7 +103,7 @@ export function serviceOffer(s: ServiceEntry, now: Now, unknown?: string): Offer
       { testId: 'service-manual', label: SERVICE_START.manual, off: no ?? later ?? now.block, note: 'Po „Uruchom ponownie” ruszy dopiero, gdy coś ją uruchomi.', run: set('manual', false) },
       { testId: 'service-delayed', label: SERVICE_START.delayed, off: no ?? later ?? (s.start === 'delayed' ? 'Ta usługa już rusza z opóźnieniem.' : now.block), note: 'Po „Uruchom ponownie” ruszy kilka minut później.', run: set('delayed', false) }
     ],
-    why: no ?? now.told ?? say(SERVICE_WAYS, later, consent)
+    why: no ?? now.block ?? say(SERVICE_WAYS, later, consent)
   }
 }
 
@@ -113,10 +112,10 @@ export function addonOffer(a: AddonEntry, now: Now, unknown?: string): Offer {
     const { where } = a
     return { actions: [{ testId: 'addon-open', label: `Otwórz dodatki w ${ADDON_PAGE[where].in}`, main: true, off: null, run: () => void openAddons(a.id, ADDON_PAGE[where].name) }], why: a.why }
   }
-  if (a.changeId) return { actions: [undo(a.changeId, now)], why: now.told ?? a.changeTrouble ?? ADDON_WHEN }
+  if (a.changeId) return { actions: [undo(a.changeId, now)], why: now.block ?? a.changeTrouble ?? ADDON_WHEN }
   if (a.enabled === false) return { actions: [], why: unknown ? unknownWho(unknown) : whereToEnable('addon') }
   if (a.changeable === 'nie') return { actions: [], why: a.why ?? 'Tego dodatku program nie wyłącza.' }
-  return { actions: [{ testId: 'addon-off', label: 'Wyłącz', main: true, off: now.block, run: () => change({ name: a.name, protected: null }, () => window.rs.slow.setAddon(a.id)) }], why: now.told ?? ADDON_WHEN }
+  return { actions: [{ testId: 'addon-off', label: 'Wyłącz', main: true, off: now.block, run: () => change({ name: a.name, protected: null }, 'addons', () => window.rs.slow.setAddon(a.id)) }], why: now.block ?? ADDON_WHEN }
 }
 
 export const GONE = 'Ten proces już nie działa.'

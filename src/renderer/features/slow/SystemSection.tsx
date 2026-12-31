@@ -9,9 +9,9 @@ import type { Change } from '@shared/slow'
 import { displayTarget, HIBERNATION_TARGET, modeTarget, PLAN_TARGET, wakeTarget, type RefreshDisplay, type SystemSettings } from '@shared/system'
 import { Dialog } from '../../components/Dialog'
 import { cx, Section } from '../../components/ui'
-import { useChangeBlock, useNow } from './parts'
+import { Reading, useChangeBlock, useChanging, useHelperBlock } from './parts'
 import { endTrial, load, setSystem, tryRefresh, undoChange, useSlow } from './store'
-import { hibernationLoss, MODE, MODE_EFFECT, namedDevices, noModeWords, otherModeWords, planEffect, refreshEffect } from './words'
+import { hibernationLoss, MODE, MODE_EFFECT, namedDevices, noModeWords, otherModeWords, planEffect, refreshEffect, staleWords } from './words'
 
 const Note = ({ children }: { children: ReactNode }) => <p className="text-[12px] leading-snug text-muted">{children}</p>
 
@@ -113,7 +113,7 @@ function Mode({ of, block }: { of: SystemSettings; block: string | null }) {
 function Refresh({ of: d, title, at }: { of: RefreshDisplay; title: string; at: number }) {
   const made = useMade(displayTarget(d.id))
   // The agent changes a monitor by itself, without the helper that has to be installed.
-  const block = useSlow((s) => s.busy) ? 'Trwa zmiana.' : null
+  const block = useChanging()
   const { hz } = d
   const why = d.dynamic
     ? 'Windows sam dobiera odświeżanie tego monitora. Wyłączysz to w zaawansowanych ustawieniach ekranu.'
@@ -245,15 +245,19 @@ export function SystemSection() {
   const read = useSlow((s) => s.read.system)
   const lost = useSlow((s) => s.read.changes.error)
   const block = useChangeBlock()
-  const { told } = useNow()
+  const told = useHelperBlock()
   const of = read.data
   const gaps = of ? [...of.gaps, ...(!told && lost ? [`Nie wiadomo, co z tego zmienił RegulatedSpace. ${lost}`] : [])] : []
   return (
     <Section title="Ustawienia Windowsa, które zmienisz tutaj" data-testid="diagnosis-system">
-      {!of && !read.error && <p className="text-muted">Czytam…</p>}
+      {!of && !read.error && (
+        <p className="text-muted">
+          <Reading id="system" />
+        </p>
+      )}
       {read.error && (
         <div className="flex flex-col items-start gap-2" role="alert">
-          <p className="text-danger">{read.error}</p>
+          <p className={of ? 'text-warn' : 'text-danger'}>{staleWords(read) ?? read.error}</p>
           <button type="button" className="btn" onClick={() => void load('system')}>
             Spróbuj ponownie
           </button>
@@ -267,7 +271,7 @@ export function SystemSection() {
             </p>
           ))}
           {told && <Note>{told} Bez niego zmienisz tylko odświeżanie monitora.</Note>}
-          <ul className={cx('-mb-3 flex flex-col divide-y divide-line', !gaps.length && !told && '-mt-3')}>
+          <ul className={cx('-mb-3 flex flex-col divide-y divide-line', !gaps.length && !told && !read.error && '-mt-3')}>
             <Plan plans={of.plans} block={block} />
             <Mode of={of} block={block} />
             <Displays displays={of.displays} />

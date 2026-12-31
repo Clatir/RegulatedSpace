@@ -87,8 +87,8 @@ export function createFeatures(deps: FeatureDeps): Features {
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
   let moved: () => AwayPlace[] = () => []
   const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
-  const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()], () => folders())
   const awake = createAwake(powerSaveBlocker)
+  const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()], () => folders(), awake)
   const { moved: content, onStop, noErase, together, ...bin } = createBin({ link: helper.link, books: createNetBooks({ journal: join(deps.userData, 'net-journal.json'), bins: join(deps.userData, 'net-bins.json'), purges: join(deps.userData, 'net-purges.json'), moves: join(deps.userData, 'net-moves.json'), log: deps.log }), engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
   const gone = async (paths: string[]): Promise<void> => {
@@ -101,6 +101,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     link: helper.link,
     engine,
     removed: (path) => gone([path]),
+    ended: () => forget(),
     history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
     settings: deps.settings,
     dataFolders: dataFolders(process.env),
@@ -124,8 +125,10 @@ export function createFeatures(deps: FeatureDeps): Features {
     log: deps.log
   })
   const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
-  const doubles = createDoubles({ link: helper.link, engine, programs: folders, together, noErase, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
-  const slow = createSlow(deps, helper.link)
+  const looking = createDoubles({ link: helper.link, engine, programs: folders, together, noErase, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
+  // Whole files of many gigabytes may be read through the night.
+  const doubles = { ...looking, find: (o: Parameters<typeof looking.find>[0]) => awake(() => looking.find(o)) }
+  const { forget, ...slow } = createSlow(deps, helper.link)
   const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs, clean, files }) })
   return { helper, updates, scan, slow, bin, doubles, programs, clean, files }
 }

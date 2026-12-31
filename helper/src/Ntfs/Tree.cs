@@ -32,6 +32,8 @@ namespace RegulatedSpace.Ntfs
         // Windows allows 32767 units; longer ones exist only on a damaged disk and are not worth comparing.
         private const int LongestCompared = 1 << 16;
         private const long CompareBudget = 1L << 31;
+        /// <summary>How many times the records are gone through.</summary>
+        internal const long Steps = 3;
 
         /// <summary>Which part of the disk a folder belongs to.</summary>
         private enum Zone : byte
@@ -90,11 +92,12 @@ namespace RegulatedSpace.Ntfs
             CheckParents();
             PlaceFolders();
             PlaceRecords();
+            step(Steps * records, Steps * records);
         }
 
         private void Step(int i, int stage)
         {
-            if ((i & 0xFFFF) == 0) step((long)stage * records + i, 4L * records);
+            if ((i & 0xFFFF) == 0) step((long)stage * records + i, Steps * records);
         }
 
         // ---- 1. records that carry on another one
@@ -164,7 +167,7 @@ namespace RegulatedSpace.Ntfs
         {
             for (int name = 0; name < store.Names; name++)
             {
-                if ((name & 0xFFFF) == 0) step(records, 4L * records);
+                if ((name & 0xFFFF) == 0) step(records, Steps * records);
                 if (store.NameOwner[name] == Nobody || store.NameParent[name] == Nobody) continue;
                 if (!IsFolder(store, store.NameParent[name], store.NameParentSequence[name])) store.NameParent[name] = Nobody;
             }

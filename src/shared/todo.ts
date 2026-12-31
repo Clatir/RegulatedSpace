@@ -1,6 +1,7 @@
 /** „Do zrobienia” (D7): the largest gain first, space and speed apart. Every page adds its own items. */
 import type { CleanRow } from './clean'
 import type { ScanOverview, ScanSummary, Settings, SilentVolume, VolumeInfo } from './api'
+import { cleanedIn } from './catalog/places'
 import { counted, formatDate, formatSize, plural } from './format'
 import type { ProgramRow, ProgramsList } from './programs'
 import { QUARANTINE_DAYS, type QuarantineItem } from './quarantine'
@@ -21,7 +22,10 @@ export interface TodoItem {
   page: string
   /** Above every other item, whatever its number. */
   top?: boolean
-  open?: { scanId?: string; node?: number; volume?: string; tab?: string; entry?: string }
+  /** Asks for a scan; the lowest first, whatever the disk holds. */
+  scan?: number
+  /** `category`: of the cleaning. */
+  open?: { scanId?: string; node?: number; volume?: string; tab?: string; entry?: string; category?: string }
 }
 
 /** Asked of Windows or of the quarantine a moment ago; every other number of bytes is as old as the scan. */
@@ -33,6 +37,9 @@ export function scanWords({ scannedAt = [] }: Pick<TodoItem, 'scannedAt'>): stri
   const [from, to] = [formatDate(Math.min(...scannedAt)), formatDate(Math.max(...scannedAt))]
   return from === to ? `według skanu z ${from}` : `według skanów od ${from} do ${to}`
 }
+
+/** The disk of Windows opens the other pages too, and a scan over the network takes hours. */
+const scanOrder = (v: VolumeInfo): number => (v.kind === 'network' ? 2 : v.system ? 0 : 1)
 
 const DAY = 24 * 60 * 60_000
 export const OLD_SCAN_DAYS = 14
@@ -86,19 +93,24 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
     const low = v.totalBytes > 0 && v.freeBytes < v.totalBytes * LOW_FREE_SHARE
     const free = low ? ` Zostało na nim ${formatSize(v.freeBytes)} wolnego miejsca.` : ''
     const base = { group: 'miejsce' as const, seconds: null, page: 'disk' }
+    const asks = { scan: scanOrder(v), open: { volume: v.path } }
+    const net = v.kind === 'network' ? ' Skan przez sieć trwa dłużej, więc zaczniesz go na ekranie „Dysk”.' : ''
+    const opens = v.system ? ' Odblokuje też „Czyszczenie” i „Stare pliki”.' : ''
     if (!last) {
-      out.push({ ...base, id: `skan-${key}`, title: `Zeskanuj ${diskName(v)}`, detail: `Zajęte jest ${formatSize(v.usedBytes)}. Skan pokaże, co to jest.${free}`, bytes: v.usedBytes, open: { volume: v.path } })
+      out.push({ ...base, id: `skan-${key}`, title: `Zeskanuj ${diskName(v)}`, detail: `Zajęte jest ${formatSize(v.usedBytes)}. Skan pokaże, co to jest.${opens}${net}${free}`, bytes: v.usedBytes, ...asks })
       continue
     }
     const days = Math.floor((o.now - last.finishedAt) / DAY)
-    if (days >= OLD_SCAN_DAYS) out.push({ ...base, id: `stary-${key}`, title: `Zeskanuj ${diskName(v)} ponownie`, detail: `Ostatni skan ma ${days} ${plural(days, 'dzień', 'dni', 'dni')}.${free}`, bytes: null, open: { volume: v.path } })
+    if (days >= OLD_SCAN_DAYS) out.push({ ...base, id: `stary-${key}`, title: `Zeskanuj ${diskName(v)} ponownie`, detail: `Ostatni skan ma ${days} ${plural(days, 'dzień', 'dni', 'dni')}.${net}${free}`, bytes: null, ...asks })
     else if (low) out.push({ ...base, id: `malo-${key}`, title: `Mało miejsca na ${diskOf(v)}`, detail: `Zostało ${formatSize(v.freeBytes)} z ${formatSize(v.totalBytes)}. Sprawdź, co zajmuje najwięcej.`, bytes: null, open: { scanId: last.id } })
     const lost = o.unopened?.find((x) => x.id === last.id)
     if (lost) out.push({ ...base, id: `nieotwarty-${key}`, title: `Nie udało się otworzyć skanu ${diskOf(v)}`, detail: lost.error, bytes: null, open: { scanId: last.id } })
     if (!last.balance.complete) out.push({ ...base, id: `niepelny-${key}`, title: `Skan ${diskOf(v)} jest niepełny`, detail: last.balance.reasons.join(' '), bytes: null, open: { scanId: last.id } })
     for (const p of o.overviews.find((x) => x.id === last.id)?.places ?? []) {
       if (p.keep || p.inBin || p.gone) continue
-      out.push({ ...base, id: `miejsce-${p.path}`, title: `${p.name === '$Recycle.Bin' ? 'Kosz' : p.name} na ${diskOf(v)}`, detail: p.note ?? p.path, bytes: p.alloc, scannedAt: [last.finishedAt], open: { scanId: last.id, node: p.id } })
+      const category = cleanedIn(p.path, last.volume)
+      const detail = [p.note ?? p.path, category === 'recycle-bin' && '„Czyszczenie” opróżnia tylko Twój Kosz, więc może tam być mniej.'].filter(Boolean).join(' ')
+      out.push({ ...base, id: `miejsce-${p.path}`, title: `${p.name === '$Recycle.Bin' ? 'Kosz' : p.name} na ${diskOf(v)}`, detail, bytes: p.alloc, scannedAt: [last.finishedAt], ...(category && { page: 'clean' }), open: { scanId: last.id, node: p.id, ...(category && { category }) } })
     }
   }
   return sortTodos(out)
@@ -203,8 +215,15 @@ export function programTodos(list: ProgramsList): TodoItem[] {
 const inTheWay = (t: TodoItem): boolean => t.page === 'disk' && t.bytes === null && t.seconds === null
 
 /**
- * What stands on top comes first, then what has no number when it stands in the way of the numbers, the rest from the
- * largest.
+ * What stands on top comes first, then what has no number when it stands in the way of the numbers, then the disks to be
+ * scanned, the rest from the largest.
  */
 export const sortTodos = (items: TodoItem[]): TodoItem[] =>
-  [...items].sort((a, b) => Number(b.top ?? false) - Number(a.top ?? false) || Number(inTheWay(b)) - Number(inTheWay(a)) || (b.bytes ?? b.seconds ?? 0) - (a.bytes ?? a.seconds ?? 0))
+  [...items].sort((a, b) => Number(b.top ?? false) - Number(a.top ?? false) || Number(inTheWay(b)) - Number(inTheWay(a)) || (a.scan ?? 9) - (b.scan ?? 9) || (b.bytes ?? b.seconds ?? 0) - (a.bytes ?? a.seconds ?? 0))
+
+/** What is on view keeps its place and what comes later goes to the end: a row that jumps away from under the cursor takes the click of another. */
+export function steady(shown: readonly string[], items: readonly TodoItem[]): TodoItem[] {
+  const at = new Map(shown.map((id, i) => [id, i]))
+  const place = (item: TodoItem): number => at.get(item.id) ?? shown.length
+  return [...items].sort((a, b) => place(a) - place(b))
+}

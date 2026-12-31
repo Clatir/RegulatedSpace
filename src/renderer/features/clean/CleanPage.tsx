@@ -7,9 +7,9 @@ import { PathList } from '../../components/PathList'
 import { useToastLift } from '../../lib/useToastLift'
 import { go } from '../../store/nav'
 import { useAsked } from '../scan/useAsked'
-import { ConfirmDialog, DoneDialog, ForceDialog } from './Dialogs'
+import { CleanStrip, ForceDialog } from './Dialogs'
 import { PickList } from './PickList'
-import { closeApp, loadClean, reloadClean, setTicked, tick, toggleOpen, useClean } from './store'
+import { askClean, closeApp, loadClean, reloadClean, setTicked, tick, toggleOpen, useClean } from './store'
 import { askWhere, useWhere } from './where'
 import { amountWords, chosenOf, closeWords, isEmpty, leftWords, runningWords, SHELVES, shelfOf, specialWords, takenOf, UNTOUCHED, whyNot } from './words'
 
@@ -211,9 +211,9 @@ function Untouched() {
   )
 }
 
-function ChosenBar({ rows, onGo }: { rows: readonly CleanRow[]; onGo: (asks: CleanAsk[]) => void }) {
+function ChosenBar({ rows }: { rows: readonly CleanRow[] }) {
   const bar = useToastLift<HTMLElement>()
-  const { running, ticked, picked } = useClean()
+  const { running, question, ticked, picked } = useClean()
   const { taken, waiting } = takenOf(rows, ticked, picked)
   const sum = chosenOf(taken)
   const pickOf = (id: string): Pick<CleanAsk, 'only'> => (rows.find((r) => r.category.id === id)!.category.pick ? { only: [...picked.keys()] } : {})
@@ -229,7 +229,7 @@ function ChosenBar({ rows, onGo }: { rows: readonly CleanRow[]; onGo: (asks: Cle
           </p>
         )}
       </div>
-      <button type="button" className="btn btn-accent" disabled={!taken.length || running} onClick={() => onGo(taken.map((t) => ({ id: t.id, ...pickOf(t.id) })))} data-testid="clean-go">
+      <button type="button" className="btn btn-accent" disabled={!taken.length || running || question !== null} onClick={() => void askClean(taken.map((t) => ({ id: t.id, ...pickOf(t.id) })))} data-testid="clean-go">
         Wyczyść…
       </button>
     </section>
@@ -238,8 +238,7 @@ function ChosenBar({ rows, onGo }: { rows: readonly CleanRow[]; onGo: (asks: Cle
 
 export function CleanPage() {
   useEffect(loadClean, [])
-  const { data, error, loading, showEmpty, running, led } = useClean()
-  const [asking, setAsking] = useState<CleanAsk[] | null>(null)
+  const { data, readAt, error, loading, showEmpty, running, led } = useClean()
   useEffect(() => void (data && askWhere(data)), [data])
   const rows = data?.rows ?? []
   const empty = rows.filter(isEmpty).length
@@ -255,7 +254,18 @@ export function CleanPage() {
         </button>
       }
     >
-      {error ? (
+      <CleanStrip />
+      {error && data && (
+        <div className="flex shrink-0 items-center gap-4 border-b border-line px-5 py-1.5" role="alert" data-testid="clean-old">
+          <p className="min-w-0 flex-1 leading-snug text-warn">
+            Nie udało się odświeżyć listy, więc nie wiadomo, co da się teraz wyczyścić. To stan z {formatDateTime(readAt)}. {error}
+          </p>
+          <button type="button" className="btn shrink-0" onClick={() => void reloadClean()} disabled={loading}>
+            Spróbuj ponownie
+          </button>
+        </div>
+      )}
+      {error && !data ? (
         <div className="px-5 pt-4">
           <EmptyState why={`Nie udało się odczytać listy, więc nie wiadomo, co można wyczyścić. ${error}`} action={{ label: 'Spróbuj ponownie', run: () => void reloadClean() }} data-testid="clean-error" />
         </div>
@@ -307,11 +317,9 @@ export function CleanPage() {
               <Untouched />
             </div>
           </div>
-          <ChosenBar rows={rows} onGo={setAsking} />
+          <ChosenBar rows={rows} />
         </>
       )}
-      {asking && <ConfirmDialog asks={asking} onClose={() => setAsking(null)} />}
-      <DoneDialog />
       <ForceDialog />
     </PageFrame>
   )

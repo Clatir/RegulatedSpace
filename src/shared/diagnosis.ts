@@ -584,7 +584,7 @@ export function diskGrowth(d: DiskTrend, now: number): string | null {
 }
 
 const NO_HISTORY: Record<NoHistory, string> = {
-  pomocnik: 'Liczniki dysku i ich historię odczyta dopiero nowszy pomocnik. Zaktualizujesz go w Ustawieniach.',
+  pomocnik: 'Liczniki dysku i ich historię odczyta dopiero nowszy pomocnik, którego zaktualizujesz w Ustawieniach.',
   'bez-numeru': 'Dysk nie ma numeru seryjnego, więc nie da się go poznać następnym razem i porównać.',
   cisza: 'Dysk nie odpowiedział na pytanie o numer seryjny, więc nie da się go teraz porównać z wcześniejszymi odczytami.',
   'wspolny-numer': 'Inny dysk podaje ten sam numer seryjny, więc nie da się ich odróżnić i porównać.',

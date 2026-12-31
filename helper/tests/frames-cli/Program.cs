@@ -20,6 +20,16 @@ namespace RegulatedSpace.FramesCli
             }
         }
 
+        /// <summary>Waits for the reader to say it from this place on, and gives the place after it.</summary>
+        static int Until(List<object> said, bool on, int from)
+        {
+            for (Stopwatch time = Stopwatch.StartNew(); time.ElapsedMilliseconds < 20000; Thread.Sleep(20))
+                lock (said)
+                    for (int i = from; i < said.Count; i++)
+                        if ((bool)((object[])said[i])[0] == on) return i + 1;
+            return from;
+        }
+
         static double[] Numbers(object row) { return ((List<object>)row).ConvertAll(delegate(object x) { return (double)x; }).ToArray(); }
 
         static void Answer(Dictionary<string, object> q, JObj r)
@@ -108,9 +118,12 @@ namespace RegulatedSpace.FramesCli
                     FrameReader.Changed = delegate(bool on, string why) { lock (said) said.Add(new object[] { on, why }); };
                     long zero = Stopwatch.GetTimestamp();
                     FrameReader f = new FrameReader(zero);
-                    Thread.Sleep(2000);
+                    // Each step waits for what it needs, since a busy computer takes its time also to begin.
+                    Until(said, true, 0);
+                    Thread.Sleep(1000);
                     Slow.StallMs = (int)Json.Long(q, "ms", 0);
-                    Thread.Sleep((int)Json.Long(q, "ms", 0) + 2500);
+                    Until(said, true, Until(said, false, 0));
+                    Thread.Sleep(1000);
                     double now = (Stopwatch.GetTimestamp() - zero) * 1000.0 / Stopwatch.Frequency;
                     f.CatchUp(now);
                     r.Set("now", now).Set("report", f.Report(0, now, new Dictionary<long, bool>())).Set("started", Programs.Started);

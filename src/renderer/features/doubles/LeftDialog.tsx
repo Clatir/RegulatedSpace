@@ -12,7 +12,8 @@ export function LeftDialog({ found }: { found: DoublesFound }) {
     ['Mniejsze niż wybrany rozmiar albo bez miejsca na dysku', left.small],
     ['Pliki Windowsa, programów, gier, kodu i niedokończonego przenoszenia', left.owned],
     ['Pliki w folderach chmury', left.cloud],
-    ['Pliki w koszu i w kwarantannie', left.away]
+    ['Pliki w koszu i w kwarantannie', left.away],
+    ...(found.unfinished ? [['Nieporównane do końca, bo szukanie przerwano', found.unfinished] as [string, number]] : [])
   ]
   return (
     <Dialog

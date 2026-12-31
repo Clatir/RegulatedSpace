@@ -10,19 +10,14 @@ import { cx } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { useShort } from '../../lib/useShort'
 import { diskList, diskName, type DiskEntry } from './disks'
-import { chooseDisk, currentDisk, currentScan, reloadScans, removeDamaged, startScan, useDisk } from './store'
+import { chooseDisk, currentDisk, currentScan, reloadScans, removeDamaged, scanBlock, startScan, useDisk } from './store'
 
 /** Why „Skanuj” cannot be pressed, null = it can. */
 export function useScanBlock(): (entry: DiskEntry) => string | null {
   const helper = useApp((s) => s.helper)
   const progress = useDisk((s) => s.progress)
   return (entry) => {
-    const { volume } = entry
-    if (!volume) return 'Dysk nie jest teraz podłączony.'
-    if (progress.some((p) => p.volume === volume.path)) return 'Skan tego dysku już trwa.'
-    if (helper?.agent !== 'running') return 'Program pomocniczy nie działa.'
-    if (volume.method === 'mft' && helper.helper?.state !== 'ready') return 'Najpierw potrzebny jest pomocnik.'
-    return null
+    return entry.volume ? scanBlock(entry.volume, helper, progress) : 'Dysk nie jest teraz podłączony.'
   }
 }
 

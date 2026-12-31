@@ -12,12 +12,15 @@ import { buildNotes, heldPlaces, quarantineNote, worthPlaces } from './places'
 import { isDir, nameOf, namesOf, openScan, pathOf, quarantineHolders, quarantineOf, type Scan } from './scan'
 import { findIn, plainText, type Found } from './search'
 import { largestOf } from './top'
-import { buildTree, childrenOf, findPath, type Tree } from './tree'
+import { buildTree, childrenOf, findPaths, type Tree } from './tree'
 
 /** How far down the list of the largest files goes. */
 export const LARGEST_LIMIT = 5000
 const TOP_PER_KIND = 6
 const EXTS_PER_KIND = 8
+/** The orders of folders kept: a tree with several of them open asks for the pages of each in turn. */
+const ORDERS = 16
+const ORDERED = 2_000_000
 
 type Ending = KindRow['exts'][number]
 /** „.pak” is a name that is all ending: `*.pak` finds it with the others. As long as `extOf` lets one be. */
@@ -53,8 +56,11 @@ export class ScanView {
   private keepRoots = new Set<number>()
   private binRoots = new Set<number>()
   private goneRoots = new Set<number>()
-  private sorted: { key: string; ids: Uint32Array } | null = null
+  /** By folder and order, the one asked about longest ago first. */
+  private readonly sorted = new Map<string, Uint32Array>()
   private largestIds = new Map<string, number[]>()
+  /** What the file, the sums and the kinds take in memory. */
+  readonly bytes: number
 
   constructor(
     readonly id: string,
@@ -68,11 +74,12 @@ export class ScanView {
     const moving = new Set<number>()
     for (let i = 1; i < this.s.n; i++) if (this.s.nameLen[i] === MOVING_LENGTH && isMovingCopy(nameOf(this.s, i))) moving.add(i)
     this.moving = moving
+    this.bytes = [...Object.values(this.t), ...Object.values(this.kinds)].reduce((sum, a: ArrayBufferView) => sum + a.byteLength, bytes.byteLength)
   }
 
   /** „Nie ruszać”: full paths from the settings; those of other disks or gone from this one are left out. */
   setKeep(paths: readonly string[]): void {
-    this.keepRoots = new Set(paths.map((p) => findPath(this.s, this.t, p)).filter((i) => i >= 0))
+    this.keepRoots = new Set(findPaths(this.s, this.t, paths).filter((i) => i >= 0))
   }
 
   /** Marked itself, not only something above it. */
@@ -96,7 +103,8 @@ export class ScanView {
   setBin(away: readonly AwayPlace[]): void {
     const { startedAt, volume } = this.s.header
     const mine = away.filter((m) => m.movedAt >= startedAt && (m.disk === undefined || m.disk === diskKey(volume)))
-    const rootsOf = (gone: boolean): Set<number> => new Set(mine.filter((m) => m.gone === gone).map((m) => findPath(this.s, this.t, m.path)).filter((i) => i > 0))
+    const at = findPaths(this.s, this.t, mine.map((m) => m.path))
+    const rootsOf = (gone: boolean): Set<number> => new Set(at.filter((i, k) => i > 0 && mine[k]!.gone === gone))
     this.binRoots = rootsOf(false)
     this.goneRoots = rootsOf(true)
   }
@@ -177,8 +185,16 @@ export class ScanView {
 
   children(node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Page<NodeRow> {
     const key = `${node} ${o.sort} ${o.desc}`
-    if (this.sorted?.key !== key) this.sorted = { key, ids: this.sort(childrenOf(this.t, node).slice(), o.sort, o.desc) }
-    const { ids } = this.sorted
+    const ids = this.sorted.get(key) ?? this.sort(childrenOf(this.t, node).slice(), o.sort, o.desc)
+    this.sorted.delete(key)
+    this.sorted.set(key, ids)
+    let held = 0
+    for (const kept of this.sorted.values()) held += kept.length
+    for (const [old, kept] of this.sorted) {
+      if (old === key || (this.sorted.size <= ORDERS && held <= ORDERED)) break
+      this.sorted.delete(old)
+      held -= kept.length
+    }
     return { rows: Array.from(ids.subarray(o.offset, o.offset + o.limit), (i) => this.row(i)), total: ids.length }
   }
 
@@ -241,8 +257,17 @@ export class ScanView {
     return this.crowdsFound.map((c) => ({ row: this.row(c.id), here: c.here, lost: c.lost, newest: c.newest * 1000, random: c.random }))
   }
 
-  /** The rows add up to the files of the whole disk: every node counts to exactly one kind. */
+  private kindsFound: (Omit<KindRow, 'top'> & { top: number[] })[] | null = null
+  /**
+   * The rows add up to the files of the whole disk: every node counts to exactly one kind. The scan never changes, so the sums
+   * are made once; the marks on the places are of now, so the rows of those are made each time.
+   */
   kindRows(): KindRow[] {
+    this.kindsFound ??= this.sumKinds()
+    return this.kindsFound.map((k) => ({ ...k, top: k.top.map((i) => this.row(i)) }))
+  }
+
+  private sumKinds(): (Omit<KindRow, 'top'> & { top: number[] })[] {
     const { s, t } = this
     const { kind, pure } = this.kinds
     const alloc = new Float64Array(KINDS.length)
@@ -265,15 +290,20 @@ export class ScanView {
       alloc: alloc[k]!,
       files: files[k]!,
       // Whole folders of one kind, or single files where the folder around them is mixed.
-      top: largestOf(t.alloc, (i) => pure[i] === k && t.alloc[i]! > 0 && (i === 0 || pure[s.parent[i]!] === MIXED), TOP_PER_KIND).map((i) => this.row(i)),
+      top: largestOf(t.alloc, (i) => pure[i] === k && t.alloc[i]! > 0 && (i === 0 || pure[s.parent[i]!] === MIXED), TOP_PER_KIND),
       exts: sameEndings([...exts[k]!.values()]).filter((e) => e.alloc > 0).slice(0, EXTS_PER_KIND)
     }))
       .filter((r) => r.alloc > 0 || r.files > 0)
       .sort((a, b) => b.alloc - a.alloc)
   }
 
+  private cloudFound: CloudPlace[] | null = null
   /** The folders of a cloud drive: what lies on the disk and what only in the cloud (D12). */
   cloud(): CloudPlace[] {
+    return (this.cloudFound ??= this.findCloud())
+  }
+
+  private findCloud(): CloudPlace[] {
     const { s, t } = this
     const place = new Map<number, CloudPlace>()
     const root = new Int32Array(s.n).fill(-1)

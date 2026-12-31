@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { F } from '@shared/scanFormat'
-import { BadScan, openScan } from '../../../src/scan/scan'
+import { BadScan, nameOf, openScan } from '../../../src/scan/scan'
+import { findPath, findPaths, fold } from '../../../src/scan/tree'
 import { ScanView } from '../../../src/scan/view'
 import { buildScan, type TestDir, type TestScan } from '../../helpers/rsscan'
 
@@ -309,6 +310,109 @@ describe('keep', () => {
     v.setKeep(['C:\\data'])
     const kept = v.children(0, { sort: 'name', desc: false, offset: 0, limit: 9 }).rows.filter((r) => r.keep)
     expect(kept.map((r) => r.name)).toEqual(['data'])
+  })
+})
+
+describe('asked again', () => {
+  /** How many names were read from the scan meanwhile: what is remembered reads only those of the rows it gives. */
+  const reads = (v: ScanView) => {
+    const { names } = v.s
+    let n = 0
+    Object.defineProperty(v.s, 'names', { get: () => (n++, names) })
+    return (ask: () => unknown): number => {
+      const before = n
+      ask()
+      return n - before
+    }
+  }
+  const files = (k: number, name: string): TestDir => Object.fromEntries(Array.from({ length: k }, (_, i) => [`${name} ${i}.mp4`, 4096 * (i + 1)]))
+
+  it('the kinds count the disk once, and the marks on their places are of now', () => {
+    const v = open({ tree: { Filmy: files(600, 'film'), 'a.zip': 4096 } })
+    const during = reads(v)
+    const first = v.kindRows()
+    v.setBin([{ path: 'C:\\Filmy', movedAt: 2_000_000, gone: false }])
+    v.setKeep(['C:\\Filmy'])
+    let again = first
+    expect(during(() => (again = v.kindRows()))).toBeLessThan(20)
+    expect(again.map((r) => [r.alloc, r.files, r.exts])).toEqual(first.map((r) => [r.alloc, r.files, r.exts]))
+    expect([first, again].map((k) => k[0]!.top.map((r) => [r.path, r.inBin, r.keep]))).toEqual([[['C:\\Filmy', false, false]], [['C:\\Filmy', true, true]]])
+    v.setBin([])
+    v.setKeep([])
+    expect(v.kindRows()).toEqual(first)
+  })
+
+  it('the clouds are looked for once', () => {
+    const v = open(disk)
+    expect(v.cloud()).toHaveLength(1)
+    expect(v.cloud()).toBe(v.cloud())
+  })
+
+  it('the pages of several large folders in turn sort each of them once', () => {
+    const v = open({ tree: { a: files(400, 'a'), b: files(400, 'b') } })
+    const [a, b] = [at(v, 'a'), at(v, 'b')]
+    const during = reads(v)
+    const page = (node: number, offset: number) => v.children(node, { sort: 'name', desc: false, offset, limit: 10 }).rows.map((r) => r.name)
+    const wanted = [0, 100, 200].map((offset) => [page(a, offset), page(b, offset)])
+    expect(during(() => expect([0, 100, 200].map((offset) => [page(a, offset), page(b, offset)])).toEqual(wanted))).toBeLessThan(400)
+    expect(wanted[1]![1]![0]).toBe('b 100.mp4')
+  })
+
+  it('orders of many folders do not pile up', () => {
+    const v = open({ tree: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`d${i}`, files(3, 'x')])) })
+    for (const r of v.children(0, all).rows) v.children(r.id, all)
+    expect((v as unknown as { sorted: Map<string, unknown> }).sorted.size).toBeLessThanOrEqual(16)
+  })
+})
+
+describe('many paths at once', () => {
+  /** What one path meant before they were looked for together: every child of every folder on the way. */
+  const plainly = (v: ScanView, path: string): number => {
+    const root = v.s.header.volume.path
+    if (!fold(`${path}\\`).startsWith(fold(root))) return -1
+    let i = 0
+    for (const part of path.slice(root.length).split('\\').filter(Boolean)) {
+      const children = [...v.t.childIds.subarray(v.t.childStart[i]!, v.t.childStart[i + 1]!)].filter((c) => v.s.nameLen[c] === part.length)
+      const next = children.find((c) => nameOf(v.s, c) === part) ?? children.find((c) => fold(nameOf(v.s, c)) === fold(part))
+      if (next === undefined) return -1
+      i = next
+    }
+    return i
+  }
+
+  it('finds the same places as one by one: letter case, half of a character, what is not there and the disk itself', () => {
+    const v = open({
+      tree: {
+        Data: { A: 1, a: 2, 'x\ud83d': 3, 'x\ude00': 4, Źródło: { 'ŁĄKA.txt': 5 } },
+        data: { b: 6, 'łąka.txt': 7 },
+        DATA: { b: 8 },
+        // Lower case of this letter is longer than the letter.
+        İ: { 'i\u0307': 9, 'ΟΔΟΣ': 10 }
+      }
+    })
+    const tops = ['Data', 'data', 'DATA', 'dAtA', 'İ', 'i\u0307', 'nie ma', '']
+    const below = ['', 'A', 'a', 'b', 'B', 'x\ud83d', 'X\ud83d', 'x\ude00', 'x\ufffd', 'źródło\\łąka.TXT', 'ŹRÓDŁO', 'ŁĄKA.TXT', 'łąka.txt', 'i\u0307', 'İ', 'οδος', 'οδοσ', 'b\\c', '\\b\\']
+    const paths = ['C:', 'C:\\', 'c:\\DATA\\B', 'D:\\Data', '', 'C:Data', ...tops.flatMap((t) => below.map((b) => `C:\\${t}\\${b}`))]
+    const want = paths.map((p) => plainly(v, p))
+    expect(new Set(want).size).toBeGreaterThan(12)
+    expect(findPaths(v.s, v.t, paths)).toEqual(want)
+    expect(paths.map((p) => findPath(v.s, v.t, p))).toEqual(want)
+  })
+
+  it('thousands from one folder cost one look at the folder, not one for each', () => {
+    const n = 4000
+    const files = Object.fromEntries(Array.from({ length: n }, (_, i) => [`tmp${String(i).padStart(6, '0')}.tmp`, 4096]))
+    const v = open({ tree: { Users: { Test: { Temp: files } } } })
+    const names = v.s.names
+    let read = 0
+    Object.defineProperty(v.s, 'names', { get: () => (read++, names) })
+    const paths = Object.keys(files).map((f) => `C:\\Users\\Test\\Temp\\${f}`)
+    v.setBin(paths.map((path) => ({ path, movedAt: 2_000_000, gone: false })))
+    expect(read).toBeLessThan(2 * n)
+    read = 0
+    v.setKeep(paths)
+    expect(read).toBeLessThan(2 * n)
+    expect([v.isInBin(v.s.n - 1), v.isKept(v.s.n - 1), v.isInBin(1)]).toEqual([true, true, false])
   })
 })
 

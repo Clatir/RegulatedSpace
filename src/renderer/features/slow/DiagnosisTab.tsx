@@ -25,14 +25,16 @@ import {
   type TroubleLine
 } from '@shared/diagnosis'
 import { counted, formatDate, formatNumber, plural, shortPath, shownName } from '@shared/format'
+import type { SystemFacts } from '@shared/slow'
 import { cx, Section } from '../../components/ui'
 import { toastError } from '../../store/toasts'
 import { BootRunSection } from './BootRunSection'
-import { Again } from './parts'
+import { Again, Reading } from './parts'
 import { load, useSlow, watched, type Loaded, type ReadingId } from './store'
 import { showSetting, SystemSection } from './SystemSection'
+import { factWords, staleWords, unknownFacts } from './words'
 
-const READS = ['diagnosis', 'delays', 'troubles', 'disks', 'system', 'changes', 'bootRun'] as const satisfies readonly ReadingId[]
+const READS = ['diagnosis', 'facts', 'delays', 'troubles', 'disks', 'system', 'changes', 'bootRun'] as const satisfies readonly ReadingId[]
 
 const STATE = { uwaga: ['do sprawdzenia', 'text-warn'], norma: ['w normie', 'text-accent'], fakt: ['informacja', 'text-muted'], nieznane: ['nie wiadomo', 'text-muted'] } as const
 
@@ -40,15 +42,27 @@ const openSettings = (page: SettingsPage): void => void window.rs.slow.openSetti
 
 /** A part of the page whose reading is on its way or failed says so by itself: the others are worth showing without it. */
 function Read<T>({ of, id, children }: { of: Loaded<T>; id: ReadingId; children: (data: T) => ReactNode }) {
-  if (of.data) return children(of.data)
-  if (!of.error) return <p className="text-muted">Czytam…</p>
-  return (
-    <div className="flex flex-col items-start gap-2" role="alert">
-      <p className="text-danger">{of.error}</p>
+  const failed = of.error !== null && (
+    <div className={cx('flex flex-col items-start gap-2', of.data !== null && 'border-b border-line pb-3')} role="alert">
+      <p className={of.data ? 'text-warn' : 'text-danger'}>{staleWords(of) ?? of.error}</p>
       <button type="button" className="btn" onClick={() => void load(id)}>
         Spróbuj ponownie
       </button>
     </div>
+  )
+  if (of.data)
+    return (
+      <>
+        {failed}
+        {children(of.data)}
+      </>
+    )
+  return (
+    failed || (
+      <p className="text-muted">
+        <Reading id={id} />
+      </p>
+    )
   )
 }
 
@@ -125,6 +139,23 @@ function Brakes({ facts }: { facts: DiagnosisFacts }) {
           ))}
         </Rows>
       </div>
+    </>
+  )
+}
+
+/** What runs under Windows or beside it and may slow down games, virtual machines or a start. */
+function State({ facts }: { facts: SystemFacts }) {
+  const told = factWords(facts)
+  const unknown = unknownFacts(facts)
+  return (
+    <>
+      {told.map((t) => (
+        <p key={t} className="num leading-snug">
+          {t}
+        </p>
+      ))}
+      {!told.length && <p className="text-muted">W tym, co Windows podał, nic nie tłumaczy wolniejszego działania.</p>}
+      {unknown && <p className="text-[12px] leading-snug text-muted">{unknown}</p>}
     </>
   )
 }
@@ -300,6 +331,7 @@ function Disks() {
 
 export function DiagnosisTab() {
   const facts = useSlow((s) => s.read.diagnosis)
+  const system = useSlow((s) => s.read.facts)
   const delays = useSlow((s) => s.read.delays)
   // The page itself has already asked for the starts.
   useEffect(() => {
@@ -317,6 +349,11 @@ export function DiagnosisTab() {
         <Section title="Hamulce" data-testid="diagnosis-brakes">
           <Read of={facts} id="diagnosis">
             {(f) => <Brakes facts={f} />}
+          </Read>
+        </Section>
+        <Section title="Stan systemu" data-testid="diagnosis-facts">
+          <Read of={system} id="facts">
+            {(f) => <State facts={f} />}
           </Read>
         </Section>
         <SystemSection />

@@ -1,6 +1,6 @@
 /** `window.rs.clean`: what may be cleaned, how much of it there is and what stands in the way (docs/kontrakty.md 8). */
 import type { Outcome } from './api'
-import type { BinTotals, ErasedTotals } from './bin'
+import type { BinTotals, ErasedTotals, Waiting } from './bin'
 import type { CleanCategory } from './catalog/types'
 import type { PutResult } from './quarantine'
 
@@ -127,6 +127,8 @@ export interface CleanReady {
   special: number
   /** Nothing of it will go, and this full sentence says why. */
   skipped: string | null
+  /** Why none of the measured categories can go past the quarantine now, with the way out. Missing = they can. */
+  noErase?: string
 }
 
 /** What the button said about a category when it was pressed. */
@@ -142,9 +144,18 @@ export interface CleanDone {
   removed: ErasedTotals
   /** What „Cofnij” puts back. */
   ids: string[]
+  /** Moved for a removal for good that did not begin, as nobody answered Windows: in the quarantine, with nobody having said „Nie”. */
+  waiting?: Waiting[]
   refused: PutResult[]
   /** Why the category was left alone or stopped half-way: a full sentence. */
   skipped: string | null
+  /**
+   * What kind of a reason `skipped` is: the person's own „Nie” (`zgoda`) or „Przerwij” (`przerwane`), or something that stood in the way
+   * before anything began (`pominiete`). Missing = it did not succeed.
+   */
+  why?: 'zgoda' | 'przerwane' | 'pominiete'
+  /** The removal for good broke off: a part may be gone, and what is left of it lies in the quarantine. `removed` does not count it. */
+  unsure?: true
   /** Windows took it over and is still at it: a full sentence, and no failure. */
   going: string | null
   /** Free space won by a tool of Windows, measured before and after; null = nie wiadomo or nothing of the kind. */
@@ -154,13 +165,17 @@ export interface CleanDone {
 }
 
 /**
- * What a cleaning does now and since when. `pozwolenie`: what belongs to the administrator, of all the categories at once;
+ * What a cleaning does now and since when. `sprawdzanie`: the things of all the chosen categories measured before the
+ * question, `done` of `total`, and nothing moves yet; `pozwolenie`: what belongs to the administrator, of all the categories at once,
+ * `total` things in as many questions as they need (`ALLOWED`);
  * `zgoda`: the removal for good of what has been moved, also of all at once.
  */
 export interface CleanStep {
   id: string
-  what: 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows'
+  what: 'sprawdzanie' | 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows'
   since: number
+  done?: number
+  total?: number
 }
 
 export type Closed = 'zamknięty' | 'otwarty' | 'nie wiadomo'

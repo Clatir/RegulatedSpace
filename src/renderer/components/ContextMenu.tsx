@@ -108,6 +108,7 @@ export function ContextMenu({ at, items, onClose, label, heading = false }: { at
   }, [active, chosen])
   useEffect(() => {
     const modal = onModal()
+    if (root.current) root.current.style.zIndex = `${modal.layer}`
     const away = (e: Event) => {
       if (e.target instanceof Node && root.current?.contains(e.target)) return
       closing.current()

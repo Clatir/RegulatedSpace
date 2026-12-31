@@ -30,6 +30,7 @@ function computer(ids: string[] = ['a', 'b', 'c', 'd', 'e'], games: Record<strin
     },
     leftovers,
     after,
+    known: names,
     names,
     log: () => undefined,
     pollMs: POLL
@@ -210,7 +211,7 @@ describe('kolejka odinstalowania', () => {
     vi.useFakeTimers()
     try {
       const leftovers = vi.fn(async () => stays(true))
-      const q = createQueue({ uninstall: async () => stays(true), leftovers, after: vi.fn(), names: async () => ({ ok: true, value: [program('a', 'steam')] }), log: () => undefined })
+      const q = createQueue({ uninstall: async () => stays(true), leftovers, after: vi.fn(), known: async () => ({ ok: true, value: [program('a', 'steam')] }), names: async () => ({ ok: true, value: [program('a', 'steam')] }), log: () => undefined })
       const all = q.uninstallMany(['a'])
       await vi.advanceTimersByTimeAsync(60_000)
       // Somebody who works in the window of the library does not wait for the queue.
@@ -275,7 +276,7 @@ describe('kolejka odinstalowania', () => {
     await t.end('a', { ok: true, value: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } })
     const r = await all
     expect(t.started).toEqual(['a'])
-    expect(r).toMatchObject({ ok: true, value: [{ state: 'zostal', error: expect.stringContaining('nadal działa'), result: { waited: false } }, { state: 'pominiety', error: expect.stringMatching(/„Program A” nadal działa/) }, { state: 'pominiety', error: expect.stringMatching(/„Program A” nadal działa/) }] })
+    expect(r).toMatchObject({ ok: true, value: [{ state: 'zostal', error: expect.stringContaining('Nie wiadomo, czy jego deinstalator skończył'), result: { waited: false } }, { state: 'pominiety', error: expect.stringMatching(/„Program A” może nadal działać/) }, { state: 'pominiety', error: expect.stringMatching(/„Program A” może nadal działać/) }] })
     // Off the list already, but its window is still open: the next one would open next to it all the same.
     const more = t.q.uninstallMany(['b', 'c'])
     await settled()

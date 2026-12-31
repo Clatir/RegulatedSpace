@@ -61,3 +61,5 @@ techniczne (T) są w `docs/decyzje-techniczne.md`. Szukaj po numerze.
 | D54 | (29.12) Plan zasilania, odświeżanie monitora, hibernację i urządzenia budzące komputer można zmienić z programu, z „Cofnij”. |
 | D55 | (29.12) Program dołącza PresentMon (licencja MIT), żeby nagranie pokazywało klatki gry. |
 | D56 | (29.12) Zatwierdzona lista usług Windowsa do D20: `SysMain`, `DiagTrack`, `MapsBroker`, `PcaSvc`, `TrkWks`, `stisvc` i `Spooler` na żądanie, `WSearch` z opóźnieniem. Każda zmiana za zgodą Windowsa i z „Cofnij”. |
+| D57 | (30.12) „Kwarantanna” ma stały przycisk, który opróżnia ją całą naraz, także z rzeczy przed terminem. Pyta tak samo jak każde trwałe usunięcie (D24). Rozszerza D23. |
+| D58 | (30.12) „Co zamula”: autostart zaczyna się od tego, co przy ostatnim starcie zajęło najwięcej, a kolejność wybrana ręcznie zostaje. Opis systemu jest tylko w „Diagnozie”. |

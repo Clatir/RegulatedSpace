@@ -1,7 +1,8 @@
 /** Words, order and sums of the page „Kwarantanna”. */
-import type { BinTotals } from '@shared/bin'
-import { counted, formatSize, plural, UNKNOWN } from '@shared/format'
+import type { BinProgress, BinTotals, Waiting } from '@shared/bin'
+import { counted, formatNumber, formatSize, plural, UNKNOWN } from '@shared/format'
 import { QUARANTINE_DAYS, type JournalEntry, type PutResult, type QuarantineItem } from '@shared/quarantine'
+import { matches, ordered, type By, type Order } from '../../lib/lists'
 
 const DAY = 24 * 60 * 60_000
 export const NOT_APPLICABLE = 'nie dotyczy'
@@ -15,25 +16,49 @@ export function leftWords(item: QuarantineItem, now: number): string {
   return `${plural(days, 'został', 'zostały', 'zostało')} ${counted(days, 'dzień', 'dni', 'dni')}`
 }
 
+export const BIN_COLUMNS: Readonly<Record<string, By<QuarantineItem>>> = {
+  path: { by: (r) => r.path },
+  when: { by: (r) => r.movedAt, desc: true },
+  bytes: { by: (r) => r.bytes, desc: true },
+  // What is ready comes before everything that is not, and in both the longest waiting first.
+  left: { by: (r) => (r.expired ? r.movedAt - Number.MAX_SAFE_INTEGER / 2 : r.movedAt) }
+}
 /** What is ready on top, the longest waiting first; then what ends soonest. */
-export const sortQuarantine = (items: readonly QuarantineItem[]): QuarantineItem[] => [...items].sort((a, b) => Number(b.expired) - Number(a.expired) || a.movedAt - b.movedAt)
+export const BIN_ORDER: Order = { key: 'left', desc: false }
+export const sortQuarantine = (items: readonly QuarantineItem[], order: Order = BIN_ORDER): QuarantineItem[] => ordered(items, order, BIN_COLUMNS)
+/** By where it was and by what it is there for. */
+export const findInQuarantine = (items: readonly QuarantineItem[], search: string): readonly QuarantineItem[] => (search.trim() ? items.filter((r) => matches(`${r.path} ${r.reason}`, search)) : items)
 
-export const totalsOf = (items: readonly QuarantineItem[]): BinTotals => items.reduce((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
+export const totalsOf = (items: readonly BinTotals[]): BinTotals => items.reduce((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
 
 /** What the sizes promise; null = all of it comes back, and there is nothing to add. */
-export function returnWords(items: readonly QuarantineItem[]): string | null {
+export function returnWords(items: readonly Waiting[]): string | null {
   const unsure = items.filter((i) => i.shared)
   if (!unsure.length) return null
   if (unsure.length === items.length) return 'Są tu pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.'
   const sure = totalsOf(items.filter((i) => !i.shared))
   return `Wróci ${formatSize(sure.bytes)}. Reszta to ${counted(unsure.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(unsure).bytes)}: tam są pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.`
 }
+/** What „Opróżnij kwarantannę” takes along though nothing on the page invites to it; null = nothing of the kind. `shown`: rows on view. */
+export function emptyNote(items: readonly QuarantineItem[], shown: number): string | null {
+  const early = items.filter((i) => !i.expired)
+  const covered = items.length - shown
+  const others = items.filter((i) => i.foreign === 'obca').length
+  const whose = items.filter((i) => i.foreign && i.foreign !== 'obca').length
+  const out = [
+    others > 0 && `Przeniesione na innym komputerze albo przez kogoś innego: ${counted(others, 'pozycja', 'pozycje', 'pozycji')}.`,
+    whose > 0 && `Nie wiadomo, kto przeniósł: ${counted(whose, 'pozycja', 'pozycje', 'pozycji')}.`,
+    early.length > 0 && `Od przeniesienia nie minęło jeszcze ${QUARANTINE_DAYS} dni: ${counted(early.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(early).bytes)}.`,
+    covered > 0 && `Zniknie też to, co zasłania szukanie: ${counted(covered, 'pozycja', 'pozycje', 'pozycji')}.`
+  ].filter(Boolean)
+  return out.length ? out.join(' ') : null
+}
 /** The same of one thing, beside its path: the words of the question on the disk page. */
-export const sharedNote = (i: QuarantineItem): string | undefined =>
+export const sharedNote = (i: Pick<Waiting, 'shared'> & { dir?: boolean }): string | undefined =>
   !i.shared ? undefined : i.dir ? 'Część plików ma inne nazwy poza tym folderem: ich miejsce nie wróci, dopóki one zostają.' : 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'
 
 /** Whose hand brought it there, when it was not this computer's. */
-export const foreignNote = (i: QuarantineItem): string | undefined => (i.foreign === 'obca' ? 'przeniesiona na innym komputerze albo przez kogoś innego' : i.foreign ? 'nie wiadomo, kto ją tu przeniósł' : undefined)
+export const foreignNote = (i: Pick<QuarantineItem, 'foreign'>): string | undefined => (i.foreign === 'obca' ? 'przeniesiona na innym komputerze albo przez kogoś innego' : i.foreign ? 'nie wiadomo, kto ją tu przeniósł' : undefined)
 
 /** `note`: the server of a network disk may have put it in a bin of its own, so „trwale” would promise too much. */
 export const goneWord = (note?: string): string => (note ? 'Usunięto' : 'Usunięto trwale')
@@ -47,6 +72,27 @@ export const FOR_GOOD_NOTE = forGoodNote(true, false)
 
 /** Why a thing stayed, with the program that holds it: the same on every screen that says it. */
 export const refusal = (r: PutResult, otherwise = 'Nie udało się przenieść.'): string => `${r.error ?? otherwise}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`
+
+const DOING: Record<BinProgress['what'], string> = {
+  przeniesienie: 'Przenoszę do kwarantanny',
+  przywrocenie: 'Przywracam na miejsce',
+  pozwolenie: 'Czekam na odpowiedź w oknie zgody Windowsa',
+  liczenie: 'Liczę, co zniknie',
+  zgoda: 'Czekam na odpowiedź w oknie zgody Windowsa',
+  kolejka: 'Zgoda jest. Czekam, aż skończy się inna praca w kwarantannie',
+  sprawdzanie: 'Zgoda jest. Sprawdzam, czy nic się nie zmieniło',
+  usuwanie: 'Usuwam trwale'
+}
+/** `share`: of the bar, null = how far it is nobody knows. `stops`: „Przerwij” still means something; once Windows asks, only its own window can say no. */
+export function progressWords(p: BinProgress): { text: string; share: number | null; stops: boolean } {
+  const asks = p.what === 'zgoda' || p.what === 'pozwolenie'
+  const doing = p.far && p.what === 'usuwanie' ? 'Usuwam z dysku sieciowego' : DOING[p.what]
+  // Files are counted as they go; before that only the things are looked at, one after another.
+  const files = p.what === 'usuwanie' && p.files?.total ? p.files : null
+  const of = p.what === 'kolejka' ? null : (files ?? (p.total > 1 && !p.far ? p : null))
+  if (asks || !of) return { text: `${doing}…`, share: null, stops: !asks && !p.far && (p.what === 'kolejka' || p.what === 'sprawdzanie' || p.what === 'usuwanie') }
+  return { text: `${doing}: ${formatNumber(of.done)} z ${files ? counted(of.total, 'pliku', 'plików', 'plików') : formatNumber(of.total)}`, share: (100 * of.done) / of.total, stops: true }
+}
 
 const JOURNAL_WHAT: Record<JournalEntry['what'], string> = {
   przeniesienie: 'Do kwarantanny',

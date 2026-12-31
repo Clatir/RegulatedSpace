@@ -15,7 +15,9 @@ export interface QueueDeps {
   /** What a game removed in the window of its library left behind. */
   leftovers: ProgramsApi['leftovers']
   /** What a program left that is gone from the list already. */
-  after(program: ProgramEntry): Promise<Pick<UninstallResult, 'leftovers' | 'gaps'>>
+  after(program: ProgramEntry): Promise<Pick<UninstallResult, 'leftovers' | 'gaps' | 'unmeasured' | 'recheck' | 'stopped'>>
+  /** These programs as they were last read, or read now when one of them is new: each is looked up again before its uninstaller starts. */
+  known(ids: readonly string[]): Promise<Outcome<ProgramEntry[]>>
   /** The programs installed now. */
   names(): Promise<Outcome<ProgramEntry[]>>
   log: (level: 'warn', message: string, e?: unknown) => void
@@ -26,7 +28,7 @@ export interface QueueDeps {
 /** The end of a row; `halt` = why nothing may be started after it. */
 type End = Partial<QueueRow> & { halt?: string }
 
-/** The person works in the window of the library for minutes, so a few seconds later is soon enough. A window left open for the night is asked about less and less often: each look reads the folders of all programs. */
+/** The person works in the window of the library for minutes, so a few seconds later is soon enough. A window left open for the night is asked about less and less often: each look at a game of a library reads the files of that library. */
 const POLL_MS = 4000
 const POLL_MOST_MS = 30_000
 const POLL_GROWS = 1.1
@@ -97,15 +99,15 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
     try {
       const r = await d.uninstall(row.id)
       if (r.ok) {
-        const halt = r.value.waited === false ? `Deinstalator programu „${row.name}” nadal działa, a drugi nie może się otworzyć obok niego. ${UNTOUCHED}` : undefined
+        const halt = r.value.waited === false ? `Deinstalator programu „${row.name}” może nadal działać, a drugi nie może się otworzyć obok niego. ${UNTOUCHED}` : undefined
         if (r.value.gone) return { state: 'odinstalowany', result: r.value, halt }
-        if (halt) return { state: 'zostal', error: 'Jego deinstalator nadal działa, ale RegulatedSpace przestał na niego czekać po godzinie. Dokończ w jego oknie.', result: r.value, halt }
+        if (halt) return { state: 'zostal', error: 'Nie wiadomo, czy jego deinstalator skończył, bo RegulatedSpace przestał na niego czekać. Jeśli jego okno jest otwarte, dokończ w nim.', result: r.value, halt }
         return r.value.launcher ? await libraryOf(row) : { state: 'zostal' }
       }
       // „Nie” in the window of consent is the person's choice, not a fault.
       if (r.code === 'zgoda') return { state: 'zostal', error: r.error }
       // Nobody watches the uninstaller any more, and the next one would only fail too.
-      if (r.code === 'agent') return { state: 'blad', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator może być nadal otwarty. ${UNTOUCHED}` }
+      if (r.code === 'agent') return { state: 'blad', code: 'agent', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator może być nadal otwarty. ${UNTOUCHED}` }
       if (r.code === 'brak') {
         const now = await d.names()
         // It was there when the queue began: another uninstaller took it along.
@@ -134,7 +136,8 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       const row = taken === 'kolejka' ? undefined : rows.find((x) => x.id === id)
       if (row && r.ok && r.value.gone) {
         delete row.error
-        Object.assign(row, { state: 'odinstalowany', result: r.value })
+        delete row.code
+        Object.assign(row, { state: 'odinstalowany', result: r.value.stopped && row.result?.gone ? row.result : r.value })
       }
       return r
     },
@@ -154,7 +157,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       stopped = false
       let begun = false
       try {
-        const listed = await d.names()
+        const listed = await d.known(ids)
         // The result of the last queue stays: none has begun.
         if (!listed.ok) return listed
         entries = new Map(listed.value.map((p) => [p.id, p]))

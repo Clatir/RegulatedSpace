@@ -650,14 +650,17 @@ test('network: called off in every phase leaves nothing of the copy', async () =
   }
 })
 
-test('network: a change of the original on the server is noticed, and the only copy left stays', async () => {
+test('network: a file written to on the server is copied again, any other change is noticed, and the only copy left stays', async () => {
   const path = tree(`${NEAR}\\Zmieniany`, 8)
   await fresh()
   const file = `${path}\\plik 65536.bin`
   const secretly = (): void => void ps(`$t = [IO.File]::GetLastWriteTimeUtc('${file}'); $s = [IO.File]::OpenWrite('${file}'); $s.Position = 100; $s.WriteByte(7); $s.WriteByte(8); $s.Close(); [IO.File]::SetLastWriteTimeUtc('${file}', $t)`)
   for (const at of ['checked', 'copied', 'compared'] as const) {
-    expect(await move('N:\\Zmieniany', 'O:\\Zmieniany', { at, then: secretly }), at).toMatchObject({ type: 'move.failed', code: 'zmienione', error: expect.stringContaining(PLACE) })
+    const r = await move('N:\\Zmieniany', 'O:\\Zmieniany', { at, then: secretly })
+    expect(r, `${at}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done' })
+    same(listed(picture(`${FAR}\\Zmieniany`, true)), listed(picture(path, true)), `kopia po zmianie w chwili „${at}”`)
     expect(leftovers(FAR), at).toEqual([])
+    wipe(`${FAR}\\Zmieniany`)
   }
   const only = `${path}\\Pusty\\jedyny.txt`
   writeFileSync(only, 'jedyna treść')

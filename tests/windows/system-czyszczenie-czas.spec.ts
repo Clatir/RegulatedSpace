@@ -2,7 +2,8 @@
  * How long the work on many small things takes, with the real helper: counting, moving, the list and the way back
  * (docs/kontrakty.md 6). Windows CI only.
  */
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { appendFileSync, closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { Agent, exe, PROGRAMS, REAL, ROOT, run, stopService, type Line } from './tools'
@@ -79,6 +80,14 @@ test('how long it takes: many small files are counted, moved, listed and brought
   for (const paths of four) asked.push((await good('files.measure', { paths })).ms)
   say(`czas: files.measure po 100 ścieżek (25 plików i 75 nazw, których nie ma): ${shown(asked)} ms`)
 
+  // As it asks now: each file once, and its folder once for the names that a database has beside it. The folder is no thing of
+  // its own here, and only the service may list it.
+  writeFileSync(`${HERE}\\dane.db-wal`, 'x')
+  const around = await good('files.measure', { paths: files.slice(0, 200), beside: [files[0]!, `${HERE} nie ma\\x.tmp`, 'C:\\Windows\\System32\\x.tmp'] })
+  say(`czas: files.measure 200 plików i jeden spis folderu: ${around.ms.toFixed(0)} ms`)
+  expect(around.r.beside).toMatchObject([{ path: files[0], names: ['dane.db-wal'] }, { code: 'brak' }, { code: 'odmowa' }])
+  rmSync(`${HERE}\\dane.db-wal`)
+
   const items: Item[] = []
   const counted: number[] = []
   for (const paths of parts(files, 200)) {
@@ -144,6 +153,16 @@ test('how long it takes: one folder with many files', async () => {
   const counted: number[] = []
   for (let i = 0; i < 3; i++) counted.push((await good('files.measure', { paths: [top] })).ms)
   say(`czas: files.measure folderu z 20 000 plików: ${shown(counted)} ms`)
+  const measureId = 'a'.repeat(32)
+  const from = performance.now()
+  const stopped = timed('files.measure', { paths: [top], measureId })
+  await new Promise((done) => setTimeout(done, 20))
+  const list = await service('q.list')
+  await service('files.measureStop', { measureId })
+  expect((await stopped).r.items).toMatchObject([{ path: top, code: 'przerwane' }])
+  // Neither the list nor the word to stop waits for the end of the counting.
+  say(`czas: q.list w trakcie liczenia ${list.ms.toFixed(0)} ms, przerwane po ${(performance.now() - from).toFixed(0)} ms`)
+  expect((await good('files.measure', { paths: [top], measureId })).r.items).toMatchObject([{ code: 'przerwane' }])
   const [item] = (await good('files.measure', { paths: [top] })).r.items as Item[]
   const put = await service('q.put', { items: [{ path: top, record: item!.record, seq: item!.seq, bytes: item!.bytes, files: item!.files, stamp: item!.stamp }], reason: 'Test', keep: [] })
   const [moved] = put.r.results as { id?: string; error?: string }[]
@@ -152,6 +171,88 @@ test('how long it takes: one folder with many files', async () => {
   say(`czas: q.put i q.restore tego folderu: ${shown([put.ms, back.ms])} ms`)
   rmSync(top, { recursive: true })
 })
+
+const asItem = ({ path, record, seq, bytes, files, stamp }: Item): Record<string, unknown> => ({ path, record, seq, bytes, files, stamp })
+/** Through the ticket and rs-admin, as after „Tak” in Windows' window. */
+async function removed(ids: string[], what: string): Promise<{ ticket: number; admin: number }> {
+  const t = await service('q.ticket', { ids })
+  const from = performance.now()
+  const r = run(exe('helper', 'rs-admin'), ['purge', '--ticket', String(t.r.ticketId), '--files', String(t.r.files), '--bytes', String(t.r.bytes)])
+  const admin = performance.now() - from
+  expect(r.code, r.out).toBe(0)
+  say(`czas: trwałe usunięcie, ${what}: q.ticket ${t.ms.toFixed(0)} ms, rs-admin ${admin.toFixed(0)} ms`)
+  return { ticket: t.ms, admin }
+}
+
+test('how long it takes: removing for good many things and one big folder', async () => {
+  test.setTimeout(20 * 60_000)
+  mkdirSync(HERE, { recursive: true })
+  const files = Array.from({ length: 3000 }, (_, i) => `${HERE}\\duzo ${i}.tmp`)
+  for (const f of files) writeFileSync(f, f)
+  const items: Item[] = []
+  for (const paths of parts(files, 200)) items.push(...((await good('files.measure', { paths })).r.items as Item[]))
+  const ids: string[] = []
+  for (const some of parts(items, PART)) ids.push(...((await service('q.put', { items: some.map(asItem), reason: 'Test', keep: [] })).r.results as { id: string }[]).map((x) => x.id))
+  expect(ids.filter(Boolean)).toHaveLength(files.length)
+  await removed(ids, '3000 osobnych plików')
+
+  const top = `${HERE}-duzy`
+  for (let i = 0; i < 150; i++) {
+    mkdirSync(`${top}\\${i}`, { recursive: true })
+    for (let k = 0; k < 200; k++) writeFileSync(`${top}\\${i}\\${k}`, 'x')
+  }
+  const [folder] = (await good('files.measure', { paths: [top] })).r.items as Item[]
+  const [moved] = (await service('q.put', { items: [asItem(folder!)], reason: 'Test', keep: [] })).r.results as { id: string }[]
+  await removed([moved!.id], 'folder z 30 000 plików')
+})
+
+test('how long it takes: a bin with thousands of things is checked by one listing of its folder', async () => {
+  test.setTimeout(10 * 60_000)
+  const account = (await agent.ask('app.list', { names: [] })).account as string
+  const bin = `C:\\$Recycle.Bin\\${account}`
+  mkdirSync(bin, { recursive: true })
+  const mine = (n: string | number): string => `${bin}\\$Irsczas${n}.txt`
+  const count = 20_000
+  try {
+    for (let i = 0; i < count; i++) writeFileSync(mine(i), 'x')
+    const seenAt = Date.now() + 1000
+    await new Promise((done) => setTimeout(done, 1500))
+    const calm = await good('bin.check', { bins: [{ letter: 'C', seenAt }] })
+    say(`czas: bin.check, ${count} rzeczy w Koszu: ${calm.ms.toFixed(0)} ms`)
+    expect(calm.ms).toBeLessThan(5000)
+    // The date in the listing is that of the file, also of one thrown away a moment ago.
+    writeFileSync(mine('nowy'), 'x')
+    expect((await timed('bin.check', { bins: [{ letter: 'C', seenAt }] })).r).toMatchObject({ ok: false, code: 'odmowa' })
+  } finally {
+    for (let i = 0; i < count; i++) rmSync(mine(i), { force: true })
+    rmSync(mine('nowy'), { force: true })
+  }
+})
+
+test('how long it takes: the digest of whole files, next to the one of Node', async () => {
+  test.setTimeout(10 * 60_000)
+  mkdirSync(HERE, { recursive: true })
+  const block = randomBytes(64 * 1024 ** 2)
+  const files = ['a', 'b'].map((n) => `${HERE}\\film ${n}.bin`)
+  for (const f of files) for (let i = 0; i < 8; i++) appendFileSync(f, block)
+  // Read once before, so that neither of the two waits for the disk.
+  const digests = files.map((f) => sha(f))
+  const from = performance.now()
+  for (const f of files) sha(f)
+  const node = performance.now() - from
+  const mine = await good('files.digest', { runId: 'czas', paths: files, whole: true })
+  say(`czas: files.digest 2 × 512 MB: ${mine.ms.toFixed(0)} ms, Node ${node.toFixed(0)} ms`)
+  expect((mine.r.items as { digest: string }[]).map((i) => i.digest)).toEqual(digests)
+  expect(mine.ms).toBeLessThan(3 * node)
+})
+function sha(file: string): string {
+  const hash = createHash('sha256')
+  const buffer = Buffer.alloc(1 << 20)
+  const fd = openSync(file, 'r')
+  for (let got = readSync(fd, buffer); got > 0; got = readSync(fd, buffer)) hash.update(buffer.subarray(0, got))
+  closeSync(fd)
+  return hash.digest('hex')
+}
 
 test('how long it takes: what the screens ask the agent for', async () => {
   test.setTimeout(20 * 60_000)

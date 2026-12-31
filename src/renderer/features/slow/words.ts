@@ -19,10 +19,19 @@ export function bootWords(boots: readonly BootRow[] | null, error: string | null
   return `${head} ${formatDuration(last.ms)} (${last.kind ? `${KIND[last.kind]}, ` : ''}${formatDateTime(last.at)}).`
 }
 
+/** Beside the buttons that wait. The second also when Windows refused: the list says what is there now. */
+export function changingWords(changing: { name: string | null; done: boolean } | null): string {
+  const name = changing?.name ? `: „${shownName(changing.name)}”` : ''
+  return `${changing?.done ? 'Sprawdzam stan po zmianie' : 'Trwa zmiana'}${name}.`
+}
+
+/** Of a part of a page that could not be read again; null = what is on view is the newest. */
+export const staleWords = (of: { data: unknown; error: string | null; readAt?: number }): string | null => (of.data && of.error ? `Nie udało się odświeżyć. ${of.error} Widzisz stan z ${formatDateTime(of.readAt ?? null)}.` : null)
+
 /** Memory fuller than this explains a slow computer by itself. */
 const FULL_MEMORY = 0.85
 
-/** Only the facts that explain something; what is not known or is as usual says nothing. */
+/** Only the facts that explain something. The power plan is told by its finding, which knows it by more than its name. */
 export function factWords(f: SystemFacts): string[] {
   const out: string[] = []
   const vb = f.virtualBox
@@ -31,9 +40,14 @@ export function factWords(f: SystemFacts): string[] {
   if (f.memoryTotal > 0 && f.memoryUsed / f.memoryTotal >= FULL_MEMORY) out.push(`Zajęte jest ${formatSize(f.memoryUsed)} z ${formatSize(f.memoryTotal)} pamięci.`)
   if (f.hypervisor) out.push('Włączony jest hipernadzorca Windowsa. Maszyny wirtualne innych programów, na przykład VirtualBoxa, działają wtedy przez niego, zwykle wolniej.')
   if (f.coreIsolation) out.push('Izolacja rdzenia jest włączona. To zabezpieczenie, które może spowalniać gry i maszyny wirtualne.')
-  if (f.powerPlan && /oszczędz|power saver/i.test(f.powerPlan)) out.push(`Plan zasilania „${f.powerPlan}” ogranicza szybkość procesora.`)
   if (f.fastStartup) out.push('Włączone jest szybkie uruchamianie, więc po „Zamknij” Windows nie startuje od zera.')
   return out
+}
+
+/** What Windows did not say of the same, so that silence does not pass for „off”. */
+export function unknownFacts(f: SystemFacts): string | null {
+  const what = [f.hypervisor === null && 'hipernadzorca', f.coreIsolation === null && 'izolacja rdzenia', f.fastStartup === null && 'szybkie uruchamianie'].filter((w): w is string => !!w)
+  return what.length ? `Nie wiadomo, czy działa ${what.length > 1 ? `${what.slice(0, -1).join(', ')} i ${what.at(-1)}` : what[0]}: Windows tego nie podał.` : null
 }
 
 /** The computer's protection is not even offered: the helper refuses it whatever the answer to a warning. */

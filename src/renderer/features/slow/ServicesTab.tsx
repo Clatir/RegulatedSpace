@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import type { ServiceEntry } from '@shared/slow'
 import { Segmented } from '../../components/ui'
 import { nothingToChange, serviceOffer } from './offers'
-import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
+import { EntryBar, EntryList, Name, rowMenu, StaleReading, useNow, Waiting } from './parts'
 import { load, useSlow, type Filters } from './store'
 import { changeableWords, guardTag, serviceStartWords } from './words'
 
@@ -23,6 +23,7 @@ export function ServicesTab() {
   const unknown = read.data.changesUnknown
   return (
     <>
+      <StaleReading id="services" />
       <EntryList
         tab="services"
         label="Usługi"

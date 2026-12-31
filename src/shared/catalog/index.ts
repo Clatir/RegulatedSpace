@@ -69,7 +69,7 @@ export const CATALOG: readonly CleanCategory[] = [
     places: ['%WINDIR%\\WinSxS'],
     how: 'component-cleanup',
     undo: false,
-    effect: 'Sprząta Windows swoim narzędziem i trwa to kilka minut. Aktualizacje nadal można odinstalować, ale Windows może wtedy cofnąć się dalej niż o jedną wersję, nawet do pierwszej: poprzednie znikają od razu, a nie po 30 dniach.',
+    effect: 'Sprząta Windows swoim narzędziem. Trwa to zwykle kilka minut, a czasem dużo dłużej. Aktualizacje nadal można odinstalować, ale Windows może wtedy cofnąć się dalej niż o jedną wersję, nawet do pierwszej: poprzednie znikają od razu, a nie po 30 dniach.',
     back: 'Nie wraca. Nowe wersje przybywają z aktualizacjami.',
     sources: [SOURCES.winsxs, SOURCES.winsxsBlog]
   }),

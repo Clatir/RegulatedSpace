@@ -4,10 +4,15 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
-- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość). Żaden etap nie jest otwarty.
+- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie). Żaden etap nie jest otwarty.
 - **1.1.2, szybkość:** okno czyszczenia stało minutami przy „ile tego jest teraz”, bo pomocnik przy każdej setce ścieżek czytał listę
   programów, usług i procesów. Poprawione razem z kwarantanną, dziennikiem i listami programów (T611–T618). Czasów pilnuje
   `tests/windows/system-czyszczenie-czas.spec.ts` i wypisuje je w dzienniku CI. Do sprawdzenia u właściciela: O62.
+- **1.1.3, trwałe usuwanie i szybkość (30.12.2026):** właściciel zgłosił, że „Usuń trwale” kręci się kwadrans i kończy błędem. Przyczyna:
+  wszystko szło najpierw do kwarantanny, zgoda na końcu, a jedna zła rzecz albo brak odpowiedzi cofały całość. Przegląd całego programu
+  i poprawki: T619–T627 (kwarantanna), T640–T650 (programy, „Co zamula”), T660–T669 (skan, „Do zrobienia”), T680–T699 (czyszczenie, duplikaty, przenoszenie).
+  Na prośbę właściciela doszły stały przycisk „Opróżnij kwarantannę” (D57, T700) i nowy układ „Co zamula” (D58, T701, T702). PR 12.
+  Do sprawdzenia u właściciela: O63–O66. Dziennika programu z jego komputera nie czytano.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Decyzje w trybie samodzielnym
@@ -48,6 +53,12 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 22. Pomiar następnego startu liczy od zalogowania, nie od włączenia zasilania, i trwa, aż komputer się uspokoi.
 23. Klatki gry są włączone razem z nagrywaniem; wyłącznik jest w Ustawieniach.
 24. Kolejka odinstalowania stawia gry z bibliotek na końcu, po jednej.
+25. Brak odpowiedzi w oknie zgody (Windows zamyka je sam po dwóch minutach) zostawia rzeczy w kwarantannie, a program pyta, co dalej. Wcześniej
+    wszystko wracało na miejsce i był komunikat o błędzie. Po „Nie” nadal wraca samo (T622).
+26. Okno trwałego usuwania można schować; pasek z postępem jest wtedy na każdym ekranie. Okno „Usuń” na „Dysku” zostało bez tego.
+27. „Kwarantanna” ma szukanie i sortowanie. Przyciski nie ruszają rzeczy zasłoniętych przez szukanie, nawet zaznaczonych (T627). Wyjątek:
+    „Opróżnij kwarantannę” bierze wszystko, a okno mówi, ile z tego zasłania szukanie (T700).
+28. Komputer nie zasypia w trakcie skanu i szukania duplikatów, także na baterii (T664).
 
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).
@@ -67,8 +78,13 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   Dwa konta naraz mogą na chwilę zająć wszystkie miejsca na polecenia zmieniające; trzecie dostaje „zajęte”.
   Prawdziwy NAS nie był próbowany: O51, O52, O57 i O60 w `docs/odbior.md`.
 - **1.1.0, pomiar startu:** zmianę zegara w trakcie poznajemy po dzienniku Windowsa; pewniejsze byłoby porównanie z zegarem, którego nikt nie przestawia.
+- **1.1.3:** plik otwarty do zapisu dokładnie w chwili ostatniego przeglądu nadal kończy przenoszenie na inny dysk odmową; skróty duplikatów giną
+  po zamknięciu programu; Kosz, który zmienił się w trakcie pytania, trzeba policzyć od nowa całym skanem; przerwane liczenie na dysku sieciowym
+  agent kończy sam, w tle; okno otwarte przez pośrednika deinstalatora, który żył krócej niż 0,4 s, nie jest rozpoznane jako jego okno.
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 
 ## Pytania do właściciela
-Brak. Usługi Windowsa: zatwierdzone (D56).
+Z przeglądu 1.1.3; praca na nie nie czeka. Dwa pierwsze rozstrzygnięte: D57 i D58.
+1. Okno zgody wymienia każdy folder (T339), więc duże czyszczenie z wielu folderów pyta kilka razy. Skrócić opis do „i N innych miejsc”
+   i pytać raz? Rekomendacja: zostawić, bo skrót mógłby zasłonić ważny folder.

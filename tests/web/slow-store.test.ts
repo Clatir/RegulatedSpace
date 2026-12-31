@@ -28,7 +28,7 @@ const settled = async (): Promise<void> => {
 
 describe('one change after another', () => {
   it('„Cofnij” pressed while the lists are still being read takes the change back', async () => {
-    change(entry, async () => made)
+    change(entry, 'startup', async () => made)
     await vi.waitFor(() => expect(useToasts.getState().toasts).toHaveLength(1))
     expect(useSlow.getState().busy).toBe(true)
     pressToast(useToasts.getState().toasts[0]!.id)
@@ -38,7 +38,7 @@ describe('one change after another', () => {
 
   it('„Cofnij” pressed during another change waits for its turn', async () => {
     let answer: (r: Outcome<Change>) => void = () => undefined
-    change(entry, () => new Promise((r) => (answer = r)))
+    change(entry, 'startup', () => new Promise((r) => (answer = r)))
     const back = undoChange('c0')
     await new Promise((r) => setTimeout(r, 5))
     expect(slow.undo).not.toHaveBeenCalled()
@@ -51,7 +51,7 @@ describe('one change after another', () => {
 
   it('a warning that only the service gave can be agreed to at once', async () => {
     const run = vi.fn(async (ack: boolean): Promise<Outcome<Change>> => (ack ? made : { ok: false, code: 'ostrzezenie', error: 'Przestanie synchronizować.' }))
-    change(entry, run)
+    change(entry, 'startup', run)
     await vi.waitFor(() => expect(useSlow.getState().warn).not.toBeNull())
     useSlow.getState().warn!.go()
     expect(useSlow.getState().warn).toBeNull()
@@ -61,8 +61,8 @@ describe('one change after another', () => {
 
   it('a second click of a button does nothing', async () => {
     const run = vi.fn(async () => made)
-    change(entry, run)
-    change(entry, run)
+    change(entry, 'startup', run)
+    change(entry, 'startup', run)
     await settled()
     expect(run).toHaveBeenCalledTimes(1)
   })

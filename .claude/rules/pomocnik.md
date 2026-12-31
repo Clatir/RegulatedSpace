@@ -18,3 +18,7 @@ paths:
 - Każda zmiana źródeł zmienia sumę: przed PR podnieś `helper/version.json` i wpisz wynik `node scripts/check-code.mjs --helper-sum`.
 - Szybkość: polecenie wołane partiami nie robi od nowa rzeczy o stałym koszcie (lista programów, usług, procesów, przegląd całej kwarantanny). `QuarantineLook.Uses` tylko przed przeniesieniem, przegląd raz na minutę (`InOrder`, T612).
 - Wiele rzeczy naraz tylko przez `QuarantineCrew` albo `AtOnce`: praca nie dotyka niczego wspólnego bez blokady, a błąd jednej rzeczy to jej wynik.
+- Długie polecenie kwarantanny idzie drugim połączeniem, żeby nie wstrzymać reszty. Nowe polecenie, które trwa ponad sekundę, dopisz do listy `Slow` w `Agent/AgentMain.cs` (T623).
+- `rs-admin` nie rozmawia z oknem: postęp, „Przerwij” i wynik to pliki obok biletu (`Common/PurgeSteps.cs`), a usługa podaje je tylko kontu z biletu.
+- Czekanie na wątki: pusty folder i praca bez żadnej rzeczy kończą się od razu. O tym, czy coś zostało, decyduje się po zakończeniu wszystkich wątków.
+- Odpowiedź musi zmieścić się w linii 1 MB: licz też zdania z powodem, nie tylko ścieżki. Rzecz, na którą brakło miejsca, ma w odpowiedzi chociaż `id`.

@@ -158,17 +158,3 @@ export function createDiagnosis(d: DiagnosisDeps): Pick<SlowApi, 'startup' | 'de
     openSettings: (page: SettingsPage) => d.open(SETTINGS_PAGES[page])
   }
 }
-
-type Link = DiagnosisDeps['link']
-
-/** Two pages that ask the same slow question at the same moment get the same answer: a disk is not asked twice. */
-export function sharing(link: Link, ...slow: string[]): Link {
-  const under = new Map<string, Promise<HelperReply>>()
-  const once = (ask: Link['agent']): Link['agent'] => (cmd, args) => {
-    if (!slow.includes(cmd)) return ask(cmd, args)
-    const now = under.get(cmd) ?? ask(cmd, args).finally(() => under.delete(cmd))
-    under.set(cmd, now)
-    return now
-  }
-  return { agent: once(link.agent), service: once(link.service) }
-}

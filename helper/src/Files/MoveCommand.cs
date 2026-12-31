@@ -21,6 +21,8 @@ namespace RegulatedSpace.Files
         /// <summary>The number of the move, or „left” while the journal is read.</summary>
         static string running;
         static volatile bool cancelled;
+        /// <summary>The number under which the service is counting the original now.</summary>
+        static volatile string counting;
 
         static void Take(string what)
         {
@@ -51,9 +53,17 @@ namespace RegulatedSpace.Files
                 if (moveId == null || running != moveId) throw new Refusal(Codes.Missing, "To przenoszenie już się nie toczy.");
                 cancelled = true;
             }
+            string id = counting;
+            if (id != null) ThreadPool.QueueUserWorkItem(delegate { StopCounting(id); });
 #if RS_TEST
             Go.Set();
 #endif
+        }
+
+        static void StopCounting(string id)
+        {
+            try { NetService.Ask(new JObj().Set("cmd", "files.measureStop").Set("measureId", id)); }
+            catch (Exception e) { AgentProgram.Send(new JObj().Set("type", "log").Set("level", "warn").Set("message", "przenoszenie: nie udało się przerwać liczenia: " + e.GetType().Name)); }
         }
 
         static string Account()
@@ -183,6 +193,8 @@ namespace RegulatedSpace.Files
             public NetTry Tried;
             /// <summary>On a server that does not tell where its folders lie: some may be links it follows by itself.</summary>
             public bool MaybeLinks;
+            /// <summary>What the quarantine will compare the original with, counted after its last change; null = it did not change, or nobody could count.</summary>
+            public object Fresh;
             /// <summary>Where the thing is on this computer, when a shared folder led back to it; null = on another one.</summary>
             public string Here;
 
@@ -481,6 +493,7 @@ namespace RegulatedSpace.Files
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };
                 v.Mover.Report = Reporter(moveId);
+                v.Mover.Recount = delegate { v.Fresh = Counted(v.From.Path); };
 #if RS_TEST
                 v.Mover.At = delegate(string point) { if (point == limits.Pause) Wait(moveId, point); };
 #endif
@@ -488,6 +501,38 @@ namespace RegulatedSpace.Files
                 return v;
             }
             finally { if (!ready) v.Dispose(); }
+        }
+
+        /// <summary>
+        /// The answer of files.measure for the original as it is now. Without one the copy is as good, only the original will not leave:
+        /// the numbers the window has are older than its last change.
+        /// </summary>
+        static object Counted(string path)
+        {
+            JObj r = new JObj();
+            Dictionary<string, object> asked = new Dictionary<string, object>();
+            asked["paths"] = new List<object> { path };
+            asked["leaving"] = true;
+            // As long as the window gives the first counting: it is the same folder.
+            asked["seconds"] = (long)NetCommands.MostSeconds;
+            string number = Guid.NewGuid().ToString("N"), why;
+            asked["measureId"] = number;
+            counting = number;
+            try
+            {
+                // „Przerwij” comes before the number is known here or after it, and then it stops the counting.
+                if (cancelled) return null;
+                NetCommands.Measure(r, asked);
+                object one = ((List<object>)r["items"])[0];
+                System.Collections.IDictionary said = one as System.Collections.IDictionary;
+                if (said != null && said["stamp"] is string) return one;
+                why = said == null ? "brak odpowiedzi" : said["code"] as string;
+            }
+            catch (Refusal e) { why = e.Code; }
+            catch (Exception e) { why = e.GetType().Name; }
+            finally { counting = null; }
+            AgentProgram.Send(new JObj().Set("type", "log").Set("level", "warn").Set("message", "przenoszenie: oryginał zmienił się i nie dał się policzyć od nowa: " + why));
+            return null;
         }
 
         static Action<string, long, long> Reporter(string moveId)
@@ -519,6 +564,7 @@ namespace RegulatedSpace.Files
                 MoveResult r = v.Mover.Run();
                 end.Set("type", "move.done").Set("moveId", v.Id).Set("path", v.From.Path).Set("to", v.To)
                     .Set("record", r.Reference & 0xFFFFFFFFFFFF).Set("seq", (r.Reference >> 48) & 0xFFFF).Set("bytes", r.Bytes).Set("files", r.Files).Set("shared", r.Shared);
+                if (v.Fresh != null) end.Set("fresh", v.Fresh);
             }
             catch (MoveCancelled)
             {

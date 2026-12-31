@@ -12,8 +12,8 @@ import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
 import { cx } from '../../components/ui'
 import { errorText } from '../../lib/errors'
-import { toast } from '../../store/toasts'
 import { BinProgress } from '../quarantine/BinProgress'
+import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
 import { forGoodNote, linksWords, refusal } from '../quarantine/words'
 import { ownerOf, ownerWarning } from '../programs/owners'
@@ -63,12 +63,13 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
     setStep({ at: 'erase' })
     try {
       const r = await window.rs.bin.erase(scanId, nodes, sum)
-      if (!r.ok) return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED })
-      if (r.value.removed.places) {
-        const stayed = new Set(r.value.refused.map((x) => x.path))
-        toast(removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))))
+      if (!r.ok && r.waiting) {
+        useDisk.setState({ marked: [], removal: null })
+        return askAgain(r.waiting, r.error)
       }
-      finish(r.value.refused)
+      if (!r.ok) return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED })
+      const stayed = new Set(r.value.refused.map((x) => x.path))
+      finish(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))) : null))
     } catch (e) {
       setStep({ at: 'failed', error: errorText(e) })
     }
@@ -148,7 +149,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
               {step.error}
             </p>
           )}
-          {busy && <BinProgress or="przeniesienie" />}
+          {busy && <BinProgress or="przeniesienie" steps={step.at === 'erase'} />}
         </>
       )}
     </Dialog>

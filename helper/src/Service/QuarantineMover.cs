@@ -30,6 +30,19 @@ namespace RegulatedSpace
     public sealed class QuarantineMover : IDisposable
     {
         const int WaitMs = 100, Attempts = 10, MostNames = 1000;
+
+        /// <summary>
+        /// How long one command waits for things that other programs have open: a second for each, as an antivirus looks for a moment. After
+        /// some that were really in use the next ones get less, or the files of a running browser would hold the command for minutes.
+        /// </summary>
+        sealed class Patience
+        {
+            const int Enough = 5, Short = 2;
+            int lost;
+            public int Tries { get { return Thread.VolatileRead(ref lost) < Enough ? Attempts : Short; } }
+            public void Lost() { Interlocked.Increment(ref lost); }
+        }
+
         /// <summary>A folder with more inside is counted alone: all it holds is kept in memory meanwhile.</summary>
         const int MostApart = 1000;
         /// <summary>One at a time: whoever finds a folder of somebody else under the name of the quarantine gives that name to a new one.</summary>
@@ -41,6 +54,7 @@ namespace RegulatedSpace
         readonly Config config;
         readonly PathGuard guard;
         readonly QuarantineFacts facts;
+        readonly Patience patience;
         /// <summary>`facts` know who uses what as well.</summary>
         bool uses;
         /// <summary>
@@ -56,12 +70,16 @@ namespace RegulatedSpace
         /// </summary>
         readonly Dictionary<string, string> renamed = new Dictionary<string, string>();
 
-        public QuarantineMover(Config config) : this(config, QuarantineLook.Closed(config.Owner)) { }
+        /// <summary>Asked before each file that is counted; what it throws ends that.</summary>
+        public Action Going = delegate { };
 
-        QuarantineMover(Config config, QuarantineFacts facts)
+        public QuarantineMover(Config config) : this(config, QuarantineLook.Closed(config.Owner), new Patience()) { }
+
+        QuarantineMover(Config config, QuarantineFacts facts, Patience patience)
         {
             this.config = config;
             this.facts = facts;
+            this.patience = patience;
 #if RS_TEST
             guard = new PathGuard(config.Owner, config.TestRoot);
 #else
@@ -76,8 +94,9 @@ namespace RegulatedSpace
         /// </summary>
         public QuarantineMover Another()
         {
-            QuarantineMover m = new QuarantineMover(config, facts);
+            QuarantineMover m = new QuarantineMover(config, facts, patience);
             m.uses = uses;
+            m.Going = Going;
             foreach (KeyValuePair<string, VolumeFacts> d in disks) m.disks[d.Key] = d.Value;
             return m;
         }
@@ -96,6 +115,7 @@ namespace RegulatedSpace
             QuarantineVolume q;
             if (volumes.TryGetValue(v.Letter, out q)) return q;
             volumes[v.Letter] = q = new QuarantineVolume(v);
+            q.Going = delegate() { Going(); };
             q.Origin = delegate(string path)
             {
                 QuarantineStore s = path.Contains(QuarantineRules.FolderName) ? StoreOf(v, false) : null;
@@ -150,6 +170,19 @@ namespace RegulatedSpace
             }
         }
 
+        /// <summary>The names in the folder of this thing, which itself may be gone. No link is followed and nothing in it is opened.</summary>
+        public List<string> Around(string path)
+        {
+            Going();
+            if (path != null && path.StartsWith("\\\\", StringComparison.Ordinal)) throw No("To adres w sieci albo ścieżka urządzenia, a nie dysk tego komputera.");
+            using (SafeFileHandle folder = guard.OpenAround(path))
+            {
+                string why = QuarantineRules.PlaceReason(path, facts);
+                if (why != null) throw No(why);
+                return QuarantineContent.List(folder).ConvertAll<string>(delegate(FolderItem i) { return i.Name; });
+            }
+        }
+
         /// <summary>Why this thing may not go there; null = it may. Who uses what is read once, and only for this.</summary>
         string Stays(GuardedPath g, IList<string> keep)
         {
@@ -157,7 +190,8 @@ namespace RegulatedSpace
             return QuarantineRules.Reason(g.Path, g.Directory, facts, keep);
         }
 
-        void Learn()
+        /// <summary>`Another` shares what this one has learned, so it has to learn before there is one.</summary>
+        public void Learn()
         {
             if (!uses) QuarantineLook.Uses(facts, config.Owner);
             uses = true;
@@ -434,7 +468,11 @@ namespace RegulatedSpace
                 catch (Refusal e)
                 {
                     if (e.Code != Codes.Busy) throw;
-                    if (i >= Attempts) throw InUse(NtFile.Users(seen.Handle));
+                    if (i >= patience.Tries)
+                    {
+                        patience.Lost();
+                        throw InUse(NtFile.Users(seen.Handle));
+                    }
                     Thread.Sleep(WaitMs);
                     continue;
                 }
@@ -494,7 +532,7 @@ namespace RegulatedSpace
                         if (failed != null) throw new Refusal(Codes.Failed, failed + ", więc nic nie zostało przeniesione.");
                         siblings = Siblings(store, volume, g.Handle, !g.Directory && content.Shared, g.Reference, m.Id, c.Log);
                         QuarantinePoints.At("put.checked");
-                        int status = Rename(g.Handle, entry.Folder, QuarantineMeta.Item);
+                        int status = Rename(g.Handle, entry.Folder, QuarantineMeta.Item, patience);
                         if (status == NtFile.STATUS_ACCESS_DENIED && g.Directory) throw InUse(Inside(g.Volume, content));
                         if (status < 0) throw new Refusal(Codes.Failed, "Windows nie pozwolił przenieść tej rzeczy (" + NtFile.Error(status, "zmiana nazwy").Message + ").");
                         moved = true;
@@ -687,12 +725,19 @@ namespace RegulatedSpace
         }
 
         /// <summary>Again for a second when something inside a folder is open: an antivirus or the index of Windows looks for a moment.</summary>
-        static int Rename(SafeFileHandle thing, SafeFileHandle folder, string name)
+        static int Rename(SafeFileHandle thing, SafeFileHandle folder, string name) { return Rename(thing, folder, name, new Patience()); }
+
+        static int Rename(SafeFileHandle thing, SafeFileHandle folder, string name, Patience patience)
         {
             for (int i = 1; ; i++)
             {
                 int status = NtFile.Move(thing, folder, name);
-                if ((status != NtFile.STATUS_ACCESS_DENIED && status != NtFile.STATUS_SHARING_VIOLATION) || i >= Attempts) return status;
+                if (status != NtFile.STATUS_ACCESS_DENIED && status != NtFile.STATUS_SHARING_VIOLATION) return status;
+                if (i >= patience.Tries)
+                {
+                    patience.Lost();
+                    return status;
+                }
                 Thread.Sleep(WaitMs);
             }
         }

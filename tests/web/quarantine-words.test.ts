@@ -1,7 +1,7 @@
 /** What the page „Kwarantanna” says about time, order and the journal. */
 import { describe, expect, it } from 'vitest'
 import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
-import { journalRoom, journalUndo, journalWhat, leftWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
+import { BIN_ORDER, findInQuarantine, journalRoom, journalUndo, journalWhat, leftWords, progressWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
 
 const DAY = 24 * 60 * 60_000
 const NOW = 100 * DAY
@@ -55,5 +55,38 @@ describe('the journal', () => {
     expect(journalUndo(entry({ undo: { kind: 'kwarantanna', id: 'q1' } }), null)).toBe('nie wiadomo')
     expect(journalUndo(entry({ what: 'zmiana', undo: { kind: 'zmiana', id: 'c1' } }), null)).toBe('tak, w „Co zamula”')
     expect(journalUndo(entry({ what: 'usuniecie' }), null)).toBe('nie')
+  })
+})
+
+describe('what is under way', () => {
+  it('counts files where it can, says when only Windows can say no, and never counts what nobody knows', () => {
+    const at = (what: Parameters<typeof progressWords>[0]['what'], o = {}) => progressWords({ what, done: 0, total: 0, ...o })
+    expect(at('usuwanie', { done: 1, total: 2, files: { done: 25, total: 100 } })).toEqual({ text: 'Usuwam trwale: 25 z 100\u00a0plików', share: 25, stops: true })
+    expect(at('przeniesienie', { done: 2, total: 8 })).toEqual({ text: 'Przenoszę do kwarantanny: 2 z 8', share: 25, stops: true })
+    expect(at('przeniesienie', { total: 1 })).toEqual({ text: 'Przenoszę do kwarantanny…', share: null, stops: false })
+    expect(at('zgoda', { total: 9 })).toMatchObject({ share: null, stops: false })
+    expect(at('kolejka', { files: { done: 0, total: 9 } })).toEqual({ text: 'Zgoda jest. Czekam, aż skończy się inna praca w kwarantannie…', share: null, stops: true })
+    // Nothing goes yet, so there are no files to count: the things that were looked at are.
+    expect(at('sprawdzanie', { done: 750, total: 3000, files: { done: 0, total: 300_000 } })).toEqual({ text: 'Zgoda jest. Sprawdzam, czy nic się nie zmieniło: 750 z 3\u00a0000', share: 25, stops: true })
+    expect(at('sprawdzanie', { total: 1, files: { done: 0, total: 9 } })).toEqual({ text: 'Zgoda jest. Sprawdzam, czy nic się nie zmieniło…', share: null, stops: true })
+    // One huge file: nothing to count, and still something to stop.
+    expect(at('usuwanie', { total: 1 })).toMatchObject({ share: null, stops: true })
+    expect(at('usuwanie', { total: 5, far: true })).toEqual({ text: 'Usuwam z dysku sieciowego…', share: null, stops: false })
+  })
+})
+
+describe('finding and ordering what lies there', () => {
+  const at = (path: string, bytes: number, movedAt: number, expired = false, reason = 'Usunięte z ekranu „Dysk”') => ({ id: path, path, dir: false, files: 1, bytes, movedAt, expired, reason }) as QuarantineItem
+  const all = [at('C:\\Zdjęcia\\lot.mp4', 40, 3), at('C:\\Gry\\a.pak', 900, 9, true), at('C:\\Temp\\b.tmp', 5, 2, false, 'Czyszczenie: Pliki tymczasowe'), at('C:\\Temp\\c.tmp', 7, 5, true)]
+  const paths = (items: readonly QuarantineItem[]) => items.map((i) => i.path.slice(-5))
+  it('the usual order has what is ready first and in both the longest waiting on top; a header turns it', () => {
+    expect(paths(sortQuarantine(all))).toEqual(['c.tmp', 'a.pak', 'b.tmp', 't.mp4'])
+    expect(paths(sortQuarantine(all, { ...BIN_ORDER, desc: true }))).toEqual(['t.mp4', 'b.tmp', 'a.pak', 'c.tmp'])
+    expect(paths(sortQuarantine(all, { key: 'bytes', desc: true }))).toEqual(['a.pak', 't.mp4', 'c.tmp', 'b.tmp'])
+  })
+  it('finds by the place and by the reason, without Polish letters too', () => {
+    expect(paths(findInQuarantine(all, 'zdjecia'))).toEqual(['t.mp4'])
+    expect(paths(findInQuarantine(all, 'tymczasowe temp'))).toEqual(['b.tmp'])
+    expect(findInQuarantine(all, '  ')).toBe(all)
   })
 })

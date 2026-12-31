@@ -4,10 +4,11 @@ import { blamedFor, delayGroups, secondsWords, type DelayRow } from '@shared/dia
 import { formatDate, formatNumber, shownName } from '@shared/format'
 import { impactOf, impactWords } from '@shared/slowTodo'
 import type { StartupEntry, StartupList } from '@shared/slow'
+import type { Order } from '../../lib/lists'
 import { startupOffer } from './offers'
-import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
+import { EntryBar, EntryList, Name, Reading, rowMenu, StaleReading, useNow, Waiting } from './parts'
 import { load, useSlow } from './store'
-import { guardTag, sourceWords, startupState } from './words'
+import { guardTag, sourceWords, staleWords, startupState } from './words'
 
 function Details({ entry, delayed, unknown }: { entry: StartupEntry; delayed: string | null; unknown?: string }) {
   const now = useNow()
@@ -86,27 +87,30 @@ function delayedBy(program: string | null, rows: readonly DelayRow[] | null): st
   return `Windows zapisał, że ten program opóźnił start: ${g.count === 1 ? 'raz' : `${formatNumber(g.count)}\u00a0razy`}${most}, ostatnio ${formatDate(g.last)}.`
 }
 
-export function StartupTab() {
-  const read = useSlow((s) => s.read.startup)
+const BY_IMPACT: Order = { key: 'impact', desc: true }
+const BY_NAME: Order = { key: 'name', desc: false }
+
+/** The list is laid out once, on opening: a measurement that comes later fills its column and moves no row from under the hand. */
+function Programs({ list }: { list: StartupList }) {
   const impact = useSlow((s) => s.read.impact)
   const delays = useSlow((s) => s.read.delays)
   const now = useNow()
-  useEffect(() => void load('startup', 'impact', 'delays'), [])
-  if (!read.data) return <Waiting of={read} id="startup" />
-  const unknown = read.data.changesUnknown
+  const [first] = useState(impact.data ? BY_IMPACT : BY_NAME)
+  const unknown = list.changesUnknown
   const state = (e: StartupEntry) => startupState(e, !unknown)
   const used = (e: StartupEntry) => impactOf(e.program, impact.data ?? [])
   return (
     <>
-      <News list={read.data} delays={delays.data?.rows ?? null} />
+      <StaleReading id="startup" />
+      <News list={list} delays={delays.data?.rows ?? null} />
       <EntryList
         tab="startup"
         label="Programy, które ruszają z Windowsem"
         noun={['wpis', 'wpisy', 'wpisów']}
-        entries={read.data.entries}
-        gaps={[...read.data.gaps, ...(impact.error ? [`Nie wiadomo, ile co zajmuje przy starcie. ${impact.error}`] : [])]}
+        entries={list.entries}
+        gaps={[...list.gaps, ...(impact.error ? [staleWords(impact) ?? `Nie wiadomo, ile co zajmuje przy starcie. ${impact.error}`] : [])]}
         text={(e) => `${e.name} ${e.publisher ?? ''} ${e.command}`}
-        first={{ key: 'name', desc: false }}
+        first={first}
         by={{
           name: { by: (e) => e.name },
           state: { by: state },
@@ -123,4 +127,32 @@ export function StartupTab() {
       />
     </>
   )
+}
+
+/** For the measurement of the last start, before the list goes by the name. */
+const MOST_WAIT_MS = 3000
+
+export function StartupTab() {
+  const read = useSlow((s) => s.read.startup)
+  const measured = useSlow((s) => s.read.impact.data !== null)
+  const chosen = useSlow((s) => s.order.startup)
+  // An error in the store may be from before the helper was installed: only the reading of this visit answers.
+  const [answered, setAnswered] = useState(false)
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    void load('startup', 'delays')
+    void load('impact').then(() => setAnswered(true))
+  }, [])
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), MOST_WAIT_MS)
+    return () => clearTimeout(t)
+  }, [])
+  if (!read.data) return <Waiting of={read} id="startup" />
+  if (!measured && !answered && !late && (chosen ?? BY_IMPACT).key === BY_IMPACT.key)
+    return (
+      <p className="px-5 py-4 text-muted">
+        <Reading id="impact" />
+      </p>
+    )
+  return <Programs list={read.data} />
 }

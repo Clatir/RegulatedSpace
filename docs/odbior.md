@@ -336,3 +336,27 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Czyszczenie” → pliki tymczasowe (najlepiej kilka tysięcy plików) → „Wyczyść…”. Zmierz, ile trwa okno „Sprawdzam na dysku, ile tego jest teraz…”, a ile samo przenoszenie do kwarantanny. Potem otwórz „Kwarantannę” i przywróć jedną rzecz.
 - **Oczekiwany efekt:** Sprawdzanie trwa sekundy, nie minuty, także przy dziesiątkach tysięcy plików. Przenoszenie pokazuje postęp i daje się przerwać; trwa dłużej niż sprawdzanie, bo przy każdym pliku program czeka, aż dysk potwierdzi zapis.
 - **Co oznacza błąd:** Okno nadal stoi minutami: napisz, ile plików miała kategoria i który to dysk. Czas zmierzyła tylko maszyna testowa, z małą liczbą programów.
+
+### O63 Trwałe usuwanie (1.1.3)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Kwarantannie” zaznacz kilka rzeczy, w tym folder z tysiącami plików i plik otwarty w innym programie. „Usuń trwale”, a w oknie zgody „Tak”. W trakcie schowaj okno, przejdź na inny ekran i wróć. Drugi raz nie odpowiadaj w oknie zgody przez dwie minuty. Trzeci raz kliknij „Przerwij” w połowie.
+- **Oczekiwany efekt:** Widać, ile plików już zniknęło. Otwarty plik zostaje z podanym powodem, a reszta znika. Po dwóch minutach bez odpowiedzi nic nie znika, a program pyta, co dalej. Po „Przerwij” okno mówi, co zniknęło, a co zostało.
+- **Co oznacza błąd:** Pasek stoi minutami albo na końcu jest sam komunikat o błędzie: napisz, ile plików to było, jaki dysk i co było w komunikacie. Prawdziwego okna zgody maszyna testowa nie pokazuje.
+
+### O64 Odinstalowanie, które otwiera przeglądarkę (1.1.3)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Programach” odinstaluj program, który na końcu otwiera stronę w przeglądarce. Nie zamykaj jej. Przy innym programie kliknij „Nie czekaj dalej”, gdy jego okno jest jeszcze otwarte.
+- **Oczekiwany efekt:** Wynik pojawia się kilka sekund po zniknięciu programu z listy, choć przeglądarka działa. Po „Nie czekaj dalej” program pisze, że nie wie, czy deinstalator skończył, i niczego nie zamyka.
+- **Co oznacza błąd:** Lista folderów pojawia się, zanim deinstalator skończył: napisz, który to program.
+
+### O65 Czyszczenie i przenoszenie z oknem schowanym (1.1.3)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Czyszczeniu” zaznacz kilka kategorii, kliknij „Wyczyść…” i schowaj okno w trakcie sprawdzania. Gdy wróci, uruchom czyszczenie i na jedno pytanie Windowsa odpowiedz „Nie”. Osobno przenieś na inny dysk duży folder, do którego jakiś program właśnie coś dopisuje.
+- **Oczekiwany efekt:** Okno wraca samo z pytaniem i z wynikiem. Po „Nie” zaznaczenia zostają i jest „Spróbuj jeszcze raz…”. Przenoszenie kończy się mimo dopisywania, a na nowym dysku jest najnowsza treść.
+- **Co oznacza błąd:** Pytanie nie wraca albo przenoszenie kończy się słowem „zmienione”: napisz, jaki program pisał do folderu.
+
+### O66 Opróżnianie kwarantanny i kolejność autostartu (1.1.3)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Kwarantannie” kliknij „Opróżnij kwarantannę”, gdy leży tam coś młodszego niż 14 dni, i przeczytaj okno, zanim potwierdzisz. Potem otwórz „Co zamula” → „Autostart” niedługo po włączeniu komputera.
+- **Oczekiwany efekt:** Okno mówi, ile rzeczy nie ma jeszcze 14 dni, a Windows pyta o zgodę. Na górze autostartu są programy z największym czasem procesora przy ostatnim starcie, a niezmierzone na końcu. Po kliknięciu nagłówka „Program” kolejność zostaje także po ponownym uruchomieniu programu.
+- **Co oznacza błąd:** Lista jest po nazwie, choć w kolumnie „Przy ostatnim starcie” są liczby: pomiar przyszedł później niż po 3 sekundach. Napisz, ile minut minęło od włączenia komputera.

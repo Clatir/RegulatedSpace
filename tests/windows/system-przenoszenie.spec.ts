@@ -443,7 +443,7 @@ test('trouble on the way leaves the original whole and no half of a copy', async
   })
 })
 
-test('a change of the original on the way is noticed', async () => {
+test('a file written to on the way is copied again alone, and any other change of the original is noticed', async () => {
   const path = tree('Zmieniany', 8)
   await fresh()
   const file = `${path}\\plik 65536.bin`
@@ -451,11 +451,18 @@ test('a change of the original on the way is noticed', async () => {
   const secretly = (): void => {
     ps(`$t = [IO.File]::GetLastWriteTimeUtc('${file}'); $s = [IO.File]::OpenWrite('${file}'); $s.Position = 100; $s.WriteByte(7); $s.WriteByte(8); $s.Close(); [IO.File]::SetLastWriteTimeUtc('${file}', $t)`)
   }
-  for (const [at, what] of [['checked', secretly], ['copied', secretly], ['compared', secretly], ['compared', () => writeFileSync(`${path}\\Pusty\\nowy.txt`, 'x')]] as const) {
-    expect(await move(path, `${DISK}Zmieniany`, { at, then: what }), at).toMatchObject({ type: 'move.failed', code: 'zmienione', error: expect.stringContaining('Oryginał zmienił się') })
+  // Whoever writes to the file opens the folder it lies in, and Windows notes that on the folder after the program has read its dates.
+  const opened = (text: string): string => text.replace(/^(\. \|.*?) \| otw \d+/m, '$1')
+  for (const at of ['checked', 'copied', 'compared'] as const) {
+    const r = await move(path, `${DISK}Zmieniany`, { at, then: secretly })
+    expect(r, `${at}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done' })
+    same(opened(picture(`${DISK}Zmieniany`)), opened(picture(path)), `kopia po zmianie w chwili „${at}”`)
     expect(leftovers()).toEqual([])
-    expect(existsSync(`${DISK}Zmieniany`)).toBe(false)
+    wipe(`${DISK}Zmieniany`)
   }
+  expect(await move(path, `${DISK}Zmieniany`, { at: 'compared', then: () => writeFileSync(`${path}\\Pusty\\nowy.txt`, 'x') })).toMatchObject({ type: 'move.failed', code: 'zmienione', error: expect.stringContaining('Oryginał zmienił się') })
+  expect(leftovers()).toEqual([])
+  expect(existsSync(`${DISK}Zmieniany`)).toBe(false)
 })
 
 test('a copy whose original is gone stays, and the program says where', async () => {

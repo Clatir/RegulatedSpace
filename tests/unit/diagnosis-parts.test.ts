@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDiagnosis, sharing } from '../../src/main/slow/diagnosis'
+import { createDiagnosis } from '../../src/main/slow/diagnosis'
 import { noHistoryWords } from '../../src/shared/diagnosis'
 import type { HelperReply } from '../../src/shared/protocol'
 import type { Listed, StartupEntry } from '../../src/shared/slow'
@@ -207,14 +207,5 @@ describe('the rest', () => {
     const o = opening({ at: 1 })
     await o.api.openSettings('ekran')
     expect(o.open).toHaveBeenCalledExactlyOnceWith('ms-settings:display-advanced')
-  })
-
-  it('asks a slow question once for two pages at the same moment, and again later', async () => {
-    const agent = vi.fn(async () => reply({ rows: [] }))
-    const link = sharing({ agent, service: agent }, 'disks.health')
-    await Promise.all([link.service('disks.health'), link.service('disks.health'), link.agent('system.facts'), link.agent('system.facts')])
-    expect(agent).toHaveBeenCalledTimes(3)
-    await link.service('disks.health')
-    expect(agent).toHaveBeenCalledTimes(4)
   })
 })

@@ -49,6 +49,12 @@ namespace RegulatedSpace.Ntfs
         /// <summary>Set while Windows is asked for records; null: they are read from the disk.</summary>
         private ILiveVolume live;
         private byte[] answer;
+        /// <summary>Set while it is looked up what changed during the reading. How long that takes is not known until the whole table
+        /// is read again, so it has no total before that.</summary>
+        private bool checking;
+        private bool again;
+        private long againDone;
+        private long againTotal;
 
         internal Scanner(IVolumeSource source, ScanFacts facts, Func<WindowsAfter> readAfter, Stream output, IScanProgress progress)
         {
@@ -71,6 +77,8 @@ namespace RegulatedSpace.Ntfs
             {
                 // A file deleted after its record was read is in the sum and not in the number of Windows. The second reading is
                 // the last one: what does not agree after it is shown as it is.
+                checking = again = true;
+                Pulse();
                 tree = windows != null && !Damaged() ? ReadWithWindows(out after) : null;
                 if (tree == null)
                 {
@@ -121,8 +129,10 @@ namespace RegulatedSpace.Ntfs
             if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
             CountBitmap();
             after = readAfter();
-            ReadFarMarks();
-            Tree tree = new Tree(store, delegate (long done, long total) { Step("names", done, total); });
+            int marks = store.FarMarks.Count;
+            // One mark is one sector somewhere on the disk, so many of them take as long as the names.
+            ReadFarMarks(delegate (long done) { Names(done, marks + Tree.Steps * store.Records); });
+            Tree tree = new Tree(store, delegate (long done, long total) { Names(marks + done, marks + total); });
             tree.Build();
             return tree;
         }
@@ -155,7 +165,7 @@ namespace RegulatedSpace.Ntfs
             try
             {
                 // Refused here, before the whole table is read in vain.
-                windows.Changed(NowMs() - BehindMs, Check);
+                windows.Changed(NowMs() - BehindMs, Pulse);
                 return ReadAll(out after, windows);
             }
             catch (IOException)
@@ -211,7 +221,7 @@ namespace RegulatedSpace.Ntfs
         {
             for (int waited = 0; waited < facts.SettleMs; waited += 50)
             {
-                Check();
+                Pulse();
                 Thread.Sleep(50);
             }
         }
@@ -220,6 +230,34 @@ namespace RegulatedSpace.Ntfs
         {
             Check();
             progress.Report(phase, done, total);
+        }
+
+        /// <summary>The table and the names of a second reading are the two halves of one number, which never goes back, also when the
+        /// table has grown or is read once more.</summary>
+        private void Again(int half, long done, long total)
+        {
+            if (againTotal == 0) againTotal = Math.Max(1, 2 * table.Records);
+            if (total > 0) againDone = Math.Max(againDone, (long)((half + (double)done / total) * (againTotal / 2)));
+            Pulse();
+        }
+
+        /// <summary>The work goes on, with nothing new to count.</summary>
+        private void Pulse()
+        {
+            Step("changes", againDone, againTotal);
+        }
+
+        private void Table(long done, long total)
+        {
+            if (again) Again(0, done, total);
+            else if (checking) Pulse();
+            else Step("mft", done, total);
+        }
+
+        private void Names(long done, long total)
+        {
+            if (again) Again(1, done, total);
+            else Step("names", done, total);
         }
 
         private void Check()
@@ -255,7 +293,7 @@ namespace RegulatedSpace.Ntfs
             long record = from;
             while (record < to)
             {
-                Step("mft", record, to);
+                Table(record, to);
                 int count = (int)Math.Min(perBlock, to - record);
                 long mapped = table.Map.MappedFrom(record * boot.RecordBytes, (long)count * boot.RecordBytes) / boot.RecordBytes;
                 if (mapped == 0)
@@ -272,7 +310,7 @@ namespace RegulatedSpace.Ntfs
                 else ReadPieces((int)record, count, troubles);
                 record += count;
             }
-            Step("mft", to, to);
+            Table(to, to);
         }
 
         private void AddGap(long first, long last)
@@ -336,6 +374,7 @@ namespace RegulatedSpace.Ntfs
             if (!broken) return;
             // Windows writes its changes of the table with a delay and not all at once: for a few seconds the records on a healthy disk
             // can disagree, or a new one is not there yet.
+            checking = true;
             Settle();
             if (facts.SettleMs > 0)
             {
@@ -350,6 +389,7 @@ namespace RegulatedSpace.Ntfs
                 RereadSuspects();
             }
             NameBrokenFiles();
+            checking = again;
         }
 
         private void RereadSuspects()
@@ -399,7 +439,7 @@ namespace RegulatedSpace.Ntfs
             long given = long.MaxValue;
             for (int i = records.Length - 1; i >= 0; i--)
             {
-                if ((i & 0xFF) == 0) Step("mft", records.Length - 1 - i, records.Length);
+                if ((i & 0xFF) == 0) Pulse();
                 if (records[i] > given) continue;
                 given = live.ReadRecord(records[i], answer);
                 if (given > records[i]) throw new IOException("Windows podał wpis nr " + given.ToString(CultureInfo.InvariantCulture) + " na pytanie o " + Number(records[i]) + ".");
@@ -413,7 +453,7 @@ namespace RegulatedSpace.Ntfs
         {
             answer = new byte[boot.RecordBytes];
             // The table is measured after that, or a file made in between would lie past its end.
-            ICollection<long> changed = live.Changed(since, Check);
+            ICollection<long> changed = live.Changed(since, Pulse);
             long count = live.CountRecords();
             if (count > int.MaxValue - Column<int>.Size) throw new NtfsException("Spis plików jest większy, niż program potrafi odczytać.");
             if (count > store.Records) store.Reach(count);
@@ -666,14 +706,15 @@ namespace RegulatedSpace.Ntfs
 
         // ---- marks outside the records
 
-        private void ReadFarMarks()
+        private void ReadFarMarks(Action<long> step)
         {
             List<FarMark> marks = store.FarMarks;
             marks.Sort(delegate (FarMark x, FarMark y) { return x.Cluster.CompareTo(y.Cluster); });
             byte[] start = new byte[boot.SectorBytes];
-            foreach (FarMark mark in marks)
+            for (int i = 0; i < marks.Count; i++)
             {
-                Check();
+                step(i);
+                FarMark mark = marks[i];
                 try
                 {
                     volume.Read(mark.Cluster * boot.ClusterBytes, start, 0, start.Length);

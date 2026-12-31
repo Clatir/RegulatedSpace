@@ -11,11 +11,14 @@ namespace RegulatedSpace.Files
     static class NetService
     {
         /// <summary>As ServiceLink waits; a folder with a million files is counted for longer than a minute.</summary>
-        const int ConnectMs = 30000, AnswerMs = 115000;
+        public const int AnswerMs = 115000;
+        const int ConnectMs = 30000;
         const long Hello = 1, Question = 2;
 
         /// <summary>The answer; its refusal is thrown.</summary>
-        public static Dictionary<string, object> Ask(JObj call)
+        public static Dictionary<string, object> Ask(JObj call) { return Ask(call, AnswerMs); }
+
+        public static Dictionary<string, object> Ask(JObj call, int answerMs)
         {
             for (int attempt = 0; ; attempt++)
             {
@@ -43,7 +46,7 @@ namespace RegulatedSpace.Files
                     });
                     t.IsBackground = true;
                     t.Start();
-                    if (!t.Join(AnswerMs)) throw new Refusal(Codes.Failed, "Usługa pomocnika nie odpowiedziała na czas.");
+                    if (!t.Join(answerMs)) throw new Refusal(Codes.Failed, "Usługa pomocnika nie odpowiedziała na czas.");
                 }
                 if (said != null && Json.Bool(said, "ok", false)) return said;
                 if (said != null) throw new Refusal(Json.Str(said, "code") ?? Codes.Failed, Json.Str(said, "error") ?? "Usługa pomocnika odmówiła.");

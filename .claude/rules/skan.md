@@ -19,3 +19,4 @@ paths:
 - Nazwa z dysku może zawierać `\` albo połówkę pary znaków. Sklejona ścieżka służy do pokazania, nie jest dowodem, który to plik (T120).
 - Żywy dysk zmienia się w trakcie skanu, więc na dysku C: porównuje się z limitem 0,1%, a co do klastra tylko dysk testowy i migawkę (T245).
 - `npm run test:ntfs` montuje obrazy, więc potrzebuje roota (w CI `sudo`). Kompresja WOF na VHDX: najpierw `fltmc attach wof X:`.
+- Wiele ścieżek szukaj jednym `findPaths`, nigdy `findPath` w pętli: duży folder czytany osobno dla każdej ścieżki daje koszt kwadratowy (T660).

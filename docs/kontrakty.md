@@ -126,17 +126,20 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | Polecenie | Argumenty | Odpowiedź i zdarzenia | Od |
 | --- | --- | --- | --- |
 | `hello` | – | `version`, `pid`, `test` | 0.1.0 |
-| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'waiting' \| 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
+| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'waiting' \| 'mft' \| 'names' \| 'changes' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
 | `scan.cancel`, `scan.release` | `scanId` | `release` usuwa plik wyniku z `scans` (tylko plik o nazwie nadanej przez usługę) | 0.1.0 |
 
 Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich falą.
 
 `scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwają najwyżej 3 skany, każdy innego
-dysku; ponad to `zajete`. Skan dysku z Windowsem i zapis wyniku innego dysku nigdy się nie nakładają (`phase: 'waiting'`), bo wyniki leżą
+dysku; ponad to `zajete`. Faza `changes` to czekanie na zmiany z czasu skanu i drugi odczyt (T665). `total: 0` = nie wiadomo, ile to potrwa, np. przy przechodzeniu folderów;
+`done` w jednej fazie nie maleje. Okno znosi fazę, której nie zna. Skan dysku z Windowsem i zapis wyniku innego dysku nigdy się nie nakładają (`phase: 'waiting'`), bo wyniki leżą
 na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa czyta wolumin tylko do odczytu.
 
 ## 4. Silnik wyniku i okno
 
+- Postęp w oknie (`ScanProgress`): fazy pomocnika oraz `starting`, `saving`, `cancelling`; `ready` = numer nowego skanu, który można już
+  oglądać, choć zapis na dysk jeszcze trwa (T662). `scan.rows(scanId, nodes[])` (≤ 100 000) = wiersze wielu miejsc jednym pytaniem.
 - `src/scan` (bez Electrona i bez Node poza typami): `openScan(buffer)`, sumy, bilans, strona drzewa, mapa, największe pliki, rodzaje,
   chmura, porównanie dwóch skanów. Każda liczba na ekranie pochodzi stąd (RS-3).
 - `NodeRow.outside`: ile z `alloc` folderu należy do plików, które mają nazwę także poza nim (brak pola = nic). Tyle nie wróci po usunięciu
@@ -170,7 +173,9 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
   numerach; dwie nazwy jednego pliku nie są duplikatem.
 - Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza ten, który zostaje, przed przeniesieniem i po nim (`lost`: kopie, których
   oryginał zniknął w trakcie), i odmawia, gdy w grupie nie zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
-  Trzeci argument `forGood` usuwa trwale wszystko oprócz `lost`: `removed` albo `notRemoved` z powodem.
+  Trzeci argument `forGood` usuwa trwale wszystko oprócz `lost`: `removed` albo `notRemoved` z powodem. Odmowa dotyczy grupy: jej pliki są
+  w `results` bez `id` i z powodem, a całość odmawia tylko wtedy, gdy nic nie może iść.
+- `DoublesFound.unfinished`: ilu plików przerwane albo nieudane szukanie nie porównało do końca. Skróty są w pamięci do zamknięcia programu.
 
 **Lista do pliku**: `app.saveCsv(nazwa, tekst)` pokazuje okno Windowsa „Zapisz jako”; okno programu nie wskazuje miejsca. Średniki, UTF-8, liczby
 w bajtach; tekst zaczynający się jak formuła dostaje apostrof.
@@ -383,8 +388,14 @@ Typy: `src/shared/quarantine.ts`.
 | `q.restore` | `ids` (≤ 2000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
 | `q.allowBack` | `ids` (≤ 2000) | `ticketId`, `ids` (całe foldery, o ile odpowiedź je zmieści; reszta w następnej zgodzie), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości; niezgodna pieczęć: `odmowa` |
 | `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą. Niezgodna pieczęć także po zgodzie: `odmowa`; nazwa zajęta po zgodzie: `zmienione` |
-| `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
-| `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
+| `q.ticket` | `ids` (≤ 20 000 w części, 200 000 w bilecie), `more?`, `draft?` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian), `left: {id, path?, code?, error?}[]`: czego bilet nie obejmie i dlaczego. Każda taka rzecz ma `id`; powody i `paths` dzielą się miejscem w jednej linii protokołu, więc przy tysiącach rzeczy części z nich może nie być. Gdy nie zostało nic, odmową jest pierwszy z tych powodów. Z `more: true` to tylko część: zamiast biletu wraca `draft`, który podaje następna; `files` i `bytes` są narastające. Obcy albo stary `draft`: `zmienione` |
+| `q.purging` | `ticketId` | Jak daleko jest `rs-admin` z tym biletem: `state` = `zgoda` (jeszcze nie pracuje albo już nie), `kolejka` (czeka na blokadę), `sprawdzanie`, `usuwanie`, a przy nich `things`, `ofThings`, `files`, `ofFiles`. Po końcu `state: "koniec"`, `gone`, `files`, `bytes`, `left: {id, path, error}[]`, `moreLeft?`. Bez blokady; tylko dla konta, które prosiło o bilet |
+| `q.purgeStop` | `ticketId` | `stopping: boolean`. To, czego `rs-admin` jeszcze nie ruszył, zostaje |
+| `journal.list` | `offset`, `limit` (≤ 2000) | `entries: JournalEntry[]`, `total`. Wpis `usuniecie` ma `movedAt`: kiedy rzecz trafiła do kwarantanny |
+
+**Dwa połączenia agenta z usługą**: usługa odpowiada na jednym po kolei, więc `q.put`, `q.allow`, `q.list`, `q.restore`, `q.allowBack`, `q.ticket`,
+`files.measure` i `journal.list` idą osobnym, a reszta (skan, „Co zamula”, `q.purging`, `q.purgeStop`) nie czeka na nie. `usage.system` idzie
+na własnym wątku. Skan ma całą swoją kolejkę na jednym połączeniu, żeby `scan.cancel` nie wyprzedził `scan.start`.
 
 **Znacznik `stamp`** (nieobowiązkowy): skrót z tablicy plików dla każdej rzeczy w środku: nazwa, numer, daty (bez daty otwarcia), atrybuty,
 rozmiar na dysku i miejsce ostatniej zmiany w dzienniku dysku. `q.put` ze znacznikiem z `files.measure` przenosi tylko to, w czym od
@@ -401,11 +412,12 @@ pierwszej stronie `q.list`, przed `q.allowBack` i `q.ticket`, gdy blokadę `quar
 tego, kto ją miał) i gdy jej własna praca się nie skończyła albo przerwał ją błąd dysku. Poza tym najwyżej raz na minutę: `q.put`, `q.restore` i `journal.list` nie
 robią tego w każdej części. `q.restore` sprawdza wtedy uprawnienia tylko tych wpisów, o które proszono.
 
-**Kilka rzeczy naraz**: `q.put`, `q.restore` i `rs-admin purge` od 8 rzeczy pracują nad ośmioma naraz; `results` zostaje w kolejności
+**Kilka rzeczy naraz**: `q.put`, `q.restore`, `q.ticket` i `rs-admin purge` od 8 rzeczy pracują nad ośmioma naraz; `results` zostaje w kolejności
 listy. Same i po kolei idą: plik z kilkoma nazwami, folder z ponad 1000 plików, rzecz leżąca w innej z tej listy, ta sama ścieżka drugi
 raz, ścieżka dłuższa niż 500 znaków i powrót do folderu, którego nie ma. Kolejność zapisów jednej rzeczy się nie zmienia, z jednym
 wyjątkiem: `rs-admin purge` usuwa wpisy (`meta.json` i znaki) dopiero, gdy wiersze dziennika o wszystkich rzeczach z biletu są na dysku.
-Na zapis `purge.json` czeka tylko przy folderze (T617).
+Na zapis `purge.json` czeka tylko przy folderze (T617). `rs-admin purge` bierze folder z ponad 2000 plików sam, a jego pliki po osiem
+naraz (T620). Na plik otwarty w innym programie `q.put` czeka do sekundy, a po pięciu takich w jednym poleceniu już tylko chwilę (T625).
 
 **Strony `q.list`**: odpowiedź ma tyle pozycji, ile mieści się w jednej linii protokołu; `total` = ile jest ich razem. Kolejność jest stała: od
 ostatnio przeniesionej, przy tej samej chwili po `id`. Kwarantannę czyta tylko pierwsza strona; następne są z tego samego odczytu, dopóki
@@ -419,24 +431,34 @@ nie ma w `items` ani w `total`.
 kwarantannie albo nie da się tego sprawdzić. Sprawdza drugi raz po zatrzymaniu usługi: gdy coś doszło, uruchamia ją z powrotem. Deinstalator
 okna przy niepustej kwarantannie pyta „Tak/Nie”, domyślnie „Nie”; w trybie cichym (`/S`) nie pyta.
 
+**`files.measureStop {measureId}`** (usługa) przerywa liczenie. `files.measure` przyjmuje też `measureId` (32 znaki szesnastkowe), `seconds` (1–3600)
+i `beside` (≤ 200 ścieżek) → `beside: {path, names, code?, error?}[]`: pliki `-wal`, `-shm` i `-journal` z folderu tej ścieżki. Bez `beside`
+w odpowiedzi = starszy pomocnik. Przerwana pozycja ma kod `przerwane`, a po czasie `blad`. Liczenie nie wstrzymuje innych poleceń.
+
 **Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]`: ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
 Samo liczenie zna tylko zakazane miejsca. Z `leaving: true` odmawia wszystkiego, czego dla tego miejsca, folderów nad nim i jego zawartości
 odmówiłby `q.put`, więc czyta też programy, gry, usługi, procesy i zadania: to trwa, dlatego jedno polecenie na wiele ścieżek, nie odwrotnie.
 
 **Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `eraseMeasured`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
-jedna operacja, druga dostaje `zajete`. Przenosi i przywraca partiami: zaczyna od 40 pozycji i zwiększa do 200, dopóki partia trwa poniżej 2 s (na dysku sieciowym zawsze 40); `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
-`erase` wszystko wraca i okna zgody nie ma. `purge` i
-`erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Gdy usuwanie się zaczęło i nie
-skończyło, okno czyta `q.list`, mówi, co zniknęło, i niczego nie przywraca (`czesciowo`). Nieudane `erase` i `eraseMeasured` mają w `stayed`
-ścieżki, które przez to nie opuściły swojego miejsca. Wiersz skanu ma `inBin` (przeniesione po tym
+jedna operacja, druga dostaje `zajete`. Przenosi i przywraca partiami: zaczyna od 40 pozycji i zwiększa do 200, dopóki partia trwa poniżej 2 s (na dysku sieciowym zawsze 40); `stop` działa między partiami, a w trakcie trwałego usuwania przez `q.purgeStop`; reszta dostaje kod `przerwane`. Przed zgodą
+„Przerwij” w `erase` odkłada wszystko na miejsce i okna zgody nie ma. `purge` i `erase` dostają liczby z przycisku: inna liczba niż w bilecie =
+`zmienione`, nic nie znika, a `now` i `left` mówią, co jest na dysku teraz i co zostanie, więc następne kliknięcie ma już dobre liczby.
+Po jawnym „Nie” `erase` przywraca wszystko. Gdy nikt nie odpowiedział (`bez-odpowiedzi`: Windows sam zamyka swoje okno po dwóch minutach), kwarantanna
+była zajęta albo coś zawiodło przed usunięciem pierwszej rzeczy, nic samo nie wraca: rzeczy leżą w kwarantannie i są w `waiting`, a okno pyta jeszcze raz albo
+odkłada je na miejsce po kliknięciu (T619). Usunięcie części to `ok: true`: `left` (`purge`) albo `refused` z `id` (`erase`) mają powód
+każdej rzeczy, kod `zostalo` albo `przerwane`. Gdy agent zniknie w trakcie, okno pyta `q.purging`, a dopiero potem czyta `q.list`; niczego wtedy nie przywraca
+(`czesciowo`). Nieudane `erase` i `eraseMeasured` mają w `stayed` ścieżki, które przez to nie opuściły swojego miejsca. Wiersz skanu ma `inBin` (przeniesione po tym
 skanie) i `gone` (usunięte trwale po tym skanie, według dziennika); żaden nie wchodzi drugi raz do list ani do kwarantanny.
 „Usuń trwale” poza ekranem „Dysk” (T548) idzie tą samą drogą. Kilka kroków to jedna operacja `together(steps)`: `put`, `restore`, `eraseMoved` (jedna
-zgoda, bez niej wszystko wraca); nic nie wchodzi pomiędzy, a „Przerwij” działa na całość. `noErase(n)` odmawia, zanim cokolwiek się ruszy: przy
-uszkodzonych ustawieniach i powyżej 20 000 rzeczy (tyle mieści bilet).
+zgoda, po „Nie” wszystko wraca); nic nie wchodzi pomiędzy, a „Przerwij” działa na całość. `noErase(n)` odmawia, zanim cokolwiek się ruszy: przy
+uszkodzonych ustawieniach i powyżej 200 000 rzeczy (tyle mieści bilet).
 
 `rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
-z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.
+z biletem (inaczej nic nie usuwa). Każdą rzecz liczy jeszcze raz przed usunięciem pierwszej: ta, która jest inna niż w bilecie, zostaje z powodem, a reszta
+znika, więc usunięte jest zawsze to, na co była zgoda, albo mniej (T619). Bilet znika przed pierwszym usunięciem. Obok niego leżą `tickets\<id>.progress`
+(co 300 ms, tylko dopóki pracuje), `.stop` (życzenie końca) i `.result` (rzecz po rzeczy: `ok` albo `stayed`). Kody wyjścia: 50 nic się nie zgadza
+(`zmienione`), 51 część została (`czesciowo`), 52 zajęte (`zajete`), 54 przerwane (`przerwane`).
 
 Kody dodatkowe: `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo) · `uprawnienia` · `czesciowo`.
 
@@ -449,7 +471,9 @@ Typy: `src/shared/programs.ts`.
 | `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy, `/uninstall`, `/passive`), więc pyta okno; `protected` = ostrzeżenie D22 przed deinstalatorem, `null` = zwykły program |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
 | `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje. Przerwę w zapisie Prefetch znajduje okno (T609) |
-| `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
+| `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów, a gdy wpis już zniknął, tylko na procesy deinstalatora i Windowsa (T643); `gone: boolean` = wpis zniknął; `waited: false` = nie wiadomo, czy skończył. Naraz jeden. Zaraz po uruchomieniu zdarzenie `{"type": "uninstall.started", "program": id}` |
+| `programs.uninstall.stop` | agent | `{program}`: kończy samo czekanie na deinstalator tego programu, niczego nie zamyka; `programs.uninstall` odpowiada wtedy `waited: false` |
+| `programs.there` | agent | `{program}` → `there: boolean`: jeden wpis, według tych samych reguł co lista, bez przeglądania folderów |
 
 - **Decyzja „nieużywany”** to czysta funkcja `src/shared/usage.ts`: wymaga daty z co najmniej jednego śladu, instalacji starszej niż próg i
   śladów, które obejmują cały próg. Inaczej „nie wiadomo”, bez propozycji.
@@ -461,7 +485,12 @@ Typy: `src/shared/programs.ts`.
 - **Pozostałe foldery** szuka czysta funkcja nad świeżą listą folderów i listą programów: folder instalacji oraz foldery o dokładnie tej
   samej nazwie (po uproszczeniu) w `AppData` i `ProgramData`. Folder instalacji tylko wtedy, gdy nazywa się jak program. Folder
   wydawcy z innym zainstalowanym programem (także z `hidden`) i wydawcy, którego nazwę nosi wiele programów, odpada. Przy `blind` nie
-  ma żadnych propozycji i okno o tym mówi. Gra usuwana w oknie Steama: `programs.leftovers(id)` po powrocie, gdy zniknęła z listy.
+  ma żadnych propozycji i okno o tym mówi. Program, który po deinstalatorze został na liście (np. gra usuwana w oknie Steama), i foldery,
+  których nie udało się zmierzyć: `programs.leftovers(id)` po powrocie do okna. `UninstallResult.unmeasured: {path, why, error?}[]` =
+  znalezione, ale bez pomiaru, więc bez przenoszenia; `recheck` = jest jeszcze coś do sprawdzenia, `stopped` = przerwane, więc ważniejszy jest wcześniejszy wynik.
+- **Okno** (`window.rs.programs`): `list()` ma jeden wspólny odczyt w toku (T640), `recount()` przelicza ostatni bez czytania od nowa (T641),
+  `stopWaiting(id)` kończy czekanie na deinstalator albo na foldery tego programu, `onStep({id, at: 'przygotowanie' | 'deinstalator' | 'foldery'})`.
+  `ProgramsList.withoutHelper` = lista bez śladów, które czyta tylko pomocnik.
 
 ## 8. Czyszczenie (0.4.0)
 
@@ -487,9 +516,9 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen, forGood)`, `close(app, force)`,
   `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`), a `run`
   przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez `bin.putMeasured` ze znacznikiem `stamp`. Kod `brak` =
-  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows', since}`. Po „Przerwij”
+  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'sprawdzanie' | 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows', since, done?, total?}`; `measure([])` przerywa sprawdzanie. Po „Przerwij”
   dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `removed` (`forGood`), `ids` (dla „Cofnij”), `refused`,
-  `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
+  `skipped`, `why` (`zgoda`, `przerwane`, `pominiete`), `freed`, `unsure` (usuwanie urwane: część mogła zniknąć, reszta jest w kwarantannie; tak samo w `Erasure` i `DoublesTaken`). `CleanReady.noErase` = powód, dla którego nie da się usunąć trwale. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
 - **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
   znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
   reszty = reszta wraca od razu, przed pytaniem o zgodę, bez własnego pytania (`bin.restore(ids, false)`), a wynik mówi to przy każdym pliku
@@ -525,7 +554,7 @@ Typy: `src/shared/files.ts`.
   i foldery z `programs.list`. Dysk maszyny wirtualnej jest na liście wszędzie poza Windowsem i Koszem. `programsKnown: false` = tej listy nie znamy w całości i ekran o tym mówi. Bez plików z atrybutem systemowym.
 - **`move.start {path, to}`** (agent, prawa użytkownika; `to` = pełna nowa ścieżka, folder musi istnieć, nazwa musi być wolna) → `moveId`, potem
   zdarzenia `move.progress {phase: check·copy·compare, done, total}` (`total` liczy każdy bajt dwa razy), a na końcu jedno z: `move.done
-  {path, to, record, seq, bytes, files, shared}`, `move.failed {code, error}`, `move.cancelled`. `move.cancel {moveId}` przerywa. Kopia ma daty,
+  {path, to, record, seq, bytes, files, shared, fresh?}`, `move.failed {code, error}`, `move.cancelled`. `move.cancel {moveId}` przerywa. Kopia ma daty,
   uprawnienia i strumienie. Naraz jedno. Nazwę dostaje dopiero po porównaniu; gdy coś ją trzyma, agent czeka do minuty, a potem zostawia ją
   i mówi, gdzie leży. Po błędzie i po przerwaniu znika tylko to, co agent sam utworzył, czego nikt nie zmienił i czego
   oryginał jest na swoim miejscu; inaczej kopia zostaje, a `error` podaje brakujący oryginał i ścieżkę kopii (T500). Start agenta niczego nie usuwa (`move.json` pamięta resztki). Pusta data i plik maszyny wirtualnej (`vhd`, `vhdx`,
@@ -536,7 +565,8 @@ Typy: `src/shared/files.ts`.
   (`from` = miejsce oryginału, brak w starszych wpisach); w trakcie przenoszenia `zajete`, a wpis
   z odłączonego dysku zostaje, ale nie jest pokazany.
 - **Oryginał** zabiera okno: `files.measure` **przed** kopiowaniem, a po `move.done` `q.put` z tamtym `stamp`. Inny `record` albo `seq`
-  niż w skanie = `zmienione` przed kopiowaniem. Zmieniony w trakcie zostaje, i okno mówi, że są dwie kopie. `Relocated.original`: `bin`, `place`,
+  niż w skanie = `zmienione` przed kopiowaniem. Plik zmieniony w trakcie (ten sam, z jedną nazwą, w folderze) agent kopiuje i porównuje od nowa, najwyżej 3 razy; inna zmiana = `zmienione`.
+  `fresh` = pomiar oryginału po ostatniej zmianie, i te liczby dostaje `q.put`; bez `fresh` zmieniony oryginał zostaje, a okno mówi, że są dwie kopie. `Relocated.original`: `bin`, `place`,
   `changed`, `unknown` i `why` (`brak` z `q.put` = `unknown`, a wynik bez `id` i bez `error` = pytanie do `q.list`); liczby wyniku pochodzą z `files.measure`. Zajęta kwarantanna = czekanie, kopia jest gotowa.
 - **`cloud.free {path}`** (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez `UNPINNED` →
   `freed`, `already`, `skipped`, `unpinned` (straciły „Zawsze zachowuj na tym urządzeniu”), `bytes`, `reasons: {reason, count, example}[]`. Repozytorium,
@@ -625,4 +655,4 @@ nagranie działa jak dotąd, a `why` mówi, dlaczego klatek nie ma. Nic nie jest
 Kolejkę prowadzi proces główny, więc przeżywa zmianę ekranu, a zamknięcie programu ostrzega. Działa jeden deinstalator naraz, także razem ze zwykłym „Odinstaluj”. Gdy nie doczekał się końca albo zginął
 agent, reszta jest pominięta z powodem. Gry z bibliotek idą na końcu i po jednej: kolejka czeka, aż gra zniknie z listy, albo na `skipInQueue` („Dalej”). RegulatedSpace nie wchodzi do kolejki. Wynik zostaje do
 następnej kolejki (`queue()` oddaje też ostatni). `programs.uninstall` agenta przyjmuje `waitMs` (najwyżej godzina, bez czasu snu) i oddaje `waited`; `HelperReply.lost` = odpowiedź wytworzyło okno, bo agent nie
-odpowiedział, a „Programy” oddają wtedy kod `agent`. `QueueRow` ma `source` i `inLibrary`. `Settings.zoom`: 0,8–2 (`ZOOMS`), Ctrl+Plus, Ctrl+Minus, Ctrl+0 i wybór w Ustawieniach.
+odpowiedział, a „Programy” oddają wtedy kod `agent`. `QueueRow` ma `source`, `inLibrary` i `code: 'agent'`. `Settings.zoom`: 0,8–2 (`ZOOMS`), Ctrl+Plus, Ctrl+Minus, Ctrl+0 i wybór w Ustawieniach.

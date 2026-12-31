@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import type { SensorRow } from '@shared/slow'
 import { cx } from '../../components/ui'
-import { Again, Waiting } from './parts'
+import { Again, StaleReading, Waiting } from './parts'
 import { load, useSlow } from './store'
 
 const KIND = { karta: 'Karta graficzna', dysk: 'Dysk', procesor: 'Procesor' } as const
@@ -30,20 +30,23 @@ export function SensorsTab() {
   useEffect(() => void load('sensors'), [])
   if (!read.data) return <Waiting of={read} id="sensors" />
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Again ids={['sensors']} data-testid="sensors-again" />
-        <p className="text-[12px] text-muted">To same pomiary, więc nie ma tu czego wyłączać.</p>
+    <>
+      <StaleReading id="sensors" />
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Again ids={['sensors']} data-testid="sensors-again" />
+          <p className="text-[12px] text-muted">To same pomiary, więc nie ma tu czego wyłączać.</p>
+        </div>
+        {read.data.length === 0 ? (
+          <p className="text-muted">Nie udało się odczytać żadnego czujnika.</p>
+        ) : (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+            {read.data.map((row) => (
+              <Card key={row.id} row={row} />
+            ))}
+          </ul>
+        )}
       </div>
-      {read.data.length === 0 ? (
-        <p className="text-muted">Nie udało się odczytać żadnego czujnika.</p>
-      ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
-          {read.data.map((row) => (
-            <Card key={row.id} row={row} />
-          ))}
-        </ul>
-      )}
-    </div>
+    </>
   )
 }

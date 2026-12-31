@@ -248,7 +248,7 @@ describe('removal for good', () => {
     const t = computer()
     t.lie(both())
     await t.b.list()
-    expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })).toEqual({ ok: true, value: { files: 1, bytes: 5 * MB } })
+    expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })).toEqual({ ok: true, value: { files: 1, bytes: 5 * MB, left: [] } })
     expect(t.acts()).toEqual(['net.weigh', 'net.ticket', 'zgoda sieć', 'net.purge'])
     expect(t.calls.find(([c]) => c === 'net.ticket')![1]).toEqual({ count: 1, files: 1, bytes: 5 * MB, paths: ['Z:\\film\\a.mkv'], proof: 'skrót' })
     expect(t.calls.find(([c]) => c === 'net.purge')![1]).toEqual({ ticketId: 'sieć', ids: ['siec-1'] })
@@ -260,7 +260,7 @@ describe('removal for good', () => {
     await t.b.list()
     const told: (string | undefined)[] = []
     t.b.onProgress((p) => p?.what === 'zgoda' && told.push(p.note))
-    expect(await t.b.purge(['q1', 'siec-1'], { files: 2, bytes: 6 * MB })).toEqual({ ok: true, value: { files: 2, bytes: 6 * MB } })
+    expect(await t.b.purge(['q1', 'siec-1'], { files: 2, bytes: 6 * MB })).toEqual({ ok: true, value: { files: 2, bytes: 6 * MB, left: [] } })
     // The consent for the network only writes an answer down, so a „Nie” to either question leaves everything.
     expect(t.acts()).toEqual(['q.ticket', 'net.weigh', 'net.ticket', 'zgoda sieć', 'zgoda usługa', 'net.purge'])
     expect(told[0]).toContain('zapyta dwa razy')
@@ -270,7 +270,7 @@ describe('removal for good', () => {
     const t = computer()
     t.lie(both())
     // The agent weighs what lies on the disk, whatever the list said of it, so the refusal tells what there is now.
-    expect(await t.b.purge(['q1', 'siec-1'], { files: 2, bytes: 6 * MB - 1 })).toEqual({ ok: false, code: 'zmienione', error: 'Zawartość kwarantanny zmieniła się od otwarcia tego okna: teraz to 2\u00a0pliki, 6,0\u00a0MB. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.' })
+    expect(await t.b.purge(['q1', 'siec-1'], { files: 2, bytes: 6 * MB - 1 })).toEqual({ ok: false, code: 'zmienione', error: 'Na dysku jest teraz co innego, niż pokazywała lista: 2\u00a0pliki, 6,0\u00a0MB. Nic nie zostało usunięte.', now: { files: 2, bytes: 6 * MB }, left: [] })
     expect(t.acts()).toEqual(['q.ticket', 'net.weigh'])
   })
   it('takes nothing after a „Nie” to the first or to the second question', async () => {
@@ -512,7 +512,7 @@ describe('the journal of network disks', () => {
     // Said before any question, each time the window is opened anew, and only a window that has said it goes on.
     for (let opened = 0; opened < 2; opened++) expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })).toEqual({ ok: false, code: 'uwaga', error: NOTE })
     expect(t.acts()).toEqual(['net.weigh', 'net.weigh'])
-    expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB, note: NOTE })).toEqual({ ok: true, value: { files: 1, bytes: 5 * MB, note: NOTE } })
+    expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB, note: NOTE })).toEqual({ ok: true, value: { files: 1, bytes: 5 * MB, left: [], note: NOTE } })
     expect(told).toEqual([NOTE])
     // The service signs numbers and paths, and takes nothing else.
     expect(t.given('net.ticket')).not.toHaveProperty('note')
@@ -974,7 +974,7 @@ describe('a consent for the network that ran out while this computer’s part wa
     const t = slow()
     const told: (string | undefined)[] = []
     t.b.onProgress((p) => p?.what === 'zgoda' && told.push(p.note))
-    expect(await t.b.purge(['q1', 'siec-1'], { files: 2, bytes: 6 * MB })).toEqual({ ok: true, value: { files: 2, bytes: 6 * MB } })
+    expect(await t.b.purge(['q1', 'siec-1'], { files: 2, bytes: 6 * MB })).toEqual({ ok: true, value: { files: 2, bytes: 6 * MB, left: [] } })
     expect(t.acts()).toEqual(['q.ticket', 'net.weigh', 'net.ticket', 'zgoda sieć', 'zgoda usługa', 'net.weigh', 'net.ticket', 'zgoda sieć', 'net.purge'])
     expect(told.at(-1)).toBe('Usuwanie z dysków tego komputera trwało tak długo, że zgoda na dysk sieciowy wygasła. Windows pyta o nią jeszcze raz. „Nie” zostawia wszystko, co jest na dysku sieciowym.')
   })

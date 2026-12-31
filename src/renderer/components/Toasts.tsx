@@ -1,6 +1,6 @@
 // adapted from RD src/renderer/components/Toasts.tsx @ 36452d6
 /**
- * The messages in the bottom right corner. An error stays until closed; the others go by themselves, not while pointed at.
+ * The messages in the bottom right corner. An error and the end of something long stay until closed; the others go by themselves, not while pointed at.
  * A page with a bar of buttons at the bottom sets `--toast-lift` so that the messages do not cover it.
  */
 import { useEffect, useState } from 'react'
@@ -13,7 +13,7 @@ const ACTION_MS = 12000
 function ToastRow({ t }: { t: Toast }) {
   const [held, setHeld] = useState(false)
   useEffect(() => {
-    if (held || t.kind === 'error') return
+    if (held || t.kind === 'error' || t.stays) return
     const timer = setTimeout(() => closeToast(t.id), t.action ? ACTION_MS : INFO_MS)
     return () => clearTimeout(timer)
   }, [held, t])

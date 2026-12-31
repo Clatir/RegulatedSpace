@@ -203,6 +203,43 @@ namespace RegulatedSpace
             }
         }
 
+        /// <summary>
+        /// The folder a thing of this path lies in, opened to be listed; the thing itself may be gone. The rules are those of the
+        /// thing: its folder may be one that never leaves its place, as `Temp`.
+        /// </summary>
+        internal SafeFileHandle OpenAround(string path)
+        {
+            string[] parts = Parts(path, true);
+            string letter = path.Substring(0, 1).ToUpperInvariant(), folder = string.Join("\\", parts, 0, parts.Length - 1);
+            string reason = Protected.Reason(letter + ":\\" + string.Join("\\", parts), owner);
+            if (reason != null) throw No(reason);
+            VolumeFacts volume = Disk(letter);
+            SafeFileHandle h = null;
+            bool passed = false;
+            try
+            {
+                using (SafeFileHandle root = OpenRoot(volume))
+                {
+                    int status = folder.Length == 0 ? NtFile.Open(null, volume.Device + "\\", QuarantineContent.FolderAccess, NtFile.FILE_OPEN, QuarantineContent.FolderOptions, Native.SHARE_ALL, null, out h)
+                        : NtFile.Open(root, folder, QuarantineContent.FolderAccess, NtFile.FILE_OPEN, QuarantineContent.FolderOptions, Native.SHARE_ALL, null, out h);
+                    if (status < 0) throw Failure(status);
+                }
+                uint tag;
+                uint attributes = Folders.Attributes(h, out tag);
+                if ((attributes & Native.ATTR_REPARSE) != 0 && (tag & 0x20000000) != 0) throw No("Na tej ścieżce jest dowiązanie do innego miejsca.");
+                string real = PathOnVolume(h, volume).Trim('\\');
+                if (!string.Equals(real, folder, StringComparison.OrdinalIgnoreCase)) throw No("Ścieżka prowadzi do innego folderu, niż mówi jej nazwa (skrócona nazwa 8.3 albo dowiązanie).");
+                reason = Protected.Reason(letter + ":\\" + (real.Length == 0 ? "" : real + "\\") + parts[parts.Length - 1], owner);
+                if (reason != null) throw No(reason);
+#if RS_TEST
+                if (testRoot == null || !Protected.Within(letter + ":\\" + real, testRoot)) throw new Refusal(Codes.RefusedTest, "Wersja testowa działa tylko w miejscu testu.");
+#endif
+                passed = true;
+                return h;
+            }
+            finally { if (!passed && h != null) h.Dispose(); }
+        }
+
         internal static Refusal Failure(int status)
         {
             switch (status)

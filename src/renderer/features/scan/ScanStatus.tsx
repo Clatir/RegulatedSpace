@@ -1,9 +1,15 @@
 /** The scans under way, on every disk's view, and those that failed. */
-import { formatPercent } from '@shared/format'
+import type { ScanProgress } from '@shared/api'
+import { counted, formatPercent } from '@shared/format'
 import { ProgressBar } from '../../components/ui'
 import { diskName } from './disks'
 import { cancelScan, closeFailed, startScan, useDisk } from './store'
 import { phaseWords } from './words'
+
+/** A walk of folders cannot know how many there will be, only how many it has seen. */
+const amount = (p: ScanProgress): string | null =>
+  p.total > 0 ? formatPercent(p.done, p.total) : p.phase === 'walk' && p.done > 0 ? `znaleziono ${counted(p.done, 'plik albo folder', 'pliki i foldery', 'plików i folderów')}` : null
+const going = (p: ScanProgress): boolean => p.phase !== 'saving' && p.phase !== 'cancelling'
 
 export function ScanStatus() {
   const progress = useDisk((s) => s.progress)
@@ -16,8 +22,8 @@ export function ScanStatus() {
       {progress.length > 0 && (
         <section className="mx-5 mt-2 shrink-0 rounded-lg border border-line-strong bg-panel px-4 py-1" aria-label="Postęp skanu" data-testid="scan-progress">
           {progress.map((p) => {
-            const known = p.total > 0
             const words = phaseWords(p.phase)
+            const said = amount(p)
             return (
               <div key={p.volume} className="flex items-center gap-4 py-1.5" data-testid={`scan-progress-${p.volume}`}>
                 <div className="min-w-0 flex-1">
@@ -27,19 +33,25 @@ export function ScanStatus() {
                       <span className="sr-only">Dysk {named(p.volume)} </span>
                       <span data-testid="scan-phase">{words}</span>
                     </span>
-                    {known && <span className="num ml-auto text-muted">{formatPercent(p.done, p.total)}</span>}
+                    {said && (
+                      <span className="num ml-auto text-muted" data-testid="scan-amount">
+                        {said}
+                      </span>
+                    )}
                   </div>
                   {/* A disk that waits has no work to show the progress of. */}
-                  {p.phase !== 'waiting' && <ProgressBar value={known ? (p.done / p.total) * 100 : null} label={`Dysk ${named(p.volume)}: ${words}`} />}
+                  {p.phase !== 'waiting' && <ProgressBar value={p.total > 0 ? (p.done / p.total) * 100 : null} label={`Dysk ${named(p.volume)}: ${words}`} />}
                 </div>
                 {/* The result is being written: there is nothing left to stop. */}
-                {p.phase !== 'saving' && <button type="button" className="btn shrink-0" onClick={() => cancelScan(p.volume)} aria-label={`Przerwij skan dysku ${named(p.volume)}`} data-testid="scan-cancel">
-                  Przerwij
-                </button>}
+                {p.phase !== 'saving' && (
+                  <button type="button" className="btn shrink-0" disabled={!going(p)} onClick={() => cancelScan(p.volume)} aria-label={`Przerwij skan dysku ${named(p.volume)}`} data-testid="scan-cancel">
+                    Przerwij
+                  </button>
+                )}
               </div>
             )
           })}
-          {progress.filter((p) => p.phase !== 'saving').length > 1 && (
+          {progress.filter(going).length > 1 && (
             <div className="flex justify-end border-t border-line py-1.5">
               <button type="button" className="btn" onClick={() => cancelScan()} data-testid="scan-cancel-all">
                 Przerwij wszystkie

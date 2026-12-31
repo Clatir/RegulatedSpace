@@ -411,3 +411,56 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T616 | Do ośmiu niezależnych rzeczy przenosi się, przywraca i usuwa trwale naraz, bo większość czasu to czekanie, aż dysk potwierdzi zapis. Plik z kilkoma nazwami, folder z ponad tysiącem plików, rzecz w innej rzeczy z listy i powrót do folderu, którego nie ma, idą same i w swojej kolejności; ścieżka dłuższa niż 500 znaków też, bo może być zmyślona. Po zaniku prądu w połowie może być najwyżej osiem rzeczy zamiast jednej, każda cała w jednym z dwóch miejsc. |
 | T617 | Przy trwałym usuwaniu tylko folder czeka, aż znak „trwa usuwanie” jest na dysku: pojedynczy plik jest albo go nie ma, a kolejność obu zmian trzyma dziennik NTFS. Wpisy znikają z kwarantanny na końcu, po jednym zapisie dziennika na dysk dla całego biletu. Przerwane w połowie kończy następna operacja: dopisuje brakujące wiersze dziennika z wpisów i je usuwa. |
 | T618 | Nieprzewidziany błąd dysku w trakcie jednej rzeczy (nie odmowa) kasuje minutę z T612: następne polecenie najpierw przegląda całą kwarantannę. |
+| T619 | Trwałe usuwanie: rzecz, która jest inna niż w bilecie, zostaje w kwarantannie z powodem, a reszta zgody jest wykonana. Usunięte jest to, na co była zgoda, albo mniej, nigdy więcej. Wcześniej jedna zmieniona rzecz zatrzymywała wszystko, po wielu minutach liczenia i za każdym razem od nowa. |
+| T620 | Liczenie przed zgodą i po niej oraz usuwanie idą po osiem rzeczy naraz, a w folderze z ponad 2000 plików po osiem plików. Folder znika, gdy zniknie ostatnia rzecz w nim. Pusty jest skończony od razu, bo żaden wątek nie ma w nim nic do wzięcia. |
+| T621 | `rs-admin` nie ma jak rozmawiać z oknem, więc postęp i życzenie końca to pliki obok biletu, w folderze, do którego pisze tylko Windows i administrator. Usługa podaje je kontu, które prosiło o bilet. |
+| T622 | Brak odpowiedzi w oknie zgody to nie „Nie”. Windows zamyka to okno sam po ok. 2 minutach, więc odmowa po co najmniej 100 s znaczy „nikt nie odpowiedział”: rzeczy czekają w kwarantannie, a okno pyta jeszcze raz albo odkłada je po kliknięciu. Po „Nie” i po „Przerwij” przed zgodą wszystko wraca samo, jak dotąd (T361, T548). |
+| T623 | Długie polecenia kwarantanny mają własne połączenie z usługą. Wcześniej jedno przenoszenie wstrzymywało „Co zamula”, programy i skan, a ich czas oczekiwania biegł już w kolejce i kończył się „nie odpowiedział na czas”. |
+| T624 | Okno czyta kwarantannę raz po zmianie i rozsyła treść razem z powiadomieniem. Milczący dysk sieciowy nie wstrzymuje listy: dochodzi, gdy odpowie. Po nieudanym odczycie zostaje ostatnia lista ze swoją godziną i zdaniem, że może być nieaktualna. |
+| T625 | Plik otwarty w programie: pięć pierwszych w jednym poleceniu dostaje po sekundzie cierpliwości (antywirus zagląda na chwilę), następne dwie próby. Wcześniej każdy otwarty plik zatrzymywał wątek na sekundę. |
+| T626 | Wpis dziennika o usunięciu niesie chwilę przeniesienia. Skan pokazuje przez to rzecz jako usuniętą także wtedy, gdy wpisu o przeniesieniu już w dzienniku nie ma. |
+| T627 | Szukanie w kwarantannie: przyciski działają tylko na to, co widać. Zaznaczone i zasłonięte rzeczy są policzone osobno i żaden przycisk ich nie rusza. |
+| T640 | Lista programów ma jeden wspólny odczyt w toku: kto pyta w jego trakcie, dostaje ten sam wynik. Po deinstalatorze zawsze zaczyna się nowy, a wcześniejszy już nie odpowiada. |
+| T641 | „Zostaw…”, „Cofnij” i liczba miesięcy przeliczają ostatni odczyt, bez pytania pomocnika. |
+| T642 | O to, czy jeden program jest zainstalowany, pyta się po jego własnym wpisie, bez przeglądania folderów wszystkich programów. |
+| T643 | Gdy wpis zniknął, czekamy tylko na procesy z folderu programu, deinstalatora, Temp i Windowsa (bez explorer.exe). Przeglądarka otwarta na pożegnanie nie wstrzymuje już wyniku. Proces o nieznanej ścieżce liczy się jako deinstalator. |
+| T644 | „Nie czekaj dalej” kończy samo czekanie. Wynik to „nie wiadomo, czy skończył”, a reszta kolejki nie rusza. Foldery po takim programie są mierzone dopiero po kliknięciu „Sprawdź foldery”, także gdy wpis znika później. |
+| T645 | Folder po programie, którego nie udało się zmierzyć, jest pokazany z powodem, ale przenieść można tylko zmierzony. |
+| T646 | Wolne spisy „Co zamula” mają 120 s i jeden odczyt w toku. Zmiana, zgoda i odinstalowanie unieważniają odczyt zaczęty wcześniej. |
+| T647 | Po zmianie przyciski czekają tylko na jej listę i dziennik zmian; reszta czyta się w tle. |
+| T648 | Nieudane odświeżenie „Programów” i „Co zamula” zostawia ostatnie dane z godziną odczytu, powodem i „Spróbuj ponownie”. |
+| T649 | Program, który po deinstalatorze został na liście, jest sprawdzany po każdym powrocie do okna, dopóki RegulatedSpace działa. |
+| T650 | Proces deinstalatora poznaje się po numerze i chwili powstania. Program, który dostał numer po zakończonym procesie, nie przedłuża czekania. |
+| T660 | Ścieżek w skanie szuka się wszystkich naraz, jednym przejściem po każdym folderze. 30 000 rzeczy z kwarantanny oznacza się w 70 ms zamiast 56 s. |
+| T661 | Otwarte skany zajmują w pamięci do 600 MB, ale zawsze zostają co najmniej dwa. |
+| T662 | Wynik skanu jest do oglądania przed zapisem na dysk. Zamknięcie programu czeka na zapis najwyżej 5 s i uprzedza o nim. |
+| T663 | Start skanu, który nie dostał odpowiedzi na czas, jest odwoływany po pierwszym zdarzeniu z jego numerem, żeby nie skanował dalej bez okna. |
+| T664 | Skan i szukanie duplikatów wstrzymują uśpienie komputera do końca pracy, także na baterii. |
+| T665 | Czekanie na zmiany z ostatnich minut i drugi odczyt to osobna faza `changes`. Pasek nie wraca do zera. |
+| T666 | „Do zrobienia” układa listę raz, po wszystkich odczytach; to, co przyjdzie później, idzie na koniec. W nagłówku widać, co jeszcze czyta. |
+| T667 | Pomiary szybkości w „Do zrobienia” są świeże przez 3 minuty albo do pierwszej zmiany; w tym czasie pokazują się od razu. |
+| T668 | Z „Do zrobienia” od razu rusza tylko skan dysku lokalnego. Sieciowy trzeba zacząć na ekranie „Dysk”, bo może trwać godzinami. |
+| T669 | Skan usunięty z historii w trakcie zapisu nie wraca i nie jest ogłaszany. Przerwanie, którego pomocnik nie usłyszał, jest ponawiane przy następnym postępie. |
+| T680 | Pomiar przed czyszczeniem idzie częściami po 25–200 rzeczy, zależnie od czasu odpowiedzi. Nieudana część zabiera tylko swoje rzeczy. |
+| T681 | Pliki obok bazy danych poznaje się po spisie jej folderu. Nieczytelny folder = baza zostaje. |
+| T682 | Liczenie (`files.measure`) nie wstrzymuje innych poleceń, ma limit czasu i przerwanie. |
+| T683 | Skróty duplikatów są w pamięci do zamknięcia programu, z kluczem ze ścieżki i znacznika pliku. |
+| T684 | Przerwane szukanie duplikatów pokazuje to, co znalazło, ale nie zastępuje pełnego wyniku tych samych skanów. |
+| T685 | Odmowa przy duplikatach dotyczy grupy, nie całości. |
+| T686 | Kosz czyta daty ze spisu folderu, bez otwierania wpisów; limit czekania 120 s. |
+| T687 | Skrót treści liczy `SHA256Cng`, czyli szybsza wersja z Windowsa. |
+| T688 | O tym, że „Usuń trwale” jest niedostępne, okno mówi przed kliknięciem, z powodem i wyjściem. |
+| T689 | Przy wielu rzeczach administratora okno podaje najmniejszą liczbę pytań Windowsa zamiast obiecywać jedno. |
+| T690 | Okna czyszczenia i duplikatów żyją obok stron: da się je schować, a pytanie i wynik wracają same. |
+| T691 | Po nieudanym odświeżeniu „Czyszczenia” zostaje poprzednia lista z datą i powodem. |
+| T692 | „Zaznacz kopie z tego folderu” obejmuje zdjęcia i dokumenty, bo folder wskazał człowiek. Z każdej grupy zostaje co najmniej jeden plik. |
+| T693 | Plik dopisany w trakcie przenoszenia na inny dysk jest kopiowany i porównywany od nowa sam, najwyżej 3 razy. |
+| T694 | Liczby oryginału dla kwarantanny pochodzą sprzed ostatniego pełnego przeglądu, więc późniejsza zmiana go zatrzymuje. |
+| T695 | Usuwanie trwałe urwane w połowie ma w wyniku `unsure`, więc żadne okno nie pisze wtedy, że nic nie zniknęło, i prowadzi do „Kwarantanny”. |
+| T696 | Okno otwarte ostatnie leży nad pozostałymi (`onModal().layer`): klawisze, Esc i to, co widać, dotyczą zawsze tego samego okna. |
+| T697 | Po „Nie” zaznaczone zostaje wszystko, co wróciło, a „Spróbuj jeszcze raz…” pyta o to samo. Plik pominięty przy sprawdzaniu też zostaje zaznaczony. |
+| T698 | „Przerwij” przy szukaniu folderów po programie i duplikatów działa od pierwszego pytania, a przerwany wynik nie zastępuje wcześniejszego. |
+| T699 | Oryginał po ponownej kopii liczony jest do godziny, jak za pierwszym razem, a „Przerwij” kończy to liczenie. |
+| T700 | „Opróżnij kwarantannę” bierze też to, co zasłania szukanie, bo ma na sobie rozmiar całości. Okno mówi wtedy, ile tego jest, ile rzeczy nie ma jeszcze 14 dni i ile przeniósł ktoś inny. Gdy wszystko jest po terminie, zostaje jeden przycisk. |
+| T701 | Autostart układa się raz, przy otwarciu karty, według czasu procesora, jak „Szybkość” (T264). Na pomiar z tej wizyty czeka najwyżej 3 s; późniejszy tylko wypełnia kolumnę, a bez niego lista idzie po nazwie. |
+| T702 | „Stan systemu” w „Diagnozie” nazywa też to, czego Windows nie podał. O planie zasilania mówią „Hamulce”, które znają go po numerze, a nie po nazwie. |

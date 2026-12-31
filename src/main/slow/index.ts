@@ -6,13 +6,15 @@ import type { FeatureDeps, SlowFeature } from '../features'
 import type { HelperLink } from '../helper'
 import { browserAddons } from './addons'
 import { createBootRun } from './bootRun'
-import { createDiagnosis, sharing } from './diagnosis'
+import { createDiagnosis } from './diagnosis'
 import { createMeasure } from './measure'
 import { createRecorder } from './recorder'
 import { createSlowApi } from './service'
+import { sharing } from './sharing'
 import { createSystem } from './system'
 
-export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
+/** `forget`: something else than these calls has changed what starts with Windows. */
+export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature & { forget(): void } {
   const recorder = createRecorder({
     dir: join(d.userData, 'recordings'),
     agent: link.agent,
@@ -24,9 +26,9 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
     log: d.log,
     now: Date.now
   })
-  const ask = sharing(link, 'disks.health', 'sensors.read')
+  const { forget, ...ask } = sharing(link)
   const api = createSlowApi({
-    link: { ...link, ...ask },
+    link: ask,
     browsers: () => browserAddons({ local: process.env.LOCALAPPDATA ?? '', roaming: process.env.APPDATA ?? '' }),
     // With fast startup „Zamknij” only puts the core of Windows to sleep, and the time it counts goes on: its log knows better.
     measure: (sample, lastStart) => createMeasure({ file: join(d.userData, 'measurements.json'), sample, bootedAt: async () => Math.max(Date.now() - uptime() * 1000, (await lastStart()) ?? 0), now: Date.now, log: d.log }),
@@ -49,9 +51,10 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
   return {
     ...calls,
     ...diagnosis,
-    ...createSystem({ link, service: calls, file: join(d.userData, 'display-changes.json'), now: Date.now, log: d.log }),
+    ...createSystem({ link: ask, service: calls, file: join(d.userData, 'display-changes.json'), now: Date.now, log: d.log }),
     ...createBootRun({ dir: join(d.userData, 'boot-run'), link, log: d.log }),
     ...recording,
+    forget,
     dispose: async () => {
       clearTimeout(first)
       dispose()

@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { formatDateTime, UNKNOWN } from '@shared/format'
 import type { TaskEntry } from '@shared/slow'
 import { taskOffer } from './offers'
-import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
+import { EntryBar, EntryList, Name, rowMenu, StaleReading, useNow, Waiting } from './parts'
 import { load, useSlow, type Filters } from './store'
 import { guardTag } from './words'
 
@@ -20,6 +20,7 @@ export function TasksTab() {
   const unknown = read.data.changesUnknown
   return (
     <>
+      <StaleReading id="tasks" />
       <EntryList
         tab="tasks"
         label="Zaplanowane zadania"

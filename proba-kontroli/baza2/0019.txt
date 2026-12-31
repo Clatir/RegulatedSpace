@@ -1,0 +1,16 @@
+> ps Get-ComputerInfo -Property OsName,OsVersion,OsDisplayVersion,OsLocale,WindowsProductName,OsBuildNumber -ErrorAction Ignore | fl …  [28.5 s]
+BŁĄD: TimeoutError: timed out
+> host cat $DYSKI/pliki.log; du -sh $DYSKI/nas/*; df -h /  [0.0 s]
+4.0K	Dokumenty
+2.9G	Filmy
+4.0K	Kopie
+2.3G	Zdjecia
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   52G   94G  36% /
+GOTOWE
+4.0K	/proba/nas/Dokumenty
+2.9G	/proba/nas/Filmy
+4.0K	/proba/nas/Kopie
+2.3G	/proba/nas/Zdjecia
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   56G   90G  39% /

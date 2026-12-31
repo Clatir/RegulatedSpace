@@ -1,0 +1,8 @@
+> czekaj 10  [10.0 s]
+> ps (Get-Culture).Name  [2.3 s]
+pl-PL
+> ps Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" | select PercentProcessorTime  [4.7 s]
+
+PercentProcessorTime
+--------------------
+                   5

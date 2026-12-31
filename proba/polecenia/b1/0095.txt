@@ -1,0 +1,19 @@
+ps <<X
+$d='C:\Users\runneradmin\Downloads'; mkdir $d -Force | Out-Null
+$r=New-Object Random 5
+function plik($p,$mb,$dni){ $b=New-Object byte[] ($mb*1MB); $r.NextBytes($b); [IO.File]::WriteAllBytes($p,$b); $t=(Get-Date).AddDays(-$dni); $i=gi $p; $i.CreationTime=$t; $i.LastWriteTime=$t; $i.LastAccessTime=$t }
+plik "$d\stary instalator.exe" 30 400
+plik "$d\stara umowa.pdf" 5 200
+plik "$d\nowy.zip" 10 2
+mkdir "$d\projekt" | Out-Null; '{"name":"x"}' | sc "$d\projekt\package.json"; plik "$d\projekt\dane.bin" 8 400; (gi "$d\projekt\package.json").LastWriteTime=(Get-Date).AddDays(-400);(gi "$d\projekt\package.json").CreationTime=(Get-Date).AddDays(-400)
+plik 'C:\Users\runneradmin\Desktop\do kosza.bin' 25 3
+plik 'D:\do kosza D.bin' 15 3
+Add-Type -AssemblyName Microsoft.VisualBasic
+foreach($f in 'C:\Users\runneradmin\Desktop\do kosza.bin','D:\do kosza D.bin'){ [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f,'OnlyErrorDialogs','SendToRecycleBin') }
+gci 'C:\$Recycle.Bin','D:\$Recycle.Bin' -r -force -file | select FullName,Length
+gci $d | select Name,LastWriteTime
+X
+klik 72 85
+czekaj 2
+klik 1341 47
+czekaj 2

@@ -1,0 +1,14 @@
+klik 254 167
+czekaj 2
+ps & C:\ProgramData\dowod\stan.ps1 przed; gci C:\ProgramData\dowod\przed | select Name,Length; gc C:\ProgramData\dowod\stan.ps1
+klik 238 123
+czekaj 2
+klik 400 238
+czekaj 1
+klik 230 830
+czekaj 4
+zrzut
+klik 400 326
+czekaj 1
+klik 330 830
+czekaj 4

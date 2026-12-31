@@ -1,0 +1,14 @@
+> host df -h /; ls -la $DYSKI  [0.0 s]
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   81G   64G  56% /
+total 49204500
+drwxr-xr-x  4 runner root          4096 Dec 31 23:22 .
+drwxr-xr-x 21 root   root          4096 Dec 31 23:19 ..
+-rw-r--r--  1 runner runner 41190555648 Dec 31 23:58 c.qcow2
+-rw-r--r--  1 runner runner  4815650816 Dec 31 23:57 d.qcow2
+drwxr-xr-x  3 root   root          4096 Dec 31 23:21 iso
+drwxr-xr-x  6 nas    root          4096 Dec 31 23:22 nas
+-rw-r--r--  1 root   root           146 Dec 31 23:27 pliki.log
+-rw-r--r--  1 root   root          1420 Dec 31 23:22 pliki.sh
+-rw-r--r--  1 runner runner      917504 Dec 31 23:33 vars.qcow2
+-rw-r--r--  1 root   root    5448368128 Dec 31 23:21 win.iso

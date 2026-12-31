@@ -1,0 +1,24 @@
+bez-zrzutu
+limit 150
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu!' 90 <<'XPS'
+Set-Content -Encoding utf8 C:\ProgramData\proba\uzyj1.ps1 @'
+$l = 'C:\ProgramData\proba\uzyj1.log'
+winget install --source winget --id Git.Git -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *>> $l
+$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+New-Item -ItemType Directory -Force $env:USERPROFILE\Kod | Out-Null
+cd $env:USERPROFILE\Kod
+git clone -q https://github.com/Clatir/RegulatedSpace *>> $l
+cd RegulatedSpace; npm.cmd ci --no-audit --no-fund *>> $l
+'KONIEC' >> $l
+'@
+Start-Process conhost.exe -ArgumentList '--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\proba\uzyj1.ps1'
+$u = 'https://pl.wikipedia.org/wiki/Windows_11','https://www.onet.pl','https://www.youtube.com','https://www.allegro.pl','https://github.com/Clatir/RegulatedSpace/releases','https://www.bbc.com'
+Start-Process chrome $u
+Start-Sleep 25
+Start-Process firefox $u
+Start-Sleep 25
+Start-Process msedge $u
+
+XPS
+XHOST

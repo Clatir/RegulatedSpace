@@ -1,0 +1,25 @@
+> bez-zrzutu   [0.0 s]
+> ps fsutil behavior query disablelastaccess  [2.0 s]
+DisableLastAccess = 2  (System Managed, Last Access Time Updates ENABLED)
+> ps Get-Content C:\ProgramData\proba\programy.log  [2.6 s]
+Google.Chrome kod -1978335138 3 s Google Chrome Google.Chrome winget
+Mozilla.Firefox kod -1978335138 4 s Mozilla Firefox (en-US) Mozilla.Firefox winget
+7zip.7zip kod -1978335138 1 s 7-Zip 7zip.7zip winget
+Notepad++.Notepad++ kod -1978335138 1 s Notepad++ Notepad++.Notepad++ winget
+VideoLAN.VLC kod -1978335138 1 s VLC media player VideoLAN.VLC winget
+Discord.Discord kod -1978335138 3 s Discord Discord.Discord winget
+TheDocumentFoundation.LibreOffice kod -1978335138 2 s LibreOffice TheDocumentFoundation.LibreOffice winget
+Valve.Steam kod -1978335138 3 s Steam Valve.Steam winget
+Oracle.VirtualBox kod -1978335138 3 s Oracle VirtualBox Oracle.VirtualBox winget
+Git.Git kod -1978335138 3 s Git  Git.Git winget
+Microsoft.VisualStudioCode kod -1978335138 3 s Microsoft Visual Studio Code Microsoft.VisualStudioCode winget
+GIMP.GIMP.3 kod -1978335138 1 s GIMP GIMP.GIMP.3 winget
+Zoom.Zoom kod -1978335138 2 s Zoom Workplace Zoom.Zoom winget
+qBittorrent.qBittorrent kod -1978335138 1 s qBittorrent qBittorrent.qBittorrent winget
+Greenshot.Greenshot kod -1978335138 1 s Greenshot Greenshot.Greenshot winget
+EpicGames.EpicGamesLauncher kod -1978335138 1 s Epic Games Launcher (Legacy) EpicGames.EpicGamesLauncher winget
+Audacity.Audacity kod -1978335138 1 s Audacity Audacity.Audacity winget
+OpenJS.NodeJS.LTS kod -1978335138 1 s Node.js (LTS) OpenJS.NodeJS.LTS winget
+Telegram.TelegramDesktop kod -1978335138 3 s Telegram Desktop Telegram.TelegramDesktop winget
+Adobe.Acrobat.Reader.64-bit kod -1978335138 2 s Adobe Acrobat Reader (64-bit) Adobe.Acrobat.Reader.64-bit winget
+KONIEC

@@ -1,0 +1,20 @@
+ps <<X
+$p='C:\Users\runneradmin\Desktop\Proba\plik z EA.zip'
+$b=New-Object byte[] 3000000; (New-Object Random 5).NextBytes($b); [IO.File]::WriteAllBytes($p,$b)
+[IO.File]::WriteAllBytes('C:\Users\runneradmin\Desktop\Proba\plik bez EA.zip',$b)
+& C:\ProgramData\dowod\ea.ps1 $p
+fsutil file queryEA $p | select -first 5
+attrib $p; attrib C:\Windows\explorer.exe
+"{0:x}" -f [int][IO.File]::GetAttributes($p); "{0:x}" -f [int][IO.File]::GetAttributes('C:\Windows\explorer.exe')
+fsutil reparsepoint query C:\Windows\explorer.exe
+X
+klik 451 105
+spokoj 90
+klik 290 338 3
+tekst plik ea.zip
+czekaj 3
+klik 300 436
+czekaj 1
+zrzut
+klik 300 480
+czekaj 1

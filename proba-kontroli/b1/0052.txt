@@ -1,0 +1,24 @@
+> klik 1016 315  [0.2 s]
+> czekaj 1  [1.0 s]
+> ps Get-Process rs-* | ft Id,Name,Path -auto …  [0.8 s]
+
+  Id Name       Path                                                                                     
+  -- ----       ----                                                                                     
+7264 rs-agent   C:\Users\runneradmin\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe
+8008 rs-service C:\Program Files\RegulatedSpace\rs-service.exe                                           
+
+
+
+Name                                                    Length
+----                                                    ------
+film 1.mkv                                           629145600
+~RegulatedSpace 3a4e6b653fe14842b0f6951f42f527db.tmp 629145600
+
+
+True
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> klawisz esc  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 72 221  [0.2 s]
+> czekaj 5  [5.0 s]

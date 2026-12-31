@@ -1,0 +1,6 @@
+ps Get-CimInstance Win32_Process | ? { $_.Name -match 'Un_|helper|au_|uninst|rs-' } | select ProcessId,ParentProcessId,Name,CommandLine | fl
+klik 832 596
+czekaj 3
+zrzut
+klik 832 596
+czekaj 8

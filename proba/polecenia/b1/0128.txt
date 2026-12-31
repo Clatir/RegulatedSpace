@@ -1,0 +1,9 @@
+klik 1048 174
+ps cmd /c del E:\zapychacz2.bin; fsutil volume diskfree E: | select -first 1
+klik 1315 822
+czekaj 3
+klik 962 271
+spokoj 30
+czekaj 2
+zrzut
+ps gci E:\ -force | select Name,Attributes; fsutil volume diskfree E: | select -first 1

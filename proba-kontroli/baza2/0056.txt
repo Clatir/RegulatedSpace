@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS' …  [1.8 s]
+Google.Chrome kod 0 155 s Successfully installed
+Mozilla.Firefox kod 0 34 s Successfully installed
+7zip.7zip kod 0 3 s Successfully installed
+Notepad++.Notepad++ kod 0 13 s Successfully installed
+VideoLAN.VLC kod 0 45 s Successfully installed
+Discord.Discord kod 0 16 s Successfully installed
+TheDocumentFoundation.LibreOffice kod 0 159 s Successfully installed
+Valve.Steam kod 0 4 s Successfully installed
+Oracle.VirtualBox kod 0 55 s Successfully installed
+Git.Git kod -1978335230 1 s More help can be found at: https://aka.ms/winget-command-help
+Microsoft.VisualStudioCode kod 0 126 s Successfully installed
+GIMP.GIMP.3 kod 0 49 s Successfully installed
+Zoom.Zoom kod 0 49 s Successfully installed
+qBittorrent.qBittorrent kod 0 20 s Successfully installed
+Greenshot.Greenshot kod 0 8 s Successfully installed
+EpicGames.EpicGamesLauncher kod 0 73 s Successfully installed
+Audacity.Audacity kod 0 11 s Successfully installed
+OpenJS.NodeJS.LTS kod 0 13 s Successfully installed
+Telegram.TelegramDesktop kod 0 18 s Successfully installed
+Adobe.Acrobat.Reader.64-bit kod 0 137 s Successfully installed
+KONIEC
+KONIEC
+
+DeviceID    FreeSpace
+--------    ---------
+C:       120310435840
+D:        81045340160
+X:

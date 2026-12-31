@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> ps whoami  [2.5 s]
+zarządzanie nt\system
+> ps cmd /c echo test  [2.6 s]
+test
+> ps Get-CimInstance Win32_LogicalDisk | select DeviceID,VolumeName,FileSystem,Size,FreeSpace | ft -a  [22.4 s]
+BŁĄD: TimeoutError: timed out
+> ps Get-CimInstance Win32_DiskDrive | select Index,Model,Size,Partitions | ft -a  [2.7 s]
+
+Index Model                 Size Partitions
+----- -----                 ---- ----------
+    0 QEMU HARDDISK 171793198080          3
+    1 QEMU HARDDISK  85896599040          0

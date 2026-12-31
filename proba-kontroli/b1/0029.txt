@@ -1,0 +1,22 @@
+> ps $p='C:\Users\runneradmin\Desktop\Proba\plik z EA.zip' …  [0.4 s]
+0
+
+Extended Attributes (EA) information for file C:\Users\runneradmin\Desktop\Proba\plik z EA.zip:
+
+Total Ea Size: 0x18      
+
+A                    C:\Users\runneradmin\Desktop\Proba\plik z EA.zip
+A                    C:\Windows\explorer.exe
+20
+20
+Error 4390: The file or directory is not a reparse point.
+> klik 451 105  [0.2 s]
+> spokoj 90  [7.8 s]
+> klik 290 338 3  [0.4 s]
+> tekst plik ea.zip  [0.7 s]
+> czekaj 3  [3.0 s]
+> klik 300 436  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> klik 300 480  [0.2 s]
+> czekaj 1  [1.0 s]

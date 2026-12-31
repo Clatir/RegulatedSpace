@@ -1,0 +1,5 @@
+limit 180
+czekaj 20
+ps & C:\ProgramData\dowod\dysk.ps1 25
+klik 448 167
+czekaj 6

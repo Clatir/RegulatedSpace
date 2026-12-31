@@ -1,0 +1,17 @@
+ps <<X
+$t='C:\Users\runneradmin\Desktop\Proba\Trudne'
+cmd /c rmdir "$t\skrot folder"; cmd /c rmdir "$t\zlacze"; cmd /c del "$t\skrot plik.txt"
+$s=[datetime]::SpecifyKind([datetime]'2019-03-05T10:11:12.1234567','Utc'); [IO.Directory]::SetLastWriteTimeUtc($t,$s)
+& C:\ProgramData\dowod\odcisk.ps1 $t C:\ProgramData\dowod\trudne-0b.txt
+X
+klik 1019 363
+spokoj 40
+czekaj 3
+ps <<X
+if(Test-Path D:\Filmy\Trudne){ & C:\ProgramData\dowod\odcisk.ps1 D:\Filmy\Trudne C:\ProgramData\dowod\trudne-D.txt
+$a=gc C:\ProgramData\dowod\trudne-0b.txt -enc utf8 | % { ($_ -replace '\|sd=[^|]*','') }
+$b=gc C:\ProgramData\dowod\trudne-D.txt -enc utf8 | % { ($_ -replace '\|sd=[^|]*','') }
+$d=compare $a $b -casesensitive; "roznic bez praw: $($d.Count)"; $d | % { "$($_.SideIndicator) $($_.InputObject)" }
+gc C:\ProgramData\dowod\trudne-0b.txt -enc utf8 | sls 'inne prawa'; gc C:\ProgramData\dowod\trudne-D.txt -enc utf8 | sls 'inne prawa'}
+gci D:\Filmy -force | ft Name,Attributes -auto
+X

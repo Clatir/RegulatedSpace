@@ -1,0 +1,16 @@
+klik 1342 166
+spokoj 10
+czekaj 1
+zrzut
+klik 72 85
+czekaj 3
+klik 824 275
+czekaj 1
+klik 290 317 3
+tekst trudne
+czekaj 3
+klik 300 415
+klik 1387 822
+czekaj 1
+klik 1290 779
+czekaj 3

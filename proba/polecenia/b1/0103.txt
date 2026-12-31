@@ -1,0 +1,6 @@
+klik 1374 825
+spokoj 60
+czekaj 2
+zrzut
+klawisz tab 1
+czekaj 1

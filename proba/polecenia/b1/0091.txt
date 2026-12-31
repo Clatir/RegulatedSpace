@@ -1,0 +1,3 @@
+zrzut
+ps & C:\ProgramData\dowod\proc.ps1 150 | select-string 'dism|rs-|TiWorker|TrustedInst'
+klik 215 146

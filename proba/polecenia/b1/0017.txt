@@ -1,0 +1,11 @@
+czekaj 5
+spokoj 60
+klik 374 192
+czekaj 3
+dwuklik 700 41
+spokoj 10
+zrzut
+ps <<X
+fsutil volume diskfree C:
+Get-Partition | ? DriveLetter | ft DriveLetter,DiskNumber -auto
+X

@@ -1,0 +1,18 @@
+bez-zrzutu
+limit 120
+host <<XHOST
+cd /opt/r && python3 proba/maszyna_a.py --ps 'psu!' 60 <<'XPS'
+New-Item -ItemType Directory -Force C:\ProgramData\proba | Out-Null
+Set-Content -Encoding utf8 C:\ProgramData\proba\programy.ps1 @'
+$ids = 'Google.Chrome','Mozilla.Firefox','7zip.7zip','Notepad++.Notepad++','VideoLAN.VLC','Discord.Discord','TheDocumentFoundation.LibreOffice','Valve.Steam','Oracle.VirtualBox','Git.Git','Microsoft.VisualStudioCode','GIMP.GIMP.3','Zoom.Zoom','qBittorrent.qBittorrent','Greenshot.Greenshot','EpicGames.EpicGamesLauncher','Audacity.Audacity','OpenJS.NodeJS.LTS','Telegram.TelegramDesktop','Adobe.Acrobat.Reader.64-bit'
+foreach ($i in $ids) {
+  $t = Get-Date
+  $o = winget install --source winget --id $i -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String
+  Add-Content C:\ProgramData\proba\programy.log ("{0} kod {1} {2:n0} s {3}" -f $i, $LASTEXITCODE, ((Get-Date) - $t).TotalSeconds, ($o.Trim() -split "`n")[-1])
+}
+Add-Content C:\ProgramData\proba\programy.log 'KONIEC'
+'@
+Start-Process conhost.exe -ArgumentList '--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\proba\programy.ps1'
+winget --version
+XPS
+XHOST

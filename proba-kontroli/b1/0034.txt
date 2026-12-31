@@ -1,0 +1,29 @@
+> klik 1367 804  [0.2 s]
+> spokoj 60  [1.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps & C:\Users\runneradmin\.cargo\bin\rustc.exe --version …  [0.5 s]
+C:\Users\runneradmin\.cargo : rzeczy 3, bajtow 12839424, odcisk F23EB7B64D78548A
+ROZNICE: 15
+=> \bin|a=10|len=0|c=2026-12-14T02:29:26.0040510|w=2026-12-31T23:05:10.5523867|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA)
+<= \bin|a=10|len=0|c=2026-12-14T02:29:26.0040510|w=2026-12-14T00:06:44.1538907|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA)
+<= \bin\cargo-clippy.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2880911|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\cargo-fmt.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2880911|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\cargo-miri.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2880911|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\cargo.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2860728|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\clippy-driver.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2852951|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\rls.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2852951|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\rust-analyzer.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2840513|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\rust-gdb.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2694819|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\rust-gdbgui.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2694819|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+<= \bin\rust-lldb.exe|a=20|len=12839424|c=2026-12-14T02:29:49.2339151|w=2026-12-14T00:06:43.6713443|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)|sha=38027D51D69A5D05493627A0|disk=12839424
+True
+
+[błędy] & : The term 'C:\Users\runneradmin\.cargo\bin\rustc.exe' is not recognized as the name of a cmdlet, function, script fi
+le, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and
+ try again.
+At C:\ProgramData\proba-s.ps1:2 char:3
++ & C:\Users\runneradmin\.cargo\bin\rustc.exe --version
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\runner...o\bin\rustc.exe:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException

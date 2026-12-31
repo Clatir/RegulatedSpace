@@ -1,0 +1,7 @@
+klik 927 219
+ps cmd /c del E:\film2.mkv; fsutil volume diskfree E: | select -first 1
+klik 1240 160
+czekaj 3
+klik 232 356
+czekaj 2
+zrzut

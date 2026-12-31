@@ -1,0 +1,21 @@
+> klik 1365 338  [0.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> kolko 700 650 4  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> kolko 700 650 4  [0.2 s]
+> czekaj 1  [1.0 s]
+> ps gci C:\Users\runneradmin\Narzedzia,C:\Users\runneradmin\Narzedzia2 | select FullName,Length,CreationTime,LastWriteTime | ft -auto  [0.3 s]
+
+FullName                                              Length CreationTime       LastWriteTime      
+--------                                              ------ ------------       -------------      
+C:\Users\runneradmin\Narzedzia\alfa.exe             12839424 1.01.2027 00:07:53 14.12.2026 01:06:43
+C:\Users\runneradmin\Narzedzia\beta.exe             12839424 1.01.2027 00:07:53 14.12.2026 01:06:43
+C:\Users\runneradmin\Narzedzia\gamma.exe            12839424 1.01.2027 00:07:53 14.12.2026 01:06:43
+C:\Users\runneradmin\Narzedzia2\alfa.exe             3229392 1.01.2027 00:07:53 9.12.2026 21:14:13 
+C:\Users\runneradmin\Narzedzia2\beta.exe             3229392 1.01.2027 00:07:53 9.12.2026 21:14:13 
+C:\Users\runneradmin\Narzedzia2\gamma.exe            3229392 1.01.2027 00:07:53 9.12.2026 21:14:13 
+C:\Users\runneradmin\Narzedzia2\kopia-alfa.exe.dll   7801760 1.01.2027 00:07:53 9.12.2026 21:14:39 
+C:\Users\runneradmin\Narzedzia2\kopia-beta.exe.dll   7801760 1.01.2027 00:07:53 9.12.2026 21:14:39 
+C:\Users\runneradmin\Narzedzia2\kopia-gamma.exe.dll  7801760 1.01.2027 00:07:53 9.12.2026 21:14:39

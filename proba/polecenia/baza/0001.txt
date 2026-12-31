@@ -1,0 +1,1 @@
+host df -h /mnt /; tail -5 /run/proba/qemu.log; id; ls -la /run/proba

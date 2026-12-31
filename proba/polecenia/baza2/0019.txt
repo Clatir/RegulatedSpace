@@ -1,0 +1,11 @@
+ps <<X
+Get-ComputerInfo -Property OsName,OsVersion,OsDisplayVersion,OsLocale,WindowsProductName,OsBuildNumber -ErrorAction Ignore | fl
+Get-Disk | ft Number,FriendlyName,Size,PartitionStyle -a
+Get-Volume | ft -a
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | select EnableLUA,ConsentPromptBehaviorAdmin,PromptOnSecureDesktop
+powercfg /change standby-timeout-ac 0
+powercfg /change monitor-timeout-ac 0
+fsutil behavior query disablelastaccess
+Get-Content C:\ProgramData\proba\pierwszy.log
+X
+host cat $DYSKI/pliki.log; du -sh $DYSKI/nas/*; df -h /

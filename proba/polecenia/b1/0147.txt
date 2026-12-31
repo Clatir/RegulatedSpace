@@ -1,0 +1,20 @@
+klawisz esc
+limit 250
+ps <<X
+"select vdisk file=C:\ProgramData\dowod\e.vhd
+detach vdisk
+select vdisk file=C:\ProgramData\dowod\f.vhd
+detach vdisk
+create vdisk file=D:\g.vhd maximum=12000 type=expandable
+attach vdisk
+create partition primary
+format fs=ntfs quick label=Pendrive
+assign letter=G" | sc C:\ProgramData\dowod\dp.txt; diskpart /s C:\ProgramData\dowod\dp.txt | select -last 3
+$r=New-Object Random 77; $b=New-Object byte[] (4MB); $f=[IO.File]::Create('D:\Filmy\duzy film.mkv')
+$sw=[Diagnostics.Stopwatch]::StartNew()
+for($i=0;$i -lt 1500;$i++){ if($i%50 -eq 0){$r.NextBytes($b)}; $b[0]=$i%256; $b[1]=[int]($i/256); $f.Write($b,0,$b.Length) }; $f.Close()
+$x=gi 'D:\Filmy\duzy film.mkv'; $x.CreationTime='2020-01-01 10:00'; $x.LastWriteTime='2020-02-02 11:11:11'
+"$($sw.Elapsed)"; certutil -hashfile 'D:\Filmy\duzy film.mkv' SHA256 | select -index 1
+X
+klik 640 106
+czekaj 6

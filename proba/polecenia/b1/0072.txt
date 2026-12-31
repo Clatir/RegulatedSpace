@@ -1,0 +1,8 @@
+klik 195 335
+klik 195 423
+klik 195 467
+klik 195 731
+czekaj 1
+zrzut
+limit 240
+ps choco install firefox -y --no-progress 2>&1 | select -last 6

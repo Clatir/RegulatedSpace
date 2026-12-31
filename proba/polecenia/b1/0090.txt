@@ -1,0 +1,6 @@
+klik 1028 710
+czekaj 1
+zrzut
+klik 72 119
+czekaj 6
+ps Get-Process dism*,TiWorker,rs-* -ea 0 | select Name,Id,CPU

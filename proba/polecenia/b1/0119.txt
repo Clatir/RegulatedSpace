@@ -1,0 +1,13 @@
+klik 230 828
+spokoj 30
+czekaj 3
+zrzut
+ps <<X
+& C:\ProgramData\dowod\stan.ps1 po
+foreach($f in 'uslugi','zadania','autostart','zasilanie'){ "== $f"; compare (gc C:\ProgramData\dowod\przed\$f.txt) (gc C:\ProgramData\dowod\po\$f.txt) | % { "$($_.SideIndicator) $($_.InputObject)" } }
+"stan SQLWriter: $((gsv SQLWriter).Status)"
+Get-ScheduledTask -TaskPath '\RegulatedSpace\*' | % { $_.Actions | fl Execute,Arguments,WorkingDirectory; $_.Triggers | fl Delay,UserId,Enabled; $_.Principal | fl UserId,GroupId,RunLevel,LogonType }
+gci 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp' -force | select Name
+X
+klik 928 123
+czekaj 4

@@ -1,0 +1,10 @@
+> klik 1171 182  [0.2 s]
+> spokoj 60  [1.6 s]
+> czekaj 2  [2.0 s]
+> ps & C:\Users\runneradmin\.cargo\bin\rustc.exe --version …  [0.7 s]
+rustc 1.100.1 (20ddd0171 2026-11-25)
+C:\Users\runneradmin\.cargo : rzeczy 16, bajtow 179751936, odcisk 11612F40DCA73E6B
+ROZNICE: 2
+=> \bin|a=10|len=0|c=2026-12-14T02:29:26.0040510|w=2026-12-31T23:06:27.5759591|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA)
+<= \bin|a=10|len=0|c=2026-12-14T02:29:26.0040510|w=2026-12-14T00:06:44.1538907|n=1|sd=O:BAG:S-1-5-21-1326781838-1725453237-3268527573-513D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA)
+False

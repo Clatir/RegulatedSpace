@@ -1,0 +1,10 @@
+> klik 832 596  [0.2 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> klik 391 171  [0.2 s]
+> czekaj 5  [5.0 s]
+> ps foreach($p in "$env:APPDATA\Mozilla","$env:LOCALAPPDATA\Mozilla",'C:\ProgramData\Mozilla*','C:\Program Files\Mozilla Firefox'){ gi $p -ea 0 | % { "$($ …  [0.4 s]
+C:\Users\runneradmin\AppData\Roaming\Mozilla 29861529
+C:\Users\runneradmin\AppData\Local\Mozilla 26104347
+C:\ProgramData\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38 78
+C:\Program Files\Mozilla Firefox 175

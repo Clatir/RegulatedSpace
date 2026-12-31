@@ -1,0 +1,16 @@
+> ps $d='C:\Users\runneradmin\Downloads'; mkdir $d -Force | Out-Null …  [2.0 s]
+
+FullName                                                                     Length
+--------                                                                     ------
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$IWQLDPG.bin      112
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$RWQLDPG.bin 26214400
+C:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\desktop.ini       129
+C:\$Recycle.Bin\S-1-5-21-1606145376-207445221-642676165-500\desktop.ini         129
+C:\$Recycle.Bin\S-1-5-21-3071899425-1618297704-157670094-500\desktop.ini        129
+D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$I7MS16G.bin       64
+D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\$R7MS16G.bin 15728640
+D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500\desktop.ini       129
+> klik 72 85  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 1341 47  [0.2 s]
+> czekaj 2  [2.0 s]

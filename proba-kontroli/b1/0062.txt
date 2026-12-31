@@ -1,0 +1,7 @@
+> ps Start-Process 'C:\Program Files\Mozilla Firefox\firefox.exe' 'about:blank' …  [14.4 s]
+C:\Users\runneradmin\AppData\Roaming\Mozilla 29862424
+C:\Users\runneradmin\AppData\Local\Mozilla 26104347
+C:\ProgramData\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38 156
+C:\Program Files\Mozilla Firefox 379433985
+> klik 243 832  [0.2 s]
+> czekaj 3  [3.0 s]

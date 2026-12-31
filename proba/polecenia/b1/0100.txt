@@ -1,0 +1,14 @@
+ps <<X
+'wazne' | sc 'C:\Users\runneradmin\Desktop\nowy w koszu.txt'
+Add-Type -AssemblyName Microsoft.VisualBasic
+[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('C:\Users\runneradmin\Desktop\nowy w koszu.txt','OnlyErrorDialogs','SendToRecycleBin')
+X
+klik 1019 710
+spokoj 60
+czekaj 3
+zrzut
+ps <<X
+gci 'C:\$Recycle.Bin\*-500','D:\$Recycle.Bin' -r -force -file -ea 0 | select FullName,Length
+foreach($p in 'C:\Windows\SoftwareDistribution\Download\SharedFileCache','C:\Users\runneradmin\AppData\Local\CrashDumps\powershell.exe.9852.dmp','C:\Windows\Logs\CBS\CbsPersist_20261214014810.cab','C:\Users\runneradmin\Downloads\stary instalator.exe','C:\Users\runneradmin\AppData\Local\Microsoft\Edge\User Data\Default\History'){ "$(Test-Path $p) $p" }
+gci C:\Users\runneradmin\AppData\Roaming\Mozilla\Firefox\Profiles -r -filter cookies* | select FullName
+X

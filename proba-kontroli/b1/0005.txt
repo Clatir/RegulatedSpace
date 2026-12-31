@@ -1,0 +1,33 @@
+> ps mkdir C:\ProgramData\dowod -Force | Out-Null …  [0.4 s]
+
+[błędy] At C:\ProgramData\dowod\stan.ps1:5 char:803
++ ... ]){$v=($v|%{$_.ToString('x2')}) -join ''}; "$k|$_|$v" } } } | sc "$o\ ...
++                                                                 ~
+An empty pipe element is not allowed.
+    + CategoryInfo          : ParserError: (:) [], ParseException
+    + FullyQualifiedErrorId : EmptyPipeElement
+ 
+gci : Cannot find path 'C:\ProgramData\dowod\start' because it does not exist.
+At C:\ProgramData\proba-s.ps1:14 char:1
++ gci C:\ProgramData\dowod\start | ft Name,Length -auto
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\ProgramData\dowod\start:String) [Get-ChildItem], ItemNotFoundExcepti 
+   on
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+gc : Cannot find path 'C:\ProgramData\dowod\start\wolne.txt' because it does not exist.
+At C:\ProgramData\proba-s.ps1:15 char:1
++ gc C:\ProgramData\dowod\start\wolne.txt; gc C:\ProgramData\dowod\star ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\ProgramData\dowod\start\wolne.txt:String) [Get-Content], ItemNotFoun 
+   dException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+ 
+gc : Cannot find path 'C:\ProgramData\dowod\start\autostart.txt' because it does not exist.
+At C:\ProgramData\proba-s.ps1:15 char:42
++ ... ta\dowod\start\wolne.txt; gc C:\ProgramData\dowod\start\autostart.txt
++                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\ProgramData\dowod\start\autostart.txt:String) [Get-Content], ItemNot 
+   FoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+> spokoj 20  [1.2 s]

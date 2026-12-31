@@ -1,0 +1,22 @@
+bez-zrzutu
+host <<X
+cat > $DYSKI/pliki.sh <<'S'
+set -e
+D=${DYSKI:?}
+cd "$D/nas"
+mkdir -p Zdjecia/2024-Mazury Zdjecia/2025-Tatry Filmy Kopie Dokumenty
+nice ffmpeg -v error -y -f lavfi -i "mandelbrot=s=3000x2000:rate=4,noise=alls=24:allf=t" -frames:v 140 -q:v 2 Zdjecia/2024-Mazury/IMG_%04d.jpg
+nice ffmpeg -v error -y -f lavfi -i "gradients=s=3000x2000:rate=4:seed=7,noise=alls=24:allf=t" -frames:v 120 -q:v 2 Zdjecia/2025-Tatry/DSC_%04d.jpg
+nice ffmpeg -v error -y -f lavfi -i "testsrc2=s=1920x1080:rate=30,noise=alls=40:allf=t" -t 180 -c:v libx264 -preset ultrafast -b:v 70M -maxrate 70M -bufsize 70M Filmy/Wesele-2023.mp4
+nice ffmpeg -v error -y -f lavfi -i "gradients=s=1920x1080:rate=30:seed=3,noise=alls=40:allf=t" -t 120 -c:v libx264 -preset ultrafast -b:v 70M -maxrate 70M -bufsize 70M Filmy/Wakacje-2022.mkv
+nice ffmpeg -v error -y -f lavfi -i "testsrc=s=1280x720:rate=30,noise=alls=40:allf=t" -t 90 -c:v libx264 -preset ultrafast -b:v 40M Filmy/Nagranie-ekranu.mp4
+for i in $(seq 1 140); do touch -d "2024-07-$(( (i % 28) + 1 )) 1$((i%10)):2$((i%6)):11" "$(printf 'Zdjecia/2024-Mazury/IMG_%04d.jpg' $i)"; done
+for i in $(seq 1 120); do touch -d "2025-02-$(( (i % 27) + 1 )) 1$((i%10)):4$((i%6)):31" "$(printf 'Zdjecia/2025-Tatry/DSC_%04d.jpg' $i)"; done
+touch -d "2023-09-16 23:10" Filmy/Wesele-2023.mp4; touch -d "2022-08-20 12:00" Filmy/Wakacje-2022.mkv; touch -d "2026-03-02 18:00" Filmy/Nagranie-ekranu.mp4
+chown -R nas .
+du -sh *; df -h "$D"
+echo GOTOWE
+S
+DYSKI=$DYSKI nohup setsid nice bash $DYSKI/pliki.sh > $DYSKI/pliki.log 2>&1 < /dev/null &
+sleep 1; echo ruszylo
+X

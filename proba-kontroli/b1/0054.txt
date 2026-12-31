@@ -1,0 +1,8 @@
+> klik 1019 315  [0.2 s]
+> spokoj 40  [1.6 s]
+> czekaj 2  [2.0 s]
+> ps if(Test-Path D:\Filmy\Trudne){ & C:\ProgramData\dowod\odcisk.ps1 D:\Filmy\Trudne C:\ProgramData\dowod\trudne-D.txt …  [0.3 s]
+
+Name       Attributes
+----       ----------
+film 1.mkv    Archive

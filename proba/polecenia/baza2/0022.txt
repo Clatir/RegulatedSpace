@@ -1,0 +1,12 @@
+klawisz esc
+ps <<X
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | select EnableLUA,ConsentPromptBehaviorAdmin,PromptOnSecureDesktop | fl
+powercfg /change standby-timeout-ac 0
+powercfg /change monitor-timeout-ac 0
+fsutil behavior query disablelastaccess
+$d = Get-Disk | ? PartitionStyle -eq RAW
+if ($d) { $d | Initialize-Disk -PartitionStyle GPT -PassThru | Out-Null }
+Get-CimInstance Win32_CDROMDrive | select Drive | ft -a
+Get-Volume | ft DriveLetter,FileSystemLabel,FileSystem,Size,SizeRemaining -a
+Add-Content C:\Windows\System32\drivers\etc\hosts "`r`n10.0.2.2 nas"
+X

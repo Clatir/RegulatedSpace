@@ -1,0 +1,8 @@
+ps gp 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mozilla*' -ea 0 | select DisplayName; Test-Path 'C:\Program Files\Mozilla Firefox\firefox.exe'; gci C:\Strawberry -force -r | select FullName
+klik 377 300
+czekaj 1
+klik 992 387
+czekaj 4
+zrzut
+klawisz esc
+czekaj 2

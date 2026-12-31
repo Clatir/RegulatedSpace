@@ -1,0 +1,20 @@
+> klik 967 271  [0.2 s]
+> spokoj 20  [1.6 s]
+> zrzut   [0.2 s]
+> klik 82 255  [0.2 s]
+> spokoj 10  [1.2 s]
+> klik 500 256  [0.2 s]
+> czekaj 1  [1.0 s]
+> ps Test-Path 'C:\Users\runneradmin\Desktop\Proba\Trudne' …  [0.3 s]
+False
+
+FullName                                                                   Attributes
+--------                                                                   ----------
+C:\$RegulatedSpace.Quarantine\d208f14b862d4479bc2e453f5c5cf10f              Directory
+C:\$RegulatedSpace.Quarantine\d208f14b862d4479bc2e453f5c5cf10f\item         Directory
+C:\$RegulatedSpace.Quarantine\d208f14b862d4479bc2e453f5c5cf10f\content.bin    Archive
+C:\$RegulatedSpace.Quarantine\d208f14b862d4479bc2e453f5c5cf10f\meta.json      Archive
+
+
+\Users\runneradmin\Desktop\Proba\oryginal poza.bin
+\$RegulatedSpace.Quarantine\d208f14b862d4479bc2e453f5c5cf10f\item\nazwa C.bin

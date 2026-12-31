@@ -1,0 +1,3 @@
+bez-zrzutu
+ps fsutil behavior query disablelastaccess
+ps Get-Content C:\ProgramData\proba\programy.log

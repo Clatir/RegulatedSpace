@@ -1,0 +1,13 @@
+> zrzut   [0.2 s]
+> ps & C:\ProgramData\dowod\proc.ps1 150 | select-string 'dism|rs-|TiWorker|TrustedInst'  [6.0 s]
+
+00:28:32.843 START   1468 rodzic   6864 C:\Program Files\RegulatedSpace\rs-admin.exe
+00:28:32.926 START   1056 rodzic   1468 C:\Windows\System32\Dism.exe
+00:28:33.162 START   6096 rodzic   1056 C:\Windows\System32\Dism\DismHost.exe
+00:28:33.585 START   2644 rodzic    960 C:\Windows\servicing\TrustedInstaller.exe
+00:28:33.685 START   5472 rodzic    908 C:\Windows\WinSxS\amd64_microsoft-windows-servicingstack_31bf3856ad364e35_10.0.
+26100.34029_none_554d7b126f0ecc0a\TiWorker.exe
+00:28:44.108 KONIEC  6096                C:\Windows\System32\Dism\DismHost.exe
+00:28:44.131 KONIEC  1056                C:\Windows\System32\Dism.exe
+00:28:44.143 KONIEC  1468                C:\Program Files\RegulatedSpace\rs-admin.exe
+> klik 215 146  [0.2 s]

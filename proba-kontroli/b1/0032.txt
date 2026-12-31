@@ -1,0 +1,6 @@
+> ps & C:\Users\runneradmin\.cargo\bin\rustc.exe --version …  [3.6 s]
+rustc 1.100.1 (20ddd0171 2026-11-25)
+C:\Users\runneradmin\.cargo : rzeczy 16, bajtow 179751936, odcisk 9BA3F585A3ABB0D3
+Total free bytes                :  29 089 030 144 ( 27,1 GB)
+> klik 1346 823  [0.2 s]
+> czekaj 3  [3.0 s]

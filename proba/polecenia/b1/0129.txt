@@ -1,0 +1,8 @@
+klik 1315 822
+czekaj 3
+zrzut
+klik 962 271
+spokoj 30
+czekaj 2
+zrzut
+ps gci E:\ -force | select Name,Attributes; fsutil volume diskfree E: | select -first 1

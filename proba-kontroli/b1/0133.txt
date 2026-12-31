@@ -1,0 +1,20 @@
+> ps Format-Volume -DriveLetter E -FileSystem NTFS -NewFileSystemLabel Maly -Confirm:$false | Out-Null …  [4.3 s]
+
+Name                      Length   
+----                      ------   
+Dokumenty                          
+System Volume Information          
+film.mkv                  400424960
+film2.mkv                 8192     
+Total free bytes                :           0 (  0,0 KB)
+> klik 72 85  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 1067 106  [0.2 s]
+> czekaj 6  [6.0 s]
+> klik 232 275  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 400 343  [0.2 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]

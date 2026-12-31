@@ -1,0 +1,34 @@
+> klik 1016 285  [0.2 s]
+> spokoj 60  [2.0 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.2 s]
+> ps gci E:\ -force | select Name,Length; gci D:\Filmy | select Name,Length; fsutil volume diskfree E: | select -first 1 …  [0.4 s]
+
+Name                      Length   
+----                      ------   
+Dokumenty                          
+System Volume Information          
+film.mkv                  400424960
+film2.mkv                 8192     
+Trudne                             
+film 1.mkv                629145600
+film.mkv                  400424960
+Total free bytes                :           0 (  0,0 KB)
+
+
+
+[błędy] Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\ProgramData\proba-s.ps1:3 char:35
++ if(Test-Path D:\Filmy\film.mkv){ (Get-FileHash D:\Filmy\film.mkv).Has ...
++                                   ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\ProgramData\proba-s.ps1:3 char:76
++ ... .mkv){ (Get-FileHash D:\Filmy\film.mkv).Hash }; (Get-FileHash E:\film ...
++                                                      ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException

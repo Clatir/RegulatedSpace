@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 180  [0.0 s]
+> host cd /opt/r && python3 proba/maszyna_a.py --ps 'ps' 120 <<'XPS' …  [3.2 s]
+
+DeviceID VolumeName FileSystem         Size    FreeSpace
+-------- ---------- ----------         ----    ---------
+C:       Windows    NTFS       170766888960 141887451136
+D:

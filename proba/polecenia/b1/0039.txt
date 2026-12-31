@@ -1,0 +1,13 @@
+ps <<X
+& C:\ProgramData\dowod\dane2.ps1 C:\Users\runneradmin
+$u='C:\Users\runneradmin'; mkdir $u\Narzedzia,$u\Narzedzia2 | out-null
+foreach($n in 'alfa.exe','beta.exe','gamma.exe'){ copy $u\.cargo\bin\rustup.exe $u\Narzedzia\$n; copy C:\Windows\System32\shell32.dll "$u\Narzedzia2\kopia-$n.dll"; copy C:\Windows\explorer.exe $u\Narzedzia2\$n }
+& C:\ProgramData\dowod\odcisk.ps1 $u\Documents\Duzo C:\ProgramData\dowod\duzo-0.txt
+& C:\ProgramData\dowod\odcisk.ps1 $u\Videos C:\ProgramData\dowod\videos-0.txt
+& C:\ProgramData\dowod\odcisk.ps1 $u\Desktop\Proba\Trudne C:\ProgramData\dowod\trudne-0.txt
+& C:\ProgramData\dowod\licz.ps1 $u\Desktop\Proba\Trudne $u\Documents\Duzo
+X
+klik 72 85
+czekaj 2
+klik 451 105
+spokoj 90

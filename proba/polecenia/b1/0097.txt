@@ -1,0 +1,5 @@
+kolko 700 600 5
+czekaj 1
+zrzut
+kolko 700 600 5
+czekaj 1

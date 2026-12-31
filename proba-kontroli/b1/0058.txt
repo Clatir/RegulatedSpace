@@ -1,0 +1,16 @@
+> klik 1010 416  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.6 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.5 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> spokoj 60  [1.2 s]
+> czekaj 2  [2.0 s]
+> ps fsutil volume diskfree C: | select -first 1; fsutil volume diskfree D: | select -first 1; gci C:\,D:\ -force | ? Name -like '*Regulated*' | select Ful …  [0.3 s]
+Total free bytes                :  27 393 974 272 ( 25,5 GB)
+Total free bytes                : 157 203 980 288 (146,4 GB)
+
+Length
+------
+500000

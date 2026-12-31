@@ -1,0 +1,12 @@
+klik 1341 307
+czekaj 4
+zrzut
+ps gci G:\ -force | select Name,Length
+klik 72 255
+czekaj 3
+klik 1330 138
+klawisz ctrl-a
+tekst ~Regul
+czekaj 2
+klik 400 256
+czekaj 2

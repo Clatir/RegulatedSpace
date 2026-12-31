@@ -80,12 +80,14 @@ class A(kanal.Machine):
 
     def do_prad(self, arg=''):
         """Power cut: the machine disappears between two instructions. `prad` starts it again, `prad zostaw` leaves it off."""
+        self.ga_close()
         self.p.kill()
         self.p.wait()
         return 'prąd odcięty' + ('' if arg.strip() == 'zostaw' else '; ' + self.do_start())
 
     def do_zamknij(self, arg=''):
         """A clean shutdown through Windows; waits for it to end."""
+        self.ga_close()
         try:
             self.ga('guest-shutdown', mode='powerdown')
         except Exception:
@@ -97,8 +99,9 @@ class A(kanal.Machine):
         return 'zamknięty'
 
     def do_restart_windows(self, arg=''):
-        r = self.ps('shutdown /r /t 0', 30)
-        time.sleep(20)
+        r = self.ps('shutdown /r /t 3', 30)
+        self.ga_close()
+        time.sleep(25)
         return r + self.do_czekaj_na_windows(arg)
 
     def do_czekaj_na_windows(self, arg=''):
@@ -138,6 +141,7 @@ class A(kanal.Machine):
         return self.hmp(f'savevm {arg.strip()}') or 'zapisana'
 
     def do_wroc(self, arg):
+        self.ga_close()
         if self.p.poll() is not None:
             self.do_start()
         return self.hmp(f'loadvm {arg.strip()}') or 'przywrócona (zegar Windowsa stoi na chwili migawki)'
@@ -250,34 +254,60 @@ class A(kanal.Machine):
                 return f'brak klawisza dla {ch!r}'
 
     # --- inside Windows, past the screen: evidence only ---
+    gf = None
+
+    def ga_open(self, timeout):
+        """One connection kept open: a new one per question loses answers while the guest closes the old one."""
+        if self.gf:
+            self.gs.settimeout(timeout)
+            return self.gf
+        self.gs = socket.socket(socket.AF_UNIX)
+        self.gs.settimeout(timeout)
+        self.gs.connect(f'{W}/ga.sock')
+        f = self.gs.makefile('rwb')
+        n = int(time.time() * 1000) & 0x7fffffff
+        f.write(b'\xff' + json.dumps({'execute': 'guest-sync', 'arguments': {'id': n}}).encode() + b'\n')
+        f.flush()
+        while True:
+            line = f.readline()
+            if not line:
+                raise OSError('agent gościa milczy')
+            try:
+                if json.loads(line.lstrip(b'\xff')).get('return') == n:
+                    break
+            except ValueError:
+                pass
+        self.gf = f
+        return f
+
+    def ga_close(self):
+        if self.gf:
+            self.gf = None
+            self.gs.close()
+
     def ga(self, cmd, timeout=20, **args):
-        s = socket.socket(socket.AF_UNIX)
-        s.settimeout(timeout)
-        s.connect(f'{W}/ga.sock')
-        f = s.makefile('rwb')
-        try:
-            n = int(time.time() * 1000) & 0x7fffffff
-            f.write(b'\xff' + json.dumps({'execute': 'guest-sync', 'arguments': {'id': n}}).encode() + b'\n')
-            f.flush()
-            while True:
+        for t in range(4):
+            sent = False
+            try:
+                f = self.ga_open(timeout if t else 8)
+                f.write(json.dumps({'execute': cmd, 'arguments': args}).encode() + b'\n')
+                f.flush()
+                sent = True
+                if cmd == 'guest-shutdown':
+                    return None
                 line = f.readline()
                 if not line:
-                    raise RuntimeError('agent gościa milczy')
-                try:
-                    if json.loads(line.lstrip(b'\xff')).get('return') == n:
-                        break
-                except ValueError:
-                    pass
-            f.write(json.dumps({'execute': cmd, 'arguments': args}).encode() + b'\n')
-            f.flush()
-            if cmd == 'guest-shutdown':
-                return None
-            m = json.loads(f.readline())
-            if 'error' in m:
-                raise RuntimeError(m['error']['desc'])
-            return m['return']
-        finally:
-            s.close()
+                    raise OSError('agent gościa zamknięty')
+                m = json.loads(line)
+                if 'error' in m:
+                    raise RuntimeError(m['error']['desc'])
+                return m['return']
+            except (OSError, ValueError):
+                self.ga_close()
+                # A started program is never started twice.
+                if t == 3 or (sent and cmd not in ('guest-exec-status', 'guest-ping')):
+                    raise
+                time.sleep(1.5)
 
     def guest_file(self, path, data):
         h = self.ga('guest-file-open', path=path, mode='wb')
@@ -290,7 +320,14 @@ class A(kanal.Machine):
         end = time.time() + timeout
         while True:
             time.sleep(0.3)
-            r = self.ga('guest-exec-status', pid=pid)
+            try:
+                r = self.ga('guest-exec-status', pid=pid)
+            except (OSError, RuntimeError):
+                # A busy guest answers late; the command itself goes on.
+                if time.time() > end:
+                    raise
+                time.sleep(2)
+                continue
             if r['exited']:
                 dec = lambda k: base64.b64decode(r.get(k, '')).decode('utf8', 'replace').replace('\r', '')
                 err = dec('err-data')
@@ -347,6 +384,11 @@ Unregister-ScheduledTask Proba -Confirm:$false
 
 
 if __name__ == '__main__':
+    if sys.argv[1] == '--ps':  # --ps <ps|psu|psu!> <limit> < code: past the main process, for a machine started with older code
+        m = A('')
+        m.limit = int(sys.argv[3])
+        print({'ps': m.do_ps, 'psu': m.do_psu, 'psu!': m.do_psu_adm}[sys.argv[2]](sys.stdin.read()))
+        sys.exit()
     name, disks, hours = sys.argv[1], sys.argv[2], float(sys.argv[3])
     m = A(disks)
     m.cd = os.environ.get('PLYTA') or None

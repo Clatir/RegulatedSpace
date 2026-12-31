@@ -1,0 +1,7 @@
+ps <<X
+Get-PSDrive C, D -ErrorAction Ignore | Format-Table Name,Used,Free
+(Get-CimInstance Win32_OperatingSystem).Caption
+whoami; (Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).EnableLUA
+Get-Process explorer -ErrorAction Ignore | select Id, SessionId
+(Get-Process -Id $PID).SessionId
+X

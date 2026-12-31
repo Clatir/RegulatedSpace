@@ -1,0 +1,24 @@
+> kolko 700 260 4  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> klik 964 443  [0.2 s]
+> spokoj 60  [2.8 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps & C:\Users\runneradmin\.cargo\bin\rustc.exe --version …  [0.4 s]
+
+Name         Length
+----         ------
+rustup.exe 12839424
+
+
+73
+
+[błędy] & : The term 'C:\Users\runneradmin\.cargo\bin\rustc.exe' is not recognized as the name of a cmdlet, function, script fi
+le, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and
+ try again.
+At C:\ProgramData\proba-s.ps1:2 char:3
++ & C:\Users\runneradmin\.cargo\bin\rustc.exe --version
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\runner...o\bin\rustc.exe:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException

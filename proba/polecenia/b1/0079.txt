@@ -1,0 +1,3 @@
+klik 512 379
+spokoj 90
+czekaj 2

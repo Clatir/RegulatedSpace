@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-siec.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f) …  [2.5 s]
+piec :  48 files changed, 1336 insertions(+), 338 deletions(-)
+programow 4
+C:\rs\chodz2-piec.exe
+Polecenie zosta�o wykonane pomy�lnie.
+
+
+=== 0 ms
+W:\male\ NTFS znaki False
+rozgrzewka watkow  8: 7082 ms listy, 847 ms wynik, procesor 4266
+watkow  8: 11991 ms listy, 21 ms wynik, procesor 5078
+watkow 32: 7623 ms listy, 23 ms wynik, procesor 4922
+watkow  a: 8678 ms listy, 12 ms wynik, procesor 5016
+watkow  8: 9885 ms listy, 38 ms wynik, procesor 5141
+watkow 32: 9341 ms listy, 34 ms wynik, procesor 5922
+watkow  a: 11055 ms listy, 64 ms wynik, procesor 5188
+watkow  8: 11876 ms listy, 38 ms wynik, procesor 5188
+watkow 32: 7321 ms listy, 36 ms wynik, procesor 4484
+watkow  a: 9061 ms listy, 30 ms wynik, procesor 5422
+watkow  8: 12028 ms listy, 15 ms wynik, procesor 4594
+watkow 32: 7531 ms listy, 88 ms wynik, procesor 5234
+watkow  a: 7694 ms listy, 31 ms wynik, procesor 5313
+watkow  8: 11185 ms listy, 19 ms wynik, procesor 5234
+watkow 32: 7377 ms listy, 23 ms wynik, procesor 4969
+watkow  a: 8020 ms listy, 24 ms wynik, procesor 4672
+36211 wezlow, 2878320 B, pominietych 0, bajtow 131072000
+zmiany, naraz 1: pytan 7367, bez odpowiedzi 54, z tego po ponownym pytaniu dobrze 30, 2373 ms na liste  FileNotFoundException 80070002 x54
+zmiany, naraz 4: pytan 7363, bez odpowiedzi 43, z tego po ponownym pytaniu dobrze 9, 613 ms na liste  FileNotFoundException 80070002 x43
+zmiany, naraz 8: pytan 7357, bez odpowiedzi 39, z tego po ponownym pytaniu dobrze 21, 573 ms na liste  FileNotFoundException 80070002 x39

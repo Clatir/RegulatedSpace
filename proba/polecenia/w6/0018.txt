@@ -1,0 +1,7 @@
+bez-zrzutu
+limit 900
+ps <<XX
+fsutil usn createjournal m=33554432 a=4194304 D:
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\naprzemian.ps1 -rounds 2 -disks D
+fsutil usn deletejournal /d D:
+XX

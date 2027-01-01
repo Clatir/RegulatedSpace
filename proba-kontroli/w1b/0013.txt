@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cleanmgr|node|dismhost' } | Select-Object ProcessId,Name,CreationDate,CommandLine | For …  [0.4 s]
+ProcessId    : 7580
+Name         : cleanmgr.exe
+CreationDate : 1.01.2027 16:42:09
+CommandLine  : "C:\Windows\System32\cleanmgr.exe" /sagerun:7413
+
+
+
+
+False

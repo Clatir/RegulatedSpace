@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps mkdir C:\rs -Force | Out-Null …  [13.8 s]
+
+bf412306 Samba scalona: T730–T734, lista zmian i odbiór O52
+rs-service.exe 1.1.5: zbudowany, 152 plików
+rs-admin.exe 1.1.5: zbudowany, 99 plików
+rs-agent.exe 1.1.5: zbudowany, 173 plików
+rs-setup.exe 1.1.5: zbudowany, 97 plików
+
+
+FriendlyName  MediaType BusType         Size
+------------  --------- -------         ----
+QEMU HARDDISK SSD       SATA     85899345920
+QEMU HARDDISK SSD       SATA    171798691840
+> psu net use  [5.2 s]
+Nowe połączenia zostaną zapamiętane.
+
+
+Stan       Lokalny     Zdalny                    Sieć
+
+-------------------------------------------------------------------------------
+OK           N:        \\nas\dane                Microsoft Windows Network
+Polecenie zostało wykonane pomyślnie.

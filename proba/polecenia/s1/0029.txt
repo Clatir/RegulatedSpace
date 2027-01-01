@@ -1,0 +1,15 @@
+ps Stop-Service wuauserv,UsoSvc,DoSvc -Force -EA 0; Set-Service wuauserv -StartupType Disabled; (Get-Volume C).SizeRemaining/1GB
+klik 400 479
+prawy 400 479
+czekaj 2
+klik 485 639
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst N:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+zrzut

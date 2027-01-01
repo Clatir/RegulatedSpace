@@ -1,0 +1,11 @@
+klik 327 93
+czekaj 2
+zrzut
+klik 80 187
+czekaj 5
+spokoj 20
+klik 219 359
+czekaj 1
+zrzut
+klik 1374 825
+czekaj 5

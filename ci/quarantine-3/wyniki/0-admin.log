@@ -1,17 +1,17 @@
-2027-01-01T04:59:27.975Z INFO bilet e617d0fa313e42c0817cc935400de95f, rodzaj purge
-2027-01-01T04:59:29.484Z INFO bilet 3096afa0460943a48c4c0d1711a729fc, rodzaj purge
-2027-01-01T04:59:29.534Z ERROR nie usuwam 9094aa496fa44cd0bc6617f05dcccb83: przybyło tu plików, których nie było przy przeniesieniu
-2027-01-01T04:59:29.778Z INFO bilet 243966bc5f874675981ca764e1d302a8, rodzaj purge
-2027-01-01T05:00:32.705Z INFO bilet d234f315f7864bfbaf3c9d77daeaba86, rodzaj purge
-2027-01-01T05:00:33.761Z WARN zostało w kwarantannie: 9094aa496fa44cd0bc6617f05dcccb83: b: otwarcie: 0xC0000043
-2027-01-01T05:00:35.306Z ERROR 30: bilet: 0xC0000034
-2027-01-01T05:00:35.363Z ERROR 31: wiek biletu 660037 ms
-2027-01-01T05:00:35.411Z ERROR 34: prawa biletu: obcy właściciel
-2027-01-01T05:00:35.512Z ERROR nie usuwam e7afce92621a479bad5a954ac0c6b294: zawartość zmieniła się od pytania o zgodę
-2027-01-01T05:00:35.695Z ERROR nie usuwam cb8d827db0e04450952fbf3abba40ab0: zawartość zmieniła się od pytania o zgodę
-2027-01-01T05:00:35.770Z ERROR 34: zawartość biletu
-2027-01-01T05:00:35.869Z ERROR nie usuwam cb8d827db0e04450952fbf3abba40ab0: przybyło tu plików, których nie było przy przeniesieniu
-2027-01-01T05:00:36.040Z ERROR 11: numer biletu
-2027-01-01T05:00:38.812Z WARN zostało w kwarantannie: 32c1e04cfebd4045aceb8879def3d97d: b: otwarcie: 0xC0000043
-2027-01-01T05:00:40.500Z ERROR nie usuwam 0cfaf9ff54db4461b1f726b9c4c59291: przybyło tu plików, których nie było przy przeniesieniu
-2027-01-01T05:00:52.462Z WARN zostało w kwarantannie: 3f61e23f9ccf445b91bcf31fc2384227: usuwanie zostało przerwane
+2027-01-01T05:28:30.217Z INFO bilet 027082e7337144c59e5c2a0e2b372d17, rodzaj purge
+2027-01-01T05:28:32.018Z INFO bilet bf1fe0a1bf2e4ebeba5f760ab4ceb35f, rodzaj purge
+2027-01-01T05:28:32.081Z ERROR nie usuwam e13a5221f4314a1ab7cd773d474ee926: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T05:28:32.418Z INFO bilet 720a3fa2dc5c4a4e8242d7f3a85bdec7, rodzaj purge
+2027-01-01T05:29:36.242Z INFO bilet 3e0467acb49e49e0bbf3f89d5ac889c3, rodzaj purge
+2027-01-01T05:29:37.427Z WARN zostało w kwarantannie: e13a5221f4314a1ab7cd773d474ee926: b: otwarcie: 0xC0000043
+2027-01-01T05:29:39.257Z ERROR 30: bilet: 0xC0000034
+2027-01-01T05:29:39.347Z ERROR 31: wiek biletu 660059 ms
+2027-01-01T05:29:39.415Z ERROR 34: prawa biletu: obcy właściciel
+2027-01-01T05:29:39.568Z ERROR nie usuwam ce8d712b237b467b8514d86b255ad13a: zawartość zmieniła się od pytania o zgodę
+2027-01-01T05:29:39.858Z ERROR nie usuwam 00edefc6680945b49b9c7c42dc5107e4: zawartość zmieniła się od pytania o zgodę
+2027-01-01T05:29:40.034Z ERROR 34: zawartość biletu
+2027-01-01T05:29:40.172Z ERROR nie usuwam 00edefc6680945b49b9c7c42dc5107e4: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T05:29:40.477Z ERROR 11: numer biletu
+2027-01-01T05:29:43.771Z WARN zostało w kwarantannie: 3d9c43f59c574d45a4c0c9be9a842845: b: otwarcie: 0xC0000043
+2027-01-01T05:29:45.766Z ERROR nie usuwam b47004da10b2407eaf9d5019f33fd52b: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T05:30:00.459Z WARN zostało w kwarantannie: e2265fa0afbf4645b23d11515a812552: usuwanie zostało przerwane

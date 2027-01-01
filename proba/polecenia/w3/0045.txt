@@ -1,0 +1,5 @@
+bez-zrzutu
+psu <<X
+$e='D:\bud\RegulatedSpace-claude-w-spis\release\RegulatedSpace-Setup.exe'; for($i=0;$i -lt 30 -and (Get-Process makensis,node -ea 0);$i++){ Start-Sleep 2 }
+gc D:\bud\log.txt -tail 4; if(Test-Path $e){ copy $e N:\RS-spis.exe -Force; gci N:\RS-spis.exe | select Name,Length; (Get-FileHash $e).Hash }
+X

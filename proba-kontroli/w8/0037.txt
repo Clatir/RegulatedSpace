@@ -1,0 +1,46 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\okno.mjs') | Out-Null …  [0.2 s]
+3464
+> ps cd C:\rs …  [12.3 s]
+s6 zmienione: True
+s7 zmienione: True
+node_worker_threads.parentPort.on("message", async (m) => { const __a = Date.now(); process.nextTick(() => 0); const __m = m; const __log = (w) => require("node:fs").appendFileSync("C:\\rs\\watek-s7.txt", w + " " + __m.method + " " + String(__m.args && __m.args[0]).slice(0, 8) + " " + Date.now() + " " + (Date.now() - __a) + "\n"); setImmediate(() => __log("po"));
+	node_worker_threads.parentPort.postMessage(reply);
+
+               4 tresc        s6     mediana     1135  (1135..1135, 1)
+---
+po overview a26425f5 1798802481281 701
+po overview ea1d904c 1798802481281 203
+po bin [object  1798802481281 31
+po bin [object  1798802481282 32
+po bin [object  1798802481282 32
+po overview a26425f5 1798802481282 32
+po overview ea1d904c 1798802481282 31
+po list undefine 1798802481282 31
+po clean a26425f5 1798802481282 31
+po clean a26425f5 1798802481282 22
+po places C:\Progr 1798802481282 17
+po clean a26425f5 1798802481282 15
+po old a26425f5 1798802481283 13
+po old ea1d904c 1798802481283 5
+               4 tresc        s7     mediana     1109  (1109..1109, 1)
+---
+po list undefine 1798802487028 3
+po list undefine 1798802487028 3
+po bin [object  1798802487029 3
+po bin [object  1798802487029 3
+po list undefine 1798802487029 3
+po places C:\Progr 1798802487029 2
+po damaged undefine 1798802487029 1
+po clean 0ff292b1 1798802487250 218
+po clean 0ff292b1 1798802487250 7
+po overview 0ff292b1 1798802487251 3
+po overview 07102053 1798802487251 2
+po places C:\Progr 1798802487251 2
+po old 0ff292b1 1798802487265 10
+po old 07102053 1798802487265 2
+2027-01-01T11:21:23.582Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:21:23.686Z INFO rs-agent dziaÅ‚a (wersja 1.1.4, proces 7508)
+2027-01-01T11:21:26.263Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:21:26.405Z INFO rs-agent dziaÅ‚a (wersja 1.1.4, proces 9156)

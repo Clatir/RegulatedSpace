@@ -1,0 +1,9 @@
+bez-zrzutu
+limit 560
+ps <<XX
+cd C:\rs\base; cmd /c "git fetch -q origin claude/w-dziennik 2>&1"
+$d='C:\rs\nowe3'; git worktree add --detach $d f4ced808 2>&1 | Out-Null
+cmd /c mklink /J "$d\node_modules" "C:\rs\base\node_modules" | Out-Null; robocopy C:\rs\base\build "$d\build" /E /XD helper helper-test obj /NFL /NDL /NJH /NJS | Out-Null
+cd $d; git log --oneline -1; git status --short
+node scripts/build-helper.mjs 2>&1 | select -last 4; node scripts/build-helper.mjs --test 2>&1 | select -last 4
+XX

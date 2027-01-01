@@ -46,9 +46,10 @@ it.skipIf(!able)('polecenie do usługi, która właśnie skończyła, idzie do n
   // .NET has two names for the end of a connection; the second one used to end the whole agent.
   expect(link('odwołane')).toEqual({ lines: [{ re: 7, ok: true }], links: 2, heard: ['changes.list'] })
   // The window has stopped waiting, so nothing may be done any more.
-  const late = { lines: [{ re: 7, ok: false, code: 'blad', error: expect.stringContaining('nie była gotowa na czas') as unknown }], links: 1, heard: [] }
-  expect(slowly({ slow: 600, patience: 200 })).toEqual(late)
-  expect(slowly({ slow: 600, patience: 1000 }, 'przed')).toEqual({ ...late, links: 2 })
+  const late = { re: 7, ok: false, code: 'blad', error: expect.stringContaining('nie była gotowa na czas') as unknown }
+  // `sent: false` only where not one letter of it was written.
+  expect(slowly({ slow: 600, patience: 200 })).toEqual({ lines: [{ ...late, sent: false }], links: 1, heard: [] })
+  expect(slowly({ slow: 600, patience: 1000 }, 'przed')).toEqual({ lines: [late], links: 2, heard: [] })
 })
 
 describe.skipIf(!able)('the processes of an uninstaller', () => {

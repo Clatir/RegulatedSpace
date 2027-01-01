@@ -1,0 +1,11 @@
+host cat /etc/samba/smb.conf; getfacl -p $DYSKI/nas/Kopie; testparm -s 2>/dev/null | head -40
+host smbcontrol all debug 5; : > /var/log/samba/log.smbd; ls /var/log/samba
+klik 1021 157
+czekaj 3
+tekst N:\Kopie
+klawisz enter
+czekaj 2
+klawisz enter
+czekaj 6
+zrzut
+host smbcontrol all debug 1; cd /var/log/samba; grep -h -i -n "rename\|NT_STATUS\|proba" log.* | grep -v "^.*debug_" | tail -120 | cut -c1-260

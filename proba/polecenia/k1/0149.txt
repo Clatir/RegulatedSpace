@@ -1,0 +1,9 @@
+host systemctl restart smbd
+wroc zainstalowany
+limit 200
+psu <<X
+foreach($p in "$env:LOCALAPPDATA\Google","$env:LOCALAPPDATA\Mozilla","$env:APPDATA\Mozilla","$env:ProgramData\Mozilla","$env:ProgramData\Google","${env:ProgramFiles}\Google","${env:ProgramFiles}\Mozilla Firefox","$env:LOCALAPPDATA\Audacity","$env:APPDATA\Audacity"){ if(Test-Path $p){ $f=@(Get-ChildItem $p -Recurse -Force -File -EA 0); "{0}: {1} plikow, {2:N1} MB" -f $p,$f.Count,(($f|measure Length -Sum).Sum/1MB) } else {"$p : nie ma"} }
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*,HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\* -EA 0 | ? DisplayName | select DisplayName,Publisher,InstallLocation,DisplayVersion | sort DisplayName | ft -auto | out-string -width 220
+X
+klik 75 153
+czekaj 8

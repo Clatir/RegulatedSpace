@@ -1,0 +1,3 @@
+bez-zrzutu
+limit 280
+psu C:\g\obciaz.exe \\nas\dane\g\male-1000 1000

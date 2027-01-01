@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 95  [0.0 s]
+> psu C:\g\Krzywa.exe big "C:\g-dane\duzy-1\film 0.mkv" 4096 1,2,4 …  [65.4 s]
+big 4096K qd1: 9693 ms, 332 MB/s
+big 4096K qd2: 9395 ms, 343 MB/s
+big 4096K qd4: 9372 ms, 344 MB/s
+big 1024K qd1: 9440 ms, 341 MB/s
+big 1024K qd4: 9378 ms, 343 MB/s
+big 1024K qd8: 9403 ms, 343 MB/s
+small 1 wątków: 1827 ms, 2737 plików/s
+small 2 wątków: 1109 ms, 4509 plików/s
+small 4 wątków: 1115 ms, 4484 plików/s
+small 8 wątków: 1111 ms, 4500 plików/s
+small 16 wątków: 1100 ms, 4545 plików/s
+small 32 wątków: 1077 ms, 4643 plików/s
+small 64 wątków: 1074 ms, 4655 plików/s

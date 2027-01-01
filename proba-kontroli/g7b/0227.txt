@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> psu  cd C:\g; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c node przen.mjs 3 nazwy-3000@CD n1=C:\rs\n1\build\helper n2=C:\rs\n2\build\hel …  [0.2 s]

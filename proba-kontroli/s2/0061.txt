@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe3-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 20 | Out-String -Width 1500  [0.2 s]
+Running 1 test using 1 worker
+
+lista z milczącym dyskiem: 8016 ms
+przenoszenie na milczącym dysku: 30025 ms
+zerwij w net.put.meta, 1489 ms: {"re":12,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.back.folders, 1507 ms: {"re":16,"ok":true,"results":[{"id":"siec-430f824cb95543e1aa4f43516ee0790c","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+cisza w net.put.meta, 31495 ms: {"re":20,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"nie-wiadomo","error":"Dysk sieciowy przestał odpowiadać w trakcie przenoszenia. Nie wiadomo, czy ta rzecz jest już w kwarantannie. Nic nie zginęło: gdy dysk wróci, będzie tam albo na swoim miejscu."}]}
+cisza w net.back.folders, 31504 ms: {"re":24,"ok":true,"results":[{"id":"siec-294e31cdb66c4410b26c94cfd4594ff9","code":"nie-wiadomo","error":"Dysk sieciowy przestał odpowiadać w trakcie przywracania. Nie wiadomo, czy ta rzecz wróciła na swoje miejsce. Nic nie zginęło: gdy dysk wróci, będzie tam albo nadal w kwarantannie."}]}
+zerwij w net.purge.deleted, 1531 ms: {"re":31,"ok":true,"files":4,"bytes":32,"results":[{"id":"siec-6e52d79f2e3d47ef9f0404dc0e6f25dd","code":"czesciowo","error":"Dysk sieciowy przestał odpowiadać w trakcie usuwania. Część tej rzeczy mogła już zniknąć, a reszta nadal leży w kwarantannie."},{"id":"siec-4dc5546b44cc4bca8d5e252a1287efdf"}]}
+cisza w net.purge.deleted, 31492 ms: {"re":41,"ok":true,"files":1,"bytes":8,"results":[{"id":"siec-712c325d4c574496babedd1cb85f2b90","code":"czesciowo","error":"Dysk sieciowy przestał odpowiadać w trakcie usuwania. Część tej rzeczy mogła już zniknąć, a reszta nadal leży w kwarantannie."},{"id":"siec-6e66298b15ae4089b32669d323bc7ff0","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+  ok 1 tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno (2.4m)
+
+  1 passed (2.8m)
+KONIEC 0

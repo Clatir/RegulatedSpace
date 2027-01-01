@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b165116.txt -Encoding utf8  [1.6 s]
+{"rodzaj":"male","plikow":3000,"bajtow":19973892,"ms":4734}
+{"scen":"male-3000@DC","build":"base","round":0,"ms":10642,"f.start":97,"f.check":206,"f.copy":5238,"f.compare":5102,"cpu":54,"D":{"odcz":6000,"zap":2346,"MBo":41,"MBz":21},"C":{"odcz":3018,"zap":4309,"MBo":21,"MBz":78},"p.rs-agent":4687,"pliki":3000}
+{"scen":"male-3000@DC","build":"n1","round":0,"ms":9466,"f.start":96,"f.check":108,"f.copy":2609,"f.compare":6653,"cpu":67,"D":{"odcz":5997,"zap":132,"MBo":41,"MBz":1},"C":{"odcz":3023,"zap":4354,"MBo":22,"MBz":80},"p.rs-agent":5563,"pliki":3000}
+{"scen":"male-3000@DC","build":"n1","round":1,"ms":8523,"f.start":95,"f.check":157,"f.copy":2573,"f.compare":5698,"cpu":71,"D":{"odcz":6000,"zap":0,"MBo":41,"MBz":0},"C":{"odcz":3018,"zap":4548,"MBo":21,"MBz":78},"p.rs-agent":5313,"pliki":3000}
+{"scen":"male-3000@DC","build":"base","round":1,"ms":10776,"f.start":89,"f.check":190,"f.copy":5019,"f.compare":5479,"cpu":49,"D":{"odcz":6000,"zap":0,"MBo":41,"MBz":0},"C":{"odcz":3014,"zap":4396,"MBo":21,"MBz":79},"p.rs-agent":4828,"pliki":3000}
+{"scen":"male-3000@DC","build":"base","round":2,"ms":10237,"f.start":91,"f.check":202,"f.copy":4913,"f.compare":5032,"cpu":50,"D":{"odcz":6000,"zap":0,"MBo":41,"MBz":0},"C":{"odcz":3012,"zap":4471,"MBo":21,"MBz":82},"p.rs-agent":4406,"pliki":3000}
+{"scen":"male-3000@DC","build":"n1","round":2,"ms":8226,"f.start":99,"f.check":109,"f.copy":2626,"f.compare":5392,"cpu":68,"D":{"odcz":5980,"zap":0,"MBo":41,"MBz":0},"C":{"odcz":2997,"zap":4475,"MBo":21,"MBz":79},"p.rs-agent":4953,"pliki":3000}
+{"scen":"male-3000@DC","build":"n1","round":3,"ms":8686,"f.start":91,"f.check":88,"f.copy":3023,"f.compare":5483,"cpu":72,"D":{"odcz":6000,"zap":0,"MBo":41,"MBz":0},"C":{"odcz":3011,"zap":4662,"MBo":21,"MBz":79},"p.rs-agent":5219,"pliki":3000}
+{"scen":"male-3000@DC","build":"base","round":3,"ms":10676,"f.start":87,"f.check":190,"f.copy":5018,"f.compare":5381,"cpu":48,"D":{"odcz":6000,"zap":0,"MBo":41,"MBz":0},"C":{"odcz":3023,"zap":4439,"MBo":21,"MBz":81},"p.rs-agent":4297,"pliki":3000}
+{"scen":"male-3000@DC","build":"base","round":4,"ms":10047,"f.start":93,"f.check":192,"f.copy":4977,"f.compare":4785,"cpu":50,"D":{"odcz":6000,"zap":0,"MBo":41,"MBz":0},"C":{"odcz":3017,"zap":4552,"MBo":21,"MBz":81},"p.rs-agent":4438,"pliki":3000}

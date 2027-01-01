@@ -1,0 +1,2 @@
+bez-zrzutu
+ps $l=@(gc C:\rs\fol2.txt -Encoding UTF8); $i=0; foreach($x in $l){ $i++; if($i -le 125 -and $x.Trim()){ $m=[regex]::Match($x,"^(== runda.*)$"); if($m.Success){$x}else{ $o=$x|ConvertFrom-Json -EA SilentlyContinue; if($o.scen -eq "grupa"){ "G "+$o.n+" "+$o.put.ms+" "+$o.restore.ms+" "+$o.purge.ms+" "+$o.czesci."p.kto-uzywa" } elseif($o){ "B "+$o.n+" "+$o.put+" "+$o.restore+" "+$o.purge+" "+$o.ticket } } } }

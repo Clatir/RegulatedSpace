@@ -1,0 +1,4 @@
+klik 825 611
+czekaj 5
+zrzut
+ps (gci C:\Users\Test\AppData\Local\Programs\regulated-space -Recurse -File -ea 0).Count; Get-Service RegulatedSpaceHelper -ea 0 | % {"$($_.Name) $($_.Status)"}

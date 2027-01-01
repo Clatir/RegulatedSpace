@@ -18,9 +18,6 @@ namespace RegulatedSpace
         static object Item(object list, int i) { return list.GetType().InvokeMember("Item", BindingFlags.GetProperty, null, list, new object[] { i }); }
         static int Count(object list) { return Convert.ToInt32(Get(list, "Count")); }
 
-        /// <summary>The scheduler answers several questions at once, and nearly all of the time goes for waiting until it tells what a task is.</summary>
-        const int AskedAtOnce = 4;
-
         /// <summary>A task and the folder it was found in, or a gap in the list: what could not be read stays in its place.</summary>
         sealed class Found
         {
@@ -37,7 +34,7 @@ namespace RegulatedSpace
             {
                 Call(service, "Connect");
                 Folder(Call(service, "GetFolder", "\\"), all);
-                AtOnce.Each(all.Count, AskedAtOnce, delegate(int i) { Ask(all[i]); });
+                AtOnce.Each(all.Count, Scheduler.AskedAtOnce, delegate(int i) { Ask(all[i]); });
             }
             finally { Marshal.ReleaseComObject(service); }
             List<object> entries = new List<object>(), gaps = new List<object>();

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -21,6 +22,8 @@ namespace RegulatedSpace
 
     public static class Scheduler
     {
+        /// <summary>It answers several questions at once, and nearly all of the time goes for waiting until it tells what a task is.</summary>
+        public const int AskedAtOnce = 4;
         const int WithHidden = 1, Create = 2, InteractiveToken = 3, OfGroup = 4, ActionExec = 0, ActionCom = 5;
         static readonly Guid Class = new Guid("0f87369f-a4e5-4cfc-bd3e-73e6154572dd");
 
@@ -112,35 +115,47 @@ namespace RegulatedSpace
         /// <summary>Of every action of an enabled task that starts a program: the name of the task, the program, its arguments and the folder it starts in, as they are written. `whole` = every task could be read.</summary>
         public static List<string[]> Commands(out bool whole)
         {
+            List<object> tasks = new List<object>();
+            Tasks(Root(), tasks);
+            List<string[]>[] found = new List<string[]>[tasks.Count];
+            int unread = 0;
+            AtOnce.Each(found.Length, AskedAtOnce, delegate(int i)
+            {
+                if (!Add(tasks[i], found[i] = new List<string[]>())) Interlocked.Increment(ref unread);
+            });
             List<string[]> all = new List<string[]>();
-            whole = true;
-            Commands(Root(), all, ref whole);
+            foreach (List<string[]> one in found) all.AddRange(one);
+            whole = unread == 0;
             return all;
         }
 
-        static void Commands(object folder, List<string[]> all, ref bool whole)
+        static void Tasks(object folder, List<object> all)
         {
             object tasks = Call(folder, "GetTasks", WithHidden);
-            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++)
-            {
-                object task = Do(tasks, "Item", BindingFlags.GetProperty, i);
-                try
-                {
-                    if (!Convert.ToBoolean(Get(task, "Enabled"))) continue;
-                    object actions = Get(Get(task, "Definition"), "Actions");
-                    for (int k = 1; k <= Convert.ToInt32(Get(actions, "Count")); k++)
-                    {
-                        object a = Do(actions, "Item", BindingFlags.GetProperty, k);
-                        if (Convert.ToInt32(Get(a, "Type")) == ActionExec) all.Add(new[] { (string)Get(task, "Name"), Get(a, "Path") as string ?? "", Get(a, "Arguments") as string ?? "", Get(a, "WorkingDirectory") as string ?? "" });
-                    }
-                }
-                // One that is gone, or has a definition Windows itself cannot read, does not run, and says nothing of the others.
-                catch (COMException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
-                catch (IOException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
-                catch (UnauthorizedAccessException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
-            }
+            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++) all.Add(Do(tasks, "Item", BindingFlags.GetProperty, i));
             object folders = Call(folder, "GetFolders", 0);
-            for (int i = 1; i <= Convert.ToInt32(Get(folders, "Count")); i++) Commands(Do(folders, "Item", BindingFlags.GetProperty, i), all, ref whole);
+            for (int i = 1; i <= Convert.ToInt32(Get(folders, "Count")); i++) Tasks(Do(folders, "Item", BindingFlags.GetProperty, i), all);
+        }
+
+        /// <summary>False = not all of it could be read.</summary>
+        static bool Add(object task, List<string[]> all)
+        {
+            try
+            {
+                if (!Convert.ToBoolean(Get(task, "Enabled"))) return true;
+                object actions = Get(Get(task, "Definition"), "Actions");
+                for (int k = 1; k <= Convert.ToInt32(Get(actions, "Count")); k++)
+                {
+                    object a = Do(actions, "Item", BindingFlags.GetProperty, k);
+                    if (Convert.ToInt32(Get(a, "Type")) == ActionExec) all.Add(new[] { (string)Get(task, "Name"), Get(a, "Path") as string ?? "", Get(a, "Arguments") as string ?? "", Get(a, "WorkingDirectory") as string ?? "" });
+                }
+                return true;
+            }
+            // One that is gone, or has a definition Windows itself cannot read, does not run, and says nothing of the others.
+            catch (COMException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
+            catch (IOException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
+            catch (UnauthorizedAccessException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
+            return false;
         }
 
         /// <summary>The file of a task by its disk, not by a letter, which means to the client whatever the client wants it to.</summary>

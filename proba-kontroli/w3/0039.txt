@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> psu Get-Content D:\bud\log.txt -Tail 6  [5.8 s]
+rendering chunks...
+out/preload/index.js  9.54 kB
+
+[32mâś“ built in 181ms[39m
+[36mvite v8.4.5 [32mbuilding client environment for production...[36m[39m
+transforming...

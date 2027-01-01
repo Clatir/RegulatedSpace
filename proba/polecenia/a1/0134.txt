@@ -1,0 +1,5 @@
+klik 912 237
+czekaj 5
+kolko 800 600 7
+czekaj 3
+zrzut

@@ -9,8 +9,8 @@ Szybsze przenoszenie, skan, duplikaty i Kosz, z tym samym sprawdzaniem plików c
 - „Duplikaty”: duże pliki z dysku SSD porównuje dwa razy szybciej (4 pliki po 1 GB: 11 s zamiast 21 s). Z dysku talerzowego czyta jak dotąd, po jednym.
 - Opróżnienie Kosza z 10 000 plików: 2 s zamiast 6 s.
 - Start programu do pierwszego ekranu z liczbami: 1,1 s zamiast 1,8 s. Zapisany skan otwiera się i zapisuje dwa razy szybciej, a „Rodzaje” cztery razy.
-- Skan dysku z milionem plików jest krótszy o jedną dziesiątą (4,4 s zamiast 4,9 s), a skan dysku sieciowego o jedną czwartą (32 000 plików: 8,7 s zamiast
-  11,9 s). Wynik jest ten sam. Wolnego serwera program nie zasypuje pytaniami: przyspiesza tylko wtedy, gdy serwer nadąża.
+- Skan dysku z milionem plików jest krótszy o jedną dziesiątą (4,4 s zamiast 4,9 s), a skan dysku sieciowego o jedną piątą do prawie połowy, zależnie
+  od odległości do serwera. Wynik jest ten sam. Wolnego serwera program nie zasypuje pytaniami: przyspiesza tylko wtedy, gdy serwer nadąża.
 - Lista zadań Windowsa i pierwsza rzecz odkładana do kwarantanny po przerwie: dwa razy krócej.
 
 ## 1.1.5

@@ -173,6 +173,9 @@ test('a copy has everything the original has, and the original is as it was', as
   const path = tree('Wszystko', 64)
   const before = exact(path)
   const was = picture(path)
+  // A program killed in another test on this machine may have left a line of its own there.
+  const journal = `${process.env.LOCALAPPDATA}\\RegulatedSpace Test\\move.json`
+  rmSync(journal, { force: true })
   await fresh()
   const from = Date.now()
   const end = await move(path, `${DISK}Wszystko`)
@@ -188,7 +191,7 @@ test('a copy has everything the original has, and the original is as it was', as
   expect(new Set(progress.map((l) => l.phase))).toEqual(new Set(['check', 'copy', 'compare']))
   for (let i = 1; i < progress.length; i++) expect(Number(progress[i]!.done)).toBeGreaterThanOrEqual(Number(progress[i - 1]!.done))
   // move.json holds nothing once everything has ended.
-  expect(statSync(`${process.env.LOCALAPPDATA}\\RegulatedSpace Test\\move.json`).size).toBe(0)
+  expect(statSync(journal).size).toBe(0)
 })
 
 test('large files of any length arrive whole, written past the memory of Windows and through it', async () => {

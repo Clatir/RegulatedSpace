@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps $p=Get-CimInstance Win32_Process -Filter 'ProcessId=7580'; if($p.CommandLine -like '*cleanmgr.exe*/sagerun:7413*'){ Stop-Process -Id 7580 -Force; 'zam …  [0.4 s]
+zamkniety 7580
+
+PSChildName            StateFlags7413
+-----------            --------------
+Previous Installations              2
+Temporary Files                     2

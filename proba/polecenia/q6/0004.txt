@@ -1,0 +1,5 @@
+bez-zrzutu
+psu! <<XX
+Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File C:\rs\naprzemian.ps1 -rounds 3 -disks C' -RedirectStandardOutput C:\rs\nap1.txt -RedirectStandardError C:\rs\nap1.err -WindowStyle Hidden
+Start-Sleep 8; gc C:\rs\nap1.txt,C:\rs\nap1.err
+XX

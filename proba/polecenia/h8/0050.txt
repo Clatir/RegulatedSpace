@@ -1,0 +1,5 @@
+bez-zrzutu
+limit 60
+ps <<XX
+Get-CimInstance Win32_Process -Filter "Name='rs-agent.exe' or Name='node.exe'" | % { "$($_.Name) $($_.CreationDate.ToString('HH:mm:ss')) $($_.CommandLine)" }; Get-Date; Get-ChildItem C:\rs\out-skroty3.txt | % { $_.Length }
+XX

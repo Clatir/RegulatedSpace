@@ -1,0 +1,16 @@
+> ps gci C:\Users\Test\Downloads -Filter *Regul* | % { "$($_.Name) $($_.Length)" }; gci C:\Users\Test\AppData\Local -Directory | ? Name -match regul | % Fu …  [2.8 s]
+RegulatedSpace-Setup.exe 114640560
+C:\Users\Test\AppData\Local\RegulatedSpace
+
+[błędy] psu : The term 'psu' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the s
+ pelling of the name, or if a path was included, verify that the path is correct and try again.
+ At line:2 char:159
+ + ... Test\AppData\Local -Directory | ? Name -match regul | % FullName; psu
+ +                                                                       ~~~
+     + CategoryInfo          : ObjectNotFound: (psu:String) [], CommandNotFoundException
+     + FullyQualifiedErrorId : CommandNotFoundException
+> psu gci N:\ -Force | % Name  [4.3 s]
+Dokumenty
+Zdjecia
+$RegulatedSpace.Quarantine.siec
+Filmy

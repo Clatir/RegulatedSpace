@@ -1,0 +1,5 @@
+limit 110
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stare2.ps1 20500
+klik 1049 162
+czekaj 12
+zrzut

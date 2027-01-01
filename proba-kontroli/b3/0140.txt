@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps '@echo off …  [5.2 s]
+stare ustawienia: False, stara kopia: False
+SUCCESS: The scheduled task "rs-testy-z4" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-z4".
+
+
+Running 1 test using 1 worker

@@ -1,0 +1,13 @@
+klik 391 202
+czekaj 2
+klik 75 119
+czekaj 5
+zrzut
+psu <<X
+$r='HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel'
+$fam=@{}; gci "$r\SystemAppData" -EA 0 | % { $f=$_.PSChildName; gci $_.PSPath -EA 0 | ? { (gp $_.PSPath -EA 0).PSObject.Properties.Name -contains 'State' } | % { $fam[$f]=(gp $_.PSPath).State } }
+gci "$r\Repository\Packages" | % { $p=$_.PSChildName.Split('_'); $k=$p[0]+'_'+$p[4]; if($fam.ContainsKey($k)){ "{0} | DisplayName={1} | State={2}" -f $k,(gp $_.PSPath).DisplayName,$fam[$k] } }
+X
+klik 58 85
+czekaj 4
+zrzut

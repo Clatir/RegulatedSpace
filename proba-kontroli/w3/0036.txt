@@ -1,0 +1,23 @@
+> limit 300  [0.0 s]
+> wroc stary  [21.5 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 3  [3.0 s]
+> czekaj 2  [2.0 s]
+> klik 1256 697  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1014 377  [0.3 s]
+> czekaj 7.3  [7.3 s]
+> klik 618 611  [0.4 s]
+> czekaj 14  [14.0 s]
+> zrzut   [0.2 s]
+> ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' -and $_ -notmatch 'powershell' } | select -Last 9  [2.8 s]
+11:18:47.570 koniec Un_A.exe pid=0x2db4 rodzic=
+11:21:18.920 start helper.exe pid=0x296c rodzic=rs-agent.exe
+11:21:26.583 start helper.exe pid=0x5fc rodzic=helper.exe
+11:21:27.305 start uninstaller.exe pid=0x87c rodzic=helper.exe
+11:21:27.603 start Un_A.exe pid=0x1388 rodzic=uninstaller.exe
+11:21:27.625 koniec uninstaller.exe pid=0x87c rodzic=
+11:21:27.633 koniec helper.exe pid=0x5fc rodzic=
+11:21:27.792 koniec helper.exe pid=0x296c rodzic=
+11:21:30.643 start msiexec.exe pid=0x1904 rodzic=rs-agent.exe
+> bez-zrzutu   [0.0 s]

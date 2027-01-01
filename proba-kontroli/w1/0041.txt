@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelne\tests\windows\quarantine.spec.ts') | Out-Null …  [0.3 s]
+228030

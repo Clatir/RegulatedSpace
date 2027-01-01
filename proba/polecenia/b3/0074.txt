@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Date | Out-String; Get-Item C:\rs\m9-test.txt | Select LastWriteTime,Length | Out-String; schtasks /query /tn rs-testy-m9 /v /fo list | Select-String "Status|Last R" | Out-String; Get-Process rs-*,node -EA 0 | Select Name,Id,CPU,StartTime | Out-String; Get-Content C:\rs\m9-test.txt -Encoding utf8 -Tail 25 | Out-String -Width 220

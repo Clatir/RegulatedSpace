@@ -1,0 +1,22 @@
+> limit 300  [0.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> ps "program: $(Test-Path C:\Users\Test\AppData\Local\Programs\regulated-space)" …  [4.6 s]
+program: False
+usluga: 
+PF: False
+PD: 
+HKLM: False
+zadania: 
+roaming: 34
+local: RegulatedSpace
+kwarantanny: D:\~RegulatedSpace 755ab1349a8b47e78ac619270608efaf.tmp
+menu: 
+zrodla dziennika: 
+firewall: 0
+> psu gci N:\ -Force | % Name; (gci HKCU:\Software | ? Name -match regul | % Name); (gci HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | ? Name  …  [4.3 s]
+Dokumenty
+Zdjecia
+Kopie
+Filmy

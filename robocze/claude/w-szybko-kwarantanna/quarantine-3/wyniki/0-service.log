@@ -1,45 +1,45 @@
-2027-01-01T17:05:56.331Z INFO start 1.1.5, proces 5744
-2027-01-01T17:05:58.111Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: path
-2027-01-01T17:05:58.129Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: path
-2027-01-01T17:05:58.137Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: parents
-2027-01-01T17:05:58.141Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: parents
-2027-01-01T17:05:58.147Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: path
-2027-01-01T17:05:58.151Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: path
-2027-01-01T17:05:58.155Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: path
-2027-01-01T17:05:58.163Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: path
-2027-01-01T17:05:58.169Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: path
-2027-01-01T17:05:58.175Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: meta.json: path
-2027-01-01T17:05:58.187Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: JSON: niezamknięty tekst
-2027-01-01T17:05:58.189Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: JSON: niezamknięty tekst
-2027-01-01T17:05:58.246Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: JSON: niezamknięty tekst
-2027-01-01T17:05:58.297Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: JSON: niezamknięty tekst
-2027-01-01T17:05:58.297Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
-2027-01-01T17:05:58.308Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: obcy właściciel pliku meta.json
-2027-01-01T17:05:58.309Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: obcy właściciel pliku meta.json
-2027-01-01T17:05:58.373Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: obcy właściciel pliku meta.json
-2027-01-01T17:05:58.424Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: obcy właściciel pliku meta.json
-2027-01-01T17:05:58.424Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
-2027-01-01T17:05:58.430Z WARN wpis kwarantanny 35753723b54f412689e914d6acd915de: obcy właściciel pliku meta.json
-2027-01-01T17:07:42.934Z INFO dziennik uzupełniony po przerwanym usuwaniu: b39eb2c796ab4d51adb90f1ff484cf0e
-2027-01-01T17:07:42.980Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T17:07:43.162Z INFO start 1.1.5, proces 7484
-2027-01-01T17:07:43.638Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T17:07:43.821Z INFO start 1.1.5, proces 9808
-2027-01-01T17:07:44.282Z INFO dziennik uzupełniony po przerwanym usuwaniu: b39eb2c796ab4d51adb90f1ff484cf0e
-2027-01-01T17:07:44.328Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T17:07:44.527Z INFO start 1.1.5, proces 8916
-2027-01-01T17:07:46.756Z INFO dziennik uzupełniony po przerwanym usuwaniu: 60f51be36dbf40a1add05a60edebc96b
-2027-01-01T17:07:46.928Z INFO dziennik uzupełniony po przerwanym usuwaniu: 60f51be36dbf40a1add05a60edebc96b
-2027-01-01T17:07:48.951Z INFO dziennik uzupełniony po przerwanym usuwaniu: d42807396e354b28a859505dc9d573d1
-2027-01-01T17:07:49.117Z WARN liczenie tego, co zostało, d42807396e354b28a859505dc9d573d1: odpowiedź zmieniona przez test
-2027-01-01T17:07:49.165Z INFO dziennik uzupełniony po przerwanym usuwaniu: d42807396e354b28a859505dc9d573d1
-2027-01-01T17:07:51.931Z INFO dziennik uzupełniony po przerwanym usuwaniu: c382874cc04d40d49248a2cd242f1b37
-2027-01-01T17:07:55.078Z ERROR dziennik: odpowiedź zmieniona przez test
-2027-01-01T17:07:55.152Z ERROR dziennik: odpowiedź zmieniona przez test
-2027-01-01T17:07:55.947Z WARN wpis kwarantanny b517674b11934119b882542fdb3609de dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T17:07:58.116Z INFO dziennik uzupełniony po przerwanym usuwaniu: 3120883e040744adb1856288821255d1
-2027-01-01T17:07:58.295Z INFO start 1.1.5, proces 6816
-2027-01-01T17:07:58.358Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 3120883e040744adb1856288821255d1
-2027-01-01T17:08:02.414Z WARN liczenie tego, co zostało, a3671757cc9b4b6bbc78abdf660f0327: odpowiedź zmieniona przez test
-2027-01-01T17:08:02.470Z WARN liczenie tego, co zostało, a3671757cc9b4b6bbc78abdf660f0327: odpowiedź zmieniona przez test
-2027-01-01T17:08:10.335Z INFO naraz: 8
+2027-01-01T17:23:21.976Z INFO start 1.1.5, proces 8660
+2027-01-01T17:23:23.615Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: path
+2027-01-01T17:23:23.634Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: path
+2027-01-01T17:23:23.639Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: parents
+2027-01-01T17:23:23.645Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: parents
+2027-01-01T17:23:23.649Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: path
+2027-01-01T17:23:23.653Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: path
+2027-01-01T17:23:23.659Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: path
+2027-01-01T17:23:23.665Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: path
+2027-01-01T17:23:23.670Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: path
+2027-01-01T17:23:23.674Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: meta.json: path
+2027-01-01T17:23:23.685Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: JSON: niezamknięty tekst
+2027-01-01T17:23:23.687Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: JSON: niezamknięty tekst
+2027-01-01T17:23:23.748Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: JSON: niezamknięty tekst
+2027-01-01T17:23:23.799Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: JSON: niezamknięty tekst
+2027-01-01T17:23:23.799Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-01T17:23:23.810Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: obcy właściciel pliku meta.json
+2027-01-01T17:23:23.810Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: obcy właściciel pliku meta.json
+2027-01-01T17:23:23.874Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: obcy właściciel pliku meta.json
+2027-01-01T17:23:23.925Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: obcy właściciel pliku meta.json
+2027-01-01T17:23:23.925Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-01T17:23:23.931Z WARN wpis kwarantanny bc9e82947b1d46b0a5df04c2b9a7539c: obcy właściciel pliku meta.json
+2027-01-01T17:25:05.137Z INFO dziennik uzupełniony po przerwanym usuwaniu: c68d6a53788c4f81b199d5de67498ac4
+2027-01-01T17:25:05.182Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:25:05.373Z INFO start 1.1.5, proces 7268
+2027-01-01T17:25:05.845Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:25:06.041Z INFO start 1.1.5, proces 8068
+2027-01-01T17:25:06.505Z INFO dziennik uzupełniony po przerwanym usuwaniu: c68d6a53788c4f81b199d5de67498ac4
+2027-01-01T17:25:06.545Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:25:06.734Z INFO start 1.1.5, proces 3872
+2027-01-01T17:25:08.941Z INFO dziennik uzupełniony po przerwanym usuwaniu: 0a00cc9b67c34d08b5fdd6f47fd56348
+2027-01-01T17:25:09.118Z INFO dziennik uzupełniony po przerwanym usuwaniu: 0a00cc9b67c34d08b5fdd6f47fd56348
+2027-01-01T17:25:11.120Z INFO dziennik uzupełniony po przerwanym usuwaniu: d6552532afa545a3b09548ae72d2111b
+2027-01-01T17:25:11.278Z WARN liczenie tego, co zostało, d6552532afa545a3b09548ae72d2111b: odpowiedź zmieniona przez test
+2027-01-01T17:25:11.326Z INFO dziennik uzupełniony po przerwanym usuwaniu: d6552532afa545a3b09548ae72d2111b
+2027-01-01T17:25:14.129Z INFO dziennik uzupełniony po przerwanym usuwaniu: 68ee91b831c2491390b4c2a9e4544e68
+2027-01-01T17:25:16.701Z ERROR dziennik: odpowiedź zmieniona przez test
+2027-01-01T17:25:16.773Z ERROR dziennik: odpowiedź zmieniona przez test
+2027-01-01T17:25:17.280Z WARN wpis kwarantanny ff073ff113e14507ab1254796db06460 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T17:25:19.163Z INFO dziennik uzupełniony po przerwanym usuwaniu: 28dce1f714ec443ab26a4445cc0388b3
+2027-01-01T17:25:19.338Z INFO start 1.1.5, proces 4908
+2027-01-01T17:25:19.401Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 28dce1f714ec443ab26a4445cc0388b3
+2027-01-01T17:25:23.281Z WARN liczenie tego, co zostało, daee5619d65147a4a0c7947392e544af: odpowiedź zmieniona przez test
+2027-01-01T17:25:23.335Z WARN liczenie tego, co zostało, daee5619d65147a4a0c7947392e544af: odpowiedź zmieniona przez test
+2027-01-01T17:25:31.074Z INFO naraz: 8

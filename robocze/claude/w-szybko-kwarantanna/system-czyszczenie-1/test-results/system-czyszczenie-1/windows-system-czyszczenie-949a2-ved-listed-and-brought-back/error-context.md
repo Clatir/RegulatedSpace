@@ -14,8 +14,8 @@
 ```
 Error: expect(received).toBeLessThan(expected)
 
-Expected: < 60.083900000000085
-Received:   94.17399999999907
+Expected: < 48.32139999999981
+Received:   75.10239999999976
 ```
 
 # Test source

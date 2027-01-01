@@ -1,0 +1,75 @@
+> bez-zrzutu   [0.0 s]
+> ps hostname; whoami; (Get-PSDrive C,D -ea 0 | Out-String); ls C:\ | % Name; Get-Command node,git -ea 0 | % Source; (Get-MpComputerStatus).RealTimeProtect …  [4.2 s]
+PC-TEST
+zarządzanie nt\system
+
+Name           Used (GB)     Free (GB) Provider      Root                                               CurrentLocation
+----           ---------     --------- --------      ----                                               ---------------
+C                  53,25        105,78 FileSystem    C:\                                               WINDOWS\system32
+D                   4,92         75,06 FileSystem    D:\                                                               
+
+
+
+inetpub
+PerfLogs
+Program Files
+Program Files (x86)
+Users
+Windows
+Windows.old
+C:\Program Files\nodejs\node.exe
+C:\Program Files\Git\cmd\git.exe
+True
+Nowe po��czenia zostan� zapami�tane.
+
+Na li�cie nie ma �adnych wpis�w.
+> host ls -la $DYSKI/nas | head; nproc; free -m; which node npm; ls /opt /usr/local/bin | head -30; ls $DYSKI; df -h $DYSKI | tail -1  [0.0 s]
+total 24
+drwxr-xr-x 6 nas    root 4096 Dec 31 23:22 .
+drwxr-xr-x 3 runner root 4096 Jan  1 10:07 ..
+drwxr-xr-x 2 nas    root 4096 Dec 31 23:22 Dokumenty
+drwxr-xr-x 2 nas    root 4096 Dec 31 23:26 Filmy
+drwxr-xr-x 2 nas    root 4096 Dec 31 23:22 Kopie
+drwxr-xr-x 4 nas    root 4096 Dec 31 23:22 Zdjecia
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15983        9257         231          54        6892        6725
+Swap:           3071           0        3071
+/usr/local/bin/node
+/usr/local/bin/npm
+/opt:
+actionarchivecache
+az
+containerd
+hca
+pipelinesagent-cache
+pipx
+pipx_bin
+post-generation
+primer
+runner-cache
+
+/usr/local/bin:
+LICENSE.txt
+activate-global-python-argcomplete
+aws
+aws_completer
+azcopy
+azcopy10
+bazel
+bazelisk
+bicep
+ccmake
+cmake
+cmake-gui
+corepack
+cpack
+ctest
+helm
+kind
+c.qcow2
+d.qcow2
+nas
+nas.tar
+vars.qcow2
+/dev/root       145G   71G   74G  50% /

@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12060
+> ps $env:N='500' …  [191.7 s]
+{"round":0,"scen":"small","build":"base","n":500,"measure":121,"put":3842,"putParts":[[40,480],[80,635],[160,1137],[200,1282],[20,307]],"list":172,"listFirst":172,"restore":1054,"restoreParts":[[40,96],[80,178],[160,319],[200,396],[20,63]],"ticket":75,"purge":318}
+{"round":0,"scen":"small","build":"n16","n":500,"measure":119,"put":1735,"putParts":[[40,352],[80,253],[160,449],[200,583],[20,98]],"list":180,"listFirst":180,"restore":942,"restoreParts":[[40,94],[80,131],[160,289],[200,386],[20,43]],"ticket":68,"purge":311}
+{"round":0,"scen":"small","build":"n17","n":500,"measure":110,"put":2443,"putParts":[[40,388],[80,418],[160,621],[200,770],[20,246]],"list":182,"listFirst":182,"restore":1121,"restoreParts":[[40,117],[80,170],[160,363],[200,423],[20,48]],"ticket":68,"purge":295}
+{"round":1,"scen":"small","build":"n17","n":500,"measure":118,"put":1804,"putParts":[[40,384],[80,261],[160,472],[200,593],[20,93]],"list":189,"listFirst":189,"restore":1175,"restoreParts":[[40,124],[80,206],[160,381],[200,414],[20,50]],"ticket":76,"purge":317}
+{"round":1,"scen":"small","build":"n16","n":500,"measure":107,"put":1879,"putParts":[[40,365],[80,255],[160,576],[200,590],[20,93]],"list":212,"listFirst":212,"restore":958,"restoreParts":[[40,95],[80,136],[160,292],[200,380],[20,56]],"ticket":90,"purge":306}
+{"round":1,"scen":"small","build":"base","n":500,"measure":128,"put":3825,"putParts":[[40,480],[80,621],[160,1082],[200,1326],[20,316]],"list":210,"listFirst":210,"restore":1062,"restoreParts":[[40,125],[80,174],[160,285],[200,380],[20,97]],"ticket":69,"purge":280}
+{"round":2,"scen":"small","build":"base","n":500,"measure":111,"put":3861,"putParts":[[40,530],[80,677],[160,1092],[200,1266],[20,295]],"list":217,"listFirst":217,"restore":994,"restoreParts":[[40,105],[80,173],[160,286],[200,368],[20,62]],"ticket":66,"purge":305}
+{"round":2,"scen":"small","build":"n16","n":500,"measure":128,"put":1806,"putParts":[[40,361],[80,277],[160,483],[200,583],[20,102]],"list":228,"listFirst":228,"restore":1014,"restoreParts":[[40,79],[80,161],[160,317],[200,386],[20,71]],"ticket":75,"purge":337}
+{"round":2,"scen":"small","build":"n17","n":500,"measure":103,"put":1814,"putParts":[[40,361],[80,273],[160,507],[200,577],[20,96]],"list":231,"listFirst":231,"restore":1002,"restoreParts":[[40,64],[80,146],[160,315],[200,434],[20,43]],"ticket":74,"purge":294}
+{"round":3,"scen":"small","build":"n17","n":500,"measure":113,"put":1762,"putParts":[[40,363],[80,260],[160,476],[200,567],[20,96]],"list":206,"listFirst":206,"restore":1067,"restoreParts":[[40,116],[80,189],[160,322],[200,385],[20,55]],"ticket":76,"purge":292}
+{"round":3,"scen":"small","build":"n16","n":500,"measure":121,"put":1880,"putParts":[[40,368],[80,291],[160,541],[200,580],[20,99]],"list":228,"listFirst":228,"restore":971,"restoreParts":[[40,109],[80,155],[160,305],[200,348],[20,55]],"ticket":74,"purge":286}
+{"round":3,"scen":"small","build":"base","n":500,"measure":141,"put":3900,"putParts":[[40,473],[80,682],[160,1139],[200,1297],[20,310]],"list":246,"listFirst":246,"restore":1002,"restoreParts":[[40,109],[80,163],[160,296],[200,380],[20,54]],"ticket":69,"purge":311}
+{"round":4,"scen":"small","build":"base","n":500,"measure":107,"put":3813,"putParts":[[40,485],[80,637],[160,1103],[200,1279],[20,309]],"list":217,"listFirst":217,"restore":1049,"restoreParts":[[40,116],[80,174],[160,312],[200,368],[20,80]],"ticket":76,"purge":311}
+{"round":4,"scen":"small","build":"n16","n":500,"measure":99,"put":1883,"putParts":[[40,415],[80,301],[160,462],[200,613],[20,91]],"list":151,"listFirst":151,"restore":962,"restoreParts":[[40,110],[80,153],[160,301],[200,357],[20,40]],"ticket":66,"purge":293}
+{"round":4,"scen":"small","build":"n17","n":500,"measure":111,"put":1772,"putParts":[[40,342],[80,264],[160,455],[200,615],[20,97]],"list":140,"listFirst":140,"restore":984,"restoreParts":[[40,97],[80,148],[160,284],[200,423],[20,32]],"ticket":71,"purge":291}

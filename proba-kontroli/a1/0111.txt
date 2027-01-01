@@ -1,0 +1,8 @@
+> klawisz esc  [0.1 s]
+> czekaj 2  [2.0 s]
+> host cd $DYSKI/nas; find . -type f -exec md5sum {} + | sort -k2 | diff /root/nas1.txt - && echo ORYGINAL-CALY  [9.7 s]
+ORYGINAL-CALY
+> zrzut   [0.1 s]
+> klik 1356 246  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> limit 360  [0.0 s]
+> ps '@echo off …  [87.5 s]
+stare ustawienia: False, stara kopia: False
+
+  ok 1 tests\windows\quarantine.spec.ts:459:1 › plik otwarty w programie zostaje, a wynik mówi, w którym (4.6s)
+  ok 2 tests\windows\quarantine.spec.ts:697:1 › dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa (4.3s)
+  ok 3 tests\windows\quarantine.spec.ts:2741:1 › jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zostało i dlaczego (1.8s)
+  ok 4 tests\windows\quarantine.spec.ts:2869:1 › przerwane usuwanie: dziennik mówi, ile zniknęło i ile zostało, a następny wpis ma liczby reszty (4.5s)
+  ok 5 tests\windows\quarantine.spec.ts:2888:1 › zabity rs-admin: wpis o tym, co zniknęło, dopisuje się raz, a po drugim przerwaniu drugi, o reszcie (3.5s)
+  ok 6 tests\windows\quarantine.spec.ts:3418:1 › na całkiem pełnym dysku przeniesienie i przywrócenie mówią zdaniem, co zrobić, i niczego nie ruszają (10.2s)
+  ok 7 tests\windows\quarantine.spec.ts:3471:1 › rzecz z odłączonego dysku: dziennik mówi „nie wiadomo”, a odmowa, że leży gdzie indziej; po podłączeniu wraca (9.2s)
+  ok 8 tests\windows\quarantine.spec.ts:3799:1 › dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co jeszcze leży (2.6s)
+  8 passed (1.4m)
+KONIEC 0

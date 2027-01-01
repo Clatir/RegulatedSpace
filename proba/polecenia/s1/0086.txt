@@ -1,0 +1,19 @@
+klik 400 542
+prawy 400 542
+czekaj 2
+klik 485 702
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst D:\Z serwera
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+czekaj 2
+klik 1017 349
+czekaj 8
+zrzut
+host ls -A /proba/s415/zwykly;  sha256sum /proba/s415/zwykly/*/*/item
+ps Get-Item 'D:\Z serwera\jeden plik.bin' | select Length,CreationTime,LastWriteTime | ft | Out-String; (Get-FileHash 'D:\Z serwera\jeden plik.bin').Hash

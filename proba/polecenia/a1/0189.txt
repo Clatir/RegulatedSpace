@@ -1,0 +1,8 @@
+ps mkdir C:\Users\Test\Cel -Force | out-null
+klik 72 85
+czekaj 2
+klik 300 586
+czekaj 1
+klik 1388 822
+czekaj 2
+zrzut

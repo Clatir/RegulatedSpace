@@ -1,0 +1,7 @@
+bez-zrzutu
+limit 190
+psu <<XX
+whoami; mkdir C:\g -Force | Out-Null; mkdir C:\rs -Force | Out-Null; git config --global core.autocrlf false; git config --global core.longpaths true
+cd C:\rs; git clone -q --filter=blob:none https://github.com/Clatir/RegulatedSpace.git base 2>&1 | Out-String; git -C base checkout -q --detach 2cef63da 2>&1 | Out-String; git -C base log --oneline -1
+cd base; node scripts/build-helper.mjs 2>&1 | Out-String; (gci build\helper).Name -join ' '
+XX

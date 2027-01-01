@@ -1,0 +1,5 @@
+klik 849 505
+czekaj 2
+klik 986 876
+czekaj 3
+zrzut

@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\z4-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expected …  [0.2 s]
+
+  ok 1 tests\windows\quarantine.spec.ts:3186:1 › dysk zapełniony do ostatniego bajtu: przywracanie i trwałe usuwanie działają, plik i folder (7.3s)
+  1 passed (46.3s)
+KONIEC 0

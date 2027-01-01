@@ -1,0 +1,9 @@
+bez-zrzutu
+ps cmd /c "net use * /delete /y" | Out-Null; Restart-Service LanmanWorkstation -Force
+ps <<XX
+$c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\nowe3`r`nset CI=1`r`nrmdir /s /q C:\rs-test\programy`r`ncall npx playwright test -c playwright.windows.config.ts tests/windows/samba  > C:\rs\nowe3-test.txt 2>&1`r`necho KONIEC %errorlevel% >> C:\rs\nowe3-test.txt`r`n"
+[IO.File]::WriteAllText('C:\rs\nowe3-test.cmd', $c, (New-Object Text.UTF8Encoding $false))
+Remove-Item C:\rs\nowe3-test.txt -EA 0
+schtasks /create /f /tn rs-testy-nowe3 /tr C:\rs\nowe3-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-String
+schtasks /run /tn rs-testy-nowe3 | Out-String
+XX

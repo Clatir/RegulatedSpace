@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> limit 600  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [1.9 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\FileDigest.cs') | Out-Null …  [0.3 s]
+11859
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skroty.mjs') | Out-Null …  [0.2 s]
+2699
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps powershell -ExecutionPolicy Bypass -File C:\rs\zb.ps1 s8 origin/claude/w-szybko-skan …  [105.9 s]
+0a8484aa Start programu: skan dysku Windowsa otwiera się, gdy okno jeszcze się wczytuje
+programow 4
+
+rs-service.exe 1.1.4: zbudowany, 148 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 170 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+cale 400x8MB   ms             s6     mediana      645  (638..5966, 5)
+cale 400x8MB   ms             s6_4   mediana      688  (629..713, 5)
+cale 400x8MB   ms             s8     mediana      747  (674..756, 5)
+cale 400x8MB   ms             s8_4   mediana      668  (655..684, 5)
+cale 4x1GB     ms             s6     mediana     2873  (2839..7648, 5)
+cale 4x1GB     ms             s6_4   mediana      804  (799..826, 5)
+cale 4x1GB     ms             s8     mediana     2410  (2409..2417, 5)
+cale 4x1GB     ms             s8_4   mediana      848  (824..882, 5)
+konce 20000    ms             s6     mediana     1607  (1581..6836, 5)
+konce 20000    ms             s6_4   mediana     1590  (1569..1611, 5)
+konce 20000    ms             s8     mediana     1589  (1575..1738, 5)
+konce 20000    ms             s8_4   mediana     1612  (1580..1644, 5)
+plikow z bledem 0 0 0

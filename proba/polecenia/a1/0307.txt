@@ -1,0 +1,7 @@
+limit 300
+klik 1014 343
+czekaj 9
+klik 618 611
+czekaj 14
+zrzut
+ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' }

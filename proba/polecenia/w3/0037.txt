@@ -1,0 +1,11 @@
+limit 300
+wroc stary
+czekaj 3
+psu <<X
+$ProgressPreference='SilentlyContinue'; New-Item D:\bud -ItemType Directory -Force | Out-Null
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/archive/refs/heads/claude/w-spis.zip -OutFile D:\bud\z.zip -UseBasicParsing
+tar.exe -xf D:\bud\z.zip -C D:\bud; gci D:\bud | % Name
+$r=(gci D:\bud -Directory | select -First 1).FullName; sls 0x401000 "$r\helper\src\Ntfs\RecordStore.cs" | % Line
+$env:CI='1'; Start-Process cmd -ArgumentList "/c `"$r\build-windows.cmd`" -SkipTests > D:\bud\log.txt 2>&1 < nul" -WindowStyle Hidden
+X
+bez-zrzutu

@@ -1,0 +1,3 @@
+klik 251 487
+czekaj 3
+zrzut

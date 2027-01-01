@@ -1,0 +1,5 @@
+limit 400
+klik 1048 49
+ps gc C:\Users\Test\AppData\Local\RegulatedSpace\move.json; (gi C:\Users\Test\AppData\Local\RegulatedSpace\move.json).Length
+ps & C:\ProgramData\dowod\stan.ps1 koniec
+ps & C:\ProgramData\dowod\porownaj.ps1 start koniec

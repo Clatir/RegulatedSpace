@@ -5,7 +5,10 @@
 import { expect, test } from '@playwright/test'
 import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { CATALOG } from '../../src/shared/catalog'
+import type { Places } from '../../src/shared/catalog/types'
 import { F } from '../../src/shared/scanFormat'
+import { findCategory } from '../../src/scan/catalog'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
 import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, stopService, type Line } from './tools'
@@ -99,6 +102,12 @@ test('the system disk adds up with Windows, and a file kept only in the cloud st
   mkdirSync(extra)
   writeFileSync(`${extra}\\program.exe`, 'x'.repeat(5000))
   for (const path of [extra, `${extra}\\program.exe`]) pwsh('atrybut-rozszerzony.ps1', '-Sciezka', path)
+  // Downloaded long ago, one of them run since: „Czyszczenie” offers both.
+  const old = ['uruchomiony.exe', 'zwykly.exe'].map((n) => `${extra}\\Downloads\\${n}`)
+  mkdirSync(`${extra}\\Downloads`)
+  for (const path of old) writeFileSync(path, 'x'.repeat(5000))
+  pwsh('atrybut-rozszerzony.ps1', '-Sciezka', old[0]!)
+  ps(old.map((path) => `$f = Get-Item '${path}'; $f.CreationTime = $f.LastWriteTime = $f.LastAccessTime = [datetime]'2024-01-02'`).join('; '))
   try {
     const file = `${CLOUD}\\tylko w chmurze.bin`
     const attributes = (): number => Number(ps(`[int][IO.File]::GetAttributes('${file}')`))
@@ -121,6 +130,13 @@ test('the system disk adds up with Windows, and a file kept only in the cloud st
       expect(at(view, path), path).toBeGreaterThan(0)
       expect(view.s.flags[at(view, path)]! & (F.CLOUD | F.RECALL), path).toBe(0)
     }
+    const downloads = CATALOG.find((c) => c.id === 'downloads')!
+    const offered = (profile: string, places = downloads.places) => findCategory(view, { ...downloads, places }, { USERPROFILE: profile, WINDIR: 'C:\\Windows', sid: null } as Places, Date.now())
+    const found = offered(extra)
+    say(`Pobrane: wiek liczony od: ${found.date}, otwarcie ${old.map((path) => view.row(at(view, path)).atime).join(' i ')}, za nowe ${found.tooNew}, pominięte ${JSON.stringify(found.left)}`)
+    expect(found.items.map((i) => i.path).sort()).toEqual(old)
+    expect(found.left).toEqual([])
+    expect(offered(CLOUD, ['%USERPROFILE%\\*'])).toMatchObject({ items: [], left: [{ path: file, why: 'chmura' }] })
     expect(agent.lines.filter((l) => l.type === 'scan.progress').length).toBeGreaterThan(3)
   } finally {
     pwsh('chmura.ps1', '-Sprzatnij', '-Folder', CLOUD)

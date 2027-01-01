@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> ps net use * /delete /y | Out-Null
+$env:WSL_UTF8='1'; foreach ($d in 'rs-samba-old','rs-samba-new') { wsl --unregister $d }  [0.7 s]
+The operation completed successfully. 
+The operation completed successfully.
+> limit 300  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stare.tgz') | Out-Null …  [0.2 s]
+6826
+> ps $d='C:\rs\stare' …  [5.1 s]
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\nowe.tgz') | Out-Null …  [0.3 s]
+50012
+> ps $d='C:\rs\nowe' …  [4.0 s]
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików

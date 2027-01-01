@@ -278,7 +278,7 @@ describe('kolejka odinstalowania', () => {
     await t.end('a', { ok: true, value: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } })
     const r = await all
     expect(t.started).toEqual(['a'])
-    expect(r).toMatchObject({ ok: true, value: [{ state: 'zostal', error: expect.stringContaining('Nie wiadomo, czy jego deinstalator skończył'), result: { waited: false } }, { state: 'pominiety', error: expect.stringMatching(/„Program A” może nadal działać/) }, { state: 'pominiety', error: expect.stringMatching(/„Program A” może nadal działać/) }] })
+    expect(r).toMatchObject({ ok: true, value: [{ state: 'zostal', error: expect.stringContaining('Nie wiadomo, czy jego deinstalator skończył'), result: { waited: false } }, { state: 'pominiety', error: expect.stringMatching(/przestał czekać na deinstalator programu „Program A”/) }, { state: 'pominiety', error: expect.stringMatching(/przestał czekać na deinstalator programu „Program A”/) }] })
     // Off the list already, but its window is still open: the next one would open next to it all the same.
     const more = t.q.uninstallMany(['b', 'c'])
     await settled()

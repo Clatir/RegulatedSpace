@@ -99,7 +99,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
     try {
       const r = await d.uninstall(row.id)
       if (r.ok) {
-        const halt = r.value.waited === false ? `Deinstalator programu „${row.name}” może nadal działać, a drugi nie może się otworzyć obok niego. ${UNTOUCHED}` : undefined
+        const halt = r.value.waited === false ? `RegulatedSpace przestał czekać na deinstalator programu „${row.name}”, a drugi nie może się otworzyć obok niego. ${UNTOUCHED}` : undefined
         if (r.value.gone) return { state: 'odinstalowany', result: r.value, halt }
         if (halt) return { state: 'zostal', error: 'Nie wiadomo, czy jego deinstalator skończył, bo RegulatedSpace przestał na niego czekać. Jeśli jego okno jest otwarte, dokończ w nim.', result: r.value, halt }
         return r.value.launcher ? await libraryOf(row) : { state: 'zostal' }
@@ -107,7 +107,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       // „Nie” in the window of consent is the person's choice, not a fault.
       if (r.code === 'zgoda') return { state: 'zostal', error: r.error }
       // Nobody watches the uninstaller any more, and the next one would only fail too.
-      if (r.code === 'agent') return { state: 'blad', code: 'agent', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator może być nadal otwarty. ${UNTOUCHED}` }
+      if (r.code === 'agent') return { state: 'blad', code: 'agent', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator mógł zostać otwarty. ${UNTOUCHED}` }
       if (r.code === 'brak') {
         const now = await d.names()
         // It was there when the queue began: another uninstaller took it along.

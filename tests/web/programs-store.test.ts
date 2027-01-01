@@ -208,7 +208,7 @@ describe('odinstalowanie, które się nie kończy', () => {
     await act(async () => end(result({ gone: false, waited: false })))
     await settle()
     expect(at('uninstalling')).toBeNull()
-    expect(at('finished-dialog')!.textContent).toContain('Nie wiadomo, czy deinstalator skończył')
+    expect(at('finished-dialog')!.textContent).toContain('Nie wiadomo, czy deinstalator programu „Program a” skończył')
     expect(now().waiting.map((w) => w.id)).toEqual(['a'])
   })
 

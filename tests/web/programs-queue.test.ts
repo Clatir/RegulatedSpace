@@ -423,7 +423,8 @@ describe('wynik', () => {
   it('deinstalator, na który nie doczekano się końca, nie jest nazwany zamkniętym', async () => {
     usePrograms.setState({ finished: { program: row('a'), result: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } } })
     await show(h(FinishedDialog))
-    expect(at('finished-dialog')!.textContent).toContain('nadal działa')
-    expect(at('finished-dialog')!.textContent).not.toContain('został zamknięty')
+    expect(at('finished-dialog')!.textContent).toContain('przestał na niego czekać')
+    // The window may stay open until long after it ended.
+    expect(at('finished-dialog')!.textContent).not.toMatch(/został zamknięty|nadal działa/)
   })
 })

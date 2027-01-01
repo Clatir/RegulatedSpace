@@ -350,7 +350,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
   const open = result.waited === false
   return (
     <Result
-      title={result.gone ? `Odinstalowano „${program.name}”` : open ? `Deinstalator programu „${program.name}” może nadal działać` : result.launcher ? 'Dokończ w bibliotece gier' : `„${program.name}” nadal jest zainstalowany`}
+      title={result.gone ? `Odinstalowano „${program.name}”` : open ? `Nie wiadomo, czy deinstalator programu „${program.name}” skończył` : result.launcher ? 'Dokończ w bibliotece gier' : `„${program.name}” nadal jest zainstalowany`}
       leftovers={result.leftovers.map((l) => ({ ...l, program: program.name }))}
       unmeasured={(result.unmeasured ?? []).map((l) => ({ ...l, program: program.name }))}
       recheck={result.recheck ? [{ id: program.id, name: program.name, found: !!result.unmeasured }] : []}
@@ -362,7 +362,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         {result.gone
           ? 'Programu nie ma już na liście zainstalowanych.'
           : open
-            ? `Nie wiadomo, czy deinstalator skończył, bo RegulatedSpace przestał na niego czekać. Program jest wciąż na liście Windowsa. Jeśli okno deinstalatora jest otwarte, dokończ w nim. Gdy tu wrócisz, a program zniknie z listy, pokażą się ${SURE_FOLDERS} po nim.`
+            ? 'RegulatedSpace przestał na niego czekać. Program jest wciąż na liście Windowsa. Jeśli okno deinstalatora jest otwarte, dokończ w nim. Gdy tu wrócisz, a program zniknie z listy, będzie tu można sprawdzić foldery, które po nim zostały.'
             : result.launcher
             ? `${program.source === 'steam' ? 'Resztę zrobisz' : 'Gra jest wciąż na liście. Jeśli otworzyło się okno jej biblioteki, dokończ'} w oknie ${libraryWindow(program.source)}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się ${SURE_FOLDERS} po niej.`
             : 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa. Niczego więcej nie ruszono.'}
@@ -542,7 +542,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
       {gaps.length > 0 && (
         <ul className="text-[12px] leading-snug text-warn" data-testid="finished-gaps">
           {gaps.map((g) => (
-            <li key={g} className="break-all">
+            <li key={g} className="[overflow-wrap:anywhere]">
               {g}
             </li>
           ))}

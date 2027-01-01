@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> psu! Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'bieg-sumy2|dwa.mjs|skan.mjs|przod.exe' -and $_.ProcessId -ne $PID } | % { "$($_.ProcessId)  …  [38.4 s]
+5036 cmd.exe
+12192 powershell.exe
+4600 node.exe

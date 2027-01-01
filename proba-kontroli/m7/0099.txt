@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> psu C:\g\skan.exe C:\g-dane\male-3000 D:\g-dane 1 a,b,c,a,b 2>&1
+C:\g\skan.exe C:\g-dane\male-3000 D:\g-dane 4 a,b,c,a,b 2>&1  [141.1 s]
+a 1 wątków: zapis 5813, odczyt 3113, razem 8926 ms
+b 1 wątków: zapis 9534, odczyt 889, razem 10423 ms
+c 1 wątków: zapis 877, odczyt 13061, razem 13938 ms
+a 1 wątków: zapis 5958, odczyt 3135, razem 9093 ms
+b 1 wątków: zapis 9252, odczyt 962, razem 10214 ms
+a 4 wątków: zapis 5079, odczyt 2829, razem 7908 ms
+b 4 wątków: zapis 7461, odczyt 2050, razem 9511 ms
+c 4 wątków: zapis 840, odczyt 7716, razem 8556 ms
+a 4 wątków: zapis 5909, odczyt 3202, razem 9111 ms
+b 4 wątków: zapis 7804, odczyt 1269, razem 9073 ms

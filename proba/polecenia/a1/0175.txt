@@ -1,0 +1,4 @@
+klik 920 267
+czekaj 12
+zrzut
+ps (Get-AppxPackage -AllUsers *Paint* | select Name,PackageUserInformation | ft -auto | out-string); Test-Path 'C:\Program Files\WindowsApps\Microsoft.Paint_11.2609.441.0_x64__8wekyb3d8bbwe'; gci C:\Users\Test\AppData\Local\Packages -Directory | ? Name -match paint | % FullName

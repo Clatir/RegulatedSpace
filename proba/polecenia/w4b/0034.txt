@@ -1,0 +1,9 @@
+klik 864 572
+czekaj 15
+zrzut
+klik 392 601
+czekaj 2
+zrzut
+czekaj 4
+zrzut
+ps gc C:\ProgramData\kier\zabij.txt; (Get-Date).ToString("HH:mm:ss")

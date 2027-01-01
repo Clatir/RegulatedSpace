@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\stare-test.txt -Encoding utf8 -Tail 15 | Out-String -Width 220  [0.3 s]
+      2944 |   adds([whole.id, comes.id])
+      2945 |   const stayed = await left(some.id)
+        at C:\rs\stare\tests\windows\quarantine.spec.ts:2942:34
+
+    Error Context: test-results\windows\windows-quarantine-reszty--7b243-eczy-nikt-nie-liczy-od-nowa\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-reszty--7b243-eczy-nikt-nie-liczy-od-nowa\error-context.md
+
+  4 failed
+    tests\windows\quarantine.spec.ts:2862:1 › przerwane usuwanie: dziennik mówi, ile zniknęło i ile zostało, a następny wpis ma liczby reszty 
+    tests\windows\quarantine.spec.ts:2881:1 › zabity rs-admin: wpis o tym, co zniknęło, dopisuje się raz, a po drugim przerwaniu drugi, o reszcie 
+    tests\windows\quarantine.spec.ts:2913:1 › przywrócenie reszty przerwane zaraz po zmianie nazwy: dziennik ma liczby tej reszty 
+    tests\windows\quarantine.spec.ts:2926:1 › reszty nie da się policzyć: dziennik mówi „nie wiadomo” i nie zgaduje, a całych rzeczy nikt nie liczy od nowa 
+::notice title=🎭 Playwright Run Summary::  4 failed%0A    tests\windows\quarantine.spec.ts:2862:1 › przerwane usuwanie: dziennik mówi, ile zniknęło i ile zostało, a następny wpis ma liczby reszty %0A    tests\windows\quarantine.spec.ts:2881:1 › zabity rs-admin: wpis o tym, co zniknęło, dopisuje się raz, a po drugim przerwaniu drugi, o reszcie %0A    tests\windows\quarantine.spec.ts:2913:1 › przywrócenie reszty przerwane zaraz po zmianie nazwy: dziennik ma liczby tej reszty %0A    tests\windows\quarantine.spec.ts:2926:1 › reszty nie da się policzyć: dziennik mówi „nie wiadomo” i nie zgaduje, a całych rzeczy nikt nie liczy od nowa 
+KONIEC 1

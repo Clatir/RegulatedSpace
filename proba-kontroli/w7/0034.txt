@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> psu Get-Content C:\g\b102558.txt -Encoding utf8 | select -Last 12 …  [1.7 s]
+{"scen":"male-5000@CD","build":"n8","round":1,"ms":3116,"f.start":125,"f.check":268,"f.copy":1295,"f.compare":1429,"cpu":35,"C":{"odcz":10008,"zap":18,"MBo":69,"MBz":0},"D":{"odcz":5000,"zap":5544,"MBo":35,"MBz":76},"p.rs-agent":3719,"p.System":234,"pliki":5000}
+{"scen":"male-5000@CD","build":"n16","round":1,"ms":3292,"f.start":114,"f.check":327,"f.copy":1330,"f.compare":1521,"cpu":42,"C":{"odcz":10000,"zap":16,"MBo":69,"MBz":0},"D":{"odcz":5000,"zap":5549,"MBo":35,"MBz":79},"p.rs-agent":4875,"p.System":188,"pliki":5000}
+{"scen":"male-5000@CD","build":"auto","round":1,"ms":4287,"f.start":111,"f.check":325,"f.copy":2351,"f.compare":1499,"cpu":49,"C":{"odcz":10001,"zap":109,"MBo":69,"MBz":2},"D":{"odcz":5000,"zap":5290,"MBo":35,"MBz":76},"p.rs-agent":6375,"p.System":250,"pliki":5000}
+{"scen":"male-5000@CD","build":"base","round":1,"ms":5661,"f.start":144,"f.check":378,"f.copy":2289,"f.compare":2850,"cpu":16,"C":{"odcz":10000,"zap":42,"MBo":69,"MBz":0},"D":{"odcz":5000,"zap":5558,"MBo":35,"MBz":81},"p.rs-agent":2328,"p.System":219,"pliki":5000}
+== male-5000@CD base: 6344 (5661–6344) ms, n=2; check 872 (378–872), copy 2289 (2066–2289), compare 3118 (2850–3118), start 287 (144–287), cpu 17 (16–17)%
+== male-5000@CD n1: 6032 (5949–6032) ms, n=2; check 413 (398–413), copy 2511 (2233–2511), compare 3207 (2956–3207), start 151 (112–151), cpu 22 (21–22)%
+== male-5000@CD n2: 3822 (3657–3822) ms, n=2; check 358 (312–358), copy 1534 (1400–1534), compare 1923 (1700–1923), start 140 (110–140), cpu 28 (27–28)%
+== male-5000@CD n4: 3151 (3059–3151) ms, n=2; check 265 (262–265), copy 1140 (1127–1140), compare 1633 (1558–1633), start 113 (112–113), cpu 38 (35–38)%
+== male-5000@CD n8: 3320 (3116–3320) ms, n=2; check 270 (268–270), copy 1340 (1295–1340), compare 1593 (1429–1593), start 125 (117–125), cpu 42 (35–42)%
+== male-5000@CD n16: 3309 (3292–3309) ms, n=2; check 327 (326–327), copy 1330 (1195–1330), compare 1657 (1521–1657), start 131 (114–131), cpu 42 (40–42)%
+== male-5000@CD auto: 4287 (3276–4287) ms, n=2; check 325 (300–325), copy 2351 (1345–2351), compare 1518 (1499–1518), start 113 (111–113), cpu 49 (47–49)%
+KONIEC  
+
+physicaldisk(0 c:) current disk queue length
+0
+physicaldisk(1 d:) current disk queue length
+0
+physicaldisk(_total) current disk queue length
+0
+processor(_total) % processor time
+2,06835637189283

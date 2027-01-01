@@ -1,0 +1,12 @@
+> klik 391 202  [0.3 s]
+> klik 72 85  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 451 106  [0.3 s]
+> czekaj 15  [15.0 s]
+> spokoj 100  [1.2 s]
+> klik 823 314  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> ps Test-Path 'C:\Program Files\WindowsApps\Microsoft.Paint_11.2609.441.0_x64__8wekyb3d8bbwe'; Get-AppxProvisionedPackage -Online | ? DisplayName -match p …  [2.2 s]
+True
+provisioned: Microsoft.Paint_11.2609.441.0_neutral_~_8wekyb3d8bbwe

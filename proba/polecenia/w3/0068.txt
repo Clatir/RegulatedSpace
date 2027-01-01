@@ -1,0 +1,5 @@
+limit 300
+klik 380 127
+tekst firefox
+czekaj 2
+zrzut

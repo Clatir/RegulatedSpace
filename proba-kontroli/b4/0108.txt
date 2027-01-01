@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.2 s]
+05:58:56.315 === spis:C:1
+05:59:00.401 cisza po 4049 ms
+> bez-zrzutu   [0.0 s]

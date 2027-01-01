@@ -1,0 +1,15 @@
+klik 307 629
+czekaj 1
+klik 1286 790
+czekaj 3
+ps <<X
+Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\ProgramData\kier\zabij8.ps1','200','V','C:\probny.vhdx'; sleep 5; gc C:\ProgramData\kier\zabij.txt
+X
+zrzut
+klik 864 562
+czekaj 15
+spokoj 50
+ps gc C:\ProgramData\kier\zabij.txt
+zrzut
+kolko 714 480 30
+czekaj 1

@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b165819.txt -Encoding utf8  [0.2 s]
+{"rodzaj":"duzy","plikow":1,"bajtow":3221225472,"ms":1688}
+{"scen":"duzy-1@CD","build":"base","round":0,"ms":29462,"f.start":119,"f.check":60,"f.copy":13903,"f.compare":15380,"cpu":9,"C":{"odcz":3457,"zap":334,"MBo":6426,"MBz":5},"D":{"odcz":763,"zap":423,"MBo":3200,"MBz":3205},"p.rs-agent":1860,"p.System":328,"pliki":1}
+{"scen":"duzy-1@CD","build":"n1","round":0,"ms":26472,"f.start":101,"f.check":385,"f.copy":13156,"f.compare":12829,"cpu":8,"C":{"odcz":3456,"zap":224,"MBo":6421,"MBz":4},"D":{"odcz":766,"zap":788,"MBo":3213,"MBz":3222},"p.rs-agent":719,"p.System":562,"pliki":1}
+{"scen":"duzy-1@CD","build":"n1","round":1,"ms":26559,"f.start":103,"f.check":83,"f.copy":12856,"f.compare":13516,"cpu":8,"C":{"odcz":3459,"zap":289,"MBo":6427,"MBz":4},"D":{"odcz":767,"zap":789,"MBo":3217,"MBz":3222},"p.rs-agent":907,"p.System":157,"pliki":1}

@@ -1,0 +1,7 @@
+klawisz esc
+czekaj 1
+klik 206 740
+czekaj 4
+zrzut
+klik 1008 876
+czekaj 4

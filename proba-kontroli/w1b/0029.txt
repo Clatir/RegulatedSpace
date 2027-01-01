@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\nowe3-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select-St …  [0.3 s]
+ok: 59
+
+  ok  59 tests\windows\quarantine.spec.ts:2333:1 › brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć (8.9s)

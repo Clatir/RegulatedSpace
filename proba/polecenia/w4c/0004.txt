@@ -1,0 +1,8 @@
+limit 100
+ps <<X
+cd C:\rs\base; git log --oneline -1
+Start-Process C:\rs\base\release\RegulatedSpace-Setup.exe
+Start-Sleep 30
+"procesow: " + @(Get-Process RegulatedSpace -EA 0).Count
+X
+spokoj 20

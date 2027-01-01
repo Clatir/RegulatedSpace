@@ -1,0 +1,8 @@
+limit 180
+ps <<X
+$h=(certutil -hashfile C:\pomiar\RegulatedSpace-Setup.exe SHA256)[1]; "sha $h " + ((gc C:\pomiar\SHA256SUMS.txt) -match $h)
+$t=Get-Date; $p=Start-Process C:\pomiar\RegulatedSpace-Setup.exe -ArgumentList '/S' -PassThru -Wait; "instalacja kod $($p.ExitCode) $(((Get-Date)-$t).TotalSeconds) s"
+gci "$env:LOCALAPPDATA\Programs","$env:ProgramFiles" -filter Regulated* | % FullName
+gci "$env:LOCALAPPDATA\Programs\RegulatedSpace" -ea 0 | % Name
+gps RegulatedSpace -ea 0 | select Id,StartTime | ft | Out-String
+X

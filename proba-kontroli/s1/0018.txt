@@ -1,0 +1,19 @@
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> host find /proba/s415/zwykly -not -path '*drobne/*' -printf '%p|%s|%t\n'; find /proba/s415/zwykly -type f | wc -l; cd /proba/s415/zwykly/Album; find . -typ …  [0.0 s]
+/proba/s415/zwykly|4096|Fri Jan  1 10:20:58.0353194660 2027
+/proba/s415/zwykly/jeden plik.bin|50000003|Sat Jan 14 00:00:00.0000000000 2017
+/proba/s415/zwykly/Album|4096|Fri Jan 27 13:00:00.0000000000 2017
+/proba/s415/zwykly/Album/pobrany.pdf|7|Sat Jan 14 16:00:00.0000000000 2017
+/proba/s415/zwykly/Album/.ustawienia|11|Fri Jan 27 12:00:00.0000000000 2017
+/proba/s415/zwykly/Album/drobne|12288|Fri Jan 27 05:00:00.0000000000 2017
+/proba/s415/zwykly/Album/2019|4096|Fri Jan 27 11:00:00.0000000000 2017
+/proba/s415/zwykly/Album/2019/Wakacje nad morzem|4096|Fri Jan 27 07:00:00.0000000000 2017
+/proba/s415/zwykly/Album/2019/Wakacje nad morzem/raport [kopia] & reszta (1).docx|70000|Fri Jan 27 06:00:00.0000000000 2017
+/proba/s415/zwykly/Album/2019/całkiem pusty|4096|Fri Jan 27 10:00:00.0000000000 2017
+/proba/s415/zwykly/Album/2019/PUSTY i nie|4096|Fri Jan 27 09:00:00.0000000000 2017
+/proba/s415/zwykly/Album/2019/PUSTY i nie/x.bin|65536|Fri Jan 27 08:00:00.0000000000 2017
+/proba/s415/zwykly/Album/pusty.txt|0|Sat Jan 14 15:00:00.0000000000 2017
+/proba/s415/zwykly/Album/zdjęcie ąęśżźćńół.jpg|3000001|Sat Jan 14 14:00:00.0000000000 2017
+307
+c374aac20e84f40f82cbda9231daa0d7081a0a708f5bad67de5a9c55924a0ba1  -

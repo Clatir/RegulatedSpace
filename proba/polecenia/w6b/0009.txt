@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<XX
+Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File C:\rs\foldery.ps1 10000 2 C' -RedirectStandardOutput C:\rs\fol2.txt -RedirectStandardError C:\rs\fol2.err -WindowStyle Hidden
+Start-Sleep 3; gc C:\rs\fol2.txt
+XX

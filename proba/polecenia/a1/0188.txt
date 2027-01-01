@@ -1,0 +1,24 @@
+klik 72 85
+czekaj 2
+klik 650 150
+czekaj 2
+klik 300 586
+czekaj 1
+klik 1315 822
+czekaj 3
+zrzut
+klik 962 271
+czekaj 5
+zrzut
+ps "jest: $([IO.Directory]::Exists('\\?\D:\Dziwne'))"
+klik 72 255
+czekaj 2
+klik 1330 138 3
+tekst Dziwne
+czekaj 2
+klik 400 256
+czekaj 2
+klik 1098 822
+czekaj 5
+zrzut
+ps & C:\ProgramData\dowod\dodcisk.ps1 | sc C:\ProgramData\dowod\dz4.txt; "roznice: $((compare (gc C:\ProgramData\dowod\dz2.txt) (gc C:\ProgramData\dowod\dz4.txt)|measure).Count)"

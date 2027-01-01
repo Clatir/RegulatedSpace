@@ -59,12 +59,68 @@ namespace RegulatedSpace.Files
 
         // ------------------------------------------------------------ facts
 
-        public static ItemFacts Facts(SafeFileHandle h) { return Facts(h, true); }
+        /// <summary>Of a file on a disk of this computer. One question instead of four, where Windows knows it.</summary>
+        public static ItemFacts Facts(SafeFileHandle h)
+        {
+            const int fileStatInformation = 68;
+            // FILE_STAT_INFORMATION: number, four dates, allocated, length, attributes, tag, links, access.
+            byte[] b = new byte[72];
+            IO_STATUS_BLOCK io;
+            if (NtQueryInformationFile(h, out io, b, b.Length, fileStatInformation) < 0) return Facts(h, true);
+            ItemFacts f = new ItemFacts();
+            f.Reference = BitConverter.ToInt64(b, 0);
+            f.Created = BitConverter.ToInt64(b, 8);
+            f.Accessed = BitConverter.ToInt64(b, 16);
+            f.Written = BitConverter.ToInt64(b, 24);
+            f.Changed = BitConverter.ToInt64(b, 32);
+            f.Attributes = BitConverter.ToUInt32(b, 56);
+            f.Tag = BitConverter.ToUInt32(b, 60);
+            f.Links = BitConverter.ToInt32(b, 64);
+            f.Folder = (f.Attributes & Native.ATTR_DIRECTORY) != 0;
+            f.Usn = Usn(h);
+            return f;
+        }
+
+        /// <summary>USN_RECORD_V2.Usn. A disk without a journal has none, and the dates have to do.</summary>
+        static long Usn(SafeFileHandle h)
+        {
+            byte[] usn = new byte[1024];
+            int got;
+            return Native.DeviceIoControl(h, FSCTL_READ_FILE_USN_DATA, null, 0, usn, usn.Length, out got, IntPtr.Zero) && got >= 32 ? BitConverter.ToInt64(usn, 24) : 0;
+        }
 
         /// <summary>`journal`: whether to ask for the place in the journal of the disk, which a server is asked for separately.</summary>
         public static ItemFacts Facts(SafeFileHandle h, bool journal)
         {
+            int extra;
+            return Facts(h, journal, out extra);
+        }
+
+        /// <summary>`extra`: how long the extended attributes are; −1 = it was not said. To a server this is one question.</summary>
+        public static ItemFacts Facts(SafeFileHandle h, bool journal, out int extra)
+        {
+            const int fileAllInformation = 18, bufferOverflow = unchecked((int)0x80000005);
+            extra = -1;
+            // FILE_ALL_INFORMATION: dates and attributes, lengths and links, the number, extended attributes. The name at its end has no room here.
+            byte[] b = new byte[104];
+            IO_STATUS_BLOCK io;
+            int status = NtQueryInformationFile(h, out io, b, b.Length, fileAllInformation);
             ItemFacts f = new ItemFacts();
+            if (status >= 0 || status == bufferOverflow)
+            {
+                f.Created = BitConverter.ToInt64(b, 0);
+                f.Accessed = BitConverter.ToInt64(b, 8);
+                f.Written = BitConverter.ToInt64(b, 16);
+                f.Changed = BitConverter.ToInt64(b, 24);
+                f.Attributes = BitConverter.ToUInt32(b, 32);
+                if ((f.Attributes & Native.ATTR_REPARSE) != 0) Attributes(h, out f.Tag);
+                f.Folder = (f.Attributes & Native.ATTR_DIRECTORY) != 0;
+                f.Links = BitConverter.ToInt32(b, 56);
+                f.Reference = BitConverter.ToInt64(b, 64);
+                extra = BitConverter.ToInt32(b, 72);
+                if (journal) f.Usn = Usn(h);
+                return f;
+            }
             byte[] basic = new byte[40];
             Need(Native.GetFileInformationByHandleEx(h, FileBasicInfo, basic, basic.Length));
             f.Created = BitConverter.ToInt64(basic, 0);
@@ -77,11 +133,7 @@ namespace RegulatedSpace.Files
             Need(Native.GetFileInformationByHandle(h, out info));
             f.Reference = (long)info.FileIndexHigh << 32 | info.FileIndexLow;
             f.Links = (int)info.NumberOfLinks;
-            if (!journal) return f;
-            byte[] usn = new byte[1024];
-            int got;
-            // USN_RECORD_V2.Usn. A disk without a journal has none, and the dates have to do.
-            if (Native.DeviceIoControl(h, FSCTL_READ_FILE_USN_DATA, null, 0, usn, usn.Length, out got, IntPtr.Zero) && got >= 32) f.Usn = BitConverter.ToInt64(usn, 24);
+            if (journal) f.Usn = Usn(h);
             return f;
         }
 
@@ -144,6 +196,7 @@ namespace RegulatedSpace.Files
                         e.Name = Marshal.PtrToStringUni(IntPtr.Add(b, at + 104), Marshal.ReadInt32(b, at + 60) / 2);
                         e.Attributes = (uint)Marshal.ReadInt32(b, at + 56);
                         e.Folder = (e.Attributes & Native.ATTR_DIRECTORY) != 0;
+                        e.Reference = Marshal.ReadInt64(b, at + 96);
                         // For a link this field holds its tag, otherwise the size of extended attributes.
                         if ((e.Attributes & Native.ATTR_REPARSE) != 0) e.Tag = (uint)Marshal.ReadInt32(b, at + 64);
                         if (e.Name != "." && e.Name != "..") all.Add(e);
@@ -162,7 +215,7 @@ namespace RegulatedSpace.Files
         /// <summary>Names and sizes of the streams of data. `cluster`: a size on disk that is not in whole clusters lies in the file table.</summary>
         public static List<DataFacts> Streams(SafeFileHandle h, int cluster)
         {
-            for (int size = 16 * 1024; ; size *= 4)
+            for (int size = 1024; ; size *= 4)
             {
                 byte[] b = new byte[size];
                 List<DataFacts> all = new List<DataFacts>();
@@ -230,7 +283,7 @@ namespace RegulatedSpace.Files
         /// <summary>What was given to this file itself: the inherited entries come again from the new folder. null = nothing.</summary>
         public static byte[] OwnRights(SafeFileHandle h)
         {
-            RawSecurityDescriptor sd = Folders.SecurityOf(h, Dacl);
+            RawSecurityDescriptor sd = Rights(h);
             bool alone = (sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0;
             RawAcl own = null;
             if (sd.DiscretionaryAcl != null)
@@ -240,6 +293,14 @@ namespace RegulatedSpace.Files
                 if (own.Count == 0 && !alone) return null;
             }
             return Bytes(own, alone ? ControlFlags.DiscretionaryAclProtected : ControlFlags.None);
+        }
+
+        static RawSecurityDescriptor Rights(SafeFileHandle h)
+        {
+            // Most lists are shorter, and then there is one question instead of two.
+            byte[] b = new byte[1024];
+            int needed;
+            return Native.GetKernelObjectSecurity(h, Dacl, b, b.Length, out needed) ? new RawSecurityDescriptor(b, 0) : Folders.SecurityOf(h, Dacl);
         }
 
         static byte[] Bytes(RawAcl acl, ControlFlags flags)
@@ -261,7 +322,7 @@ namespace RegulatedSpace.Files
         /// </summary>
         public static void SetWorkingRights(SafeFileHandle h, byte[] own, string account, bool given)
         {
-            RawSecurityDescriptor now = Folders.SecurityOf(h, Dacl), want = own == null ? null : new RawSecurityDescriptor(own, 0);
+            RawSecurityDescriptor now = Rights(h), want = own == null ? null : new RawSecurityDescriptor(own, 0);
             // No list at all = everybody may do everything.
             if (want != null ? want.DiscretionaryAcl == null : now.DiscretionaryAcl == null) return;
             if (want != null && now.DiscretionaryAcl != null)
@@ -277,7 +338,7 @@ namespace RegulatedSpace.Files
         /// <summary>Takes the working entry away: the own entries stay exactly as in the original, then those of the new folder.</summary>
         public static void SetOwnRights(SafeFileHandle h, byte[] own, string account)
         {
-            RawSecurityDescriptor now = Folders.SecurityOf(h, Dacl), want = own == null ? null : new RawSecurityDescriptor(own, 0);
+            RawSecurityDescriptor now = Rights(h), want = own == null ? null : new RawSecurityDescriptor(own, 0);
             if (now.DiscretionaryAcl != null && now.DiscretionaryAcl.Count > 0 && now.DiscretionaryAcl[0].Equals(Working(account))) now.DiscretionaryAcl.RemoveAce(0);
             SetRights(h, want != null && want.DiscretionaryAcl == null ? null : Joined(now, want), now, want);
         }
@@ -293,7 +354,7 @@ namespace RegulatedSpace.Files
             {
                 if (now == own) return true;
                 if (own != null) return false;
-                foreach (GenericAce ace in Folders.SecurityOf(h, Dacl).DiscretionaryAcl) if ((ace.AceFlags & AceFlags.Inherited) != 0) return false;
+                foreach (GenericAce ace in Rights(h).DiscretionaryAcl) if ((ace.AceFlags & AceFlags.Inherited) != 0) return false;
                 return true;
             }
             if (now.Length != own.Length) return false;
@@ -304,21 +365,21 @@ namespace RegulatedSpace.Files
         /// <summary>A new file or a new folder in this folder takes over some rights.</summary>
         public static bool GivesRights(SafeFileHandle folder, bool toFolders)
         {
-            RawSecurityDescriptor sd = Folders.SecurityOf(folder, Dacl);
+            RawSecurityDescriptor sd = Rights(folder);
             if (sd.DiscretionaryAcl == null) return false;
             foreach (GenericAce ace in sd.DiscretionaryAcl) if ((ace.AceFlags & (toFolders ? AceFlags.ContainerInherit | AceFlags.ObjectInherit : AceFlags.ObjectInherit)) != 0) return true;
             return false;
         }
 
         /// <summary>Takes nothing over from the folder it lies in, so a copy will not either.</summary>
-        public static bool OnlyOwnRights(SafeFileHandle h) { return Alone(Folders.SecurityOf(h, Dacl)); }
+        public static bool OnlyOwnRights(SafeFileHandle h) { return Alone(Rights(h)); }
 
         /// <summary>Who may read this, or (`made`) what will be made in this folder; null = the list has entries of kinds this does not weigh.</summary>
         public static List<string> Readers(SafeFileHandle h, bool made)
         {
             const uint reading = Native.FILE_READ_DATA | 0x90000000;
             List<string> who = new List<string>();
-            RawSecurityDescriptor sd = Folders.SecurityOf(h, Dacl);
+            RawSecurityDescriptor sd = Rights(h);
             if (sd.DiscretionaryAcl == null)
             {
                 who.Add("S-1-1-0");
@@ -360,14 +421,27 @@ namespace RegulatedSpace.Files
         /// <summary>What they take on the disk, those of the kernel too; 0 = there are none, or this disk knows no such thing.</summary>
         public static int ExtraBytes(SafeFileHandle h)
         {
+            int bytes;
+            return ExtraBytes(h, out bytes) ? bytes : 0;
+        }
+
+        /// <summary>False = Windows did not say.</summary>
+        static bool ExtraBytes(SafeFileHandle h, out int bytes)
+        {
             const int fileEaInformation = 7;
             byte[] b = new byte[4];
             IO_STATUS_BLOCK io;
-            return NtQueryInformationFile(h, out io, b, b.Length, fileEaInformation) < 0 ? 0 : BitConverter.ToInt32(b, 0);
+            bool told = NtQueryInformationFile(h, out io, b, b.Length, fileEaInformation) >= 0;
+            bytes = BitConverter.ToInt32(b, 0);
+            return told;
         }
 
         /// <summary>Extended attributes, without those only the kernel may set; null = there are none.</summary>
-        public static byte[] Extra(SafeFileHandle h) { return Extra(h, 70 * 1024); }
+        public static byte[] Extra(SafeFileHandle h)
+        {
+            int bytes;
+            return ExtraBytes(h, out bytes) && bytes == 0 ? null : Extra(h, 70 * 1024);
+        }
 
         /// <summary>`most`: over a network Windows refuses to ask for more than 64 KB at once.</summary>
         public static byte[] Extra(SafeFileHandle h, int most)
@@ -519,6 +593,28 @@ namespace RegulatedSpace.Files
                 if (put == 0) throw new Win32Exception(DiskProblem.DiskFull);
                 done += put;
             }
+        }
+
+        /// <summary>A disk without an arm that has to go from one file to another; false also when Windows does not know.</summary>
+        public static bool Armless(string letter)
+        {
+            const uint ioctlStorageQueryProperty = 0x2D1400;
+            const int seekPenalty = 7;
+            using (SafeFileHandle h = Native.CreateFile("\\\\.\\" + letter + ":", 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+            {
+                if (h.IsInvalid) return false;
+                // DEVICE_SEEK_PENALTY_DESCRIPTOR: version, size, whether there is one.
+                byte[] query = new byte[12], answer = new byte[12];
+                BitConverter.GetBytes(seekPenalty).CopyTo(query, 0);
+                int got;
+                return Native.DeviceIoControl(h, ioctlStorageQueryProperty, query, query.Length, answer, answer.Length, out got, IntPtr.Zero) && got >= 9 && answer[8] == 0;
+            }
+        }
+
+        /// <summary>Zeros in this memory between two places.</summary>
+        public static void Clear(Block b, int from, int to)
+        {
+            if (to > from) Marshal.Copy(new byte[to - from], 0, IntPtr.Add(b.Address, from), to - from);
         }
 
         public static bool Same(Block a, Block b, int count)

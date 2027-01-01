@@ -15,11 +15,12 @@ namespace RegulatedSpace.MoveCli
         {
             switch (args[0])
             {
-                case "random": return new Trial().Run(int.Parse(args[1]), int.Parse(args[2]), false);
-                case "server": return new Trial().Run(int.Parse(args[1]), int.Parse(args[2]), true);
+                case "random": case "server": return new Trial { Threads = args.Length > 3 ? int.Parse(args[3]) : 1 }.Run(int.Parse(args[1]), int.Parse(args[2]), args[0] == "server");
                 case "net": return Net();
                 case "rules": return Rules();
                 case "journal": return Journal(args[1]);
+                case "crew": return Crew.Run(args[1], int.Parse(args[2]));
+                case "pace": return Crew.Pace(args[1], int.Parse(args[2]), int.Parse(args[3]));
                 case "again": return Again(args[1], int.Parse(args[2]));
                 default: return 2;
             }
@@ -182,6 +183,19 @@ namespace RegulatedSpace.MoveCli
     sealed class Trial
     {
         Random random;
+        /// <summary>So many ask the disks at once.</summary>
+        public int Threads = 1;
+
+        Mover Crew(World w, Mover m)
+        {
+            if (Threads == 1) return m;
+            w.Begun = new HashSet<int>();
+            w.Begin();
+            m.Starting = w.Begin;
+            m.Pace = delegate { return new MovePace(Threads, Threads); };
+            return m;
+        }
+
         readonly SortedDictionary<string, int> seen = new SortedDictionary<string, int>();
 
         void Saw(string what) { int n; seen.TryGetValue(what, out n); seen[what] = n + 1; }
@@ -235,7 +249,7 @@ namespace RegulatedSpace.MoveCli
         }
 
         /// <summary>Everything that has to be the same, in one text; `exact` also what only the original keeps.</summary>
-        static string Picture(Made m, bool exact)
+        public static string Picture(Made m, bool exact)
         {
             StringBuilder sb = new StringBuilder();
             Dictionary<Made, int> numbers = new Dictionary<Made, int>();
@@ -256,7 +270,7 @@ namespace RegulatedSpace.MoveCli
             foreach (KeyValuePair<string, Made> c in m.Inside) Draw(c.Value, exact, path + "\\" + c.Key, sb, numbers);
         }
 
-        static List<Made> All(Made m, List<Made> into)
+        public static List<Made> All(Made m, List<Made> into)
         {
             into.Add(m);
             foreach (Made c in m.Inside.Values) All(c, into);
@@ -307,7 +321,7 @@ namespace RegulatedSpace.MoveCli
             target.Root.Inside["sąsiad"] = other;
 
             MadeSource source = new MadeSource(top, w);
-            Mover mover = new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
+            Mover mover = Crew(w, new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name));
             // How many operations a whole move of this tree has, from a trial run on another disk.
             World dry = new World { NextId = 5000 };
             new Mover(new MadeSource(top, dry), new MadeTarget(dry), new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name).Run();
@@ -499,7 +513,7 @@ namespace RegulatedSpace.MoveCli
 
             MadeTarget target = disk(w);
             MadeSource source = new MadeSource(top, w) { Remote = remote };
-            Mover mover = new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
+            Mover mover = Crew(w, new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name));
             bool cancel = false, twins = false;
             mover.Cancelled = delegate { return cancel; };
             mover.Pause = delegate { };

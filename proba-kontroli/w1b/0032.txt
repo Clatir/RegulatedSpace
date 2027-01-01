@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\nowe3-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select-St …  [0.4 s]
+ok: 120
+
+chmura: \Kopie: To folder synchronizowany z chmurą albo innym komputerem. Usunięcie stąd usunęłoby pliki także tam. (Kopie\chmura)

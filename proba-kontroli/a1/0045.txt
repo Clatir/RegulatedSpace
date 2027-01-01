@@ -1,0 +1,3 @@
+> klik 912 237  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,27 @@
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4
+ps (Get-Date).ToString("HH:mm:ss")
+zrzut
+czekaj 4

@@ -1,0 +1,51 @@
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 50 | Out-String -Width 1500  [0.2 s]
+sieć: trwało 12270 ms, wątek 3124: <First>b__0, limit 10000 ms, uchwyt 1236
+  ok  5 tests\windows\samba.spec.ts:284:3 › samba: rs-samba-stara: a server that goes silent during the trial keeps no folder of it once it answers (15.2s)
+cisza: 17139 ms {"type":"move.failed","moveId":"1a18012e566a44e9ae08134d5c913387","code":"blad","error":"Dysk T: przestał odpowiadać. This operation returned because the timeout period expired. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „T:\\~RegulatedSpace 1a18012e566a44e9ae08134d5c913387.tmp”."}
+wyłączony: 6047 ms {"type":"move.failed","moveId":"12a694ebdd804513956dad97c40a5d33","code":"blad","error":"Dysk T: przestał odpowiadać. The network path was not found. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „T:\\~RegulatedSpace 12a694ebdd804513956dad97c40a5d33.tmp”."}
+C:\rs-test\samba\dysk\Album → T:\Album: 2272 ms
+sieć: czeka 3191 ms, wątek 1156: <Open>b__3, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 1460: This operation returned because the timeout period expired.    at RegulatedSpace.Files.MoveAsk.Call[T](Func`1 what)
+   at RegulatedSpace.Files.DiskAsk.Open(SafeFileHandle& h, Opening open, Int32[] passing)
+   at RegulatedSpace.Files.NetTarget.Open(IMoveItem folder, Listed name, Use use, Int64 reference)
+   at RegulatedSpace.Files.Mover.Copied(IMoveItem folder, Listed listed, Int64 reference)
+   at RegulatedSpace.Files.Mover.Compared(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.
+sieć: trwało 17206 ms, wątek 1156: <Open>b__3, limit 15000 ms
+sieć: czeka 3073 ms, wątek 3332: <Open>b__3, limit 15000 ms
+sieć: trwało 6044 ms, wątek 3332: <Open>b__3, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 53: The network path was not found.    at RegulatedSpace.Files.NetTarget.Open(IMoveItem folder, Listed name, Use use, Int64 reference)
+   at RegulatedSpace.Files.Mover.Copied(IMoveItem folder, Listed listed, Int64 reference)
+   at RegulatedSpace.Files.Mover.Compared(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+  ok  6 tests\windows\samba.spec.ts:306:3 › samba: rs-samba-stara: a move that was called off, or whose server went away, leaves the original and nothing half done (1.1m)
+odmowa: Na dysku T: jest za mało miejsca: potrzeba 250 MB razem z zapasem, a wolne jest 200 MB.
+move.failed: Na dysku T: skończyło się miejsce. Oryginał leży tam, gdzie leżał.
+undefined: undefined
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+sieć: czeka 3436 ms, wątek 7360: <Do>b__0, limit 600000 ms
+sieć: trwało 3847 ms, wątek 7360: <Do>b__0, limit 600000 ms
+przenoszenie: cel, etap copy, błąd 112: There is not enough space on the disk.    at RegulatedSpace.Files.DiskAsk.Ask[T](Func`1 what)
+   at RegulatedSpace.Files.MoveAsk.Slowly(Action what)
+   at RegulatedSpace.Files.Mover.CopyData(IMoveItem from, IMoveItem to, DataFacts d)
+   at RegulatedSpace.Files.Mover.Fill(Entry e, IMoveItem from, IMoveItem to)
+   at RegulatedSpace.Files.Mover.CopyOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  x   7 tests\windows\samba.spec.ts:348:3 › samba: rs-samba-stara: a full server says that it is full (7.8s)
+
+rs-samba-stara: Version 4.15.13, 2997 ms
+rs-samba-nowa: Version 4.23.15, 3386 ms
+cisza w próbie: 12316 ms {"re":2,"ok":false,"code":"blad","error":"Dysk T: nie odpowiada. This operation returned because the timeout period expired."}
+zniknął po 12659 ms
+C:\rs-test\samba\dysk\do próby.txt → T:\do próby.txt: 336 ms
+sieć: czeka 3012 ms, wątek 7772: <First>b__0, limit 10000 ms, uchwyt 1248
+sieć: trwało 12320 ms, wątek 7772: <First>b__0, limit 10000 ms, uchwyt 1248
+  ok  8 tests\windows\samba.spec.ts:284:3 › samba: rs-samba-nowa: a server that goes silent during the trial keeps no folder of it once it answers (15.9s)
+cisza: 17168 ms {"type":"move.failed","moveId":"2fbd9f76522f4c5d8dbdefe220f045f8","code":"blad","error":"Dysk T: przestał odpowiadać. This operation returned because the timeout period expired. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „T:\\~RegulatedSpace 2fbd9f76522f4c5d8dbdefe220f045f8.tmp”."}
+wyłączony: 9171 ms {"type":"move.failed","moveId":"2f1a65ab4c8d4ae9af4b9b6b1f84162e","code":"blad","error":"Dysk T: przestał odpowiadać. The network path was not found. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „T:\\~RegulatedSpace 2f1a65ab4c8d4ae9af4b9b6b1f84162e.tmp”."}

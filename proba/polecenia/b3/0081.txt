@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+cmd /c "dir /a /x C:\ | findstr /i regul"; cmd /c "dir /a /x D:\ | findstr /i regul"
+Get-ChildItem 'C:\ProgramData' -Force | Where-Object Name -match regul | Select FullName | Out-String
+Get-ChildItem 'C:\ProgramData' -Force -Directory | Where-Object Name -match regul | ForEach-Object { Get-ChildItem $_.FullName -Recurse -Force -Filter service*.log -EA 0 } | ForEach-Object { $_.FullName; Get-Content $_.FullName -Tail 8 -Encoding utf8 }
+XX

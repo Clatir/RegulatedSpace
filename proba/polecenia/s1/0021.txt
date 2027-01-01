@@ -1,0 +1,10 @@
+klik 1018 463
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rsz\link.ps1') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICGF+N2sCA2xpbmsyLnBzMQC1k1Fv0zAQx9/7KU7VpCWaibq0ArSs0rZurBHZmMhgElUfnMRdrLp25jhdy9gLEp+KB17g8/AVOCctdEMaT+Qhl7vc2f/7+fzz67fDLHt2uSwY1O9jNuGSG64kHGy3qpLLa4iXpWGzADY9L3zzKPC2kobPmBdKw7QqYqbnPGXlOuuMp1qVamK8Ky67vhfTCRtSmQlMaRVVIngKpaEGTSpoWUIEdy0YxUZXqYnoUlXGacxrLjMvZjcVww2pIHBB02m/547h9zK2BkK4W0cqLg0cBmtXKBQ0IIcpuQoepLwn8ZDEETkn4ZCEUQD3KOFYiHBWKG2c9pRpyQSqz4Rok0FOdcxMf2W9d5KnKmMEvyNamhOtle6jFobSVq2xBcKRYJt/xcUKAAw0o6YOXDko3uKSpBZEG1MSpHphNBSNnzVmsg4bN3hK6L8FJUoJOGXGagjlROkZtTNwtGwUOo8E5wTPAQHz/7zvyeLvnW3jKUmWho3GkNSutDIeztAK46laAy3cu2YSnTnVkPc3mReks3jZIS9WOL0POMCki8GO73fss/nDxYX4xMm9sAzlnAqeuaCZqbCbYqcNyY/P379k0N45o7rMqfBOGwj11NckHDew6IKneDeAES9YtUlfsluoW/Z746ChNu0/yS0nuyQhfg+X2FAn6cdb1Ma9c+tUM6bRcxynslfC5V443N/v+u4n/Ipc71LFNTynvWi7WIBsZUa17W76Z7EjbgZKzpnGE8USRNX1nYTsPrclVVndUrnEtGTkd1D7Pd6p+9b2QQtFM5rmzlYBXMIW1dclkh1F4709PLWtwsXEXybsrmKfBAAA')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rsz\link.ps1'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rsz\link.ps1').Length
+XX
+host cd /proba/s415/zwykly; echo abc > l1; ln l1 l2; cd /proba/nas; echo abc > l1; ln l1 l2; chown nas l1 ../s415/zwykly/l1
+psu powershell -NoProfile -ExecutionPolicy Bypass -File C:\rsz\link.ps1 S:\l1 S:\l2 N:\l1 N:\l2
+czekaj 5
+zrzut
+host rm /proba/nas/l[12] /proba/s415/zwykly/l[12]; find /proba/nas/Kopie -not -path '*drobne/*' -printf '%p|%s|%t\n'; cd /proba/nas/Kopie/Projekt; find . -type f -exec sha256sum {} + | sort -k2 | sha256sum

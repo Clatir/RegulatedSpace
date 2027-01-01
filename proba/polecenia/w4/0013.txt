@@ -1,0 +1,9 @@
+klik 386 532
+czekaj 4
+spokoj 20
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pliki.ps1
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan.ps1
+klik 1294 81
+czekaj 6
+zrzut

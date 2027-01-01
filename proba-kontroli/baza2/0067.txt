@@ -1,0 +1,25 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS' …  [3.3 s]
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+KONIEC
+Comms, ConnectedDevicesPlatform, D3DSCache, Discord, Google, Greenshot, Microsoft, Mozilla, npm-cache, Packages, PlaceholderTileLogoFolder, Programs, Publishers, SquirrelTemp, Temp, ToastNotificationManagerCompat, VirtualStore, Adobe, discord, Greenshot, LibreOffice, Microsoft, Mozilla, Notepad++, Telegram Desktop, vlc, Zoom, 
+
+
+SecurityHealth : C:\WINDOWS\system32\SecurityHealthSystray.exe
+PSPath         : Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Run
+PSParentPath   : Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion
+PSChildName    : Run
+PSDrive        : HKLM
+PSProvider     : Microsoft.PowerShell.Core\Registry
+
+Discord      : C:\ProgramData\SquirrelMachineInstalls\Discord.exe --checkInstall
+PSPath       : Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVer
+               sion\Run
+PSParentPath : Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVer
+               sion
+PSChildName  : Run
+PSDrive      : HKLM
+PSProvider   : Microsoft.PowerShell.Core\Registry

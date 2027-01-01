@@ -1,0 +1,10 @@
+klik 500 257
+czekaj 1
+zrzut
+ps <<X
+"select vdisk file=C:\ProgramData\kier\zewn.vhdx","detach vdisk" | sc C:\ProgramData\kier\dp2.txt -Encoding ASCII
+diskpart /s C:\ProgramData\kier\dp2.txt | select -last 2
+"G: jest: $(Test-Path G:\)"
+X
+czekaj 3
+zrzut

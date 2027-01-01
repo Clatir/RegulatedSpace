@@ -1,0 +1,5 @@
+klik 918 315
+bez-zrzutu
+limit 450
+psu powershell -ExecutionPolicy Bypass -Command "& C:\ProgramData\kier\uchwyt8.ps1 'P:\Kopie','S:\Kopie','N:\Kopie'"
+host tail -5 /var/log/samba/log.* 2>/dev/null | tail -20

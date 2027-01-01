@@ -1,0 +1,36 @@
+> limit 60  [0.0 s]
+> ps $ErrorActionPreference='Continue' …  [1.3 s]
+rs-samba-new 1
+rs-samba-old 1
+rs-samba-new.err 0
+rs-samba-new.out 0
+rs-samba-new.tar.gz 3704088
+rs-samba-old.err 0
+rs-samba-old.out 0
+rs-samba-old.tar.gz 2722681
+5568 wslrelay
+4048 wslservice
+5028 wslsettings
+   10 root      0:00 sh -c ps aux | grep smbd; netstat -ltnp; ls /var/log/samba /run | head -30; tail -5 /var/log/samba/log.smbd; (timeout 4 smbd -F --no-process-group --debug-stdout 2>&1 | tail -15)
+   12 root      0:00 sh -c ps aux | grep smbd; netstat -ltnp; ls /var/log/samba /run | head -30; tail -5 /var/log/samba/log.smbd; (timeout 4 smbd -F --no-process-group --debug-stdout 2>&1 | tail -15)
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name    
+tcp        0      0 10.255.255.254:53       0.0.0.0:*               LISTEN      -
+/run:
+WSL
+lock
+shm
+tmpfiles.d
+user
+
+/var/log/samba:
+cores
+log.smbd
+[2027/01/01 09:53:02.110673,  0] ../../source3/smbd/server.c:2119(main)
+  smbd version 4.23.15 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+smbd version 4.23.15 started.
+Copyright Andrew Tridgell and the Samba Team 1992-2025
+directory_create_or_exist: mkdir failed on directory /var/run/samba/ncalrpc: No such file or directory
+Failed to create pipe directory /var/run/samba/ncalrpc - No such file or directory
+> bez-zrzutu   [0.0 s]

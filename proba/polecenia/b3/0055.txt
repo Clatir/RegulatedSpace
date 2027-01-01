@@ -1,0 +1,8 @@
+bez-zrzutu
+limit 560
+ps <<XX
+cd C:\rs\m7
+$env:CI='1'
+npx playwright test -c playwright.windows.config.ts tests/windows/quarantine.spec.ts -g "między poleceniami" 2>&1 | Out-File C:\rs\m7-test.txt -Encoding utf8
+Get-Content C:\rs\m7-test.txt -Tail 60 | Out-String -Width 400
+XX

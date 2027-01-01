@@ -1,0 +1,73 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-reszta4.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.3 s]
+7366d26c Kolejka: foldery należą do programu, nie do okna; programy ze Scoopa tylko pojedynczo w Duplikatach
+programow 4
+testowych 4
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":33}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (17.1s)
+
+  1 passed (57.0s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":35}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.6s)
+
+  1 passed (59.3s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":27}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.8s)
+
+  1 passed (56.6s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":47}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.8s)
+
+  1 passed (56.2s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":29}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.4s)
+
+  1 passed (56.4s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":30}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.4s)
+
+  1 passed (56.0s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":33}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.5s)
+
+  1 passed (56.0s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":28}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.7s)
+
+  1 passed (56.3s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker

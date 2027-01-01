@@ -1,0 +1,195 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-reszta.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($ …  [0.4 s]
+=== s11 tests/windows/scan-duplikaty.spec.ts
+
+Running 8 tests using 1 worker
+
+  ok 1 tests\windows\scan-duplikaty.spec.ts:49:1 › the digest is of the content; the ends alone do not see the middle (90ms)
+volumes: 44 ms
+całość: 25 ms
+znaki: ["134432914624556480 134432914623523653 134432914623523653 1048576","134432914624556480 134432914623523653 134432914623523653 1048576","134432914624556480 134432914623523653 134432914623523653 1048576","134432914624556480 134432914623523653 134432914623523653 1048576","134432914624556480 134432914623523653 134432914623523653 1048576","134432914624556480 134432914623523653 134432914623523653 1048576","134432914623523653 134432914624536308 134432914623523653 1048576","134432914623523653 134432914624536308 134432914623523653 1048576","134432914623523653 134432914624536308 134432914623523653 1048576","134432914623523653 134432914624536308 134432914623523653 1048576"]
+końcówki: 24 ms
+  ok 2 tests\windows\scan-duplikaty.spec.ts:62:1 › the digest says which file it is: the same through a share of this computer and through shares that overlap, another one for a copy (9.7s)
+  ok 3 tests\windows\scan-duplikaty.spec.ts:118:1 › a compressed file has the content of the ordinary one (1.9s)
+  ok 4 tests\windows\scan-duplikaty.spec.ts:126:1 › the date of the last opening stays (8.9s)
+chmura: {"path":"C:\\rs-test\\chmura\\tylko w chmurze.bin","code":"odmowa","error":"Treść tego pliku jest tylko w chmurze."}
+  ok 5 tests\windows\scan-duplikaty.spec.ts:140:1 › a file only in the cloud is not fetched (5.5s)
+  ok 6 tests\windows\scan-duplikaty.spec.ts:160:1 › what cannot be read says why, and the rest is read (5.9s)
+  ok 7 tests\windows\scan-duplikaty.spec.ts:176:1 › many files read at once: every answer stands in the place of its file, and „Przerwij” ends all of them (481ms)
+  ok 8 tests\windows\scan-duplikaty.spec.ts:194:1 › „Przerwij” ends the reading of a long file; the progress is told (32.8s)
+
+  8 passed (1.1m)
+=== base tests/windows/scan-duplikaty.spec.ts
+
+Running 7 tests using 1 worker
+
+  ok 1 tests\windows\scan-duplikaty.spec.ts:49:1 › the digest is of the content; the ends alone do not see the middle (80ms)
+volumes: 31 ms
+całość: 23 ms
+znaki: ["134432915304278813 134432915303243096 134432915303243096 1048576","134432915304278813 134432915303243096 134432915303243096 1048576","134432915304278813 134432915303243096 134432915303243096 1048576","134432915304278813 134432915303243096 134432915303243096 1048576","134432915304278813 134432915303243096 134432915303243096 1048576","134432915304278813 134432915303243096 134432915303243096 1048576","134432915303243096 134432915304258641 134432915303243096 1048576","134432915303243096 134432915304258641 134432915303243096 1048576","134432915303243096 134432915304258641 134432915303243096 1048576","134432915303243096 134432915304258641 134432915303243096 1048576"]
+końcówki: 16 ms
+  ok 2 tests\windows\scan-duplikaty.spec.ts:62:1 › the digest says which file it is: the same through a share of this computer and through shares that overlap, another one for a copy (6.5s)
+  ok 3 tests\windows\scan-duplikaty.spec.ts:118:1 › a compressed file has the content of the ordinary one (134ms)
+  ok 4 tests\windows\scan-duplikaty.spec.ts:126:1 › the date of the last opening stays (8.7s)
+chmura: {"path":"C:\\rs-test\\chmura\\tylko w chmurze.bin","code":"odmowa","error":"Treść tego pliku jest tylko w chmurze."}
+  ok 5 tests\windows\scan-duplikaty.spec.ts:140:1 › a file only in the cloud is not fetched (2.4s)
+  ok 6 tests\windows\scan-duplikaty.spec.ts:160:1 › what cannot be read says why, and the rest is read (5.9s)
+  ok 7 tests\windows\scan-duplikaty.spec.ts:176:1 › „Przerwij” ends the reading of a long file; the progress is told (30.6s)
+
+  7 passed (55.6s)
+=== s11 tests/windows/scan.spec.ts
+
+Running 13 tests using 1 worker
+
+C:: 1190089 plików, 218963 folderów, 8855 ms; Windows 136812109824 B (w trakcie 36864 B, mapa zajętości 136768929792 B), pliki 134549016576 B, konta 2263064576 B, niewyjaśnione 28672 B (0.0000 %), pominięte 0
+  ok  1 tests\windows\scan.spec.ts:96:1 › the system disk adds up with Windows, and a file kept only in the cloud stays there (11.3s)
+pliki i konta: 398016512 B, mapa zajetosci: 398016512 B, r�znica: 0 klastr�w
+Windows: zajete 402735104 B, zarezerwowane 1152 klastr�w
+Zgodne co do klastra.
+
+X: 4096: 5563 plików, 39 folderów, 56 ms; Windows 402735104 B (w trakcie 0 B, mapa zajętości 398016512 B), pliki 359542784 B, konta 43192320 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 40 folderów, 10 kont, 6005 nazw plików
+  ok  2 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 4096 B is the same for both scanners (22.7s)
+pliki i konta: 408354816 B, mapa zajetosci: 408354816 B, r�znica: 0 klastr�w
+Windows: zajete 413073408 B, zarezerwowane 72 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 74 ms; Windows 413073408 B (w trakcie 0 B, mapa zajętości 408354816 B), pliki 368246784 B, konta 44826624 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 39 folderów, 10 kont, 6000 nazw plików
+  ok  3 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 65536 B is the same for both scanners (19.8s)
+pliki i konta: 222200320 B, mapa zajetosci: 222200320 B, r�znica: 0 klastr�w
+Windows: zajete 227249664 B, zarezerwowane 9862 klastr�w
+Zgodne co do klastra.
+
+X: 512: 5563 plików, 39 folderów, 44 ms; Windows 227249664 B (w trakcie 0 B, mapa zajętości 222200320 B), pliki 183726080 B, konta 43523584 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 40 folderów, 10 kont, 6005 nazw plików
+  ok  4 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 512 B is the same for both scanners (21.2s)
+X: zaraz po usunięciu (1): 5563 plików, 39 folderów, 136 ms; Windows 517828608 B (w trakcie 0 B, mapa zajętości 398827520 B), pliki 359542784 B, konta 158285824 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+
+X: zaraz po usunięciu (2): 5563 plików, 39 folderów, 126 ms; Windows 517828608 B (w trakcie 0 B, mapa zajętości 398827520 B), pliki 359542784 B, konta 158285824 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+
+X: zaraz po usunięciu (3): 5563 plików, 39 folderów, 111 ms; Windows 517828608 B (w trakcie 0 B, mapa zajętości 398827520 B), pliki 359542784 B, konta 158285824 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+
+  ok  5 tests\windows\scan.spec.ts:143:1 › what was deleted just before the scan is not counted: Windows writes its table down with a delay (52.9s)
+C: plik 512 MB usunięty w trakcie: 1190135 plików, 218976 folderów, 10503 ms; Windows 136803028992 B (w trakcie -560873472 B, mapa zajętości 136758968320 B), pliki 134538518528 B, konta 2264510464 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  drugi odczyt: 5170 ms
+  2027-01-01T15:42:17.680Z INFO skan: drugi odczyt pyta Windowsa o 15084 plików, w tym zmienione niedawno 597; dziennik ma 38 MB.
+  2027-01-01T15:42:22.072Z INFO skan: drugi odczyt pyta Windowsa o 15084 plików, w tym zmienione niedawno 598; dziennik ma 38 MB.
+  ok  6 tests\windows\scan.spec.ts:196:1 › a big file deleted while the disk is read does not spoil the sum: the disk is read once more (26.9s)
+C: plik 512 MB utworzony w trakcie: 1190136 plików, 218976 folderów, 10374 ms; Windows 137488031744 B (w trakcie 536936448 B, mapa zajętości 137443971072 B), pliki 135223521280 B, konta 2264510464 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  drugi odczyt: 4556 ms
+  2027-01-01T15:42:28.076Z INFO skan: drugi odczyt pyta Windowsa o 15037 plików, w tym zmienione niedawno 547; dziennik ma 38 MB.
+  2027-01-01T15:42:32.431Z INFO skan: drugi odczyt pyta Windowsa o 15037 plików, w tym zmienione niedawno 547; dziennik ma 38 MB.
+  ok  7 tests\windows\scan.spec.ts:211:1 › a big file made while the disk is read is in the result (10.4s)
+C: plik i folder przeniesione, inny plik usunięty: 1190165 plików, 219039 folderów, 9817 ms; Windows 138173767680 B (w trakcie -536805376 B, mapa zajętości 138129707008 B), pliki 135909187584 B, konta 2264580096 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  drugi odczyt: 4653 ms
+  2027-01-01T15:42:47.857Z INFO skan: drugi odczyt pyta Windowsa o 14971 plików, w tym zmienione niedawno 476; dziennik ma 38 MB.
+  2027-01-01T15:42:52.296Z INFO skan: drugi odczyt pyta Windowsa o 14975 plików, w tym zmienione niedawno 481; dziennik ma 38 MB.
+  ok  8 tests\windows\scan.spec.ts:222:1 › a file and a full folder moved while the disk is read are where they are now (19.9s)
+Y: exFAT: 5 plików, 3 folderów, 50 ms; Windows 3375104 B (w trakcie 0 B, mapa zajętości null B), pliki 3178496 B, konta 0 B, niewyjaśnione 196608 B (5.8252 %), pominięte 0
+  ok  9 tests\windows\scan.spec.ts:283:1 › an internal disk with exFAT is scanned through its folders (4.1s)
+Y: ReFS: 7 plików, 5 folderów, 17 ms; Windows 2835771392 B (w trakcie 0 B, mapa zajętości null B), pliki 2939158528 B, konta 0 B, niewyjaśnione -103387136 B (-3.6458 %), pominięte 1
+  pominięte: denied Y:\System Volume Information\ Access is denied
+  ok 10 tests\windows\scan.spec.ts:301:1 › a disk with ReFS: two names of one file count once, and copies may share their place (7.8s)
+N: sieć: 4 plików, 2 folderów, 15 ms; Windows 137252814848 B (w trakcie 4096 B, mapa zajętości null B), pliki 3076112 B, konta 0 B, niewyjaśnione 137249738736 B (99.9978 %), pominięte 0
+  ok 11 tests\windows\scan.spec.ts:327:1 › a network disk is scanned with the rights of the account (3.2s)
+C: obok drugiego: 1190176 plików, 219039 folderów, 5738 ms; Windows 137119649792 B (w trakcie -145752064 B, mapa zajętości 137072439296 B), pliki 134851915776 B, konta 2264649728 B, niewyjaśnione 3084288 B (0.0022 %), pominięte 0
+D: obok drugiego: 3317 plików, 165 folderów, 5764 ms; Windows 161247232 B (w trakcie 0 B, mapa zajętości 157052928 B), pliki 51884032 B, konta 109363200 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  ok 12 tests\windows\scan.spec.ts:346:1 › two disks are scanned side by side, and the disk of Windows still adds up (5.8s)
+  ok 13 tests\windows\scan.spec.ts:364:1 › a cancelled scan says so and leaves the way free for the next one (254ms)
+
+  13 passed (3.5m)
+=== s11 tests/windows/system-odczyt.spec.ts
+
+Running 11 tests using 1 worker
+
+startup.list: 240 ms
+  ok  1 tests\windows\system-odczyt.spec.ts:32:1 › autostart has the entries and the switches of Task Manager (2.2s)
+tasks.list: 459 ms
+  ok  2 tests\windows\system-odczyt.spec.ts:66:1 › tasks are the ones the scheduler shows, hidden ones too (3.1s)
+services.list: 2180 ms
+  ok  3 tests\windows\system-odczyt.spec.ts:89:1 › services have the names, the start and the state Windows gives them (2.9s)
+  ok  4 tests\windows\system-odczyt.spec.ts:117:1 › processes: what is busy shows as busy, and the sum is the memory and the processor Windows gives (10.2s)
+koszt próbki: pierwsza 0 ms, następne 7.291666666666667 ms procesora, procesów 156
+services.list: 90 ms
+services.list: 84 ms
+  ok  5 tests\windows\system-odczyt.spec.ts:158:1 › processes: what may be done with each is read once, so a sample every few seconds costs next to nothing (19.7s)
+  ok  6 tests\windows\system-odczyt.spec.ts:193:1 › the page of add-ons: only a browser of the list and a profile that is there (8.9s)
+sensors.read: 34 ms
+[{"id":"karta","kind":"karta","name":"Karta graficzna","celsius":null,"health":null,"detail":"Brak danych. Odczyt działa tylko z kartą NVIDIA i jej sterownikiem."},{"id":"dysk:0","kind":"dysk","name":"Virtual_Disk NVME Premium","celsius":50,"health":null,"detail":""},{"id":"dysk:1","kind":"dysk","name":"Microsoft NVMe Direct Disk v2","celsius":null,"health":null,"detail":"Brak danych. Dysk nie podał temperatury."},{"id":"procesor","kind":"procesor","name":"INTEL(R) XEON(R) PLATINUM 8573C","celsius":null,"health":null,"detail":"Brak danych. Windows nie podaje tej temperatury bez dodatkowego sterownika, a RegulatedSpace żadnego nie instaluje."}]
+  ok  7 tests\windows\system-odczyt.spec.ts:217:1 › sensors: a row for the card, every disk and the processor, with the reason where there is no number (2.1s)
+{"re":56,"ok":true,"hypervisor":true,"coreIsolation":false,"fastStartup":false,"powerPlan":"High performance","memoryTotal":17174360064,"memoryUsed":3346874368,"virtualBox":null} {"H":true,"P":"High performance","F":0,"C":[0]}
+  ok  8 tests\windows\system-odczyt.spec.ts:233:1 › facts about Windows are the ones its own tools give (699ms)
+addons.list: 126 ms
+7-Zip Shell Extension 26.06 | Microsoft Edge 159.0.4402.55
+  ok  9 tests\windows\system-odczyt.spec.ts:248:1 › Explorer add-ons: only what does not come with Windows, each once (134ms)
+nagrywanie: 16 ms procesora na 15404 ms, czyli 0.02% z sześciu rdzeni
+  ok 10 tests\windows\system-odczyt.spec.ts:260:1 › the recording costs at most 2% of six processors (spec. 6, i5-8400) (18.0s)
+[{"from":6267,"to":11004,"cause":"procesor","value":100,"usual":5,"device":null,"culprits":[{"pid":5284,"name":"node","born":"134432918713289555","value":92.1263157894737,"usual":3.4560000000000004}],"also":[]}] 21 KB, 44 próbek
+  ok 11 tests\windows\system-odczyt.spec.ts:273:1 › the recording finds the program that slowed the computer down (11.8s)
+
+  11 passed (1.4m)
+=== s11 tests/windows/system-czyszczenie.spec.ts
+
+Running 11 tests using 1 worker
+
+  ok  1 tests\windows\system-czyszczenie.spec.ts:49:1 › a program is seen once, with the title of its window, and closes when asked (2.0s)
+  ok  2 tests\windows\system-czyszczenie.spec.ts:74:1 › ending a program ends the ones below it (1.3s)
+  ok  3 tests\windows\system-czyszczenie.spec.ts:82:1 › only the owners of the catalog can be asked about, and only what was shown can be closed (1.7s)
+recycle-bin: 0 s, {"re":38,"ok":false,"code":"odmowa","error":"Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz."}, zwolnione undefined
+recycle-bin: 0 s, {"re":44,"ok":true,"exitCode":0}, zwolnione 10485760
+  ok  4 tests\windows\system-czyszczenie.spec.ts:119:1 › the bin is emptied only when nothing was thrown away after the scan (6.2s)
+  ok  5 tests\windows\system-czyszczenie.spec.ts:182:1 › the previous Windows is refused when it is not the one from the screen (105ms)
+windows-old: 10 s, {"re":82,"ok":false,"code":"trwa","error":"Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie."}, zwolnione undefined
+windows-old: 10 s, {"re":88,"ok":false,"code":"zajete","error":"Oczyszczanie dysku już działa, a Windows nie uruchomi drugiego. Poczekaj, aż skończy, albo zamknij jego okno i spróbuj jeszcze raz."}, zwolnione 3194880
+po wznowieniu: cleanmgr 5496, Windows.old true
+windows-old: 8 s, {"re":94,"ok":true,"exitCode":0}, zwolnione 1302528
+2027-01-01T15:44:49.874Z INFO bilet adeb6dcc35564eaf8804505fe20fbb22, rodzaj recycle-bin
+2027-01-01T15:44:49.957Z INFO recycle-bin: kod 0, wolne przed 23770169344, po 23775412224
+2027-01-01T15:44:52.212Z INFO bilet fddea86deb7949ae829e10d6dc582125, rodzaj windows-old
+2027-01-01T15:44:53.124Z INFO bilet 14d3433747e94b3a89994f54e6e7b8f0, rodzaj windows-old
+2027-01-01T15:45:03.153Z WARN cleanmgr.exe: nadal pracuje po 10 s, czekanie skończone
+2027-01-01T15:45:03.153Z INFO windows-old: kod 68, wolne przed 23772196864, po 23771152384
+2027-01-01T15:45:04.109Z INFO bilet da711c7ee98c47ec9cbd30ff8c852086, rodzaj windows-old
+2027-01-01T15:45:14.156Z INFO windows-old: kod 69, wolne przed 23771017216, po 23774212096
+2027-01-01T15:45:23.136Z INFO bilet 35f95739c3eb4f33bd36dfd3a48fde26, rodzaj windows-old
+2027-01-01T15:45:31.184Z INFO cleanmgr.exe: kod 0 po 7 s
+2027-01-01T15:45:31.186Z INFO windows-old: kod 0, wolne przed 23772782592, po 23774085120
+
+  ok  6 tests\windows\system-czyszczenie.spec.ts:224:1 › a Disk Cleanup that needs too long is left to work, and it is said so; the next try waits for it and is not blocked (39.8s)
+windows-old: 6 s, {"re":100,"ok":true,"exitCode":0}, zwolnione 2744320
+2027-01-01T15:44:53.124Z INFO bilet 14d3433747e94b3a89994f54e6e7b8f0, rodzaj windows-old
+2027-01-01T15:45:03.153Z WARN cleanmgr.exe: nadal pracuje po 10 s, czekanie skończone
+2027-01-01T15:45:03.153Z INFO windows-old: kod 68, wolne przed 23772196864, po 23771152384
+2027-01-01T15:45:04.109Z INFO bilet da711c7ee98c47ec9cbd30ff8c852086, rodzaj windows-old
+2027-01-01T15:45:14.156Z INFO windows-old: kod 69, wolne przed 23771017216, po 23774212096
+2027-01-01T15:45:23.136Z INFO bilet 35f95739c3eb4f33bd36dfd3a48fde26, rodzaj windows-old
+2027-01-01T15:45:31.184Z INFO cleanmgr.exe: kod 0 po 7 s
+2027-01-01T15:45:31.186Z INFO windows-old: kod 0, wolne przed 23772782592, po 23774085120
+2027-01-01T15:45:32.975Z INFO bilet d9bcd3387a8141f69e5bbbb9e943cecb, rodzaj windows-old
+2027-01-01T15:45:39.044Z INFO cleanmgr.exe: kod 0 po 6 s
+2027-01-01T15:45:39.046Z INFO windows-old: kod 0, wolne przed 23770411008, po 23773155328
+
+  ok  7 tests\windows\system-czyszczenie.spec.ts:260:1 › the previous Windows goes through the tool of Windows, which closes by itself (7.9s)
+  ok  8 tests\windows\system-czyszczenie.spec.ts:281:1 › things from the places of the catalog in the Windows folder go to the quarantine and come back (481ms)
+200 plików, których nie ma: 22 ms
+  ok  9 tests\windows\system-czyszczenie.spec.ts:306:1 › a database is measured with the files beside it, and what is not there is missing, not refused (31ms)
+component-cleanup: 68 s, {"re":113,"ok":true,"exitCode":0}, zwolnione undefined
+  ok 10 tests\windows\system-czyszczenie.spec.ts:324:1 › the store of components is cleaned by DISM (1.1m)
+  ok 11 tests\windows\system-czyszczenie.spec.ts:330:1 › a result nobody asked about does not stay (439ms)
+
+  11 passed (2.2m)
+=== s11 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 6 tests using 1 worker
+
+czas: files.measure z jednym plikiem: 98 3 3 3 3 3 ms
+czas: to samo z pytaniem, kto tego używa: 181 158 139 129 ms
+czas: files.measure po 100 ścieżek (25 plików i 75 nazw, których nie ma): 19 15 25 15 14 14 15 15 ms
+czas: files.measure 200 plików i jeden spis folderu: 52 ms
+czas: files.measure po 200 plików: 42 41 39 43 38 39 ms
+czas: q.put po 200 plików, 1200 razem: 1759 1724 1682 1647 2088 1684 ms
+czas: q.list, 1200 rzeczy, strona po stronie: 258 5 6 8 4 6 5 ms
+czas: journal.list po 500: 17 13 7 ms
+czas: q.restore po 200: 910 901 888 893 897 916 ms

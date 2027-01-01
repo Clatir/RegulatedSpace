@@ -1,0 +1,16 @@
+bez-zrzutu
+ps <<XX
+'@echo off
+chcp 65001 >nul
+cd /d C:\rs\z4
+set CI=1
+call npx playwright test -c playwright.windows.config.ts tests/windows/quarantine.spec.ts -g "wspólne czekanie|zapełniony do|zanik prądu|tylu wątków|w środku wielu" > C:\rs\z4-test.txt 2>&1
+echo KONIEC %errorlevel% >> C:\rs\z4-test.txt' | Out-File C:\rs\z4-test.tmp; [IO.File]::WriteAllText("C:\rs\z4-test.cmd", (Get-Content C:\rs\z4-test.tmp -Raw))
+Remove-Item C:\rs\z4-test.txt -EA 0
+Remove-Item 'C:\ProgramData\RegulatedSpace Test\config.json' -Force -EA 0
+Remove-Item 'C:\rs-test\programy' -Recurse -Force -EA 0
+'stare ustawienia: ' + (Test-Path 'C:\ProgramData\RegulatedSpace Test\config.json') + ', stara kopia: ' + (Test-Path 'C:\rs-test\programy')
+schtasks /create /f /tn rs-testy-z4 /tr C:\rs\z4-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-String
+schtasks /run /tn rs-testy-z4 | Out-String
+Start-Sleep 5; Get-Content C:\rs\z4-test.txt -EA 0
+XX

@@ -1,0 +1,6 @@
+limit 300
+ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' -and $_ -notmatch 'powershell' } | select -Last 9
+psu gps | ? { $_.Name -match 'Un_|uninst|helper|msiexec|firefox' } | select Name,Id,SI | ft -Auto
+klik 497 317
+czekaj 8
+zrzut

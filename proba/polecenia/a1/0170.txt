@@ -1,0 +1,4 @@
+klik 832 596
+czekaj 8
+zrzut
+ps foreach($p in 'C:\Program Files\VideoLAN','C:\Program Files\Audacity','C:\Program Files\nodejs','C:\Users\Test\AppData\Roaming\Telegram Desktop','C:\Program Files\Mozilla Firefox','C:\Users\Test\AppData\Roaming\vlc','C:\Users\Test\AppData\Roaming\audacity','C:\Users\Test\AppData\Roaming\Mozilla','C:\Users\Test\AppData\Local\Mozilla'){ "$p $(Test-Path $p) $((gci $p -Recurse -Force -File -ea 0|measure Length -Sum).Count)"}; gci C:\Users\Test\AppData\Local,C:\Users\Test\AppData\Roaming,C:\ProgramData -Directory -Force | ? Name -match 'audac|muse|mozil|teleg|firef' | % FullName

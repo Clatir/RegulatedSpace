@@ -1,0 +1,57 @@
+2027-01-01T10:22:55.928Z INFO start 1.1.4, proces 3396
+2027-01-01T10:22:59.369Z WARN wpis kwarantanny 03bc78797b9f4928a2c3dc485d99cecc: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T10:22:59.482Z WARN wpis kwarantanny 03bc78797b9f4928a2c3dc485d99cecc: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T10:23:01.743Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:01.752Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:01.759Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:01.763Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:01.769Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:01.773Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:01.777Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:01.933Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:01.965Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T10:23:02.117Z INFO start 1.1.4, proces 7700
+2027-01-01T10:23:02.126Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:02.374Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T10:23:02.423Z INFO dziennik uzupełniony po przerwaniu: usuniecie 8516252646444fe999be3017e6b9918a
+2027-01-01T10:23:02.429Z INFO dziennik uzupełniony po przerwaniu: przywrocenie a00168a448ea4e78a793baef628e9b33
+2027-01-01T10:23:02.433Z INFO dziennik uzupełniony po przerwaniu: przeniesienie f1f21d15b0b244fd8432595862db51d5
+2027-01-01T10:23:13.820Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T10:23:20.468Z WARN zgoda 31: wiek biletu 660884 ms
+2027-01-01T10:23:23.666Z WARN zgoda 34: prawa biletu: obcy właściciel
+2027-01-01T10:23:25.079Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T10:23:28.274Z WARN zgoda 34: prawa biletu: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T10:23:29.690Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T10:23:32.577Z WARN zgoda 34: brak podpisu
+2027-01-01T10:23:35.505Z WARN zgoda 34: numer w bilecie
+2027-01-01T10:23:36.920Z WARN zgoda 11: numer biletu
+2027-01-01T10:23:48.635Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T10:30:19.256Z INFO start 1.1.4, proces 5712
+2027-01-01T10:30:19.443Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 557e97628d094ad6a0113569249dec87
+2027-01-01T10:30:19.447Z WARN wpis kwarantanny 557e97628d094ad6a0113569249dec87: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T10:30:35.609Z WARN wpis kwarantanny 699960a6e1264116887ddb41086534db dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T10:31:35.804Z WARN wpis kwarantanny 64f8a9a9b269426fa16e2baa05983a22 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T10:32:39.918Z WARN rzecz po przeniesieniu 71f2945cf5044fb9b47e544be409a39b: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
+2027-01-01T10:33:03.871Z INFO naraz: 8
+2027-01-01T10:33:05.256Z INFO naraz: 32
+2027-01-01T10:33:08.933Z INFO naraz: 32
+2027-01-01T10:33:10.634Z INFO naraz: 8
+2027-01-01T10:33:11.644Z INFO naraz: 32
+2027-01-01T10:33:15.037Z INFO naraz: 32
+2027-01-01T10:33:15.737Z INFO naraz: 8
+2027-01-01T10:33:16.552Z INFO naraz: 32
+2027-01-01T10:33:19.935Z INFO naraz: 32
+2027-01-01T10:33:20.816Z INFO naraz: 8
+2027-01-01T10:33:21.706Z INFO naraz: 32
+2027-01-01T10:33:25.027Z INFO naraz: 32
+2027-01-01T10:33:28.519Z INFO naraz: 32
+2027-01-01T10:33:32.657Z INFO naraz: 32
+2027-01-01T10:33:35.198Z INFO naraz: 8
+2027-01-01T10:33:35.232Z INFO naraz: 8
+2027-01-01T10:33:35.264Z INFO naraz: 8
+2027-01-01T10:33:35.299Z INFO naraz: 8
+2027-01-01T10:33:35.337Z INFO naraz: 8
+2027-01-01T10:33:35.369Z INFO naraz: 8
+2027-01-01T10:33:37.905Z INFO naraz: 32
+2027-01-01T10:33:44.626Z INFO naraz: 32
+2027-01-01T10:33:49.647Z INFO naraz: 8

@@ -10,6 +10,7 @@
 //   RS_FAKE_CHANGED=<text>    a path with this text changes on its way: it lies in the quarantine and says so
 //   RS_FAKE_JOURNAL=<n>       so many more lines in the journal
 //   RS_FAKE_IN_USE=<text>     a path with this text is open in another program: q.put refuses it
+//   RS_FAKE_LOST=<text>       nobody knows what became of a path with this text (the code is the window's own, after a lost answer)
 //   RS_FAKE_SHARED=<text>     a path with this text has files with other names elsewhere
 //   RS_FAKE_TAKEN=<text>      the old name of a path with this text is taken: it comes back under another one
 //   RS_FAKE_ADMIN=<text>      where a path with this text lies, only an administrator may write: to take it (q.put) and to put it
@@ -194,6 +195,7 @@ export function createProgramsData(env, tell = () => undefined) {
     const results = call.items.map((i) => {
       if ((call.keep ?? []).some((k) => i.path === k || i.path.startsWith(`${k}\\`))) return { path: i.path, code: 'odmowa', error: 'Oznaczone „nie ruszać”.' }
       if (has(i.path, env.RS_FAKE_IN_USE)) return { path: i.path, code: 'uzywane', error: 'Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.', detail: 'Odtwarzacz' }
+      if (has(i.path, env.RS_FAKE_LOST)) return { path: i.path, code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać, a kwarantanny nie udało się odczytać.' }
       if (theirs(i.path) && !consent) return { path: i.path, code: 'uprawnienia', error: 'To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.' }
       const id = `q-${randomBytes(6).toString('hex')}`
       const shared = has(i.path, env.RS_FAKE_SHARED) && { shared: true }
@@ -210,6 +212,7 @@ export function createProgramsData(env, tell = () => undefined) {
     const results = call.ids.map((id) => {
       const item = bin.get(id)
       if (!item) return { id, code: 'brak', error: 'Tej pozycji nie ma już w kwarantannie.' }
+      if (has(item.path, env.RS_FAKE_LOST)) return { id, code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać, a kwarantanny nie udało się odczytać.' }
       if (theirs(item.path) && !consent) return { id, code: 'uprawnienia', error: 'W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa.' }
       bin.delete(id)
       const path = has(item.path, env.RS_FAKE_TAKEN) ? item.path.replace(/(\.[^.\\]*)?$/, ' (przywrócone)$1') : item.path

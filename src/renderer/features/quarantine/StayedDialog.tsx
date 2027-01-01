@@ -14,7 +14,7 @@ export function StayedDialog() {
   const unsure = stayed.filter((r) => r.unsure)
   return (
     <Dialog
-      title={lying.length || unsure.length ? 'Nie wszystko udało się przywrócić' : 'Tego nie ma już w kwarantannie'}
+      title={lying.length ? 'Nie wszystko udało się przywrócić' : unsure.length ? 'Nie wiadomo, czy wszystko wróciło' : 'Tego nie ma już w kwarantannie'}
       wide
       onClose={close}
       data-testid="stayed-dialog"

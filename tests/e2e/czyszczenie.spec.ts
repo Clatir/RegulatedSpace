@@ -159,6 +159,20 @@ test('pytanie mierzy miejsca na dysku od nowa: świeża liczba, a to, co zmieni�
   await app.close()
 })
 
+test('o rzeczy, której los jest nieznany, wynik nie mówi, że została na miejscu', async () => {
+  const { app, page, errors } = await cleaning({ RS_FAKE_LOST: 'Cache_Data' })
+  await page.getByTestId('clean-chrome-cache-box').check()
+  await page.getByTestId('clean-go').click()
+  await page.getByTestId('clean-confirm-go').click()
+  const done = page.getByTestId('clean-done')
+  await expect(done.getByTestId('clean-done-unsure')).toContainText('Cache_Data')
+  await expect(done).not.toContainText('na miejscu')
+  await shot(page, 'czyszczenie-nie-wiadomo')
+  await shotBig(app, page, 'czyszczenie-nie-wiadomo')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('długie liczenie przed pytaniem ma licznik i da się schować', async () => {
   const { app, page, errors } = await cleaning({ RS_FAKE_MEASURE_MS: '2500' })
   await page.getByTestId('clean-chrome-cache-box').check()

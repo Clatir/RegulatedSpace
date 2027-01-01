@@ -337,6 +337,21 @@ test('dziennik: co, skąd, ile miejsca, czy da się cofnąć, i dalsze strony', 
   await app.close()
 })
 
+test('o rzeczy, której los jest nieznany, okno nie mówi, że leży w kwarantannie', async () => {
+  const { app, page, errors } = await openBin({ ...FULL, RS_FAKE_LOST: 'Users' })
+  for (const box of await page.getByTestId('bin-tick').all()) await box.click()
+  await page.getByTestId('bin-restore').click()
+  const dialog = page.getByTestId('stayed-dialog')
+  await expect(dialog.getByTestId('stayed-unsure').getByTestId('path-row')).toHaveCount(2)
+  await expect(dialog).toContainText('Pomocnik przestał odpowiadać')
+  await expect(dialog).toContainText('Nie wiadomo, czy wszystko wróciło')
+  await expect(dialog).not.toContainText('nadal leżą')
+  await shot(page, 'kwarantanna-nie-wiadomo')
+  await shotBig(app, page, 'kwarantanna-nie-wiadomo')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('pole wyboru jest początkiem zakresu z Shiftem', async () => {
   const { app, page, errors } = await openBin({ RS_FAKE_BIN_MANY: '20' })
   await page.getByTestId('bin-tick').nth(3).click()

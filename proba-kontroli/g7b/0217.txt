@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> limit 170  [0.0 s]
+> ps [IO.File]::WriteAllBytes('C:\rs\n2.tgz',[Convert]::FromBase64String('H4sIAAAAAAAAA+xc3XLbRpbOtZ+io6lNkTUMrH/HYuQpRrYSzdiWVpLHVbveWjeBJgkLRDNAIzQVpWpqb …  [2.4 s]
+rs-service.exe 1.1.5: zbudowany, 152 plików
+rs-admin.exe 1.1.5: zbudowany, 99 plików
+rs-agent.exe 1.1.5: zbudowany, 175 plików
+rs-setup.exe 1.1.5: zbudowany, 97 plików

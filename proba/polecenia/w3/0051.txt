@@ -1,0 +1,4 @@
+psu gci 'C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper' | select Name,Length | ft | Out-String; gc 'C:\ProgramData\RegulatedSpace\config.json'
+psu! Start-Process 'C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-setup.exe' -ArgumentList install -Verb RunAs
+czekaj 12
+zrzut

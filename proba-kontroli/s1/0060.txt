@@ -1,0 +1,29 @@
+> host systemctl restart smbd; sleep 1; date +%T  [1.2 s]
+10:54:11
+> klik 880 349  [0.3 s]
+> czekaj 2  [2.0 s]
+> psu Test-Path N:\Pelny; gci N:\ | select Name | Out-String  [3.4 s]
+True
+
+Name     
+----     
+Dokumenty
+Zdjecia  
+Kopie    
+Filmy    
+Pelny
+> klik 400 479  [0.3 s]
+> prawy 400 479  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 485 639  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1021 191  [0.3 s]
+> czekaj 4  [4.0 s]
+> tekst N:\Pelny  [0.4 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 614 499  [0.3 s]
+> czekaj 5  [5.0 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

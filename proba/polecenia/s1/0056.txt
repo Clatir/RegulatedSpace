@@ -1,0 +1,7 @@
+host fallocate -l 3200M /proba/maly.img && mkfs.ext4 -q -F /proba/maly.img && mkdir -p /proba/nas/Pelny && mount -o loop /proba/maly.img /proba/nas/Pelny && chown nas /proba/nas/Pelny && df -h /proba/nas/Pelny | tail -1
+ps gci 'D:\Z serwera\Projekt' -Force -Recurse -Exclude 'plik*' | select Name,Length,CreationTime,LastWriteTime,Attributes | ft -Auto | Out-String -Width 200
+klik 875 271
+czekaj 3
+klik 282 385
+czekaj 1
+zrzut

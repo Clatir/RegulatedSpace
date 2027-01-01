@@ -1,0 +1,22 @@
+czekaj 5
+klik 72 85
+czekaj 3
+klik 700 150
+czekaj 3
+zrzut
+prawy 300 361
+czekaj 2
+klik 485 520
+czekaj 3
+klik 1021 157
+czekaj 3
+tekst N:\Kopie
+klawisz enter
+czekaj 2
+klawisz enter
+czekaj 5
+zrzut
+host date +%T; smbstatus 2>/dev/null | tail -18
+czekaj 20
+zrzut
+host ls -la --time-style=full-iso $DYSKI/nas/Kopie

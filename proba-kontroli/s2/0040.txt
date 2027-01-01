@@ -1,0 +1,62 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500  [0.2 s]
+  ok 21 tests\windows\siec.spec.ts:731:1 › sieć: pełny dysk nie zatrzymuje usuwania, a zgoda nie przepada, zanim cokolwiek się zacznie (3.5s)
+  ok 22 tests\windows\siec.spec.ts:756:1 › sieć: liczby w pytaniu są z dysku, a nie z opisu, a własny Kosz serwera jest powiedziany (708ms)
+  ok 23 tests\windows\siec.spec.ts:780:1 › sieć: cudze i nieczytelne rzeczy to zdanie, a nie pozycja, i nic ich nie rusza (881ms)
+  ok 24 tests\windows\siec.spec.ts:810:1 › sieć: folder kwarantanny, który jest dowiązaniem, nie jest używany (453ms)
+  ok 25 tests\windows\siec.spec.ts:822:1 › sieć: Windows mówi, czy odpowiada serwer, czy kopia na tym komputerze (908ms)
+Numery folderów (N:\): korzeń|0-562949954850187|0-1407374884977386 w środku|0-21673573207011197|0-562949954850187 w środku|0-10414574139723188|0-21673573207011197 w środku|0-4785074605510085|0-10414574139723188
+Numery folderów (\\localhost\rs-dane\): korzeń|0-562949954850187|0-1407374884977386 w środku|0-21673573207011197|0-562949954850187 w środku|0-10414574139723188|0-21673573207011197 w środku|0-4785074605510085|0-10414574139723188
+Numery folderów (cały dysk): korzeń|0-1407374883553285|0-0 w środku|0-281474976711453|0-1407374883553285 w środku|0-281474976714437|0-281474976711453 = w środku, w środku
+Wolumin (ntfs): NTFS 0xc700fe, statystyki: 1280 B, rodzaj 1, wpis dziennika: 72 B, rodzaj 72, dowiązanie: błąd 4390
+Numery folderów (exfat): korzeń|0-0|0-0 nie mówi|0-2162912|0-0 w środku|0-2260992|0-2162912 = nie mówi, w środku
+Wolumin (exfat): exFAT 0x20006, statystyki: 512 B, rodzaj 3, wpis dziennika: błąd 1, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale exfat: jest
+Numery folderów (fat32): korzeń|0-0|0-0 nie mówi|0-12583008|0-0 w środku|0-12595264|0-12583008 = nie mówi, w środku
+Wolumin (fat32): FAT32 0x20006, statystyki: 512 B, rodzaj 2, wpis dziennika: błąd 1, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale fat32: jest
+Numery folderów (refs): korzeń|1536-0|0-0 nie mówi|1794-0|0-0 nie mówi|1795-0|0-0 = nie mówi, nie mówi
+Wolumin (refs): ReFS 0x1cc610ce, statystyki: 256 B, rodzaj 4, wpis dziennika: 64 B, rodzaj 64, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale refs: jest
+  ok 26 tests\windows\siec.spec.ts:837:1 › sieć: serwer Windows mówi, w którym folderze leży każdy folder (37.7s)
+  ok 27 tests\windows\siec.spec.ts:890:1 › sieć: usługa nie dotyka sieci (181ms)
+lista z milczącym dyskiem: 8026 ms
+przenoszenie na milczącym dysku: 30014 ms
+zerwij w net.put.meta, 1491 ms: {"re":12,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.back.folders, 1490 ms: {"re":16,"ok":true,"results":[{"id":"siec-c76700586d254f94931b2f2af65d3213","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.purge.deleted, 1547 ms: {"re":22,"ok":true,"files":4,"bytes":32,"results":[{"id":"siec-d1e3df51b49849dc96e82391cc43b216","code":"czesciowo","error":"Dysk sieciowy przestał odpowiadać w trakcie usuwania. Część tej rzeczy mogła już zniknąć, a reszta nadal leży w kwarantannie."},{"id":"siec-8e7d92f9e0f743eb919a58331203cf60"}]}
+cisza w net.purge.deleted, 31496 ms: {"re":32,"ok":true,"files":1,"bytes":8,"results":[{"id":"siec-734bfea5e5cd415aa6531615564203eb","code":"czesciowo","error":"Dysk sieciowy przestał odpowiadać w trakcie usuwania. Część tej rzeczy mogła już zniknąć, a reszta nadal leży w kwarantannie."},{"id":"siec-a3ba4261145b43589b4ce75a35a697ba","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+  ok 28 tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno (1.3m)
+  ok 29 tests\windows\siec.spec.ts:1020:1 › sieć: udział zdjęty w trakcie i druga operacja naraz (7.9s)
+przeniesienie 1000 rzeczy: 30978 ms
+przeniesienie 1000 rzeczy: 42178 ms
+przeniesienie 1000 rzeczy: 51060 ms
+lista 3000 rzeczy: 5315 ms
+ważenie 3000 rzeczy: 2117 ms
+usunięcie 3000 rzeczy: 38069 ms
+  ok 30 tests\windows\siec.spec.ts:1039:1 › sieć: tysiące rzeczy naraz mieszczą się w odpowiedziach i w czasie (3.0m)
+okno: usunięto trwale: 2 plików, 53248 B 
+okno: usuwanie z dysku sieciowego nie skończyło się Z dysku sieciowego usunięto trwale: 1 plik, 12,0 KB. Z reszty mogła zniknąć część: sprawdź to na ekranie „Kwarantanna”. To jest teraz otwarte w jakimś programie, na tym komputerze albo na innym. Zamknij go i spróbuj jeszcze raz. („2.bin”)
+okno: usunięto trwale: 1 plików, 12288 B 
+  ok 31 tests\windows\siec.spec.ts:1093:1 › sieć: okno i agent mówią jednym językiem: skan, kwarantanna, powrót, usunięcie i dziennik (3.7s)
+Downloading Electron binary...
+  ok 32 tests\windows\siec.spec.ts:1167:1 › sieć: pełna droga w prawdziwym oknie: skan, kwarantanna, powrót i trwałe usunięcie za zgodą (15.0s)
+  ok 33 tests\windows\siec.spec.ts:1239:1 › sieć: udział całego dysku tego komputera: kwarantanna usługi i ta z sieci leżą obok siebie (8.6s)
+DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+This operation takes effect immediately (no reboot required)
+
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+cisza (checked): 17149 ms {"type":"move.failed","moveId":"423b1e75c10b4b02992608d89abf3928","code":"blad","error":"Dysk X: przestał odpowiadać. This operation returned because the timeout period expired. Oryginał leży tam, gdzie leżał. Nie wiadomo, czy na dysku docelowym powstał już początek kopii. Jeśli tak, leży tutaj: „X:\\~RegulatedSpace 423b1e75c10b4b02992608d89abf3928.tmp”."}

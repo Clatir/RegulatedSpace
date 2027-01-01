@@ -1,0 +1,15 @@
+> klik 1020 381  [0.3 s]
+> czekaj 45  [45.0 s]
+> zrzut   [0.2 s]
+> psu Get-ChildItem W:\Kopie -Recurse | select FullName,Length | ft -auto | out-string -width 200; "D:\Filmy: $(Test-Path D:\Filmy)"; "N:\Kopie: $(@(Get-Chi …  [5.2 s]
+
+FullName                        Length    
+--------                        ------    
+W:\Kopie\Filmy                            
+W:\Kopie\Filmy\Wakacje-2022.mkv 1051813076
+W:\Kopie\Filmy\Wesele-2023.mp4  1577831607
+
+
+
+D:\Filmy: False
+N:\Kopie: 0

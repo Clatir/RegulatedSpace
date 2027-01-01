@@ -1,0 +1,15 @@
+> limit 400  [0.0 s]
+> ps & C:\ProgramData\dowod\odcisk.ps1 'C:\Users\Test\AppData\Local\Programs\GIMP 3' C:\ProgramData\dowod\g1.txt  [68.4 s]
+C:\Users\Test\AppData\Local\Programs\GIMP 3 : rzeczy 11236, bajtow 652205700, odcisk 2CEEF71614CF0B21
+> klik 964 288  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> ps Test-Path 'C:\Users\Test\AppData\Local\Programs\GIMP 3'  [1.3 s]
+True
+> klik 72 255  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 240 93  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 500 256  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

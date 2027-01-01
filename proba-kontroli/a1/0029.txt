@@ -1,0 +1,31 @@
+> klik 1010 271  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 825 611  [0.4 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> klawisz esc  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 400 256  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1098 822  [0.3 s]
+> czekaj 4  [4.0 s]
+> ps & C:\ProgramData\dowod\odcisk.ps1 'D:\Archiwum' C:\ProgramData\dowod\arch2.txt; gci D:\ -force | select Name  [3.4 s]
+D:\Archiwum : rzeczy 100, bajtow 1282034979, odcisk 341907501CD68ED4
+
+Name                     
+----                     
+$RECYCLE.BIN             
+Archiwum                 
+Filmy                    
+Kopia zdjęć              
+System Volume Information
+> zrzut   [0.1 s]
+> klik 72 85  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 650 150  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 400 392  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

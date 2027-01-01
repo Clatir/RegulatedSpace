@@ -1,0 +1,2 @@
+ps gcim Win32_Process -Filter "name='node.exe'" | % { "$($_.ProcessId) $($_.CommandLine)" }; gc C:\pomiar\wyjscie.txt -Tail 5
+bez-zrzutu

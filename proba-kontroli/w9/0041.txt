@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.2 s]

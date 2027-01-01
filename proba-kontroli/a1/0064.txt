@@ -1,0 +1,25 @@
+> klik 72 255  [0.3 s]
+> czekaj 4  [4.0 s]
+> klik 202 182  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1175 182  [0.3 s]
+> czekaj 6  [6.0 s]
+> spokoj 60  [2.4 s]
+> ps & C:\ProgramData\dowod\kwar.ps1  [2.4 s]
+w kwarantannie pasujacych: 0, inne: 0, numery ..
+nie ma w Temp: 0, numery ..
+brak w obu miejscach: 0
+> limit 200  [0.0 s]
+> ps $b=New-Object byte[] 6000; $r=New-Object Random 5 …  [69.5 s]
+30000
+> klik 72 85  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 759 106  [0.3 s]
+> czekaj 8  [8.0 s]
+> klik 650 150  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 400 488  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

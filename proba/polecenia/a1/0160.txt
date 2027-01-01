@@ -1,0 +1,3 @@
+klik 825 611
+czekaj 8
+zrzut

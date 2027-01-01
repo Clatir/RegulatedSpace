@@ -1,0 +1,12 @@
+ps & C:\ProgramData\dowod\odcisk.ps1 'D:\Filmy' C:\ProgramData\dowod\filmy1.txt
+klik 485 520
+czekaj 3
+klik 1021 157
+czekaj 3
+tekst C:\Users\Test\Videos\Cel
+klawisz enter
+czekaj 2
+zrzut
+klik 526 465
+czekaj 3
+zrzut

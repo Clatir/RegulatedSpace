@@ -1,0 +1,23 @@
+klik 1048 214
+ps <<X
+function spis($d){ [IO.Directory]::GetFileSystemEntries($d,'*','AllDirectories') }
+$t=@(); foreach($d in '\\?\G:\Dlugie','\\?\G:\Dziwne'){ $s=New-Object Collections.Stack; $s.Push($d); while($s.Count){ $x=$s.Pop(); foreach($y in [IO.Directory]::GetDirectories($x)){ $t+="D $y"; $s.Push($y)}; foreach($y in [IO.Directory]::GetFiles($x)){ $t+="F $y" } } }
+$t | sort | sc C:\ProgramData\dowod\dlugie1.txt -Encoding UTF8; $t.Count
+X
+klik 500 519
+czekaj 1
+klik 1315 822
+czekaj 3
+klik 962 271
+spokoj 30
+czekaj 2
+zrzut
+klik 500 551
+czekaj 1
+klik 1315 822
+czekaj 3
+zrzut
+klik 962 271
+spokoj 30
+czekaj 2
+ps gci G:\ -force | select Name

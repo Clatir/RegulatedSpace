@@ -1,0 +1,26 @@
+> host rm -rf $DYSKI/nas/Duzo; df -h / | tail -1  [0.1 s]
+/dev/mapper/cow-root  145G  100G   45G  69% /
+> migawki   [0.0 s]
+List of snapshots present on all disks:
+ID      TAG               VM_SIZE                DATE        VM_CLOCK     ICOUNT
+--      czysta           2.83 GiB 2027-01-01 02:00:14  0000:00:52.340         --
+--      zainst           7.82 GiB 2027-01-01 02:11:03  0000:10:39.758         --
+--      czysc0           7.72 GiB 2027-01-01 02:27:34  0000:03:21.589         --
+/dev/mapper/cow-root  145G  100G   45G  69% /
+
+> klik 72 85  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 700 150  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 400 393  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 962 271  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 72 289  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> kolko 800 600 15  [1.6 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,12 @@
+klik 1047 198
+czekaj 1
+klik 400 438
+klik 1315 822
+czekaj 4
+klik 804 271
+czekaj 6
+zrzut
+klik 618 611
+czekaj 5
+zrzut
+ps gci C:\Users\Test\Documents\Otwarte | % Name

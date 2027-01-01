@@ -1,0 +1,2 @@
+bez-zrzutu
+ps $p=Get-CimInstance Win32_Process -Filter 'ProcessId=7580'; if($p.CommandLine -like '*cleanmgr.exe*/sagerun:7413*'){ Stop-Process -Id 7580 -Force; 'zamkniety 7580' } else { 'inny proces, zostawiam' }; Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\*' -Name StateFlags7413 -EA 0 | Select-Object PSChildName,StateFlags7413

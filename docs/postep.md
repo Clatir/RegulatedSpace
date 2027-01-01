@@ -6,16 +6,17 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
 - Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny), 1.1.5 (01.01.2027, 23:04, poprawki po kontroli). Otwarte: 1.2.0 (niżej).
 - **1.1.2–1.1.5:** opis i wykonawcy w `docs/archiwum/postep-1.1.5.md`. Do sprawdzenia u właściciela: O52, O62–O68.
-- **1.2.0 (od 01.01.2027):** szybkość, D59–D61, kontrakt rozdz. 2, 6, 7, T750–T789, punkty w `docs/gotowe.json`. Trzy gałęzie `claude/w-szybko-*`
-  mają w sobie 1.1.5; każda ma recenzenta, potem scalenie na gałąź paczki. Jakość przed szybkością: co nie ma pomiaru i dowodu, nie wchodzi.
+- **1.2.0 (od 01.01.2027):** szybkość, D59–D61. Właściciel poprosił o wydanie od razu, więc idzie to, co gotowe: przenoszenie (T770–T777) oraz skan, duplikaty,
+  Kosz i start (T780–T789). Punkty S.2, S.4, S.5 w `docs/gotowe.json`.
+- **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T769, S.1, S.3), gałąź `claude/w-szybko-kwarantanna`, kontrakt rozdz. 2, 6, 7.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
-## Przed etapem 1.2.0
+## Przed etapem 1.2.0 i 1.3.0
 | Zadanie | Wykonawca | Pliki | T |
 | --- | --- | --- | --- |
-| F. Wspólny opis w kwarantannie i pełna kwarantanna (S.1, S.3): najpierw projekt, potem kod na 1.1.5 | Opus xhigh | jak A i D, po nich | 750–769 |
+| F. Wspólny opis w kwarantannie i pełna kwarantanna (S.1, S.3), 1.3.0 | Opus xhigh | `helper/src/Common/Quarantine*`, `Service/Quarantine*`, `Admin/*`, `src/main/quarantine/*` | 750–769 |
 | G. Przenoszenie (S.2) | Opus xhigh | `helper/src/Files/Mover.cs`, `MoveTree.cs`, `MoveCommand.cs`, `DiskTree.cs`, `MoveNetDisk.cs` | 770–779 |
-| H. Skan i pozostałe (S.4, S.5) | Opus xhigh | `helper/src/Ntfs`, `Walk`, `Service/Scan*`, duplikaty, Kosz po A | 780–789 |
+| H. Skan i pozostałe (S.4, S.5) | Opus xhigh | `helper/src/Ntfs`, `Walk`, `Service/Scan*`, duplikaty, Kosz | 780–789 |
 
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |

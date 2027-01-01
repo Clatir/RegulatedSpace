@@ -1,5 +1,5 @@
 {
-  "etap": "1.2.0 – szybkość wielu małych plików, przenoszenia, pełnej kwarantanny i skanu",
+  "etap": "1.2.0 – szybkość przenoszenia, skanu, duplikatów, Kosza i startu (S.2, S.4, S.5); 1.3.0 – kwarantanna (S.1, S.3)",
   "items": [
     {
       "id": "S.1",

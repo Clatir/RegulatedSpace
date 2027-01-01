@@ -1,5 +1,18 @@
 # Zmiany
 
+## 1.2.0
+
+Szybsze przenoszenie, skan, duplikaty i Kosz, z tym samym sprawdzaniem plików co dotąd. Czasy zmierzone na maszynach testowych, na przemian ze starą wersją.
+
+- Przenoszenie na inny dysk i na dysk sieciowy, gdy plików jest dużo: 30 000 małych plików 14 s zamiast 29 s, a na Windows 11 z Defenderem 139 s zamiast 178 s.
+  5000 plików z serwera Samba: 79 s zamiast 192 s. Kopia jest dalej porównywana z oryginałem bajt po bajcie. Kilka dużych plików przenosi się tyle samo co dotąd.
+- „Duplikaty”: duże pliki z dysku SSD porównuje dwa razy szybciej (4 pliki po 1 GB: 11 s zamiast 21 s). Z dysku talerzowego czyta jak dotąd, po jednym.
+- Opróżnienie Kosza z 10 000 plików: 2 s zamiast 6 s.
+- Start programu do pierwszego ekranu z liczbami: 1,1 s zamiast 1,8 s. Zapisany skan otwiera się i zapisuje dwa razy szybciej, a „Rodzaje” cztery razy.
+- Skan dysku z milionem plików jest krótszy o jedną dziesiątą (4,4 s zamiast 4,9 s), a skan dysku sieciowego nawet o połowę. Wynik jest ten sam.
+  Wolnego serwera program nie zasypuje pytaniami: przyspiesza tylko wtedy, gdy serwer nadąża.
+- Lista zadań Windowsa i pierwsza rzecz odkładana do kwarantanny po przerwie: dwa razy krócej.
+
 ## 1.1.5
 
 Poprawki po kontroli programu na prawdziwych komputerach z Windows 11: program mówi, co się naprawdę stało, także wtedy, gdy coś poszło nie tak.

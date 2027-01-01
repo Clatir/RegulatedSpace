@@ -499,3 +499,21 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T747 | Dziennik pisze „nie wiadomo” tylko tam, gdzie nikt nie policzył; policzone zero to „0 B”, a przerwane usunięcie to „usunięto część” z liczbą tego, co zniknęło i zostało. |
 | T748 | O rzeczy z kodem `nie-wiadomo` żadne okno nie mówi, gdzie leży. |
 | T749 | Deinstalator usuwa `move.json` tylko pusty: niepusty wskazuje niedokończone kopie. |
+| T770 | Przenoszenie: kilka plików naraz, najwyżej 16; start od 4, z serwerem od 8, a przy dysku talerzowym albo nieznanym od 1; zostaje liczba, która w trakcie okazała się szybsza. |
+| T771 | Porównanie kopii z oryginałem zostaje osobnym przejściem po całości i czyta kopię z dysku, a nie z pamięci. |
+| T772 | Pierwszy kłopot zatrzymuje wszystkie przenoszone pliki, a przy kilku zajętych wynik podaje pierwszy według nazw. |
+| T773 | Dwie nazwy jednego pliku nigdy nie są otwarte naraz; numer pliku bierze się z listy folderu. |
+| T774 | Plik od 1 MB jest przy przenoszeniu czytany do 3 kawałków po 4 MB naprzód, razem najwyżej 64 MB pamięci. |
+| T775 | Duży plik omija pamięć Windowsa tylko przy zapisie na dysk bez ruchomej głowicy. |
+| T776 | Przenoszenie: jedno otwarcie i jedno pytanie na plik tam, gdzie się da; ostatnie sprawdzenie nie czyta ponownie uprawnień, bo ich zmianę widać po dacie. |
+| T777 | Kopię do porównania otwierają dwa uchwyty, bo jeden bez pamięci Windowsa Defender otwiera dwa razy wolniej. |
+| T780 | Wynik skanu składa kilka wątków, a spis plików jest czytany z wyprzedzeniem; kolejność i powtórne czytanie bez zmian. |
+| T781 | Historia skanów jest w zstd z sumą kontrolną; `.rss.gz` otwiera się dalej. Budowanie i testy wymagają Node 22.15. |
+| T782 | Rodzaj pliku poznaje się po literach końcówki, bez tworzenia tekstu z każdej nazwy. |
+| T783 | Szukanie czyta najpierw nazwy po kolei, a słowa ścieżki sprawdza dopiero w drzewie. |
+| T784 | Agent i usługa pytają harmonogram o cztery zadania naraz; zadanie, które nie odpowiedziało, jest pytane jeszcze raz, samo. |
+| T785 | Duplikaty czytają cztery pliki naraz tylko z dysku bez ruchomej głowicy; brak odpowiedzi Windowsa znaczy po jednym. |
+| T786 | Część duplikatów rośnie do 4 GB, gdy poprzednia trwała poniżej 8 s, i maleje po błędzie albo powyżej 20 s. Każdy dysk liczy to dla siebie, a część z kilku dysków bierze najmniejszą. |
+| T787 | Plik powyżej 16 MB jest przy duplikatach czytany z wyprzedzeniem o 4 MB. |
+| T788 | Dysk sieciowy: skan zaczyna od 8 folderów naraz i dochodzi do 32 tylko, dopóki serwer odpowiada szybko; po pierwszej odpowiedzi, która nie przyszła, pyta o 3. Dysk na miejscu dalej po 4. |
+| T789 | Kosz opróżnia wątek STA, bo z innego Windows robi to trzy razy wolniej. |

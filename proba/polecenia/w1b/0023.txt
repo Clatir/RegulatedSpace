@@ -1,0 +1,7 @@
+bez-zrzutu
+limit 560
+ps <<XX
+cd C:\rs\base; cmd /c "git fetch -q origin claude/w-dziennik 2>&1"
+cd C:\rs\nowe3; git checkout -q -f --detach feaf2246abaebe00d8b693df97cc4803b587b0e5 2>&1; git log --oneline -1; git status --short
+node scripts/build-helper.mjs 2>&1 | select -last 1; node scripts/build-helper.mjs --test 2>&1 | select -last 1
+XX

@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> limit 250  [0.0 s]
+> ps $e=(Get-Date).AddSeconds(100); while((Get-Date) -lt $e -and -not (Select-String -Path C:\ProgramData\kier\zabij.txt -Pattern 'zabite' -Quiet)){ sleep  …  [98.6 s]
+czekam: do 20100, rs-service 8936
+zabite przy 20114 o 12:27:03.232
+12:27:04

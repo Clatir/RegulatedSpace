@@ -1,0 +1,9 @@
+> zrzut   [0.2 s]
+> psu gci 'C:\Program Files\RegulatedSpace\*.exe' | % { (Get-FileHash $_).Hash.Substring(0,12)+' '+$_.Name+' '+$_.LastWriteTime }; Get-Process consent,rs-se …  [6.7 s]
+809C33962713 PresentMon-2.6.1-x64.exe 01/01/2027 11:25:08
+843D83F42164 rs-admin.exe 01/01/2027 11:25:09
+36D1ECFA52AD rs-agent.exe 01/01/2027 11:25:09
+B6DC7E27AB06 rs-service.exe 01/01/2027 11:25:09
+> klik 163 323  [0.4 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

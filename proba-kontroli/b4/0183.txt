@@ -1,0 +1,10 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 8 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [0.5 s]
+07:22:21.502 cisza po 2505 ms
+07:22:30.479 Zaznaczone: 1 kategoria, 81,7 MB
+07:22:34.029 cisza po 3523 ms
+07:22:40.527 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":1903,"koniec":"1","etapy":[[3,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[65,"clean-measuring: Sprawdzam na dysku,
+07:22:40.528 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.81,7 MBMiejsca, z których to zniknie:C:\Users\runneradmin\AppData\Local\Temp10 000 rzeczy w tym folderze81,7 MBDo kwarantanny trafi 10 000 plików, 81,7 MB.
+07:22:43.065 cisza po 2510 ms
+07:24:28.419 WYNIK {"op":"czyszczenie-kwarantanna","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":104006,"koniec":"Do kwarantanny trafiło 81,7 MBPliki tymczasoweDo kwarantanny: 10 000 plików, 81,7 MB.Miejsce wróci dopiero po opróżnieniu kwarantanny.CofnijZam
+07:24:30.968 cisza po 2520 ms
+> bez-zrzutu   [0.0 s]

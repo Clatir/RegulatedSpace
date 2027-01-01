@@ -478,6 +478,11 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T726 | Całkiem pełny dysk ma kod `pelny` i zdanie z radą; numer błędu idzie tylko do logu. Dysk systemowy też, z literą C:. |
 | T727 | Przy przenoszeniu do kwarantanny usługa mówi zdanie bez nazwy programu, a nazwę podaje w `detail`; w `q.restore`, `q.allow` i `q.allowBack` nazwa zostaje w zdaniu. |
 | T728 | `item` nie jest podawany przy rzeczy innego konta. |
+| T730 | Folder próbny na serwerze jest otwierany bez prawa usunięcia i usuwany osobnym otwarciem, w razie ciszy serwera ponawianym w tle: Samba odmawia zmian nazw w folderze, który ktoś trzyma z tym prawem. |
+| T731 | Gdy serwer odmówi przy próbie, okno podaje jego prawdziwy powód, a numer błędu idzie do logu. |
+| T732 | To, czy serwer ukrywa nazwy z kropką, program czyta z listy folderu, bo nowa Samba o świeżym pliku odpowiada z pamięci. |
+| T733 | Przenoszenie sprawdza w CI prawdziwa Samba w WSL2, stara (4.15) i nowa (4.23), z obrazów przypiętych sumą, jako osobny obszar „Samba”. |
+| T734 | `net.put` i `net.restore` dają `nie-wiadomo`, gdy serwer zamilkł w trakcie zmiany nazwy. |
 | T735 | Bit 0x40000 w tablicy plików znaczy „ma atrybut rozszerzony”, nie „w chmurze”. Znaczek chmury z tablicy plików to 0x401000 (także w rekordzie kwarantanny), a z listy folderu i z uchwytu 0x441000. |
 | T736 | Proces bez znanego rodzica należy do deinstalatora tylko, gdy wystartował po poprzednim spojrzeniu, rodzica nikt nie widział, a jego plik leży w folderze programu albo w Temp z poleceniem nazywającym ten folder. Nieczytelne polecenie z innego konta liczy się jako deinstalator: dwa naraz szkodzą bardziej niż dłuższe czekanie. |
 | T737 | Kolejka kończy się zaraz po ostatnim deinstalatorze, foldery dopisują się później bez utraty zaznaczeń, a „zainstalowany od nowa” to tylko wpis, którego nie było na początku. |

@@ -6,6 +6,8 @@ Poprawki po kontroli programu na prawdziwych komputerach z Windows 11: program m
 
 - Pliki, które Windows 11 oznacza u siebie tak jak pliki z chmury (na przykład raz uruchomione programy), nie są już brane za „tylko w chmurze”. Da się je
   przenieść, usunąć i porównać w „Duplikatach”. Prawdziwe pliki „tylko online” są chronione jak dotąd.
+- „Przenieś na inny dysk” działa z serwerami NAS opartymi na Sambie. Wcześniej program od razu odmawiał i pisał, że serwer nie pozwala zmieniać nazw.
+  Gdy serwer naprawdę odmówi, program podaje prawdziwy powód. Sprawdzone na Sambie 4.8, 4.15, 4.20 i 4.23, nie na gotowym urządzeniu NAS.
 - „Odinstaluj” w kolejce: Firefox i programy, których deinstalator kopiuje się na czas pracy, nie dostają już wyniku „nadal zainstalowany”, a następny
   deinstalator czeka na swoją kolej.
 - Autostart pokazuje zwykłe nazwy aplikacji ze Sklepu zamiast „ms-resource:…”.

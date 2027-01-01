@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> psu $e='D:\bud\RegulatedSpace-claude-w-spis\release\RegulatedSpace-Setup.exe'; for($i=0;$i -lt 30 -and (Get-Process makensis,node -ea 0);$i++){ Start-Slee …  [20.0 s]
+  â€˘ building block map  blockMapFile=release\RegulatedSpace-Setup.exe.blockmap
+
+==> Gotowe - pliki w folderze release:
+  D:\bud\RegulatedSpace-claude-w-spis\release\RegulatedSpace-Setup.exe  (109 MB)
+
+Name           Length
+----           ------
+RS-spis.exe 114683723
+F0F70EDAF08454F0DC0754C319043279E02E5449A4200DC52E32DE1E188506CA

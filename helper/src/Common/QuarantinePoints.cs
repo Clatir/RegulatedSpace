@@ -50,6 +50,15 @@ namespace RegulatedSpace
 #endif
         }
 
+        /// <summary>How many places of the quarantine were opened and for what, a line each time; only when the test has made the file for it.</summary>
+        [Conditional("RS_TEST")]
+        public static void Opened(string what, int places)
+        {
+#if RS_TEST
+            lock (Gate) if (File.Exists(File_ + ".opened")) File.AppendAllText(File_ + ".opened", what + " " + places + "\n");
+#endif
+        }
+
         /// <summary>Not a moment between two writes, so nothing ends here and it is not counted: only „fail” is meant for it, as an answer of another server.</summary>
         [Conditional("RS_TEST")]
         public static void Asked(string point)

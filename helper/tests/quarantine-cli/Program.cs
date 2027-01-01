@@ -36,7 +36,7 @@ namespace RegulatedSpace.QuarantineCli
                 case "summary": a.Set("text", QuarantineWords.Summary(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0))); break;
                 case "meta":
                     QuarantineMeta m = QuarantineMeta.Parse(Json.Str(q, "json"), Json.Str(q, "id"));
-                    a.Set("json", m.ToJson()).Set("name", m.Name).Set("expired", m.Expired(Json.Long(q, "now", 0)));
+                    a.Set("json", m.ToJson()).Set("name", m.Name).Set("expired", Json.Long(q, "now", 0) >= m.Ends);
                     break;
                 case "content":
                     List<long> numbers = new List<long>();
@@ -99,7 +99,7 @@ namespace RegulatedSpace.QuarantineCli
                 case "cleaned": a.Set("asked", CleanWords.Asked(Json.Str(q, "kind"), Texts(q, "letters"))).Set("text", CleanWords.Done(Json.Str(q, "kind"), Texts(q, "letters"), (int)Json.Long(q, "exit", 0))).Set("ok", CleanWords.Well((int)Json.Long(q, "exit", 0))); break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default:
-                    if (!Group(of, q, a)) throw new FormatException(of);
+                    if (!Group(of, q, a) && !List(of, q, a)) throw new FormatException(of);
                     break;
             }
         }

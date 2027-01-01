@@ -1142,6 +1142,240 @@ test('usługa zabita w losowej chwili 50 razy, z grupą i osobnymi rzeczami nara
   expect(cut).toBe(50)
 })
 
+// ------------------------------------------------------------------ the list from memory
+
+interface Difference {
+  since?: string
+  version: string
+  changed: QuarantineItem[]
+  gone: string[]
+  total: number
+  gaps: string[]
+}
+const OPENED = `${POINT}.opened`
+/** What a window has that only asks for differences. */
+class Mine {
+  version = ''
+  items = new Map<string, QuarantineItem>()
+  gaps: string[] = []
+
+  /** All of it, read anew. */
+  async full(): Promise<void> {
+    const l = (await list()) as Page & { version: string }
+    this.version = l.version
+    this.items = new Map(l.items.map((i) => [i.id, i]))
+    this.gaps = l.gaps
+  }
+  /** Returns how many things were opened for it, and how many of the places were looked after. */
+  async since(): Promise<{ changed: number; gone: number; order: number; list: number }> {
+    writeFileSync(OPENED, '')
+    const d = (await good('q.list', { offset: 0, since: this.version })) as unknown as Difference
+    const opened = readFileSync(OPENED, 'utf8').trim().split('\n').map((l) => l.split(' ') as [string, string])
+    rmSync(OPENED)
+    expect(d.since).toBe(this.version)
+    expect(d).not.toHaveProperty('items')
+    for (const id of d.gone) expect(this.items.delete(id), id).toBe(true)
+    for (const i of d.changed) this.items.set(i.id, i)
+    expect(this.items.size).toBe(d.total)
+    this.version = d.version
+    this.gaps = d.gaps
+    const of = (what: string): number => opened.filter(([w]) => w === what).reduce((n, [, x]) => n + Number(x), 0)
+    return { changed: d.changed.length, gone: d.gone.length, order: of('order'), list: of('list') }
+  }
+  /** As somebody who has just read everything. */
+  async right(why: string): Promise<void> {
+    const other = new Mine()
+    await other.full()
+    const sorted = (m: Mine): QuarantineItem[] => [...m.items.values()].sort((a, b) => (a.id < b.id ? -1 : 1))
+    expect(sorted(this), why).toEqual(sorted(other))
+    expect([...this.gaps].sort(), why).toEqual([...other.gaps].sort())
+    expect(this.version, why).toBe(other.version)
+  }
+}
+
+/** Thirty files in a group and three things with an entry of their own: a folder, a file, and one with a second name outside. */
+async function variety(name: string): Promise<{ dir: string; group: string[]; folder: string; file: string; named: string }> {
+  const dir = fresh(name)
+  const folder = `${dir}\\folder`, file = `${dir}\\sam.txt`, named = `${dir}\\dwie nazwy.txt`
+  mkdirSync(folder)
+  writeFileSync(`${folder}\\w.txt`, 'w folderze')
+  writeFileSync(file, 'sam')
+  writeFileSync(named, 'dwie nazwy')
+  linkSync(named, `${dir}\\druga nazwa.txt`)
+  const ids = await put([...files(dir, 30), folder, named])
+  expect(groups()).toHaveLength(1)
+  const one = await put([file])
+  return { dir, group: ids.slice(0, 30), folder: ids[30]!, named: ids[31]!, file: one[0]! }
+}
+
+test('lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to', async () => {
+  test.setTimeout(10 * 60_000)
+  const v = await variety('Pamięć'), aside = fresh('Na boku')
+  const entry = `${HOLD}\\${v.file}`, group = `${HOLD}\\${groupOf(v.group[0]!)}`, meta = `${entry}\\meta.json`
+  const was = readFileSync(meta)
+  const broken = Buffer.from(was)
+  broken[was.length >> 1]! ^= 1
+  const users = (path: string): string => ps(`icacls '${path}' /grant '*S-1-5-32-545:(OI)(CI)M'`)
+  const strange = `${HOLD}\\${'a'.repeat(32)}`
+  let more: string[] = []
+  // What is done, and how many places have to be opened after it: the file with two names is counted every time.
+  const steps: [string, () => unknown, number, number][] = [
+    ['nic', () => undefined, 0, 1],
+    ['atrybuty opisu', () => ps(`(Get-Item -Force '${meta}').Attributes = 'Hidden'; (Get-Item -Force '${meta}').Attributes = 'Normal'`), 1, 1],
+    ['podmieniony bajt opisu', () => writeFileSync(meta, broken), 1, 2],
+    ['opis jak był', () => writeFileSync(meta, was), 1, 1],
+    ['rzecz zabrana z wpisu', () => renameSync(`${entry}\\item`, `${aside}\\item`), 1, 2],
+    ['rzecz z powrotem we wpisie', () => renameSync(`${aside}\\item`, `${entry}\\item`), 1, 1],
+    ['rzecz zabrana z grupy', () => renameSync(itemOf(v.group[7]!), `${aside}\\siódma`), 1, 30],
+    ['rzecz z powrotem w grupie', () => renameSync(`${aside}\\siódma`, itemOf(v.group[7]!)), 1, 1],
+    ['coś obcego w grupie', () => writeFileSync(`${group}\\item\\obcy.txt`, 'obcy'), 1, 32],
+    ['bez obcego', () => rmSync(`${group}\\item\\obcy.txt`), 1, 1],
+    ['druga kopia opisu grupy zepsuta', () => writeFileSync(`${group}\\meta.kopia.json`, 'x'), 1, 1],
+    ['prawa wpisu dla wszystkich', () => users(entry), 1, 2],
+    ['prawa wpisu dla wszystkich jeszcze raz', () => users(entry), 1, 2],
+    ['prawa folderu z rzeczami grupy dla wszystkich', () => users(`${group}\\item`), 1, 31],
+    ['obcy folder w składzie', () => mkdirSync(strange), 1, 2],
+    ['obcy folder leży dalej', () => undefined, 1, 2],
+    ['obcy folder znika', () => rmSync(strange, { recursive: true }), 0, 1],
+    ['dużo obcych zmian obok', () => files(aside, 500).forEach((p) => rmSync(p)), 0, 1],
+    ['nowa rzecz', async () => (more = await put(files(`${aside}`, 1, 'nowa'))), 1, 1],
+    ['nowa grupa', async () => more.push(...(await put(files(aside, 12, 'nowe')))), 1, 1],
+    ['powrót jednej z grupy', () => back([v.group[0]!]), 1, 1],
+    ['powrót osobnych', () => back([v.file, more.shift()!]), 0, 1],
+    ['usunięcie na zawsze jednej z grupy', async () => expect(purge(await ticket([v.group[1]!]))).toBe(0), 1, 1],
+    ['druga nazwa pliku znika', () => rmSync(`${v.dir}\\druga nazwa.txt`), 0, 1],
+    ['powrót całej grupy', () => back(more), 0, 1],
+  ]
+  for (const [name, act, order, read] of steps) {
+    const mine = new Mine()
+    await mine.full()
+    await act()
+    const r = await mine.since()
+    console.log(`${name}: zmienione ${r.changed}, ubyło ${r.gone}, uporządkowane ${r.order}, odczytane ${r.list}`)
+    expect(r.order, name).toBeLessThanOrEqual(order)
+    expect(r.list, name).toBeLessThanOrEqual(read)
+    await mine.right(name)
+  }
+  await back([...v.group.slice(2), v.folder, v.named])
+  await nothing()
+})
+
+test('same różnice, bez pełnego odczytu po drodze, prowadzą do tej samej listy', async () => {
+  test.setTimeout(10 * 60_000)
+  const seed = Number(process.env.RS_SEED ?? Date.now() % 1_000_000_000)
+  let state = seed >>> 0
+  const random = (n: number): number => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return Math.floor((state / 4294967296) * n)
+  }
+  const dir = fresh('Różnice'), aside = fresh('Na boku')
+  const mine = new Mine()
+  await mine.full()
+  const away: [string, string][] = []
+  for (let n = 0; n < 60; n++) {
+    const ids = [...mine.items.keys()], some = ids.length ? ids[random(ids.length)]! : ''
+    const what = ids.length < 20 ? 0 : random(7)
+    if (what === 0) await put(files(dir, 12 + random(20), `r${n}`))
+    else if (what === 1) await put(files(dir, 1 + random(4), `s${n}`))
+    else if (what === 2) await back([some])
+    else if (what === 3) await back(ids.filter((_, i) => i % 3 === n % 3))
+    else if (what === 4) expect(purge(await ticket([some]))).toBe(0)
+    else if (what === 5) {
+      away.push([`${aside}\\${n}`, itemOf(some)])
+      renameSync(itemOf(some), away.at(-1)![0])
+    } else for (const [from, to] of away.splice(0)) renameSync(from, to)
+    await mine.since()
+    if (n % 6 === 5) await mine.right(`ziarno ${seed}, krok ${n}, ${what}`)
+  }
+  for (const [from, to] of away) renameSync(from, to)
+  await mine.since()
+  await mine.right(`ziarno ${seed}, koniec`)
+  await back([...mine.items.keys()])
+  await nothing()
+})
+
+test('opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem', async () => {
+  const v = await variety('Trzymany opis'), group = `${HOLD}\\${groupOf(v.group[0]!)}`
+  const mine = new Mine()
+  for (const [file, gone] of [[`${HOLD}\\${v.file}\\meta.json`, 1], [`${group}\\meta.json`, 0]] as const) {
+    const good = readFileSync(file)
+    const fd = openSync(file, 'r+')
+    try {
+      await mine.full()
+      const count = mine.items.size
+      // Only the first of these leaves a trace in the log of the disk.
+      for (let i = 0; i < 3; i++) {
+        writeSync(fd, Buffer.from([good[40]! ^ 1]), 0, 1, 40)
+        await mine.since()
+        expect(mine.items.size, `${file} ${i}`).toBe(count - gone)
+        writeSync(fd, good, 40, 1, 40)
+        await mine.since()
+        expect(mine.items.size, `${file} ${i}`).toBe(count)
+      }
+    } finally {
+      closeSync(fd)
+    }
+    await mine.since()
+    expect((await mine.since()).order).toBe(0)
+    await mine.right(file)
+  }
+  await back([...v.group, v.folder, v.file, v.named])
+  await nothing()
+})
+
+test('dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założony na nowo nie udaje starego', async () => {
+  const v = await variety('Bez dziennika'), mine = new Mine()
+  const usn = (...args: string[]): void => {
+    const r = run('fsutil.exe', ['usn', ...args])
+    if (r.code !== 0) throw new Error(r.out)
+  }
+  const aside = fresh('Na boku'), item = itemOf(v.group[3]!)
+  await mine.full()
+  usn('deletejournal', '/d', 'T:')
+  try {
+    for (let i = 0; i < 2; i++) {
+      // Four places: the group and the three others.
+      expect(await mine.since()).toMatchObject({ changed: 0, gone: 0, order: 4, list: 33 })
+    }
+    renameSync(item, `${aside}\\trzecia`)
+    expect(await mine.since()).toMatchObject({ changed: 0, gone: 1, order: 4 })
+  } finally {
+    usn('createjournal', 'm=8388608', 'a=1048576', 'T:')
+  }
+  // Nobody has noted this one in the log that is there now.
+  expect(await mine.since()).toMatchObject({ changed: 0, gone: 0, order: 4 })
+  renameSync(`${aside}\\trzecia`, item)
+  expect(await mine.since()).toMatchObject({ changed: 1, gone: 0, order: 1 })
+  expect(await mine.since()).toMatchObject({ changed: 0, gone: 0, order: 0, list: 1 })
+  await mine.right('nowy dziennik')
+  await back([...v.group, v.folder, v.file, v.named])
+  await nothing()
+})
+
+test('nieznana wersja listy i różnica, która się nie mieści, dają zwykłą pierwszą stronę', async () => {
+  test.setTimeout(5 * 60_000)
+  const dir = fresh(`Długie nazwy ${'x'.repeat(150)}`)
+  const first = (await good('q.list', { offset: 0 })) as unknown as Difference & Page
+  const unknown = await good('q.list', { offset: 0, since: 'f'.repeat(32) })
+  expect(unknown).toMatchObject({ items: [], total: 0, version: first.version })
+  expect(unknown).not.toHaveProperty('since')
+  for (const args of [{ since: 'x' }, { since: 5 }, { since: `${'f'.repeat(31)}F` }, { since: first.version, offset: 1 }]) expect(await pipe.ask('q.list', { offset: 0, ...args }, LONG), JSON.stringify(args)).toMatchObject({ ok: false, code: 'argument' })
+
+  const ids = await put(files(dir, 1000, 'n'.repeat(60)))
+  const all = (await good('q.list', { offset: 0, since: first.version })) as unknown as Page & Difference
+  expect(all).not.toHaveProperty('since')
+  expect(all).not.toHaveProperty('changed')
+  expect(all.total).toBe(1000)
+  expect(all.items.length).toBeLessThan(1000)
+  // The pages go on from there, and then one thing is a difference again. An answer that was lost can be asked for once more.
+  const next = (await good('q.list', { offset: all.items.length })) as unknown as Page & Difference
+  expect(next.version).toBe(all.version)
+  await back([ids[0]!])
+  for (let i = 0; i < 2; i++) expect(await good('q.list', { offset: 0, since: all.version })).toMatchObject({ since: all.version, changed: [], gone: [ids[0]], total: 999 })
+  await back(ids.slice(1))
+  await nothing()
+})
+
 // ------------------------------------------------------------------ the disk
 
 async function smallDisk(file: string, letter: string, body: () => Promise<void>, megabytes = 80): Promise<void> {

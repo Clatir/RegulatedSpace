@@ -56,7 +56,8 @@ namespace RegulatedSpace
 
         public string Name { get { return Path.Substring(Path.LastIndexOf('\\') + 1); } }
 
-        public bool Expired(long nowMs) { return nowMs - MovedAtMs >= Days * DayMs; }
+        /// <summary>From this moment on its time is over.</summary>
+        public long Ends { get { return MovedAtMs + Days * DayMs; } }
 
         /// <summary>The mark of a description, by which it is known again (QuarantineSeal).</summary>
         public static string HashOf(byte[] text)

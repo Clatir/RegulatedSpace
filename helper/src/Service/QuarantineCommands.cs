@@ -36,7 +36,10 @@ namespace RegulatedSpace
         /// <summary>Grows with everything that may change what the list says.</summary>
         long changes;
         /// <summary>The list that has more pages than were asked for so far; null = none.</summary>
-        volatile Listing listing;
+        volatile QuarantineListing listing;
+        /// <summary>What lies there, as it was read the last time, and the last lists that were told.</summary>
+        readonly QuarantineWatch watch = new QuarantineWatch();
+        readonly QuarantineListings told = new QuarantineListings();
 
         public QuarantineCommands(Config config)
         {
@@ -78,9 +81,9 @@ namespace RegulatedSpace
         delegate void Work(List<QuarantineStore> stores);
 
         /// <summary>
-        /// Everything a cut-off left behind is put in order. That opens every entry, so with thousands of them one operation in
-        /// many parts would do little else: while it is only this service that has worked on them since, and it has finished all it
-        /// began, once a minute is enough. `anew` = now, whatever was done before.
+        /// Everything a cut-off left behind is put in order. On a disk without a log of its changes that opens every entry, so with thousands
+        /// of them one operation in many parts would do little else: while it is only this service that has worked on them since, and it
+        /// has finished all it began, once a minute is enough. `anew` = now, whatever was done before.
         /// </summary>
         void InOrder(List<QuarantineStore> stores, QuarantineLock held, bool anew)
         {
@@ -89,8 +92,10 @@ namespace RegulatedSpace
             if (!anew && fresh) return;
             changes++;
             whole.Reset();
+            // Something is left half done, or the journal does not know of it, and nobody can say which thing it is.
+            if (broken || QuarantineJournal.Owed) watch.Forget();
             broken = false;
-            QuarantineReconcile.Run(stores, others);
+            watch.Order(stores, others);
             others = false;
             whole.Start();
         }
@@ -511,23 +516,13 @@ namespace RegulatedSpace
 
         // ------------------------------------------------------------ q.list
 
-        /// <summary>A whole list as its first page saw it; never changed once it is made.</summary>
-        sealed class Listing
-        {
-            public List<JObj> All;
-            public List<object> Told;
-            public string Version;
-            /// <summary>`changes` of that moment; -1 = somebody was at work, so it is good for one page only.</summary>
-            public long At;
-        }
-
         /// <summary>
-        /// The next pages come from what the first one has read, or each of them would open every entry again. Only while nobody has
-        /// worked on the quarantine since; otherwise the list is made anew, and its version says whether the pages fit together.
+        /// The next pages come from what the first one has read. Only while nobody has worked on the quarantine since; otherwise the list
+        /// is made anew, and its version says whether the pages fit together.
         /// </summary>
-        Listing Same()
+        QuarantineListing Same()
         {
-            Listing last = listing;
+            QuarantineListing last = listing;
             if (last == null) return null;
             using (QuarantineLock held = QuarantineLock.Take(0)) return held != null && Fresh(held) && last.At == changes ? last : null;
         }
@@ -536,80 +531,113 @@ namespace RegulatedSpace
         {
             long offset = Json.Long(args, "offset", 0);
             if (offset < 0) throw new Refusal(Codes.Argument, "Nieprawidłowe miejsce na liście.");
+            string since = Json.Str(args, "since");
+            if (Json.Has(args, "since") && (offset > 0 || !Tickets.ValidId(since))) throw new Refusal(Codes.Argument, "Nieprawidłowa wersja listy.");
             Ready();
-            Listing l = (offset == 0 ? null : Same()) ?? Whole();
-            List<object> page = new List<object>();
+            QuarantineListing l = (offset == 0 ? null : Same()) ?? Whole(offset == 0 && since == null);
+            QuarantineListing was = since == null ? null : told.Of(since);
+            told.Add(l);
+            r.Set("total", l.All.Count).Set("version", l.Version).Set("gaps", l.Told);
+            if (was != null && Difference(was, l, r.Set("since", since))) return null;
+            r.Remove("since");
             long next = offset;
+            List<object> page = new List<object>();
             for (int text = 0; next < l.All.Count; next++)
             {
-                text += 300 + 3 * (((string)l.All[(int)next]["path"]).Length + ((string)l.All[(int)next]["reason"]).Length);
+                text += Room(l.All[(int)next]);
                 if (text > MostText) break;
-                page.Add(l.All[(int)next]);
+                page.Add(l.All[(int)next].ToJson(l.Now));
             }
             // The last page: nobody asks for more, and with many things it is much memory.
             listing = next < l.All.Count && l.At >= 0 ? l : null;
-            r.Set("items", page).Set("total", l.All.Count).Set("version", l.Version).Set("gaps", l.Told);
+            r.Set("items", page);
             return null;
         }
 
-        Listing Whole()
+        /// <summary>How much of an answer a thing takes at most.</summary>
+        static int Room(QuarantineShown t) { return 300 + 3 * (t.Path.Length + t.Reason.Length); }
+
+        /// <summary>false = it does not fit in one answer.</summary>
+        static bool Difference(QuarantineListing was, QuarantineListing l, JObj r)
         {
-            long at = -1;
-            List<JObj> all = new List<JObj>();
-            List<string> twice = new List<string>();
+            const int number = 40;
+            List<QuarantineShown> changed = new List<QuarantineShown>();
+            List<string> gone = new List<string>();
+            l.Since(was, changed, gone);
+            long text = (long)number * gone.Count;
+            foreach (QuarantineShown t in changed) text += Room(t);
+            if (text > MostText) return false;
+            r.Set("changed", changed.ConvertAll<object>(delegate(QuarantineShown t) { return t.ToJson(l.Now); })).Set("gone", gone.ConvertAll<object>(delegate(string id) { return id; }));
+            return true;
+        }
+
+        /// <summary>`anew`: whatever is remembered of it is read once more.</summary>
+        QuarantineListing Whole(bool anew)
+        {
+            long at = -1, now = 0;
+            List<QuarantineShown> all = new List<QuarantineShown>();
+            List<string> said = new List<string>();
             QuarantineFacts accounts = QuarantineLook.Accounts(config.Owner);
             QuarantineGaps gaps = new QuarantineGaps(delegate(string path) { return QuarantineRules.OtherAccount(path, accounts); });
             int others = 0;
             Dictionary<string, string> places = new Dictionary<string, string>();
             Stores(gaps, delegate(List<QuarantineStore> stores)
             {
+                if (anew) watch.Forget();
                 at = Tidied(stores, true);
-                long now = Tickets.NowMs();
+                now = Tickets.NowMs();
+                // Asked once more: what was just put in order has changed by that.
+                Dictionary<QuarantineStore, QuarantineMemory.Look> looks = watch.Look(stores);
                 List<KeyValuePair<QuarantineStore, string>> ids = new List<KeyValuePair<QuarantineStore, string>>();
-                foreach (QuarantineStore s in stores) foreach (string id in s.Ids(gaps)) ids.Add(new KeyValuePair<QuarantineStore, string>(s, id));
-                // null = it is not there any more; one without a path = of another account.
-                JObj[] shown = new JObj[ids.Count];
+                List<KeyValuePair<QuarantineStore, QuarantineShown>> shown = new List<KeyValuePair<QuarantineStore, QuarantineShown>>();
+                foreach (QuarantineStore s in stores)
+                {
+                    QuarantineMemory.Look look;
+                    if (!looks.TryGetValue(s, out look))
+                    {
+                        foreach (string id in s.Ids(gaps)) ids.Add(new KeyValuePair<QuarantineStore, string>(s, id));
+                        continue;
+                    }
+                    List<string> unknown = new List<string>();
+                    foreach (QuarantineMemory.Place p in look.Places)
+                        if (p.Things == null) unknown.Add(p.Name);
+                        else foreach (QuarantineShown t in p.Things) shown.Add(new KeyValuePair<QuarantineStore, QuarantineShown>(s, t));
+                    foreach (string id in s.IdsIn(unknown)) ids.Add(new KeyValuePair<QuarantineStore, string>(s, id));
+                }
+                QuarantinePoints.Opened("list", ids.Count);
+                // null = it is not there any more.
+                QuarantineShown[] read = new QuarantineShown[ids.Count];
                 using (QuarantineTables tables = new QuarantineTables())
                     AtOnce.Some(ids.Count, delegate(int i)
                     {
                         QuarantineStore s = ids[i].Key;
                         using (QuarantineEntry e = s.OpenOrTell(ids[i].Value, gaps))
-                            if (e != null && e.Kept) shown[i] = QuarantineRules.OtherAccount(s.Volume.Letter + ":" + e.Meta.Path, accounts) ? new JObj() : Shown(s, e, now, tables);
+                            if (e != null && e.Kept) read[i] = QuarantineRules.OtherAccount(s.Volume.Letter + ":" + e.Meta.Path, accounts) ? QuarantineWatch.Shown(s, e) : Counted(s, e, tables);
                     });
-                for (int i = 0; i < shown.Length; i++)
+                for (int i = 0; i < read.Length; i++) if (read[i] != null) shown.Add(new KeyValuePair<QuarantineStore, QuarantineShown>(ids[i].Key, read[i]));
+                foreach (KeyValuePair<QuarantineStore, QuarantineShown> one in shown)
                 {
-                    if (shown[i] == null) continue;
-                    string id = ids[i].Value, letter = ids[i].Key.Volume.Letter, first;
-                    if (places.TryGetValue(id, out first))
+                    string letter = one.Key.Volume.Letter, first;
+                    if (places.TryGetValue(one.Value.Id, out first))
                     {
                         string copy = "Dysk " + letter + ": ma kopię kwarantanny z dysku " + first + ":. Odłącz jeden z nich.";
-                        if (!twice.Contains(copy)) twice.Add(copy);
+                        if (!said.Contains(copy)) said.Add(copy);
                         continue;
                     }
-                    places[id] = letter;
-                    if (shown[i].Contains("path")) all.Add(shown[i]);
-                    else others++;
+                    places[one.Value.Id] = letter;
+                    if (QuarantineRules.OtherAccount(one.Value.Path, accounts)) others++;
+                    else all.Add(one.Value);
                 }
             });
-            List<string> said = twice;
             if (others > 0) said.Add(OthersWhy(others));
             said.AddRange(gaps.Ours);
             // Last: with many of them, what could not be read is the more important.
             said.AddRange(gaps.Strange);
-            // The number as well: things moved in the same moment must not change places between two pages.
-            all.Sort(delegate(JObj a, JObj b)
-            {
-                int newer = ((long)b["movedAt"]).CompareTo((long)a["movedAt"]);
-                return newer != 0 ? newer : string.CompareOrdinal((string)a["id"], (string)b["id"]);
-            });
-            List<object> told = new List<object>();
-            for (int i = 0; i < said.Count && i < QuarantineGaps.Most; i++) told.Add(said[i]);
-            int more = said.Count - told.Count + gaps.More;
-            if (more > 0) told.Add("I jeszcze " + more + " innych rzeczy, których nie da się odczytać. Nadal leżą w kwarantannie.");
-            Listing l = new Listing();
-            l.All = all;
-            l.Told = told;
-            l.Version = VersionOf(all);
+            List<object> sentences = new List<object>();
+            for (int i = 0; i < said.Count && i < QuarantineGaps.Most; i++) sentences.Add(said[i]);
+            int more = said.Count - sentences.Count + gaps.More;
+            if (more > 0) sentences.Add("I jeszcze " + more + " innych rzeczy, których nie da się odczytać. Nadal leżą w kwarantannie.");
+            QuarantineListing l = new QuarantineListing(all, sentences, now);
             l.At = at;
             return l;
         }
@@ -622,39 +650,22 @@ namespace RegulatedSpace
             return n + (n == 1 ? " rzecz" : " rzeczy") + " innego konta Windowsa " + (few ? "leżą" : "leży") + " w kwarantannie. Stąd nie da się " + (n == 1 ? "jej" : "ich") + " przywrócić ani usunąć.";
         }
 
-        /// <summary>
-        /// The same for every page of one list, and another as soon as anything came, went or lost a part: then the pages do not
-        /// fit together and the window starts anew. The number of things alone would not tell one that came from one that went.
-        /// </summary>
-        static string VersionOf(List<JObj> all)
+        static QuarantineShown Counted(QuarantineStore s, QuarantineEntry e, QuarantineTables tables)
         {
-            System.Text.StringBuilder s = new System.Text.StringBuilder();
-            foreach (JObj o in all) s.Append((string)o["id"]).Append(' ').Append((long)o["files"]).Append(' ').Append((long)o["bytes"]).Append('\n');
-            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create())
-                return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.ASCII.GetBytes(s.ToString())), 0, 16).Replace("-", "").ToLowerInvariant();
-        }
-
-        static JObj Shown(QuarantineStore s, QuarantineEntry e, long now, QuarantineTables tables)
-        {
-            QuarantineMeta m = e.Meta;
-            long files = m.Files, bytes = m.Bytes;
-            bool partial = e.State == QuarantineState.PartlyPurged;
-            if (partial || m.Shared)
+            QuarantineShown t = QuarantineWatch.Shown(s, e);
+            t.Partial = e.State == QuarantineState.PartlyPurged;
+            if (!t.Partial && !t.Shared) return t;
+            // Part of it is gone, or another name of a file is and the file counts here now: the numbers of the day it came are
+            // not true any more, and those of the removal would never agree with them.
+            try
             {
-                // Part of it is gone, or another name of a file is and the file counts here now: the numbers of the day it came are
-                // not true any more, and those of the removal would never agree with them.
-                try
-                {
-                    QuarantineContent left = tables.Count(s, e);
-                    files = left.Files;
-                    bytes = left.Bytes;
-                }
-                catch (Win32Exception x) { Log.Warn("wpis kwarantanny " + e.Id + ": " + x.Message); }
-                catch (Refusal x) { Log.Warn("wpis kwarantanny " + e.Id + ": " + x.Message); }
+                QuarantineContent left = tables.Count(s, e);
+                t.Files = left.Files;
+                t.Bytes = left.Bytes;
             }
-            JObj o = new JObj().Set("id", e.Id).Set("path", s.Volume.Letter + ":" + m.Path).Set("dir", m.Directory).Set("bytes", bytes).Set("files", files).Set("movedAt", m.MovedAtMs).Set("expired", m.Expired(now)).Set("reason", m.Reason);
-            if (m.Shared) o.Set("shared", true);
-            return partial ? o.Set("partial", true) : o;
+            catch (Win32Exception x) { Log.Warn("wpis kwarantanny " + e.Id + ": " + x.Message); }
+            catch (Refusal x) { Log.Warn("wpis kwarantanny " + e.Id + ": " + x.Message); }
+            return t;
         }
 
         // ------------------------------------------------------------ q.restore, q.allowBack

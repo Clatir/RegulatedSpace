@@ -28,6 +28,12 @@ namespace RegulatedSpace
         public QuarantineGroup Group;
         public int N;
 
+        /// <summary>
+        /// When its description was read nobody had it open to write to it. Whoever had could go on and no log would tell of it
+        /// (QuarantineMemory): a change is noted once for as long as the file is open.
+        /// </summary>
+        public bool Quiet;
+
         /// <summary>The folder the thing itself lies in, and its name there.</summary>
         public SafeFileHandle Place { get { return Group == null ? Folder : Group.Items; } }
         public string Name { get { return Group == null ? QuarantineMeta.Item : QuarantineGroupId.NameOf(N); } }
@@ -103,6 +109,8 @@ namespace RegulatedSpace
         /// <summary>The groups that were opened, null = under this number lies none; for as long as this store, or until `Forget`.</summary>
         readonly Dictionary<string, QuarantineGroup> groups = new Dictionary<string, QuarantineGroup>();
         string home;
+        /// <summary>The caller holds the lock, so none of ours is writing in a group, and nobody is stopped by looking who is.</summary>
+        public volatile bool Locked;
 
         QuarantineStore(VolumeFacts volume, string testRoot, SafeFileHandle folder)
         {
@@ -335,9 +343,11 @@ namespace RegulatedSpace
         internal static List<string> Entries(List<FolderItem> items)
         {
             List<string> ids = new List<string>();
-            foreach (FolderItem i in items) if ((i.Attributes & Native.ATTR_DIRECTORY) != 0 && Tickets.ValidId(i.Name)) ids.Add(i.Name);
+            foreach (FolderItem i in items) if (IsEntry(i)) ids.Add(i.Name);
             return ids;
         }
+
+        static bool IsEntry(FolderItem i) { return (i.Attributes & Native.ATTR_DIRECTORY) != 0 && Tickets.ValidId(i.Name); }
 
         /// <summary>A partition with a letter and nothing on it that Windows knows, so no quarantine either.</summary>
         static bool Unformatted(string letter)
@@ -561,10 +571,13 @@ namespace RegulatedSpace
         // ------------------------------------------------------------ the entries
 
         /// <summary>The numbers of all that lies here, each thing of a group by its own.</summary>
-        public List<string> Ids(QuarantineGaps gaps)
+        public List<string> Ids(QuarantineGaps gaps) { return IdsIn(FolderNames(gaps)); }
+
+        /// <summary>The same for these folders.</summary>
+        public List<string> IdsIn(List<string> folders)
         {
             List<string> ids = new List<string>();
-            foreach (string name in FolderNames(gaps))
+            foreach (string name in folders)
             {
                 QuarantineGroup g = null;
                 try { g = Group(name); }
@@ -588,6 +601,14 @@ namespace RegulatedSpace
             return Entries(items);
         }
 
+        /// <summary>The same, each with its number in the file table.</summary>
+        public List<KeyValuePair<string, long>> FolderNumbers()
+        {
+            List<KeyValuePair<string, long>> all = new List<KeyValuePair<string, long>>();
+            foreach (FolderItem i in QuarantineContent.List(folder)) if (IsEntry(i)) all.Add(new KeyValuePair<string, long>(i.Name, i.Reference));
+            return all;
+        }
+
         /// <summary>
         /// Held by whoever adds a name to a folder or takes one away while many threads do so in the same folder. NTFS lets in one at
         /// a time, and those who queue there wait many times longer than it would take them all one after another.
@@ -605,7 +626,7 @@ namespace RegulatedSpace
             {
                 QuarantineGroup g;
                 if (groups.TryGetValue(id, out g)) return g;
-                g = QuarantineGroup.Open(folder, id, out why);
+                g = QuarantineGroup.Open(folder, id, Locked, out why);
                 // One whose rights were changed may get them back.
                 if (why == null) groups[id] = g;
                 return g;
@@ -801,6 +822,8 @@ namespace RegulatedSpace
                 if (why == null) return;
                 Folders.SetRights(h, Rights);
                 foreach (string name in files) QuarantineFile.Close(h, name, Rights);
+                // Who let somebody in may have it open still: the next time is to be noted as well.
+                DiskLog.End(h);
                 Log.Warn("wpis kwarantanny " + id + " dostał z powrotem swoje uprawnienia, było: " + why);
             }
         }
@@ -818,7 +841,7 @@ namespace RegulatedSpace
         {
             try
             {
-                byte[] b = QuarantineFile.Read(e.Folder, QuarantineMeta.File, MostMeta);
+                byte[] b = QuarantineFile.Read(e.Folder, QuarantineMeta.File, MostMeta, out e.Quiet);
                 if (b == null) return null;
                 e.MetaHash = QuarantineMeta.HashOf(b);
                 return QuarantineMeta.Parse(new UTF8Encoding(false, true).GetString(b).TrimEnd('\n'), e.Id);
@@ -1046,19 +1069,31 @@ namespace RegulatedSpace
         /// </summary>
         public static byte[] Read(SafeFileHandle folder, string name, long most)
         {
-            return Read(folder, name, most, true);
+            bool quiet;
+            return Read(folder, name, most, true, Native.SHARE_ALL, out quiet);
+        }
+
+        /// <summary>The same. `quiet`: nobody had it open to write to it, and nobody could begin to while it was read.</summary>
+        public static byte[] Read(SafeFileHandle folder, string name, long most, out bool quiet)
+        {
+            return Read(folder, name, most, true, SHARE_READ | SHARE_DELETE, out quiet);
         }
 
         /// <summary>The same whoever wrote it: only for words in a sentence.</summary>
         public static byte[] ReadAny(SafeFileHandle folder, string name, long most)
         {
-            return Read(folder, name, most, false);
+            bool quiet;
+            return Read(folder, name, most, false, Native.SHARE_ALL, out quiet);
         }
 
-        static byte[] Read(SafeFileHandle folder, string name, long most, bool trusted)
+        const uint SHARE_READ = 1, SHARE_DELETE = 4;
+
+        static byte[] Read(SafeFileHandle folder, string name, long most, bool trusted, uint share, out bool quiet)
         {
             SafeFileHandle h;
-            int status = NtFile.OpenExact(folder, name, Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL, NtFile.FILE_OPEN, Options | NtFile.FILE_COMPLETE_IF_OPLOCKED, Native.SHARE_ALL, out h);
+            quiet = (share & ~(SHARE_READ | SHARE_DELETE)) == 0;
+            int status = NtFile.OpenExact(folder, name, Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL, NtFile.FILE_OPEN, Options | NtFile.FILE_COMPLETE_IF_OPLOCKED, share, out h);
+            if (quiet && status == NtFile.STATUS_SHARING_VIOLATION) return Read(folder, name, most, trusted, Native.SHARE_ALL, out quiet);
             if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) return null;
             if (status < 0) throw NtFile.Error(status, name);
             using (h)

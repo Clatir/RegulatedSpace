@@ -36,16 +36,25 @@ namespace RegulatedSpace
             }
         }
 
+        /// <summary>A place of the quarantine about which nothing is left to do: the entry, or the group under this name. Told by many threads at once.</summary>
+        public delegate void Finished(QuarantineStore s, string name, QuarantineEntry e, QuarantineGroup g);
+
+        /// <summary>The caller holds the lock. Every entry is opened, so with many of them this takes seconds.</summary>
+        static void Run(List<QuarantineStore> stores)
+        {
+            List<KeyValuePair<QuarantineStore, string>> all = new List<KeyValuePair<QuarantineStore, string>>();
+            foreach (QuarantineStore s in stores) foreach (string id in s.FolderNames(null)) all.Add(new KeyValuePair<QuarantineStore, string>(s, id));
+            Run(all, true, delegate { });
+        }
+
         /// <summary>
-        /// The caller holds the lock. Every entry is opened, so with many of them this takes seconds. `others` = another program may
-        /// have held it since the last time.
+        /// The caller holds the lock, and with the rest nothing has happened since the last time. `others` = another program may have held
+        /// it since then.
         /// </summary>
-        public static void Run(List<QuarantineStore> stores, bool others)
+        public static void Run(List<KeyValuePair<QuarantineStore, string>> all, bool others, Finished finished)
         {
             QuarantineJournal.Owed = false;
             if (others) lock (Right) Right.Clear();
-            List<KeyValuePair<QuarantineStore, string>> all = new List<KeyValuePair<QuarantineStore, string>>();
-            foreach (QuarantineStore s in stores) foreach (string id in s.FolderNames(null)) all.Add(new KeyValuePair<QuarantineStore, string>(s, id));
             if (all.Count == 0) return;
             QuarantineTold journal = null;
             try { journal = new QuarantineTold(QuarantineJournal.Read()); }
@@ -65,8 +74,8 @@ namespace RegulatedSpace
                         if (journal == null) return;
                         QuarantineStore s = all[i].Key;
                         QuarantineGroup g = s.Group(id);
-                        if (g != null) QuarantineGroupTidy.Run(s, g, journal, delegate() { return disks.Settled(s, g.Settle); });
-                        else One(s, id, journal, tables, disks);
+                        if (g == null) One(s, id, journal, tables, disks, finished);
+                        else if (QuarantineGroupTidy.Run(s, g, journal, delegate() { return disks.Settled(s, g.Settle); })) finished(s, id, null, g);
                     }
                     catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
                     catch (IOException e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
@@ -106,7 +115,7 @@ namespace RegulatedSpace
                     List<QuarantineStore> stores = QuarantineStore.All(testRoot, null);
                     try
                     {
-                        if (journal) Run(stores, true);
+                        if (journal) Run(stores);
                         QuarantineStore.Tidy(stores);
                     }
                     finally { foreach (QuarantineStore s in stores) s.Dispose(); }
@@ -115,7 +124,7 @@ namespace RegulatedSpace
             catch (Exception e) { Log.Error("porządek po kwarantannie: " + e.Message); }
         }
 
-        static void One(QuarantineStore s, string id, QuarantineTold journal, QuarantineTables tables, Disks disks)
+        static void One(QuarantineStore s, string id, QuarantineTold journal, QuarantineTables tables, Disks disks, Finished finished)
         {
             using (QuarantineEntry e = s.Open(id))
             {
@@ -126,6 +135,7 @@ namespace RegulatedSpace
                     if (e.State == QuarantineState.PartlyPurged) Partly(s, e, journal, tables, disks);
                 }
                 if (!e.Kept) s.Clear(e);
+                else if (e.State == QuarantineState.Held) finished(s, id, e, null);
             }
         }
 

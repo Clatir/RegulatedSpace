@@ -40,6 +40,10 @@ namespace RegulatedSpace
         /// <summary>null = it cannot be read, or somebody else could write to it: then it says nothing, and the next line makes a new one.</summary>
         QuarantineGroupLog log;
         FileStream writing;
+        /// <summary>Look whether somebody is writing in it: while one of ours may be, that would stop him.</summary>
+        bool locked;
+        /// <summary>As QuarantineEntry.Quiet, for all its files.</summary>
+        public bool Quiet;
 
         QuarantineGroup(string id) { Id = id; }
 
@@ -71,10 +75,11 @@ namespace RegulatedSpace
         }
 
         /// <summary>null = no group lies there, or, with `why`, one of which somebody has changed the rights.</summary>
-        internal static QuarantineGroup Open(SafeFileHandle store, string id, out string why)
+        internal static QuarantineGroup Open(SafeFileHandle store, string id, bool locked, out string why)
         {
             why = null;
             QuarantineGroup g = new QuarantineGroup(id);
+            g.locked = g.Quiet = locked;
             int status = NtFile.Open(store, id, Look, NtFile.FILE_OPEN, QuarantineContent.FolderOptions, Native.SHARE_ALL, null, out g.Folder);
             if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_NOT_A_DIRECTORY) return null;
             if (status < 0) throw NtFile.Error(status, "grupa w kwarantannie");
@@ -127,7 +132,14 @@ namespace RegulatedSpace
         /// <summary>A file the disk does not give back counts as one that cannot be read, like one of somebody else: that is what the second copy is for.</summary>
         byte[] Bytes(string name, long most, ref Win32Exception trouble)
         {
-            try { return QuarantineFile.Read(Folder, name, most); }
+            try
+            {
+                if (!locked) return QuarantineFile.Read(Folder, name, most);
+                bool quiet;
+                byte[] b = QuarantineFile.Read(Folder, name, most, out quiet);
+                Quiet &= quiet;
+                return b;
+            }
             catch (Win32Exception e) { trouble = e; }
             catch (IOException e) { trouble = new Win32Exception(System.Runtime.InteropServices.Marshal.GetHRForException(e) & 0xFFFF, e.Message); }
             Log.Warn("grupa w kwarantannie " + Id + ": " + name + ": " + trouble.Message);
@@ -201,7 +213,8 @@ namespace RegulatedSpace
         public void Came(int n, long reference) { lying[n] = reference; }
         public void Left(int n) { lying.Remove(n); }
 
-        public long ItemsNumber { get { return QuarantineContent.ReferenceOf(Items) & 0xFFFFFFFFFFFFL; } }
+        public long ItemsNumber { get { return ItemsReference & 0xFFFFFFFFFFFFL; } }
+        public long ItemsReference { get { return QuarantineContent.ReferenceOf(Items); } }
 
         /// <summary>`told`: the journal knows that it came.</summary>
         public QuarantineState StateOf(int n, bool told)
@@ -324,6 +337,17 @@ namespace RegulatedSpace
         {
             if (log != null) foreach (int n in log.Told) if (!lying.ContainsKey(n) && !over.Contains(n) && log.Of(n).What != QuarantineGroupLog.Closed) return false;
             return true;
+        }
+
+        /// <summary>All that lies there is whole and known, nothing is said of it, and of what has left the journal knows how it ended.</summary>
+        public bool Finished
+        {
+            get
+            {
+                if (!Anything || Whole() != null || !Known(new HashSet<int>())) return false;
+                foreach (int n in lying.Keys) if (WordOf(n) != null || StateOf(n, false) != QuarantineState.Held) return false;
+                return true;
+            }
         }
 
         /// <summary>As `Over`, for rs-admin: the service makes the list shorter when it has grown long.</summary>
@@ -467,8 +491,11 @@ namespace RegulatedSpace
                 if (why == null) return true;
                 Folders.SetRights(folder, rights);
                 if (items != null) Folders.SetRights(items, rights);
+                // As in QuarantineStore.Mend.
+                if (items != null) DiskLog.End(items);
             }
             foreach (string name in files) QuarantineFile.Close(folder, name, rights);
+            DiskLog.End(folder);
             Log.Warn("grupa w kwarantannie " + id + " dostała z powrotem swoje uprawnienia, było: " + why);
             return true;
         }

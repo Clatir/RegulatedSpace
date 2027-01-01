@@ -14,13 +14,15 @@ namespace RegulatedSpace
 
         /// <summary>
         /// The caller holds the lock, and the rights of the group are as they should be. `settled`: waits for the disk of the group, once for
-        /// all that lies there, if a line of the journal could outlive what it tells of; false = it may not be written.
+        /// all that lies there, if a line of the journal could outlive what it tells of; false = it may not be written. true = nothing of it
+        /// is left to do, now or later.
         /// </summary>
-        public static void Run(QuarantineStore s, QuarantineGroup g, QuarantineTold journal, Func<bool> settled)
+        public static bool Run(QuarantineStore s, QuarantineGroup g, QuarantineTold journal, Func<bool> settled)
         {
-            if (g.Meta != null && !Told(s, g, journal, settled)) return;
+            if (g.Meta != null && !Told(s, g, journal, settled)) return false;
             g.Unsay();
             Drop(s, g);
+            return g.Finished;
         }
 
         /// <summary>The group goes when nothing lies in it any more. What fails now happens with the next operation.</summary>

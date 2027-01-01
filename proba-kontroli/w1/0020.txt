@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> limit 660  [0.0 s]
+> ps '@echo off …  [165.5 s]
+stare ustawienia: False, stara kopia: False
+
+  ok  1 tests\windows\quarantine.spec.ts:2576:1 › trwałe usunięcie: tylko z biletu, tylko to, co w nim jest, dowiązanie jako dowiązanie (2.8s)
+  ok  2 tests\windows\quarantine.spec.ts:2614:1 › agent mówi zdaniem i kodem, dlaczego kwarantanna albo pomocnik zostały (1.1m)
+  ok  3 tests\windows\quarantine.spec.ts:2698:1 › plik, którego nie da się usunąć, zostaje w kwarantannie i można go przywrócić albo dokończyć (3.1s)
+  ok  4 tests\windows\quarantine.spec.ts:2734:1 › jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zostało i dlaczego (1.8s)
+  ok  5 tests\windows\quarantine.spec.ts:2765:1 › puste foldery usuwają się tak samo jak pełne, także jeden w drugim (1.8s)
+  ok  6 tests\windows\quarantine.spec.ts:2780:1 › usuwanie mówi, ile już zniknęło, i daje się przerwać: reszta leży dalej i da się dokończyć (6.8s)
+  ok  7 tests\windows\quarantine.spec.ts:2809:1 › przerwany w środku folder leży dalej w części, której nie zdążył usunąć (6.5s)
+  ok  8 tests\windows\quarantine.spec.ts:2862:1 › przerwane usuwanie: dziennik mówi, ile zniknęło i ile zostało, a następny wpis ma liczby reszty (4.5s)
+  ok  9 tests\windows\quarantine.spec.ts:2881:1 › zabity rs-admin: wpis o tym, co zniknęło, dopisuje się raz, a po drugim przerwaniu drugi, o reszcie (3.4s)
+  ok 10 tests\windows\quarantine.spec.ts:2913:1 › przywrócenie reszty przerwane zaraz po zmianie nazwy: dziennik ma liczby tej reszty (2.2s)
+  ok 11 tests\windows\quarantine.spec.ts:2926:1 › reszty nie da się policzyć: dziennik mówi „nie wiadomo” i nie zgaduje, a całych rzeczy nikt nie liczy od nowa (3.8s)
+  ok 12 tests\windows\quarantine.spec.ts:2950:1 › „Przerwij” przy ostatnim pliku folderu: folder zniknął cały, więc nic nie zostało (5.2s)
+przerwania usuwania w punktach: 22
+  ok 13 tests\windows\quarantine.spec.ts:3567:1 › rs-admin przerwany w każdym punkcie usuwania: reszta jest cała, a usuwanie da się dokończyć (10.8s)
+  ok 14 tests\windows\quarantine.spec.ts:3698:1 › dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co jeszcze leży (1.3s)
+  14 passed (2.7m)
+KONIEC 0

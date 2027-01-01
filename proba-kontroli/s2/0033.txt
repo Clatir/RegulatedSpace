@@ -1,0 +1,64 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\nowe2.tgz') | Out-Null …  [0.3 s]
+50182
+> ps $d='C:\rs\nowe2' …  [3.7 s]
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 50 | Out-String -Width 1500  [0.2 s]
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  x  10 tests\windows\samba.spec.ts:348:3 › samba: rs-samba-nowa: a full server says that it is full (5.7s)
+
+
+
+  1) tests\windows\samba.spec.ts:348:3 › samba: rs-samba-stara: a full server says that it is full ─
+
+    Error: expect(received).toMatch(expected)
+
+    Expected pattern: /miejsc/
+    Received string:  "undefined: undefined"
+
+      361 |     no(await check(small, `${LETTER}\\średni.bin`))
+      362 |     console.log(said[2])
+    > 363 |     for (const t of said) expect.soft(t).toMatch(/miejsc/)
+          |                                          ^
+      364 |     expect(linux(s, 'ls -A /dane/maly')).toBe('cudzy')
+      365 |     linux(s, 'rm /dane/maly/cudzy')
+      366 |   })
+        at C:\rs\nowe\tests\windows\samba.spec.ts:363:42
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-570e5-server-says-that-it-is-full\error-context.md
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-570e5-server-says-that-it-is-full\error-context.md
+
+  2) tests\windows\samba.spec.ts:348:3 › samba: rs-samba-nowa: a full server says that it is full ──
+
+    Error: expect(received).toMatch(expected)
+
+    Expected pattern: /miejsc/
+    Received string:  "undefined: undefined"
+
+      361 |     no(await check(small, `${LETTER}\\średni.bin`))
+      362 |     console.log(said[2])
+    > 363 |     for (const t of said) expect.soft(t).toMatch(/miejsc/)
+          |                                          ^
+      364 |     expect(linux(s, 'ls -A /dane/maly')).toBe('cudzy')
+      365 |     linux(s, 'rm /dane/maly/cudzy')
+      366 |   })
+        at C:\rs\nowe\tests\windows\samba.spec.ts:363:42
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-6cb64-server-says-that-it-is-full\error-context.md
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-6cb64-server-says-that-it-is-full\error-context.md
+
+  2 failed
+    tests\windows\samba.spec.ts:348:3 › samba: rs-samba-stara: a full server says that it is full ──
+    tests\windows\samba.spec.ts:348:3 › samba: rs-samba-nowa: a full server says that it is full ───
+  8 passed (3.6m)
+KONIEC 1

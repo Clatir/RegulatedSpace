@@ -1,0 +1,30 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stare.tgz') | Out-Null …  [0.3 s]
+59059
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\mk.ps1') | Out-Null …  [0.3 s]
+550
+> ps $env:TESTB='1'
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\mk.ps1 stare C:\rs\stare.tgz 2>&1 | Out-String -Width 300  [5.0 s]
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\z7.tgz') | Out-Null …  [0.3 s]
+121542
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\mk.ps1') | Out-Null …  [0.3 s]
+550
+> ps $env:TESTB='1'
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\mk.ps1 z7 C:\rs\z7.tgz 2>&1 | Out-String -Width 300  [4.9 s]
+rs-service.exe 1.1.4: zbudowany, 148 plików
+rs-admin.exe 1.1.4: zbudowany, 96 plików
+rs-agent.exe 1.1.4: zbudowany, 170 plików
+rs-setup.exe 1.1.4: zbudowany, 94 plików
+rs-service.exe 1.1.4 (test): zbudowany, 148 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 96 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 170 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 94 plików

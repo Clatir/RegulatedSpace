@@ -363,6 +363,6 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O67 Szybkość kwarantanny (1.1.4)
 - [ ] Odebrane
-- **Jak sprawdzić:** Przenieś do kwarantanny jeden plik. Potem „Czyszczenie” → pliki tymczasowe (kilkaset albo więcej) → „Wyczyść…”, „Cofnij”, jeszcze raz „Wyczyść…” i na końcu „Opróżnij kwarantannę”.
-- **Oczekiwany efekt:** Jeden plik znika prawie od razu. Przy wielu małych plikach odkładanie i trwałe usuwanie są wyraźnie krótsze niż w 1.1.3, a „Cofnij” nie dłuższe.
+- **Jak sprawdzić:** „Czyszczenie” → pliki tymczasowe (kilkaset albo więcej) → „Wyczyść…”, „Cofnij”, jeszcze raz „Wyczyść…” i na końcu „Opróżnij kwarantannę”.
+- **Oczekiwany efekt:** Przy wielu małych plikach odkładanie i trwałe usuwanie są wyraźnie krótsze niż w 1.1.3, a „Cofnij” nie dłuższe.
 - **Co oznacza błąd:** Dysk tego komputera potwierdza zapis inaczej niż dyski maszyn testowych. Napisz, ile było plików, który to dysk i ile trwało. Plikom nic nie grozi.

@@ -4,8 +4,9 @@
 
 Szybsza kwarantanna i trwałe usuwanie, z tymi samymi zabezpieczeniami.
 
-- Do kwarantanny: jeden plik albo folder trafia tam prawie od razu, a setki małych plików w mniej więcej połowie poprzedniego czasu. W pomiarze
-  500 małych plików zeszło z 7,5 do 4 sekund na wolniejszym dysku i z 3,8 do 1,8 sekundy na szybkim.
+- Do kwarantanny: setki małych plików trafiają tam w mniej więcej połowie poprzedniego czasu, a pojedyncze rzeczy odkładane jedna po drugiej prawie
+  od razu (pierwsza po przerwie tak jak wcześniej). W pomiarze 500 małych plików zeszło z 7,3 do 4 sekund na wolniejszym dysku i z 3,8 do 1,7 sekundy
+  na szybkim, a 10 000 plików na wolniejszym z 3 minut do 1 minuty i 43 sekund. Mierzone na maszynie testowej bez programu antywirusowego.
 - „Usuń trwale” z kwarantanny: wiele drobnych plików na wolniejszym dysku znika około trzy razy szybciej. Okno zgody Windowsa jest jak dotąd.
 - „Cofnij” i „Przywróć”: wiele drobnych plików wraca trochę szybciej na wolniejszym dysku, a na szybkim tak jak wcześniej. Pomocnik zajmuje przy tym
   procesor o połowę krócej.

@@ -13,6 +13,8 @@ export interface FolderAt {
 export interface LeftoverPath {
   path: string
   why: string
+  /** The profile of a browser: passwords, history and bookmarks are inside (D59). */
+  personal?: 'przegladarka'
 }
 
 export const fold = (s: string): string => s.toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '')

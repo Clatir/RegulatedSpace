@@ -19,6 +19,7 @@ const limits = [
   { file: 'docs/decyzje.md', lines: 1000, kb: 200 },
   { file: 'docs/decyzje-techniczne.md', lines: 1000, kb: 200 },
   { file: 'docs/kontrakty.md', lines: 900, kb: 80 },
+  { file: 'docs/kontrakty-siec.md', lines: 300, kb: 40 },
 ]
 // Every range file of T (`docs/decyzje-techniczne-T<from>-T<to>.md`), in order: a new one is limited the day it is made,
 // with no list to remember (FI T562).

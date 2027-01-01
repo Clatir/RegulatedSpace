@@ -1,0 +1,26 @@
+> klik 777 271  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.2 s]
+> ps gci D:\ -force | select Name  [1.6 s]
+
+Name                      
+----                      
+$RECYCLE.BIN              
+$RegulatedSpace.Quarantine
+Filmy                     
+Kopia zdjęć               
+System Volume Information
+> prad   [0.6 s]
+prąd odcięty; QEMU 7998
+> czekaj-na-windows   [22.0 s]
+pulpit jest
+> czekaj 5  [5.0 s]
+> ps gci D:\ -force | select Name; (gci 'D:\$RegulatedSpace.Quarantine' -recurse -force -file -ea 0| measure -sum Length) | select Count,Sum; gci C:\Progra …  [1.7 s]
+
+Name                      
+----                      
+$RECYCLE.BIN              
+$RegulatedSpace.Quarantine
+Filmy                     
+Kopia zdjęć               
+System Volume Information

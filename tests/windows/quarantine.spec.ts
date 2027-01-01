@@ -957,6 +957,66 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
   }
 })
 
+test('plik i folder z atrybutem rozszerzonym przechodzą całą drogę: skan, „Duplikaty”, „Przenieś”, kwarantanna, „Cofnij”', async () => {
+  const dir = fresh('Z atrybutem')
+  const place = `${ROOT}\\z-atrybutem`
+  rmSync(place, { recursive: true, force: true })
+  mkdirSync(place, { recursive: true })
+  const folder = `${dir}\\Folder`
+  mkdirSync(folder)
+  const content = Buffer.alloc(300_000, 5)
+  const paths = [`${dir}\\uruchomiony.exe`, `${folder}\\w środku.exe`]
+  for (const p of paths) writeFileSync(p, content)
+  const extra = (path: string): string => run('fsutil.exe', ['file', 'queryEA', path]).out
+  // Windows gives one to every program it has checked before its start, and it may lie on a folder as well.
+  for (const p of [folder, ...paths]) {
+    const r = run('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/windows/atrybut-rozszerzony.ps1'), '-Sciezka', p])
+    if (r.code !== 0) throw new Error(r.out)
+  }
+  const before = [folder, paths[0]!].map(snap)
+  const agent = Agent.open('helper-test')
+  try {
+    expect(await agent.ask('init')).toMatchObject({ ok: true })
+
+    const started = await good('scan.start', { letter: 'T' })
+    const scanned = await pipe.until((l) => l.scanId === started.scanId && ['scan.done', 'scan.failed'].includes(String(l.type)), LONG)
+    expect(scanned, JSON.stringify(scanned)).toMatchObject({ type: 'scan.done' })
+    const view = new ScanView('t', readFileSync(String(scanned.file)))
+    for (const p of [folder, ...paths]) {
+      const node = findPath(view.s, view.t, p)
+      expect(node, p).toBeGreaterThan(0)
+      expect(view.s.flags[node]! & (F.CLOUD | F.RECALL), p).toBe(0)
+    }
+
+    const digests = (await agent.ask('files.digest', { runId: 'atrybut', paths, whole: true })).items as { digest?: string; error?: string }[]
+    const sha = createHash('sha256').update(content).digest('hex')
+    expect(digests.map((d) => d.digest ?? d.error)).toEqual([sha, sha])
+
+    for (const [i, path] of [folder, paths[0]!].entries()) {
+      const to = `${place}\\${i}`
+      const [counted] = await measure(path)
+      const move = await agent.ask('move.start', { path, to, test: { from: DRIVE, to: place } })
+      expect(move, JSON.stringify(move)).toMatchObject({ ok: true })
+      const end = await agent.until((l) => l.moveId === move.moveId && ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type)), 120_000)
+      expect(end, JSON.stringify(end)).toMatchObject({ type: 'move.done' })
+      const copies = i ? [to] : [to, `${to}\\w środku.exe`]
+      for (const copy of copies) expect(extra(copy), copy).toContain('RSTEST')
+      expect(readFileSync(copies.at(-1)!).equals(content)).toBe(true)
+      // The original, with the numbers it was counted with before the copying.
+      const [gone] = await moved([exact(counted!)])
+      expect(existsSync(path)).toBe(false)
+      expect((await list()).map((x) => x.path)).toEqual([path])
+      await back(gone!.id!)
+      expect(snap(path)).toEqual(before[i])
+    }
+    for (const p of [folder, ...paths]) expect(extra(p), p).toContain('RSTEST')
+    for (const p of paths) expect(readFileSync(p).equals(content)).toBe(true)
+  } finally {
+    await agent.close()
+    rmSync(place, { recursive: true, force: true })
+  }
+})
+
 test('files.measure przed przeniesieniem: folder programu znanego tylko z ikony jest odrzucany od razu, a sam pomiar dalej działa', async () => {
   const dir = fresh('Program z ikoną')
   mkdirSync(`${dir}\\Edytor`)

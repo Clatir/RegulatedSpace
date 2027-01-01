@@ -1,0 +1,202 @@
+2027-01-01T04:01:54.594Z INFO start 1.1.3, proces 8200
+2027-01-01T04:02:00.919Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T04:02:01.224Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T04:02:01.224Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-6dd80ac8
+2027-01-01T04:02:05.194Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass24.<>c__DisplayClass26.<>c__DisplayClass28.<Put>b__22()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)
+2027-01-01T04:02:05.209Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 649f444a93ac43b5b3c2b081187103ee
+2027-01-01T04:02:05.209Z WARN wpis kwarantanny 649f444a93ac43b5b3c2b081187103ee: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:27.063Z INFO start 1.1.3, proces 8328
+2027-01-01T04:02:27.126Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 27dd8a98ae6c457492053dc3b13bc200
+2027-01-01T04:02:27.132Z WARN wpis kwarantanny 27dd8a98ae6c457492053dc3b13bc200: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:27.134Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 15644b64fc3344a58c3605f9a0c66e76
+2027-01-01T04:02:27.134Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 3e73770e40f4449f8dbc0d8b6117f9ea
+2027-01-01T04:02:27.134Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 4828b014692347afb9f0e9a83b1f5a94
+2027-01-01T04:02:27.136Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 1944814477ff47baaaa2c85fd7b805f7
+2027-01-01T04:02:27.136Z WARN wpis kwarantanny 4828b014692347afb9f0e9a83b1f5a94: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:27.136Z INFO dziennik uzupełniony po przerwaniu: przeniesienie dfe0d247d635486bbc013ae09f419169
+2027-01-01T04:02:27.136Z WARN wpis kwarantanny 15644b64fc3344a58c3605f9a0c66e76: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:27.136Z WARN wpis kwarantanny 3e73770e40f4449f8dbc0d8b6117f9ea: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:27.138Z INFO dziennik uzupełniony po przerwaniu: przeniesienie fbf38528ad9e445e93a92546b2d41f04
+2027-01-01T04:02:27.138Z INFO dziennik uzupełniony po przerwaniu: przeniesienie d54dec061ec54ea19fe198f35edece5c
+2027-01-01T04:02:28.155Z INFO start 1.1.3, proces 7608
+2027-01-01T04:02:28.224Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 3f9e740a422b4259b79375b98791a441
+2027-01-01T04:02:28.225Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 99768dd705054447bad54e951369aa93
+2027-01-01T04:02:28.225Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 939f9b6cbff242f585c402061d777f8d
+2027-01-01T04:02:28.226Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 61b8365777a4498baad18fc4a4d97ee4
+2027-01-01T04:02:28.226Z WARN wpis kwarantanny 61b8365777a4498baad18fc4a4d97ee4: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:28.226Z WARN wpis kwarantanny 939f9b6cbff242f585c402061d777f8d: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:28.226Z INFO dziennik uzupełniony po przerwaniu: przeniesienie a8dfed118c114561b7539530bd16ab74
+2027-01-01T04:02:28.229Z INFO dziennik uzupełniony po przerwaniu: przeniesienie a967a6d460c84f8aa68492cf07ff64dc
+2027-01-01T04:02:28.232Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 7d9f9ff269524f48be194486bd30b313
+2027-01-01T04:02:28.232Z INFO dziennik uzupełniony po przerwaniu: przeniesienie ccdf9144f1674e608a472b1bb4a1c7ce
+2027-01-01T04:02:28.232Z WARN wpis kwarantanny ccdf9144f1674e608a472b1bb4a1c7ce: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:28.232Z WARN wpis kwarantanny a967a6d460c84f8aa68492cf07ff64dc: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:28.232Z WARN wpis kwarantanny 99768dd705054447bad54e951369aa93: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:29.486Z INFO start 1.1.3, proces 1652
+2027-01-01T04:02:29.560Z INFO dziennik uzupełniony po przerwaniu: przywrocenie e4888a20f840488b9d26c8e0059e202a
+2027-01-01T04:02:30.909Z INFO start 1.1.3, proces 5960
+2027-01-01T04:02:30.979Z INFO dziennik uzupełniony po przerwaniu: przywrocenie a466809b4d994b0fb8a52e2d3cd1b0ca
+2027-01-01T04:02:33.015Z INFO start 1.1.3, proces 7404
+2027-01-01T04:02:33.848Z INFO start 1.1.3, proces 1712
+2027-01-01T04:02:34.675Z INFO start 1.1.3, proces 10152
+2027-01-01T04:02:35.500Z INFO start 1.1.3, proces 9592
+2027-01-01T04:02:36.342Z INFO start 1.1.3, proces 9784
+2027-01-01T04:02:37.180Z INFO start 1.1.3, proces 1384
+2027-01-01T04:02:37.236Z INFO dziennik uzupełniony po przerwaniu: przeniesienie acbf88b8142e42fabc63b8b3b324cf48
+2027-01-01T04:02:37.242Z WARN wpis kwarantanny acbf88b8142e42fabc63b8b3b324cf48: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:38.041Z INFO start 1.1.3, proces 7260
+2027-01-01T04:02:38.092Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 09f8a6b792f14094a77b75811350e4c8
+2027-01-01T04:02:38.098Z WARN wpis kwarantanny 09f8a6b792f14094a77b75811350e4c8: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:38.890Z INFO start 1.1.3, proces 6400
+2027-01-01T04:02:38.943Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 7ae15074d770449c9488a92a12a9bd87
+2027-01-01T04:02:38.950Z WARN wpis kwarantanny 7ae15074d770449c9488a92a12a9bd87: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:02:39.779Z INFO start 1.1.3, proces 812
+2027-01-01T04:02:42.161Z INFO start 1.1.3, proces 5824
+2027-01-01T04:02:43.046Z INFO start 1.1.3, proces 1104
+2027-01-01T04:02:43.933Z INFO start 1.1.3, proces 5252
+2027-01-01T04:02:43.985Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 135a35a605ce4a978c6b2ca768b014ee
+2027-01-01T04:02:44.792Z INFO start 1.1.3, proces 2684
+2027-01-01T04:02:45.654Z INFO start 1.1.3, proces 7980
+2027-01-01T04:02:46.525Z INFO start 1.1.3, proces 7748
+2027-01-01T04:02:47.412Z INFO start 1.1.3, proces 9028
+2027-01-01T04:02:48.304Z INFO start 1.1.3, proces 3576
+2027-01-01T04:02:55.385Z INFO dziennik uzupełniony po przerwaniu: usuniecie 24d86e1a8556407492ccd8924da5192f
+2027-01-01T04:03:00.293Z INFO dziennik uzupełniony po przerwaniu: usuniecie 37d648f60ae44264a2a3b84285e15dca
+2027-01-01T04:03:11.054Z INFO start 1.1.3, proces 2056
+2027-01-01T04:03:12.329Z INFO start 1.1.3, proces 8784
+2027-01-01T04:03:12.399Z INFO dziennik uzupełniony po przerwaniu: przywrocenie c7aba3a16ada4d3480340f045745b042
+2027-01-01T04:03:13.170Z INFO start 1.1.3, proces 8092
+2027-01-01T04:03:14.533Z INFO start 1.1.3, proces 9892
+2027-01-01T04:03:15.400Z INFO start 1.1.3, proces 2596
+2027-01-01T04:03:16.714Z INFO start 1.1.3, proces 7120
+2027-01-01T04:03:17.688Z INFO start 1.1.3, proces 9248
+2027-01-01T04:03:19.014Z INFO start 1.1.3, proces 5364
+2027-01-01T04:03:19.765Z INFO start 1.1.3, proces 692
+2027-01-01T04:03:21.071Z INFO start 1.1.3, proces 9748
+2027-01-01T04:03:21.881Z INFO start 1.1.3, proces 3120
+2027-01-01T04:03:23.131Z INFO start 1.1.3, proces 3004
+2027-01-01T04:03:23.203Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 7a6666acf3b343f28832e21b4ffacc1f
+2027-01-01T04:03:23.961Z INFO start 1.1.3, proces 7288
+2027-01-01T04:03:25.258Z INFO start 1.1.3, proces 9960
+2027-01-01T04:03:26.150Z INFO start 1.1.3, proces 7220
+2027-01-01T04:03:27.472Z INFO start 1.1.3, proces 9008
+2027-01-01T04:03:28.222Z INFO start 1.1.3, proces 3376
+2027-01-01T04:03:29.503Z INFO start 1.1.3, proces 6528
+2027-01-01T04:03:29.575Z INFO dziennik uzupełniony po przerwaniu: przywrocenie a4d347c0e2644cdeb22a4f1b2de9fdcd
+2027-01-01T04:03:29.575Z INFO dziennik uzupełniony po przerwaniu: przywrocenie acefd9a977fe45069ade9592cbf1b9ac
+2027-01-01T04:03:30.389Z INFO start 1.1.3, proces 5820
+2027-01-01T04:03:31.717Z INFO start 1.1.3, proces 6992
+2027-01-01T04:03:32.699Z INFO start 1.1.3, proces 4508
+2027-01-01T04:03:34.008Z INFO start 1.1.3, proces 9008
+2027-01-01T04:03:35.189Z INFO start 1.1.3, proces 7708
+2027-01-01T04:03:36.588Z INFO start 1.1.3, proces 8028
+2027-01-01T04:03:37.340Z INFO start 1.1.3, proces 600
+2027-01-01T04:03:38.660Z INFO start 1.1.3, proces 7996
+2027-01-01T04:03:39.461Z INFO start 1.1.3, proces 5416
+2027-01-01T04:03:40.767Z INFO start 1.1.3, proces 8176
+2027-01-01T04:03:41.506Z INFO start 1.1.3, proces 8876
+2027-01-01T04:03:42.813Z INFO start 1.1.3, proces 8976
+2027-01-01T04:03:43.631Z INFO start 1.1.3, proces 2316
+2027-01-01T04:03:44.971Z INFO start 1.1.3, proces 9716
+2027-01-01T04:03:45.920Z INFO start 1.1.3, proces 6764
+2027-01-01T04:03:47.222Z INFO start 1.1.3, proces 8108
+2027-01-01T04:03:48.185Z INFO start 1.1.3, proces 2632
+2027-01-01T04:03:49.488Z INFO start 1.1.3, proces 5364
+2027-01-01T04:03:50.329Z INFO start 1.1.3, proces 1484
+2027-01-01T04:03:51.621Z INFO start 1.1.3, proces 9924
+2027-01-01T04:03:52.846Z INFO start 1.1.3, proces 5584
+2027-01-01T04:03:54.234Z INFO start 1.1.3, proces 488
+2027-01-01T04:03:55.011Z INFO start 1.1.3, proces 7960
+2027-01-01T04:03:56.284Z INFO start 1.1.3, proces 7992
+2027-01-01T04:03:57.197Z INFO start 1.1.3, proces 1144
+2027-01-01T04:03:58.476Z INFO start 1.1.3, proces 2680
+2027-01-01T04:03:58.549Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 88bf9e8b986b454880ddfcb55da97cfa
+2027-01-01T04:03:59.680Z INFO start 1.1.3, proces 8288
+2027-01-01T04:03:59.771Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 9b7e7c7ccc30435ba2a01256eb8363de
+2027-01-01T04:03:59.771Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 1a10772881d344959434e679a98b026b
+2027-01-01T04:03:59.771Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 1fadcd3370a44e86a6590378047a2551
+2027-01-01T04:03:59.771Z INFO dziennik uzupełniony po przerwaniu: przeniesienie b653f77b2fab4b33b975a266e524cc2f
+2027-01-01T04:03:59.773Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 831beaca55e84829870d3ec49de95663
+2027-01-01T04:03:59.777Z WARN wpis kwarantanny b653f77b2fab4b33b975a266e524cc2f: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:03:59.779Z WARN wpis kwarantanny 1a10772881d344959434e679a98b026b: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:03:59.779Z WARN wpis kwarantanny 9b7e7c7ccc30435ba2a01256eb8363de: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:03:59.779Z WARN wpis kwarantanny 1fadcd3370a44e86a6590378047a2551: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:04:01.065Z INFO start 1.1.3, proces 7848
+2027-01-01T04:04:01.842Z INFO start 1.1.3, proces 9760
+2027-01-01T04:04:03.202Z INFO start 1.1.3, proces 6084
+2027-01-01T04:04:04.146Z INFO start 1.1.3, proces 3700
+2027-01-01T04:04:05.467Z INFO start 1.1.3, proces 6316
+2027-01-01T04:04:06.490Z INFO start 1.1.3, proces 7808
+2027-01-01T04:04:07.852Z INFO start 1.1.3, proces 1344
+2027-01-01T04:04:09.014Z INFO start 1.1.3, proces 1624
+2027-01-01T04:04:09.092Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 5b4cdb837ca74d8ab3612137b4cdba5e
+2027-01-01T04:04:09.092Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 77e452ddc5af40d6b47bb0db646e21a2
+2027-01-01T04:04:09.092Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 65518df99ccb4f5791c884abfbd5edf6
+2027-01-01T04:04:09.092Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 2b888bae78014df29e96b1a20833f79c
+2027-01-01T04:04:09.096Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 31a432ee514847a4bcaf491c28e1756e
+2027-01-01T04:04:09.096Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 5a722dd39a00486a90180fb906203e8f
+2027-01-01T04:04:09.098Z INFO dziennik uzupełniony po przerwaniu: przeniesienie faf43763a03e4910afc82ef70a15dae7
+2027-01-01T04:04:09.100Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 8916dea859614b7eaf5d4cb6e5b32714
+2027-01-01T04:04:09.100Z WARN wpis kwarantanny 77e452ddc5af40d6b47bb0db646e21a2: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:04:09.100Z WARN wpis kwarantanny 5a722dd39a00486a90180fb906203e8f: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:04:09.100Z WARN wpis kwarantanny 5b4cdb837ca74d8ab3612137b4cdba5e: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:04:09.100Z WARN wpis kwarantanny 65518df99ccb4f5791c884abfbd5edf6: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:04:09.102Z WARN wpis kwarantanny 2b888bae78014df29e96b1a20833f79c: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:04:09.102Z WARN wpis kwarantanny faf43763a03e4910afc82ef70a15dae7: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T04:04:10.424Z INFO start 1.1.3, proces 7912
+2027-01-01T04:04:11.422Z INFO start 1.1.3, proces 6476
+2027-01-01T04:04:12.709Z INFO start 1.1.3, proces 1160
+2027-01-01T04:04:13.632Z INFO start 1.1.3, proces 7608
+2027-01-01T04:04:14.945Z INFO start 1.1.3, proces 3652
+2027-01-01T04:04:15.838Z INFO start 1.1.3, proces 5212
+2027-01-01T04:04:17.142Z INFO start 1.1.3, proces 1408
+2027-01-01T04:04:18.047Z INFO start 1.1.3, proces 8472
+2027-01-01T04:04:19.350Z INFO start 1.1.3, proces 3916
+2027-01-01T04:04:20.176Z INFO start 1.1.3, proces 5708
+2027-01-01T04:04:21.468Z INFO start 1.1.3, proces 8956
+2027-01-01T04:04:21.548Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 989a4da4633a4a7695af10d269ec0209
+2027-01-01T04:04:22.300Z INFO start 1.1.3, proces 3176
+2027-01-01T04:04:23.542Z INFO start 1.1.3, proces 8068
+2027-01-01T04:04:23.624Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 1506612645f0405983c511ae04c013d9
+2027-01-01T04:04:23.624Z INFO dziennik uzupełniony po przerwaniu: przywrocenie efc68b34e9a84528a83c3d93d6cd1f57
+2027-01-01T04:04:23.626Z INFO dziennik uzupełniony po przerwaniu: przywrocenie ba30df75b59248b79f1ed2117a9917e8
+2027-01-01T04:04:23.626Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 36c06f3b8ed5430d9da4b83c17cc3631
+2027-01-01T04:04:23.627Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 56ffe341dc37406389057cec7c6953b0
+2027-01-01T04:04:23.627Z INFO dziennik uzupełniony po przerwaniu: przywrocenie b74be6095a934e19b69278a882285e5b
+2027-01-01T04:04:23.627Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 0c1b00959ee1428d9968162d4b73a592
+2027-01-01T04:04:24.424Z INFO start 1.1.3, proces 6384
+2027-01-01T04:04:25.708Z INFO start 1.1.3, proces 1380
+2027-01-01T04:04:26.555Z INFO start 1.1.3, proces 5072
+2027-01-01T04:04:27.869Z INFO start 1.1.3, proces 4376
+2027-01-01T04:04:29.040Z INFO start 1.1.3, proces 6376
+2027-01-01T04:04:29.124Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 209fd476be964347bac8e7e53f8429f3
+2027-01-01T04:04:29.124Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 78b0cff65dc540cba19c95dd354b341e
+2027-01-01T04:04:29.125Z INFO dziennik uzupełniony po przerwaniu: przeniesienie a505c5ca8a9b4a6f8827b926794a4771
+2027-01-01T04:04:29.125Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 82cf5e0332c043dab3495721789b3101
+2027-01-01T04:04:29.126Z INFO dziennik uzupełniony po przerwaniu: przeniesienie abb3bc3d702e45bd8e5d4c74db17246f
+2027-01-01T04:04:29.127Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 40a892535ab74d149faaa43b7e2c63aa
+2027-01-01T04:04:29.127Z INFO dziennik uzupełniony po przerwaniu: przeniesienie c7fcaa13b9574071ad4d240ba119699b
+2027-01-01T04:04:29.131Z INFO dziennik uzupełniony po przerwaniu: przeniesienie f8be2d1194a24819a8e43ad512ed3bd0
+2027-01-01T04:04:30.447Z INFO start 1.1.3, proces 9580
+2027-01-01T04:04:31.308Z INFO start 1.1.3, proces 4076
+2027-01-01T04:04:32.604Z INFO start 1.1.3, proces 9968
+2027-01-01T04:04:33.360Z INFO start 1.1.3, proces 1480
+2027-01-01T04:04:34.649Z INFO start 1.1.3, proces 4608
+2027-01-01T04:04:35.456Z INFO start 1.1.3, proces 8632
+2027-01-01T04:04:36.786Z INFO start 1.1.3, proces 5732
+2027-01-01T04:04:37.656Z INFO start 1.1.3, proces 1256
+2027-01-01T04:04:38.911Z INFO start 1.1.3, proces 7532
+2027-01-01T04:04:38.994Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 4229f39fb1d14c08aff6caaa1048ed6c
+2027-01-01T04:04:38.994Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 0a2d52abc0944d49bd8507a56acfee3c
+2027-01-01T04:04:55.947Z INFO dziennik uzupełniony po przerwaniu: usuniecie d67ef41990f445ee928d693e5c1196e9
+2027-01-01T04:05:01.413Z INFO dziennik uzupełniony po przerwaniu: usuniecie 8446cafe1dce46fc80310a9f9f614f0f
+2027-01-01T04:05:01.415Z INFO dziennik uzupełniony po przerwaniu: usuniecie 46f56525fc544d3cbeb2d843232db59b
+2027-01-01T04:05:13.965Z INFO dziennik uzupełniony po przerwaniu: usuniecie 2276fa071b8149f8a0aebba0fef142f8
+2027-01-01T04:05:13.967Z INFO dziennik uzupełniony po przerwaniu: usuniecie b007152177c542dbb9f827ee845a742c
+2027-01-01T04:05:18.915Z INFO dziennik uzupełniony po przerwaniu: usuniecie d4630ecbe1c2417c86631d67106e4799
+2027-01-01T04:05:26.507Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T04:05:26.921Z INFO start 1.1.3, proces 3696
+2027-01-01T04:05:32.714Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T04:05:33.166Z INFO start 1.1.3, proces 2704
+2027-01-01T04:05:39.982Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T04:05:40.422Z INFO start 1.1.3, proces 9276

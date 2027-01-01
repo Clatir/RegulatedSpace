@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\stare4-test.txt -Tail 1  [0.2 s]

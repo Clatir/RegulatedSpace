@@ -136,6 +136,9 @@ describe('wynik', () => {
   it('o tym, co leży w kwarantannie, nie mówi, że zostało na miejscu', () => {
     const refused = [{ path: 'C:\\Users\\Test\\a', id: 'q1', error: 'Leży w kwarantannie.' }, { path: 'C:\\Users\\Test\\b', code: 'uzywane', error: 'Plik jest otwarty.' }]
     expect(plain(doneWords(done({ ids: ['q1'], refused })))).toBe('W kwarantannie do sprawdzenia: 1 pozycja. Zostało na miejscu: 1 pozycja.')
+    const lost = { path: 'C:\\Users\\Test\\c', code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać.' }
+    expect(plain(doneWords(done({ refused: [lost, refused[1]!] })))).toBe('Zostało na miejscu: 1 pozycja. Nie wiadomo, gdzie leży: 1 pozycja.')
+    expect(plain(doneWords(done({ refused: [lost] })))).toBe('Nie wiadomo, gdzie leży: 1 pozycja.')
     expect(plain(doneWords(done({ ids: ['q1'], refused: refused.slice(0, 1) })))).toBe('W kwarantannie do sprawdzenia: 1 pozycja.')
   })
   it('narzędzie Windowsa ma tylko zmierzoną liczbę', () => {

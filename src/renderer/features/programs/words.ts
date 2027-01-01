@@ -76,6 +76,13 @@ export const guarded = (r: Pick<ProgramRow, 'protected' | 'essential'>): boolean
 /** „4,2 GB. Rozmiaru 1 z nich nie wiadomo.” */
 export const totalWords = (t: ProgramsTotal): string => (t.bytes === null ? UNKNOWN : `${formatSize(t.bytes)}${t.unknown ? `. Rozmiaru ${t.unknown} z nich ${UNKNOWN}` : ''}`)
 
+/** The profile of a browser among what stayed (D59). „Mogą”: Firefox has its cache in the second of two folders, without the passwords. */
+export const BROWSER_WORDS = 'To dane przeglądarki. Mogą tu być zapisane hasła, historia i zakładki.'
+
+/** Only folders called like the program are looked for, so nobody may promise all that stays, nor say that nothing did. */
+export const SURE_FOLDERS = 'foldery, o których wiadomo, że zostały'
+export const nothingFound = (several: boolean): string => `Nie znaleziono folderów, o których wiadomo, że zostały po ${several ? 'nich. Ich' : 'nim. Jego'} dane mogły zostać pod inną nazwą albo w folderze wydawcy.`
+
 /** What became of a program of the queue. */
 export function queueWords(r: QueueRow): { state: string; note: string | null; bad: boolean } {
   switch (r.state) {
@@ -84,7 +91,7 @@ export function queueWords(r: QueueRow): { state: string; note: string | null; b
     case 'zostal':
       return { state: 'nadal zainstalowany', note: r.error ?? 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa.', bad: false }
     case 'biblioteka':
-      return { state: 'dokończ w bibliotece', note: `Dokończ w oknie ${libraryWindow(r.source)}. Gdy gra zniknie z listy, RegulatedSpace pokaże foldery, które po niej zostały.`, bad: false }
+      return { state: 'dokończ w bibliotece', note: `Dokończ w oknie ${libraryWindow(r.source)}. Gdy gra zniknie z listy, RegulatedSpace pokaże ${SURE_FOLDERS} po niej.`, bad: false }
     case 'blad':
       return { state: 'nie udało się', note: r.error ?? null, bad: true }
     case 'pominiety':

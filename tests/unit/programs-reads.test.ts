@@ -53,7 +53,7 @@ function computer(o: { ids?: string[]; answer?: (cmd: string, args: Record<strin
     engine: { places: async (paths) => paths.map(() => null) },
     history: createHistory({ file: join(dir, 'usage.json'), log: () => undefined }),
     settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
-    dataFolders: o.dataFolders ?? [],
+    dataFolders: (o.dataFolders ?? []).map((path) => ({ path, whose: 'konto' as const })),
     profile: 'C:\\Users\\Test',
     removed: async () => undefined,
     ended: () => void ended++,
@@ -195,6 +195,18 @@ describe('what a program left', () => {
     expect(again).toMatchObject({ ok: true, value: { gone: true, leftovers: [{ path, bytes: 4096 }], gaps: [] } })
     expect(again).not.toHaveProperty('value.recheck')
     expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: false, code: 'brak' })
+  })
+
+  it('the profile of a browser says so, measured or not (D59)', async () => {
+    const data = `${dir}\\AppData\\Roaming`
+    for (const p of [join(data, 'Mozilla'), join(`${data}\\Mozilla`, 'Firefox')]) mkdirSync(p, { recursive: true })
+    const path = `${data}\\Mozilla\\Firefox`
+    let works = false
+    const t = computer({ ids: ['Edytor', 'Mozilla Firefox'], dataFolders: [data], answer: (cmd) => (cmd === 'files.measure' && !works ? no('Dysk nie odpowiada.') : null) })
+    t.there.get('Mozilla Firefox')!.publisher = 'Mozilla'
+    expect(await t.api.uninstall('Mozilla Firefox')).toMatchObject({ value: { leftovers: [], unmeasured: [{ path, personal: 'przegladarka' }] } })
+    works = true
+    expect(await t.api.leftovers('Mozilla Firefox')).toMatchObject({ value: { leftovers: [{ path, bytes: 4096, personal: 'przegladarka' }] } })
   })
 
   it('one folder of several that cannot be measured says why at its own row', async () => {

@@ -289,6 +289,13 @@ describe('what is chosen among duplicates', () => {
     expect(at('doubles-unread')!.textContent).toContain('Brak dostępu.')
   })
 
+  it('says why „Zaznacz resztę” chose nothing when the copies lie on another disk only (K3)', async () => {
+    last = { ...answer(1, 'C', []), groups: [1, 2].map((k) => ({ id: k, size: 4 * GB, files: [file(k * 10, `C:\\Filmy\\${k}.mkv`), file(k * 10 + 1, `D:\\Kopia\\${k}.mkv`)] })) }
+    await show(C)
+    await click(at('doubles-choose'))
+    expect(at('doubles-passed')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Nie zaznaczono: 2 kopie na innych dyskach. Na innym dysku może to być kopia zapasowa. Takie pliki zaznaczasz pojedynczo albo całym folderem: wybierz wiersz i kliknij „Zaznacz kopie z tego folderu”.')
+  })
+
   it('says how many files „Zaznacz resztę” passed over and why, and takes the copies of one folder at a click', async () => {
     const own = { byHand: 'wlasne' as const, kind: 'zdjecia' as const }
     last = { ...answer(1, 'C', []), groups: [1, 2, 3].map((k) => ({ id: k, size: 4 * GB, files: [file(k * 10, `C:\\Zdjecia\\${k}.jpg`, own), file(k * 10 + 1, `C:\\Kopia\\${k}.jpg`, { ...own, ctime: 2000 })] })) }

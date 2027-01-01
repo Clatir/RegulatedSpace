@@ -46,8 +46,16 @@ const noneWords = (f: DoublesFound): string =>
       ? 'Nie wiadomo, czy są duplikaty: żadnego pliku nie udało się porównać.'
       : `Wśród porównanych plików (${formatNumber(f.compared)}) nie ma duplikatów. O reszcie nie wiadomo.`
 const passedWords = (p: NonNullable<DoublesState['passed']>): string => {
-  const what = [p.wlasne && counted(p.wlasne, 'dokument lub zdjęcie', 'dokumenty i zdjęcia', 'dokumentów i zdjęć'), p['obok-programu'] && counted(p['obok-programu'], 'plik obok programu', 'pliki obok programów', 'plików obok programów')].filter(Boolean).join(', ')
-  return `Nie zaznaczono: ${what}. ${p.wlasne ? `Takie pliki zaznaczasz pojedynczo albo całym folderem: wybierz wiersz i kliknij „Zaznacz kopie z tego folderu”.${p['obok-programu'] ? ' Pliki obok programów tylko pojedynczo.' : ''}` : 'Zaznaczasz je tylko pojedynczo, bo program może ich potrzebować.'}`
+  const own = p.wlasne
+  const near = p['obok-programu']
+  const far = p['inny-dysk']
+  const what = [
+    own && counted(own, 'dokument lub zdjęcie', 'dokumenty i zdjęcia', 'dokumentów i zdjęć'),
+    far && counted(far, 'kopia na innym dysku', 'kopie na innych dyskach', 'kopii na innych dyskach'),
+    near && counted(near, 'plik obok programu', 'pliki obok programów', 'plików obok programów')
+  ].filter(Boolean)
+  const why = own || far ? `${far ? 'Na innym dysku może to być kopia zapasowa. ' : ''}Takie pliki zaznaczasz pojedynczo albo całym folderem: wybierz wiersz i kliknij „Zaznacz kopie z tego folderu”.${near ? ' Pliki obok programów tylko pojedynczo.' : ''}` : 'Zaznaczasz je tylko pojedynczo, bo program może ich potrzebować.'
+  return `Nie zaznaczono: ${what.join(', ')}. ${why}`
 }
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('\\') + 1)
 
@@ -188,7 +196,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
                 ))}
               </select>
             </label>
-            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz ręcznie." disabled={moving} onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)), passed: passedOver(groups, stay, disk) })} data-testid="doubles-choose">
+            <button type="button" className="btn" title="Bez dokumentów, zdjęć, plików obok programów i kopii na innych dyskach: te zaznaczasz ręcznie." disabled={moving} onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)), passed: passedOver(groups, stay, disk) })} data-testid="doubles-choose">
               Zaznacz resztę
             </button>
           </span>
@@ -216,7 +224,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           {!shown.programsKnown && 'Lista programów jest niepełna, więc mogą tu być też pliki programów. '}
         </div>
       )}
-      {passed && !searching && groups.length > 0 && passed.wlasne + passed['obok-programu'] > 0 && (
+      {passed && !searching && groups.length > 0 && Object.values(passed).some((n) => n > 0) && (
         <p className="num shrink-0 border-b border-line px-5 py-1.5 text-[12px] leading-snug" role="status" data-testid="doubles-passed">
           {passedWords(passed)}
         </p>

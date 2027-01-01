@@ -1,0 +1,5 @@
+bez-zrzutu
+limit 250
+ps <<X
+$e=(Get-Date).AddSeconds(100); while((Get-Date) -lt $e -and -not (Select-String -Path C:\ProgramData\kier\zabij.txt -Pattern 'zabite' -Quiet)){ sleep 1 }; gc C:\ProgramData\kier\zabij.txt; (Get-Date).ToString('HH:mm:ss')
+X

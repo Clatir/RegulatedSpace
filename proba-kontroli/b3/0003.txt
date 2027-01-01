@@ -1,0 +1,34 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Flush.cs') | Out-Null …  [0.2 s]
+2478
+> ps cd C:\rs …  [26.2 s]
+utworzenie, zapis, zamkniecie (bez flush)    watki 1: 0,21 ms na sztuke, 0,21 ms na watek
+utworzenie, zapis, Flush(true)               watki 1: 5,95 ms na sztuke, 5,95 ms na watek
+utworzenie WriteThrough, zapis               watki 1: 10,90 ms na sztuke, 10,90 ms na watek
+utworzenie, zapis, NtFlush NO_SYNC(2)        watki 1: 5,70 ms na sztuke, 5,70 ms na watek
+sam FlushFileBuffers bez zmian               watki 1: 0,07 ms na sztuke, 0,07 ms na watek
+zmiana nazwy                                 watki 1: 0,13 ms na sztuke, 0,13 ms na watek
+usuniecie                                    watki 1: 0,06 ms na sztuke, 0,06 ms na watek
+utworzenie, zapis, zamkniecie (bez flush)    watki 8: 0,19 ms na sztuke, 1,56 ms na watek
+utworzenie, zapis, Flush(true)               watki 8: 8,06 ms na sztuke, 64,44 ms na watek
+utworzenie WriteThrough, zapis               watki 8: 15,34 ms na sztuke, 122,69 ms na watek
+utworzenie, zapis, NtFlush NO_SYNC(2)        watki 8: 7,44 ms na sztuke, 59,49 ms na watek
+sam FlushFileBuffers bez zmian               watki 8: 0,02 ms na sztuke, 0,17 ms na watek
+zmiana nazwy                                 watki 8: 0,17 ms na sztuke, 1,33 ms na watek
+usuniecie                                    watki 8: 0,09 ms na sztuke, 0,74 ms na watek
+--- D:
+utworzenie, zapis, zamkniecie (bez flush)    watki 1: 0,07 ms na sztuke, 0,07 ms na watek
+utworzenie, zapis, Flush(true)               watki 1: 0,18 ms na sztuke, 0,18 ms na watek
+utworzenie WriteThrough, zapis               watki 1: 0,28 ms na sztuke, 0,28 ms na watek
+utworzenie, zapis, NtFlush NO_SYNC(2)        watki 1: 0,18 ms na sztuke, 0,18 ms na watek
+sam FlushFileBuffers bez zmian               watki 1: 0,02 ms na sztuke, 0,02 ms na watek
+zmiana nazwy                                 watki 1: 0,04 ms na sztuke, 0,04 ms na watek
+usuniecie                                    watki 1: 0,04 ms na sztuke, 0,04 ms na watek
+utworzenie, zapis, zamkniecie (bez flush)    watki 8: 0,13 ms na sztuke, 1,06 ms na watek
+utworzenie, zapis, Flush(true)               watki 8: 3,10 ms na sztuke, 24,77 ms na watek
+utworzenie WriteThrough, zapis               watki 8: 4,09 ms na sztuke, 32,73 ms na watek
+utworzenie, zapis, NtFlush NO_SYNC(2)        watki 8: 2,97 ms na sztuke, 23,80 ms na watek
+sam FlushFileBuffers bez zmian               watki 8: 0,01 ms na sztuke, 0,08 ms na watek
+zmiana nazwy                                 watki 8: 0,07 ms na sztuke, 0,56 ms na watek
+usuniecie                                    watki 8: 0,04 ms na sztuke, 0,29 ms na watek

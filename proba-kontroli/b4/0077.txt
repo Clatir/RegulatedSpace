@@ -1,0 +1,12 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 10 | % { $_.Substring(0, [Math]::Min(700, $_.Length)) }  [0.3 s]
+04:04:11.948 cisza po 2534 ms
+04:05:10.027 cisza po 3022 ms
+04:06:50.823 WYNIK {"op":"odniesienie","dane":"male","dysk":"C→D","zimno":false,"plikow":30000,"bajtow":199660904,"proba":1,"robocopy-MT1":51020,"robocopy-MT1-zrzut":329,"robocopy-MT16":55748,"robocopy-MT16-zrzut":415,"czytaj-oryg-1":15960.5,"czytaj-kopia-1":5717.1,"czytaj-oryg-8":10671.4,"czytaj-kopia-8":4667.5}
+04:07:24.033 === odnPrzenies:male:C:D:2
+04:08:29.156 cisza po 2523 ms
+04:08:43.846 cisza po 3514 ms
+04:09:23.063 WYNIK {"op":"odniesienie","dane":"male","dysk":"C→D","zimno":false,"plikow":30000,"bajtow":199660904,"proba":1,"robocopy-MT1":9548,"robocopy-MT1-zrzut":267,"robocopy-MT16":5561,"robocopy-MT16-zrzut":403,"czytaj-oryg-1":16256.8,"czytaj-kopia-1":5889.9,"czytaj-oryg-8":8273.8,"czytaj-kopia-8":2580}
+04:10:15.696 cisza po 2518 ms
+04:10:30.281 cisza po 3514 ms
+04:11:05.512 WYNIK {"op":"odniesienie","dane":"male","dysk":"C→D","zimno":false,"plikow":30000,"bajtow":199660904,"proba":2,"robocopy-MT1":9397,"robocopy-MT1-zrzut":396,"robocopy-MT16":5396,"robocopy-MT16-zrzut":494,"czytaj-oryg-1":13279.3,"czytaj-kopia-1":5851.8,"czytaj-oryg-8":7380.3,"czytaj-kopia-8":2603.2}
+> bez-zrzutu   [0.0 s]

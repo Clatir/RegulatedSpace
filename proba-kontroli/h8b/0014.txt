@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skroty.mjs') | Out-Null …  [3.1 s]
+2699
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [3.1 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\dwa.mjs') | Out-Null …  [2.8 s]
+1662
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skan.mjs') | Out-Null …  [2.8 s]
+3852
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Czesto.cs') | Out-Null …  [2.8 s]
+4302
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-sumy2.ps1') | Out-Null …  [2.8 s]
+478
+> psu! Remove-Item C:\rs\out-sumy2.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy By …  [35.7 s]
+ruszylo

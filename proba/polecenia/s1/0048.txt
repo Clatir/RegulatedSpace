@@ -1,0 +1,6 @@
+ps New-Item -ItemType Directory 'D:\Z serwera' | Out-Null
+klik 145 119
+czekaj 1
+klik 1023 139
+czekaj 6
+zrzut

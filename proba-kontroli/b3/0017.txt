@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Flush7.cs') | Out-Null …  [0.2 s]
+5164
+> ps cd C:\rs …  [90.1 s]
+--- C:
+32 lider 8 1 a     5,98 ms/szt   rund 102 na 800 prosb   UserDisk 3,10 Mft 0,01 LogFile 0,44 Bitmap 0,03
+32 razem 8 1 a     6,29 ms/szt   rund 103 na 800 prosb   UserDisk 3,04 Mft 0,01 LogFile 0,49 Bitmap 0,02
+32 sam 8 1 a       17,88 ms/szt   rund 736 na 800 prosb   UserDisk 3,11 Mft 0,04 LogFile 3,04 Bitmap 0,06
+32 razem 8 2 a     7,20 ms/szt   rund 204 na 1200 prosb   UserDisk 3,13 Mft 0,04 LogFile 0,84 Bitmap 0,14
+64 razem 8 1 a     6,26 ms/szt   rund 103 na 800 prosb   UserDisk 3,24 Mft 0,03 LogFile 0,52 Bitmap 0,05
+32 razem 32 1 a    5,66 ms/szt   rund 54 na 800 prosb   UserDisk 3,00 Mft 0,01 LogFile 0,30 Bitmap 0,01
+32 lider 8 1 a     6,03 ms/szt   rund 104 na 800 prosb   UserDisk 3,06 Mft 0,02 LogFile 0,46 Bitmap 0,02
+32 razem 8 1 a     6,94 ms/szt   rund 104 na 800 prosb   UserDisk 3,09 Mft 0,03 LogFile 0,50 Bitmap 0,09
+32 sam 8 1 a       17,95 ms/szt   rund 727 na 800 prosb   UserDisk 3,10 Mft 0,01 LogFile 2,97 Bitmap 0,05
+32 razem 8 2 a     7,06 ms/szt   rund 203 na 1200 prosb   UserDisk 3,13 Mft 0,02 LogFile 0,84 Bitmap 0,05
+64 razem 8 1 a     6,63 ms/szt   rund 103 na 800 prosb   UserDisk 3,25 Mft 0,03 LogFile 0,53 Bitmap 0,03
+32 razem 32 1 a    5,89 ms/szt   rund 57 na 800 prosb   UserDisk 3,01 Mft 0,03 LogFile 0,33 Bitmap 0,14
+--- D:
+32 lider 8 1 a     0,43 ms/szt   rund 134 na 800 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,52 Bitmap 0,00
+32 razem 8 1 a     0,43 ms/szt   rund 196 na 800 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,70 Bitmap 0,00
+32 sam 8 1 a       7,69 ms/szt   rund 547 na 800 prosb   UserDisk 3,03 Mft 0,01 LogFile 1,54 Bitmap 0,00
+32 razem 8 2 a     0,52 ms/szt   rund 267 na 1200 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,88 Bitmap 0,00
+64 razem 8 1 a     1,29 ms/szt   rund 193 na 800 prosb   UserDisk 3,12 Mft 0,06 LogFile 0,68 Bitmap 0,00
+32 razem 32 1 a    0,47 ms/szt   rund 111 na 800 prosb   UserDisk 3,02 Mft 0,03 LogFile 0,45 Bitmap 0,01
+32 lider 8 1 a     0,45 ms/szt   rund 139 na 800 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,54 Bitmap 0,00
+32 razem 8 1 a     0,44 ms/szt   rund 193 na 800 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,68 Bitmap 0,00
+32 sam 8 1 a       8,45 ms/szt   rund 575 na 800 prosb   UserDisk 3,06 Mft 0,01 LogFile 1,61 Bitmap 0,00
+32 razem 8 2 a     0,55 ms/szt   rund 269 na 1200 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,89 Bitmap 0,00
+64 razem 8 1 a     0,47 ms/szt   rund 225 na 800 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,76 Bitmap 0,00
+32 razem 32 1 a    0,52 ms/szt   rund 114 na 800 prosb   UserDisk 3,00 Mft 0,01 LogFile 0,45 Bitmap 0,00

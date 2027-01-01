@@ -3342,9 +3342,12 @@ test('wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszy
   expect(r.code, r.out).toBe(0)
   const refused = 5, broken = 1117
   expect(JSON.parse(r.out)).toEqual({
-    file: { errors: [0, 0, refused], waits: 1 },
-    disk: { errors: [broken, broken], waits: 1 },
-    handle: { errors: [0, 0], waits: 2 },
+    file: { errors: [0, 0, refused], waits: 1, sent: 3 },
+    disk: { errors: [broken, broken], waits: 1, sent: 2 },
+    handle: { errors: [0, 0], waits: 2, sent: 2 },
+    alone: { errors: [0], waits: 1, sent: 0 },
+    aloneDisk: { errors: [broken], waits: 1, sent: 0 },
+    aloneFile: { errors: [refused], waits: 1, sent: 0 },
     volumes: ['\\Device\\HarddiskVolume3', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2', null, null, null, null, null]
   })
 })

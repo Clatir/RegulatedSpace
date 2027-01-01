@@ -1,0 +1,14 @@
+bez-zrzutu
+ps <<XX
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Threading; using System.Diagnostics; using Microsoft.Win32; using Microsoft.Win32.SafeHandles;
+public static class Rej { [DllImport("advapi32.dll")] static extern int RegNotifyChangeKeyValue(SafeRegistryHandle key, bool below, uint what, SafeWaitHandle changed, bool later);
+public static void Patrz(string k, int s) { var key = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64).OpenSubKey(k); var t = Stopwatch.StartNew(); var e = new ManualResetEvent(false); int n = 0; while (t.ElapsedMilliseconds < s * 1000) { e.Reset(); RegNotifyChangeKeyValue(key.Handle, true, 0x1 | 0x4 | 0x10000000, e.SafeWaitHandle, true); if (e.WaitOne(1000)) { n++; if (n < 6) Console.WriteLine("zmiana po " + t.ElapsedMilliseconds + " ms"); } } Console.WriteLine(k + ": zmian " + n + " w " + s + " s"); } }
+'@
+[Rej]::Patrz('SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache', 15)
+$b = @(); foreach ($t in Get-ScheduledTask) { try { $x = Export-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -EA Stop } catch { $b += $t.TaskPath + $t.TaskName + ' ' + $_.Exception.Message } }; 'nieczytelne: ' + $b.Count; $b | Select-Object -First 5
+Get-ScheduledTask | Where-Object { $_.Date -or $_.State -eq 'Running' } | Where-Object { $_.State -eq 'Running' } | Select-Object TaskPath, TaskName, State | Out-String -Width 150
+Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft\*' } | Select-Object TaskPath, TaskName, State | Out-String -Width 150
+Get-Content 'C:\ProgramData\RegulatedSpace\logs\*.log' -Tail 12 -EA 0
+Get-ChildItem C:\ProgramData\RegulatedSpace -Recurse -Filter *.log -EA 0 | Select-Object FullName | Out-String
+XX

@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b103635.txt -Encoding utf8  [2.2 s]
+{"scen":"male-3000@CD","build":"base","round":0,"ms":147013,"f.start":874,"f.check":99247,"f.copy":28755,"f.compare":18137,"cpu":79,"C":{"odcz":42984,"zap":72949,"MBo":2121,"MBz":2967},"D":{"odcz":4826,"zap":3274,"MBo":31,"MBz":44},"p.rs-agent":10296,"pliki":3000}
+{"scen":"male-3000@CD","build":"n1","round":0,"ms":32884,"f.start":1564,"f.check":4906,"f.copy":11840,"f.compare":14574,"cpu":76,"C":{"odcz":6708,"zap":4654,"MBo":92,"MBz":370},"D":{"odcz":3002,"zap":3260,"MBo":21,"MBz":46},"p.rs-agent":7610,"pliki":3000}
+{"scen":"male-3000@CD","build":"n2","round":0,"ms":26441,"f.start":355,"f.check":1712,"f.copy":13024,"f.compare":11350,"cpu":70,"C":{"odcz":12119,"zap":1460,"MBo":402,"MBz":935},"D":{"odcz":3000,"zap":3235,"MBo":21,"MBz":45},"p.rs-agent":8766,"pliki":3000}
+{"scen":"male-3000@CD","build":"n4","round":0,"ms":24347,"f.start":295,"f.check":921,"f.copy":11928,"f.compare":11203,"cpu":70,"C":{"odcz":11844,"zap":2078,"MBo":104,"MBz":123},"D":{"odcz":3000,"zap":3226,"MBo":21,"MBz":44},"p.rs-agent":8750,"pliki":3000}
+{"scen":"male-3000@CD","build":"n8","round":0,"ms":17306,"f.start":278,"f.check":554,"f.copy":9347,"f.compare":7127,"cpu":82,"C":{"odcz":9006,"zap":5692,"MBo":65,"MBz":123},"D":{"odcz":3000,"zap":3203,"MBo":21,"MBz":43},"p.rs-agent":8282,"pliki":3000}
+{"scen":"male-3000@CD","build":"n16","round":0,"ms":61515,"f.start":2266,"f.check":2937,"f.copy":25213,"f.compare":31098,"cpu":89,"C":{"odcz":25903,"zap":41941,"MBo":224,"MBz":516},"D":{"odcz":6043,"zap":3323,"MBo":40,"MBz":47},"p.rs-agent":10843,"pliki":3000}
+{"scen":"male-3000@CD","build":"auto","round":0,"ms":47050,"f.start":327,"f.check":1149,"f.copy":24552,"f.compare":21022,"cpu":71,"C":{"odcz":9066,"zap":75460,"MBo":248,"MBz":464},"D":{"odcz":3170,"zap":3281,"MBo":22,"MBz":45},"p.rs-agent":10234,"pliki":3000}
+{"scen":"male-3000@CD","build":"n1","round":1,"ms":106006,"f.start":741,"f.check":2563,"f.copy":59166,"f.compare":43536,"cpu":55,"C":{"odcz":43093,"zap":108556,"MBo":4244,"MBz":1405},"D":{"odcz":4214,"zap":3307,"MBo":26,"MBz":45},"p.rs-agent":9437,"pliki":3000}
+{"scen":"male-3000@CD","build":"n2","round":1,"ms":65059,"f.start":5620,"f.check":5688,"f.copy":34757,"f.compare":18994,"cpu":52,"C":{"odcz":45263,"zap":39637,"MBo":894,"MBz":586},"D":{"odcz":3386,"zap":3286,"MBo":23,"MBz":45},"p.rs-agent":9250,"pliki":3000}
+{"scen":"male-3000@CD","build":"n4","round":1,"ms":22164,"f.start":1887,"f.check":480,"f.copy":13215,"f.compare":6581,"cpu":71,"C":{"odcz":12607,"zap":5471,"MBo":109,"MBz":105},"D":{"odcz":3000,"zap":3225,"MBo":21,"MBz":44},"p.rs-agent":7750,"pliki":3000}
+{"scen":"male-3000@CD","build":"n8","round":1,"ms":14733,"f.start":226,"f.check":428,"f.copy":4726,"f.compare":9353,"cpu":90,"C":{"odcz":6149,"zap":512,"MBo":53,"MBz":8},"D":{"odcz":3000,"zap":3209,"MBo":21,"MBz":46},"p.rs-agent":8859,"pliki":3000}
+{"scen":"male-3000@CD","build":"n16","round":1,"ms":14826,"f.start":222,"f.check":513,"f.copy":7584,"f.compare":6508,"cpu":88,"C":{"odcz":7281,"zap":593,"MBo":68,"MBz":28},"D":{"odcz":3000,"zap":3216,"MBo":21,"MBz":44},"p.rs-agent":8343,"pliki":3000}
+{"scen":"male-3000@CD","build":"auto","round":1,"ms":17441,"f.start":397,"f.check":1001,"f.copy":7845,"f.compare":8199,"cpu":81,"C":{"odcz":8678,"zap":167,"MBo":62,"MBz":7},"D":{"odcz":5388,"zap":3210,"MBo":36,"MBz":43},"p.rs-agent":10109,"pliki":3000}
+{"scen":"male-3000@CD","build":"base","round":1,"ms":30367,"f.start":242,"f.check":622,"f.copy":13857,"f.compare":15647,"cpu":60,"C":{"odcz":13799,"zap":5776,"MBo":115,"MBz":94},"D":{"odcz":4340,"zap":3246,"MBo":28,"MBz":46},"p.rs-agent":7234,"pliki":3000}
+== male-3000@CD base: 147013 (30367–147013) ms, n=2; check 99247 (622–99247), copy 28755 (13857–28755), compare 18137 (15647–18137), start 874 (242–874), cpu 79 (60–79)%
+== male-3000@CD n1: 106006 (32884–106006) ms, n=2; check 4906 (2563–4906), copy 59166 (11840–59166), compare 43536 (14574–43536), start 1564 (741–1564), cpu 76 (55–76)%
+== male-3000@CD n2: 65059 (26441–65059) ms, n=2; check 5688 (1712–5688), copy 34757 (13024–34757), compare 18994 (11350–18994), start 5620 (355–5620), cpu 70 (52–70)%
+== male-3000@CD n4: 24347 (22164–24347) ms, n=2; check 921 (480–921), copy 13215 (11928–13215), compare 11203 (6581–11203), start 1887 (295–1887), cpu 71 (70–71)%
+== male-3000@CD n8: 17306 (14733–17306) ms, n=2; check 554 (428–554), copy 9347 (4726–9347), compare 9353 (7127–9353), start 278 (226–278), cpu 90 (82–90)%
+== male-3000@CD n16: 61515 (14826–61515) ms, n=2; check 2937 (513–2937), copy 25213 (7584–25213), compare 31098 (6508–31098), start 2266 (222–2266), cpu 89 (88–89)%
+== male-3000@CD auto: 47050 (17441–47050) ms, n=2; check 1149 (1001–1149), copy 24552 (7845–24552), compare 21022 (8199–21022), start 397 (327–397), cpu 81 (71–81)%
+KONIEC

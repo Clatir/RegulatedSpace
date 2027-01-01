@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n4-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expected …  [0.2 s]
+
+  ok 1 tests\windows\quarantine.spec.ts:2201:1 › zadanie chroni swój skrypt i folder startowy, ale nie dane obok, a wyłączone nie chroni niczego (4.6s)
+  ok 2 tests\windows\quarantine.spec.ts:2229:1 › zadanie dodane, wyłączone, włączone i usunięte między poleceniami: usługa wie o tym przy następnym (23.7s)
+  ok 3 tests\windows\quarantine.spec.ts:2346:1 › czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna (6.7s)
+  ok 4 tests\windows\quarantine.spec.ts:3233:41 › dysk zapełniony do ostatniego bajtu, bez krótkich nazw: przywracanie i trwałe usuwanie działają, plik i folder (7.2s)
+  ok 5 tests\windows\quarantine.spec.ts:3233:41 › dysk zapełniony do ostatniego bajtu, z krótkimi nazwami: przywracanie i trwałe usuwanie działają, plik i folder (7.7s)
+  ok 6 tests\windows\quarantine.spec.ts:3262:1 › znak powrotu ma własne miejsce na dysku, na który czeka się wtedy krócej, ale tylko gdy miejsca jest z zapasem (15.7s)
+  ok 7 tests\windows\quarantine.spec.ts:3283:1 › zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik (31.3s)
+  7 passed (2.3m)
+KONIEC 0

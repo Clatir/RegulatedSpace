@@ -1,0 +1,5 @@
+> limit 300  [0.0 s]
+> klik 380 127  [0.3 s]
+> tekst firefox  [0.4 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

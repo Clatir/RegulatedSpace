@@ -1,0 +1,14 @@
+> wroc czysta  [5.9 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> ps hostname  [3.1 s]
+PC-TEST
+> prad   [0.7 s]
+prąd odcięty; QEMU 5504
+> czekaj-na-windows 150  [20.6 s]
+pulpit jest
+> wroc czysta  [5.8 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 3  [3.0 s]
+> ps (Get-Date).ToString(); Get-Process explorer | % Name  [2.8 s]
+1.01.2027 02:00:29
+explorer

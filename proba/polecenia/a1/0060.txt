@@ -1,0 +1,20 @@
+klik 72 187
+czekaj 4
+spokoj 60
+zrzut
+klik 219 231
+czekaj 2
+klik 1373 824
+czekaj 4
+klik 1015 398
+czekaj 2
+ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; "przed: $($s.State) pid $($s.ProcessId)"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force }
+czekaj 6
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\kwar.ps1
+klik 386 498
+czekaj 8
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\kwar.ps1

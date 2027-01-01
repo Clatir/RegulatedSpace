@@ -1,0 +1,5 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 3 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.2 s]
+03:35:27.952 cisza po 2507 ms
+03:35:29.495 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":111,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Przywracam na 
+03:35:32.068 cisza po 2521 ms
+> bez-zrzutu   [0.0 s]

@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { nodeOf, view, type Scan } from './czytnik'
+import { zrobObraz } from './obrazy'
 import { ATTR, buildCli, compare, Disk, Image, linkData, makeHoles, makeWof, MIB, reparseData, setCompressed, setXattr, TAG, type ImageOptions } from './parser-obrazy'
 
 const images: Image[] = []
@@ -278,11 +279,64 @@ describe('rodzaje plików', () => {
     expect(view(scan, '\\cel').flags).toEqual(['DIR'])
   })
 
+  it('atrybut rozszerzony, który Windows dopisuje sam, nie robi z pliku „tylko w chmurze”', () => {
+    const file = zrobObraz('atrybuty')
+    const scan = image().scanFile(file)
+    const raw = new Disk(file)
+    for (const [path, flags] of [['\\Atrybuty\\ea.bin', []], ['\\Atrybuty\\folder', ['DIR']]] as const) {
+      const b = raw.record(view(scan, path).record)
+      // As Windows leaves it: the attribute itself and its bit, which in a list of a folder would mean RECALL_ON_OPEN.
+      expect(raw.find(b, 0xe0), path).toBeTruthy()
+      expect(b.readUInt32LE(raw.value(b, raw.find(b, ATTR.info)!) + 0x20) & 0x40000, path).toBeTruthy()
+      expect(view(scan, path).flags, path).toEqual(flags)
+    }
+    raw.close()
+  })
+
+  it('obraz „chmura”: tylko to, czego treści nie ma na dysku, jest „tylko w chmurze”', () => {
+    const scan = image().scanFile(zrobObraz('chmura'))
+    const flags = (name: string): string[] => view(scan, `\\Users\\Test\\OneDrive\\Folder 1\\${name}`).flags
+    for (const name of ['tylko w chmurze.mp4', 'czesciowo.mp4']) expect(flags(name), name).toEqual(expect.arrayContaining(['CLOUD', 'RECALL']))
+    for (const name of ['na dysku.docx', 'na zawsze.docx', 'maly.txt']) {
+      expect(flags(name), name).toContain('CLOUD')
+      expect(flags(name), name).not.toContain('RECALL')
+    }
+    expect(flags('na zawsze.docx')).toContain('PINNED')
+  })
+
+  it('plik OneDrive „tylko online” ma znaczek chmury także wtedy, gdy ma atrybut rozszerzony', () => {
+    // What Windows 11 shows for such a file: 0x401620, and 0x501620 when it was „Zwolnij miejsce” that made it so.
+    const cases = [0x401620, 0x501620, 0x441620, 0x541620].map((bits) => [`${bits.toString(16)}.docx`, bits] as const)
+    const disk = image()
+    disk.mounted((root) => {
+      for (const [name] of cases) {
+        writeFileSync(join(root, name), '')
+        truncateSync(join(root, name), 3_000_000)
+        setXattr(join(root, name), 'system.ntfs_reparse_data', reparseData(0x9000701a, randomBytes(300)))
+      }
+      writeFileSync(join(root, 'na dysku.docx'), randomBytes(10_000))
+      setXattr(join(root, 'na dysku.docx'), 'system.ntfs_reparse_data', reparseData(0x9000701a, randomBytes(300)))
+    })
+    const before = disk.scan()
+    const raw = new Disk(disk.file)
+    for (const [name, bits] of cases) raw.change(view(before, `\\${name}`).record, (b) => b.writeUInt32LE(bits, raw.value(b, raw.find(b, ATTR.info)!) + 0x20))
+    raw.close()
+    const { scan, problems } = compare(disk)
+    expect(problems).toEqual([])
+    for (const [name] of cases) {
+      const v = view(scan, `\\${name}`)
+      expect(v, name).toMatchObject({ alloc: 0, size: 3_000_000 })
+      for (const flag of ['CLOUD', 'RECALL', 'REPARSE']) expect(v.flags, name).toContain(flag)
+    }
+    expect(view(scan, '\\na dysku.docx').flags).toContain('CLOUD')
+    expect(view(scan, '\\na dysku.docx').flags).not.toContain('RECALL')
+  })
+
   it('atrybuty i czasy', () => {
     const disk = image()
     const bits: [string, number, string][] = [
       ['tylko do odczytu', 0x1, 'READONLY'], ['ukryty', 0x2, 'HIDDEN'], ['systemowy', 0x4, 'SYSTEM'], ['offline', 0x1000, 'RECALL'],
-      ['po otwarciu', 0x40000, 'RECALL'], ['po odczycie', 0x400000, 'RECALL'], ['przypięty', 0x80000, 'PINNED'],
+      ['z atrybutem rozszerzonym', 0x40000, ''], ['po odczycie', 0x400000, 'RECALL'], ['przypięty', 0x80000, 'PINNED'],
       ['odpięty', 0x100000, 'UNPINNED'], ['zaszyfrowany', 0x4000, 'ENCRYPTED'], ['archiwum', 0x20, '']
     ]
     disk.mounted((root) => {

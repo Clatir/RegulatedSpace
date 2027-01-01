@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<X
+Get-Content C:\rs\dbg-test.txt -Encoding UTF8 | ? { $_ -match '^ +Error:' } | Out-String -Width 900
+cd C:\rs\dbg; Select-String 'Back\("\.a"\)' helper\src\Files\MoveNetPlace.cs | Out-String
+X

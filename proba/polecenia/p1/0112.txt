@@ -1,0 +1,4 @@
+ps <<X
+gc C:\pomiar\bieg.log -Tail 2 -Encoding UTF8 | % { $_.Substring(0,[Math]::Min(200,$_.Length)) }
+X
+bez-zrzutu

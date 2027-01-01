@@ -1,0 +1,4 @@
+klik 832 596
+czekaj 15
+zrzut
+psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\prof9.ps1

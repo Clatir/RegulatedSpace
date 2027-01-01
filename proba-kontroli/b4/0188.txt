@@ -1,0 +1,16 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 14 | % { $_.Substring(0, [Math]::Min(170, $_.Length)) }  [0.3 s]
+07:31:44.806 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":6,"zimno":false,"ms":115,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:31:44.815 === temp:10000:1:c
+07:31:52.635 cisza po 2520 ms
+07:32:01.415 Zaznaczone: 1 kategoria, 81,7 MB
+07:32:06.492 cisza po 5048 ms
+07:32:09.603 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":1847,"koniec":"1","etapy":[[2,"cl
+07:32:09.603 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.81,7 MBMiejsca, z których
+07:32:12.147 cisza po 2517 ms
+07:34:05.501 WYNIK {"op":"czyszczenie-kwarantanna","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":112063,"koniec":"Do kwarantann
+07:34:08.048 cisza po 2518 ms
+07:35:29.825 WYNIK {"op":"czyszczenie-cofnij","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":80472,"koniec":"Przywrócono: 10 000
+07:35:32.364 cisza po 2511 ms
+07:35:41.439 Zaznaczone: 1 kategoria, 81,7 MB
+07:35:45.959 cisza po 2508 ms
+> bez-zrzutu   [0.0 s]

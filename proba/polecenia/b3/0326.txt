@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\skan-d2.jsonl, C:\rs\skan-c2.jsonl | ForEach-Object { $_.Substring(25, [Math]::Min(260, $_.Length) - 25) }

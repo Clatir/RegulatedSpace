@@ -1,0 +1,18 @@
+> bez-zrzutu   [0.0 s]
+> limit 110  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zgoda.mjs') | Out-Null …  [0.2 s]
+1826
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps cd C:\rs
+Get-CimInstance Win32_Service | ? Name -like 'Regulated*' | % PathName
+node zgoda.mjs 8 s5=C:\rs\s5  [8.5 s]
+"C:\Program Files\RegulatedSpace\rs-service.exe"
+Error: The specified assembly is not installed.
+All compilation targets are up to date.
+Uninstalling assembly C:\rs\s5\build\helper\rs-admin.exe
+All compilation targets are up to date.
+jit            1 bilet        s5     mediana      7.8  (6.7..45.5, 16)
+jit            2 rs-admin     s5     mediana     53.5  (50.9..197, 16)
+ngen           1 bilet        s5     mediana      8.5  (6.8..46.4, 16)
+ngen           2 rs-admin     s5     mediana     52.0  (49.1..96.3, 16)

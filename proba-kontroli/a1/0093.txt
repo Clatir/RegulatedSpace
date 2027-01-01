@@ -1,0 +1,6 @@
+> klik 72 85  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 759 106  [0.3 s]
+> czekaj 8  [8.0 s]
+> spokoj 60  [1.6 s]
+> zrzut   [0.1 s]

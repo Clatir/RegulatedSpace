@@ -213,10 +213,10 @@ const here = (top: string): string[] => {
   walk('')
   return all.sort()
 }
-/** A folder as people have them, with dates of long ago. */
+/** A folder as people have them, with dates of long ago, given anew with every call: reading a file here may be its last opening. */
 function album(name: string, bytes = 3_000_001): string {
   const top = `${HERE}\\${name}`
-  if (existsSync(top)) return top
+  const laid = existsSync(top)
   const files: [string, number][] = [
     ['zdjęcie ąęśżźćńół.jpg', bytes],
     ['pusty.txt', 0],
@@ -227,8 +227,8 @@ function album(name: string, bytes = 3_000_001): string {
     ['2019\\PUSTY i nie\\x.bin', 65_536],
     ...Array.from({ length: 40 }, (_, i): [string, number] => [`drobne\\plik ${i}.txt`, 100 + i])
   ]
-  mkdirSync(`${top}\\2019\\całkiem pusty`, { recursive: true })
-  for (const [f, size] of files) {
+  if (!laid) mkdirSync(`${top}\\2019\\całkiem pusty`, { recursive: true })
+  for (const [f, size] of laid ? [] : files) {
     mkdirSync(join(top, f, '..'), { recursive: true })
     writeFileSync(`${top}\\${f}`, Buffer.alloc(size, f))
   }
@@ -244,10 +244,12 @@ for (const s of SERVERS)
   for (const share of SHARES)
     test(`samba: ${s.name}, udział ${share}: a folder and a file go there and back, and nothing else stays`, async () => {
       connect(s, share)
+      const listed = here(album('Album'))
       const [folder, file] = [album('Album'), `${HERE}\\jeden plik.bin`]
       writeFileSync(file, Buffer.alloc(1_000_003, 'x'))
       utimesSync(file, 1_200_000_000, 1_234_567_890)
-      const [before, listed] = [proba('picture', folder, 'exact'), here(folder)]
+      const before = proba('picture', folder, 'exact')
+      const opened = [file, `${folder}\\pusty.txt`, `${folder}\\drobne\\plik 7.txt`].map((f) => Math.floor(statSync(f).atimeMs / 1000))
       await test.step('pytanie przed przeniesieniem', async () => {
         for (const [path, to] of [[folder, `${LETTER}\\Album`], [file, `${LETTER}\\jeden plik.bin`]] as const) {
           const from = Date.now()
@@ -261,6 +263,8 @@ for (const s of SERVERS)
       await test.step('na serwer', async () => {
         await done(folder, `${LETTER}\\Album`)
         await done(file, `${LETTER}\\jeden plik.bin`)
+        // First of all: to read a file here is to open it.
+        expect(linux(s, `cd /dane/${share}; stat -c %X 'jeden plik.bin' 'Album/pusty.txt' 'Album/drobne/plik 7.txt'`).split('\n').map(Number), 'daty ostatniego otwarcia').toEqual(opened)
         expect(behind(s, share, 'Album')).toEqual(listed)
         expect(linux(s, `cd /dane/${share}; sha256sum < 'jeden plik.bin' | cut -c 1-64; stat -c %Y 'jeden plik.bin'`).split('\n')).toEqual([createHash('sha256').update(readFileSync(file)).digest('hex'), '1234567890'])
         expect(proba('picture', folder, 'exact'), 'oryginał').toBe(before)

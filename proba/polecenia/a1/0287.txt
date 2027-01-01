@@ -1,0 +1,15 @@
+limit 300
+klik 1048 198
+czekaj 2
+klik 72 51
+czekaj 4
+zrzut
+klik 72 255
+czekaj 3
+klik 327 93
+czekaj 3
+zrzut
+ps <<X
+"CBS: " + ((gc C:\Windows\Logs\DISM\dism.log -Tail 400 | Select-String 'StartComponentCleanup|exit code|Error' | select -Last 4) -join "`n")
+(dism /online /cleanup-image /analyzecomponentstore | Select-String ':') -join "`n"
+X

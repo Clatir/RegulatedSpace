@@ -1204,8 +1204,9 @@ async function variety(name: string): Promise<{ dir: string; group: string[]; fo
   mkdirSync(folder)
   writeFileSync(`${folder}\\w.txt`, 'w folderze')
   writeFileSync(file, 'sam')
-  writeFileSync(named, 'dwie nazwy')
-  linkSync(named, `${dir}\\druga nazwa.txt`)
+  writeFileSync(named, 'dwie nazwy'.repeat(1000))
+  // The shorter name is the one that counts, until it is gone.
+  linkSync(named, `${dir}\\inna.txt`)
   const ids = await put([...files(dir, 30), folder, named])
   expect(groups()).toHaveLength(1)
   const one = await put([file])
@@ -1223,7 +1224,7 @@ test('lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek 
   const strange = `${HOLD}\\${'a'.repeat(32)}`
   let more: string[] = [], lone = ''
   // What is done, and how many places have to be opened after it: the file with two names is counted every time.
-  const steps: [string, () => unknown, number, number][] = [
+  const steps: [name: string, act: () => unknown, order: number, read: number, changed?: number][] = [
     ['nic', () => undefined, 0, 1],
     ['atrybuty opisu', () => ps(`(Get-Item -Force '${meta}').Attributes = 'Hidden'; (Get-Item -Force '${meta}').Attributes = 'Normal'`), 1, 1],
     ['podmieniony bajt opisu', () => writeFileSync(meta, broken), 1, 2],
@@ -1248,10 +1249,11 @@ test('lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek 
     ['powrót jednej z grupy', () => back([v.group[0]!]), 1, 1],
     ['powrót osobnych', () => back([v.file, more.shift()!]), 0, 1],
     ['usunięcie na zawsze jednej z grupy', async () => expect(purge(await ticket([v.group[1]!]))).toBe(0), 1, 1],
-    ['druga nazwa pliku znika', () => rmSync(`${v.dir}\\druga nazwa.txt`), 0, 1],
+    // Nobody touched the thing itself, and it has another size now.
+    ['druga nazwa pliku znika', () => rmSync(`${v.dir}\\inna.txt`), 0, 1, 1],
     ['powrót całej grupy', () => back(more), 0, 1],
   ]
-  for (const [name, act, order, read] of steps) {
+  for (const [name, act, order, read, changed] of steps) {
     const mine = new Mine()
     await mine.full()
     await act()
@@ -1259,6 +1261,7 @@ test('lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek 
     console.log(`${name}: zmienione ${r.changed}, ubyło ${r.gone}, uporządkowane ${r.order}, odczytane ${r.list}`)
     expect(r.order, name).toBeLessThanOrEqual(order)
     expect(r.list, name).toBeLessThanOrEqual(read)
+    if (changed !== undefined) expect(r.changed, name).toBe(changed)
     await mine.right(name)
   }
   await back([...v.group.slice(2), v.folder, v.named])
@@ -1302,7 +1305,10 @@ test('same różnice, bez pełnego odczytu po drodze, prowadzą do tej samej lis
 test('opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem', async () => {
   const v = await variety('Trzymany opis'), group = `${HOLD}\\${groupOf(v.group[0]!)}`
   const mine = new Mine()
-  for (const [file, gone] of [[`${HOLD}\\${v.file}\\meta.json`, 1], [`${group}\\meta.json`, 0]] as const) {
+  // Without the second copy, the first one is all that the group has.
+  const copy = `${group}\\meta.kopia.json`, second = readFileSync(copy)
+  writeFileSync(copy, 'x')
+  for (const [file, gone] of [[`${HOLD}\\${v.file}\\meta.json`, 1], [`${group}\\meta.json`, v.group.length]] as const) {
     const good = readFileSync(file)
     const fd = openSync(file, 'r+')
     try {
@@ -1324,6 +1330,7 @@ test('opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym raze
     expect((await mine.since()).order).toBe(0)
     await mine.right(file)
   }
+  writeFileSync(copy, second)
   await back([...v.group, v.folder, v.file, v.named])
   await nothing()
 })
@@ -1337,7 +1344,8 @@ test('prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają
     try {
       await mine.full()
       for (let i = 0; i < 3; i++) {
-        ps(`icacls '${path}' /grant '*S-1-5-32-545:(OI)(CI)M'`)
+        // Of this folder alone: what is in it would tell of its own change.
+        ps(`icacls '${path}' /grant '*S-1-5-32-545:M'`)
         expect(sddl(path), path).not.toBe(was)
         await mine.since()
         expect(sddl(path), `${path} ${i}`).toBe(was)

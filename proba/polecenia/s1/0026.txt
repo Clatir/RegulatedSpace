@@ -1,0 +1,4 @@
+klik 282 337
+klik 282 433
+czekaj 2
+zrzut

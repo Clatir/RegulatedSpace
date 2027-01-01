@@ -1,0 +1,7 @@
+> spokoj 30  [1.3 s]
+> zrzut   [0.1 s]
+> ps Get-Process RegulatedSpace -EA 0 | select Path -First 1 | Out-String …  [7.0 s]
+
+Path                                                                   
+----                                                                   
+C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe

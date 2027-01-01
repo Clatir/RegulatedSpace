@@ -1,0 +1,11 @@
+zrzut
+klik 1019 315
+klik 1019 285
+czekaj 3
+siec off
+zrzut
+czekaj 20
+zrzut
+czekaj 70
+zrzut
+host find $DYSKI/nas/Kopie -printf '%p %s\n'

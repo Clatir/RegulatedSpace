@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 4 tests using 1 worker
+
+uchwyty usługi: 385 przed, 2359 i 2353 w trakcie, 347 po
+  ok 1 tests\windows\quarantine-group.spec.ts:330:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (12.0s)

@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b095844.txt -Encoding utf8  [0.2 s]
+{"rodzaj":"duzy","plikow":1,"bajtow":3221225472,"ms":2369}
+{"scen":"duzy-1@CD","build":"p0","round":0,"ms":23866,"f.start":108,"f.check":69,"f.copy":11037,"f.compare":12652,"cpu":8,"C":{"odcz":2033,"zap":162,"MBo":6417,"MBz":2},"D":{"odcz":762,"zap":419,"MBo":3196,"MBz":3221},"p.rs-agent":2625,"p.System":266,"pliki":1}
+== duzy-1@CD p0: 23866 (23866–23866) ms, n=1; check 69 (69–69), copy 11037 (11037–11037), compare 12652 (12652–12652), start 108 (108–108), cpu 8 (8–8)%
+KONIEC

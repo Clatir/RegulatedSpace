@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps cmd /c "net use * /delete /y" | Out-Null; Restart-Service LanmanWorkstation -Force  [1.0 s]
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\nowe3`r`nset CI=1`r`nrmdir /s /q C:\rs-test\programy`r`ncall npx playwright test -c playwright.windows …  [0.3 s]
+SUCCESS: The scheduled task "rs-testy-nowe3" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-nowe3".

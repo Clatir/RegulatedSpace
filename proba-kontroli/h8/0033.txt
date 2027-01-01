@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps 1..2 | % { Get-CimInstance Win32_Process -Filter "Name='rs-agent.exe' or Name='MsMpEng.exe' or Name='node.exe'" | % { "$($_.Name) $($_.ProcessId) $($_ …  [16.0 s]
+MsMpEng.exe 4028 11:20:39 cpu 1007672 ms, czyt 273 MB, op 1583
+node.exe 13236 12:01:02 cpu 21297 ms, czyt 4 MB, op 4671
+rs-agent.exe 11680 12:07:58 cpu 32297 ms, czyt 4327 MB, op 8983
+MsMpEng.exe 4028 11:20:39 cpu 1008062 ms, czyt 273 MB, op 1583
+node.exe 13236 12:01:02 cpu 21375 ms, czyt 4 MB, op 4738
+rs-agent.exe 14308 12:08:42 cpu 2516 ms, czyt 101 MB, op 2672
+
+piątek, 1 stycznia 2027 12:08:50

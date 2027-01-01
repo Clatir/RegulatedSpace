@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 60
+ps <<XX
+Get-CimInstance Win32_Process | ? { $_.Name -match 'node|rs-|narz|powershell' } | % { "$($_.ProcessId) $($_.Name) $($_.CreationDate) $($_.CommandLine)".Substring(0,[Math]::Min(200,"$($_.ProcessId) $($_.Name) $($_.CreationDate) $($_.CommandLine)".Length)) }
+Get-Date; Get-ChildItem D:\ ; (Get-ChildItem D:\pary -Recurse -File -ErrorAction Ignore | Measure-Object Length -Sum | % { "$($_.Count) $($_.Sum)" }); Get-PSDrive C,D | % { "$($_.Name) $($_.Free/1GB)" }
+XX

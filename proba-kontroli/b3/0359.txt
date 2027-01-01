@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12261
+> ps $env:N='500' …  [195.2 s]
+{"round":0,"scen":"one","build":"base","put":[289,229,220],"back":[35,21,17]}
+{"round":0,"scen":"one","build":"n19","put":[254,209,192],"back":[34,15,14]}

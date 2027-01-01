@@ -1,0 +1,7 @@
+ps <<X
+powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stare.ps1
+Start-Process C:\rs\base\release\RegulatedSpace-Setup.exe
+X
+czekaj 25
+spokoj 30
+zrzut

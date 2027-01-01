@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b105032.txt -Encoding utf8  [0.2 s]
+{"scen":"duzy-1@CD","build":"base","round":0,"ms":23356,"f.start":126,"f.check":59,"f.copy":10112,"f.compare":13059,"cpu":9,"C":{"odcz":2036,"zap":228,"MBo":6430,"MBz":3},"D":{"odcz":788,"zap":448,"MBo":3209,"MBz":3209},"p.rs-agent":2453,"p.System":265,"pliki":1}

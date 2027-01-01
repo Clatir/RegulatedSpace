@@ -1,0 +1,14 @@
+klik 400 526
+czekaj 2
+zrzut
+klik 330 336 3
+klawisz ctrl-a
+tekst Mozilla\Firefox
+czekaj 4
+klik 400 436
+czekaj 2
+zrzut
+ps <<X
+foreach($f in 'C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files\Google\Chrome\Application\159.0.8154.113\chrome.dll','C:\Program Files\Google\Chrome\Application\159.0.8154.113\chrome_elf.dll','C:\Program Files\Google\Chrome\Application\159.0.8154.113\chrome_pwa_launcher.exe','C:\Program Files\Mozilla Firefox\firefox.exe','C:\Program Files\VideoLAN\VLC\vlc.exe'){ $a=[int][IO.File]::GetAttributes($f); '{0} 0x{1:x} {2}' -f $f,$a,(Get-Item $f).Length; (fsutil reparsepoint query $f 2>&1 | select -First 1); (fsutil file queryextents $f 2>&1 | select -First 1) }
+fsutil behavior query disablelastaccess
+X

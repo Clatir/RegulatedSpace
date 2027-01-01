@@ -1,0 +1,29 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12060
+> ps $env:LETTER='D' …  [87.7 s]
+{"round":0,"scen":"scan D","build":"base","ms":3604,"phases":{"mft":1794,"names":50,"write":140},"size":53082280}
+{"round":0,"scen":"scan D","build":"l2","ms":2975,"phases":{"mft":1489,"names":50,"write":87},"size":53082280}
+{"round":0,"scen":"scan D","build":"l4","ms":2990,"phases":{"mft":1495,"names":48,"write":85},"size":53082280}
+{"round":0,"scen":"scan D","build":"l8","ms":2998,"phases":{"mft":1497,"names":49,"write":90},"size":53082280}
+{"round":1,"scen":"scan D","build":"l8","ms":2979,"phases":{"mft":1496,"names":49,"write":84},"size":53082280}
+{"round":1,"scen":"scan D","build":"l4","ms":2985,"phases":{"mft":1500,"names":51,"write":85},"size":53082280}
+{"round":1,"scen":"scan D","build":"l2","ms":2971,"phases":{"mft":1497,"names":49,"write":85},"size":53082280}
+{"round":1,"scen":"scan D","build":"base","ms":2959,"phases":{"mft":1487,"names":51,"write":86},"size":53082280}
+{"round":2,"scen":"scan D","build":"base","ms":2945,"phases":{"mft":1488,"names":51,"write":86},"size":53082280}
+{"round":2,"scen":"scan D","build":"l2","ms":2965,"phases":{"mft":1493,"names":50,"write":86},"size":53082280}
+{"round":2,"scen":"scan D","build":"l4","ms":2975,"phases":{"mft":1497,"names":51,"write":89},"size":53082280}
+{"round":2,"scen":"scan D","build":"l8","ms":2962,"phases":{"mft":1495,"names":49,"write":86},"size":53082280}
+{"round":3,"scen":"scan D","build":"l8","ms":2984,"phases":{"mft":1496,"names":54,"write":88},"size":53082280}
+{"round":3,"scen":"scan D","build":"l4","ms":2978,"phases":{"mft":1493,"names":50,"write":86},"size":53082280}
+{"round":3,"scen":"scan D","build":"l2","ms":2959,"phases":{"mft":1498,"names":48,"write":85},"size":53082280}
+{"round":3,"scen":"scan D","build":"base","ms":3027,"phases":{"mft":1495,"names":51,"write":158},"size":53082280}
+{"round":4,"scen":"scan D","build":"base","ms":2939,"phases":{"mft":1494,"names":48,"write":89},"size":53082280}
+{"round":4,"scen":"scan D","build":"l2","ms":2952,"phases":{"mft":1488,"names":48,"write":90},"size":53082280}
+{"round":4,"scen":"scan D","build":"l4","ms":2953,"phases":{"mft":1500,"names":50,"write":86},"size":53082280}
+{"round":4,"scen":"scan D","build":"l8","ms":2955,"phases":{"mft":1503,"names":48,"write":91},"size":53082280}
+{"round":5,"scen":"scan D","build":"l8","ms":2948,"phases":{"mft":1498,"names":49,"write":85},"size":53082280}
+{"round":5,"scen":"scan D","build":"l4","ms":2947,"phases":{"mft":1501,"names":53,"write":83},"size":53082280}
+{"round":5,"scen":"scan D","build":"l2","ms":2948,"phases":{"mft":1488,"names":49,"write":85},"size":53082280}
+{"round":5,"scen":"scan D","build":"base","ms":2920,"phases":{"mft":1488,"names":50,"write":84},"size":53082280}

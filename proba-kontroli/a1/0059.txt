@@ -1,0 +1,23 @@
+> ps & C:\ProgramData\dowod\kwar.ps1; 187,188,189,190,191 | % { "stary-$_ w Temp: " + (Test-Path "C:\Users\Test\AppData\Local\Temp\stary-$_.tmp") }  [2.2 s]
+w kwarantannie pasujacych: 240, inne: 8, numery 1..240
+nie ma w Temp: 240, numery 1..240
+brak w obu miejscach: 0
+stary-187 w Temp: False
+stary-188 w Temp: False
+stary-189 w Temp: False
+stary-190 w Temp: False
+stary-191 w Temp: False
+> klik 1330 138  [0.3 s]
+> tekst stary-187  [0.5 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 1330 138  [0.3 s]
+> klawisz ctrl-a  [0.1 s]
+> klawisz delete  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 202 182  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1175 182  [0.3 s]
+> czekaj 6  [6.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(rs-|node|migawka|cmd)' } | Select-Object ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List | Out-String -Width 250
+Get-Service *Regulated* | Out-String
+Get-Content C:\rs\m9-test.txt -Encoding utf8 | Select-String "^ +(ok|x|-) |passed|failed|KONIEC" | Select-Object -Last 14 | Out-String -Width 190
+XX

@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps '@echo off …  [5.3 s]
+SUCCESS: The scheduled task "rs-testy-m5" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-m5".
+
+
+Running 95 tests using 1 worker

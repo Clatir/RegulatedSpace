@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps cmd /c 'start /b /wait /affinity 3 powershell -NoProfile -Command "[Environment]::ProcessorCount; [Environment]::Version.ToString()"'; [Environment]:: …  [0.5 s]
+4
+4.0.30319.42000
+4

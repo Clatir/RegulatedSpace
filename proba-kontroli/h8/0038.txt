@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Potok.cs') | Out-Null …  [2.6 s]
+2037
+> psu! & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /r:System.Core.dll /out:C:\rs\potok.exe C:\rs\Potok.cs …  [108.0 s]
+sama suma: 1599
+zimno 1: 205 227 260 261 270
+zimno p1: 265 268 272 273 276
+zimno p4: 342 345 345 355 364
+cieplo 1: 625 1056 1123 1149 1157
+cieplo p1: 1152 1438 1463 1464 1530
+cieplo p4: 1508 1512 1550 1572 1603

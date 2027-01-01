@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> host uptime; tc qdisc show dev lo  [0.0 s]
+ 22:14:16 up  1:07,  0 users,  load average: 5.36, 5.63, 5.60
+qdisc noqueue 0: root refcnt 2

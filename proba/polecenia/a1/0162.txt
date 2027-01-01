@@ -1,0 +1,3 @@
+klik 618 606
+czekaj 20
+zrzut

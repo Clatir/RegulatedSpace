@@ -1,0 +1,16 @@
+siec on
+czekaj 20
+psu <<X
+function ile($n,$b){ $t=Measure-Command $b; "$n : $([math]::Round($t.TotalSeconds,2)) s" }
+$p='N:\Kopie\lease.bin'
+ile 'utworzenie i pierwszy uchwyt' { $script:f=[IO.File]::Open($p,'Create','ReadWrite','ReadWrite,Delete'); $f.WriteByte(1); $f.Flush($true) }
+ile 'drugi uchwyt, odczyt' { $script:g=[IO.File]::Open($p,'Open','Read','ReadWrite,Delete') }
+ile 'drugi uchwyt, UNC' { $script:h=[IO.File]::Open('\\nas\dane\Kopie\lease.bin','Open','Read','ReadWrite,Delete') }
+ile 'daty' { [IO.File]::SetLastWriteTime($p,'2009-12-16') }
+ile 'czytanie' { $r=[IO.File]::Open('N:\Zdjecia\2024-Mazury\'+(gci N:\Zdjecia\2024-Mazury -name | select -first 1),'Open','Read','Read'); [void]$r.ReadByte(); $r.Close() }
+$f.Close();$g.Close();$h.Close(); [IO.File]::Delete($p)
+X
+host smbstatus 2>/dev/null | head -20
+klik 1019 315
+czekaj 15
+zrzut

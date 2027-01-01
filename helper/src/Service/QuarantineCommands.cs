@@ -1030,16 +1030,18 @@ namespace RegulatedSpace
                 look();
             });
             List<object> entries = new List<object>();
+            // That one tells of no thing.
+            int oldest = lines.Count > 0 && QuarantineCut.Of(lines[0]) != null ? 1 : 0;
             QuarantineTold told = null;
             Func<string, bool> away = delegate(string item) { return !kept.Contains(item) && (told = told ?? ToldBy(lines)).Lies(item); };
             int text = 0;
-            for (long i = lines.Count - 1 - offset; i >= 0 && entries.Count < limit && text < MostText; i--)
+            for (long i = lines.Count - 1 - offset; i >= oldest && entries.Count < limit && text < MostText; i--)
             {
                 text += 3 * lines[(int)i].Length;
                 try { entries.Add(Entry(Json.ParseObject(lines[(int)i]), kept, away, accounts)); }
                 catch (FormatException) { }
             }
-            r.Set("entries", entries).Set("total", lines.Count);
+            r.Set("entries", entries).Set("total", lines.Count - oldest);
             return null;
         }
 

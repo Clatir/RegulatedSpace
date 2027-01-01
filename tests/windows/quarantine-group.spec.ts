@@ -2,7 +2,7 @@
  * Many plain files at once on a real Windows (docs/kontrakty.md 6, D60): one description for all of them, and still everything that
  * holds for a single thing. On a disk of its own, as quarantine.spec.ts. Windows CI only.
  */
-import { closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs'
+import { appendFileSync, closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
@@ -628,6 +628,63 @@ test('prawa zmienione przez „Kontynuuj” wracają, a opis, który konto mogł
   await back(ids)
   once(paths, 'po powrocie')
   await nothing()
+})
+
+test('pełny dziennik traci starszą połowę raz: rzeczy, które dalej leżą w kwarantannie, nie zapełniają go od nowa', async () => {
+  const dir = fresh('Dziennik')
+  const paths = files(dir, 100), beside = files(`${dir}\\obok`, 2, 'osobny')
+  const old = [...(await put(paths)), ...(await put(beside))]
+  expect(told(old)).toEqual(old.map(() => ['przeniesienie']))
+  await stopService(TEST)
+  // Of things that came and went on another day, until the journal is full.
+  const line = JSON.stringify({ id: '0'.repeat(32), at: Date.now(), what: 'przywrocenie', summary: 'Przywrócono', path: `T:\\${'x'.repeat(900)}`, files: 1, bytes: 1, ok: true, item: 'f'.repeat(32) })
+  appendFileSync(JOURNAL, `${line}\n`.repeat(Math.ceil(2 ** 24 / line.length)))
+  await ready()
+  const later = files(`${dir}\\potem`, 12, 'potem')
+  const after = await put(later)
+  expect(readFileSync(JOURNAL, 'utf8').split('\n', 1)[0]).toMatch(/^\{"cutUntil":\d+\}$/)
+  const size = statSync(JOURNAL).size
+  expect(size).toBeLessThan(2 ** 24 * 0.6)
+
+  // All of it is gone through once more, and nothing comes back.
+  await stopService(TEST)
+  await ready()
+  const { items, gaps } = await list()
+  expect(items.map((i) => i.path).sort()).toEqual([...paths, ...beside, ...later].sort())
+  expect(gaps).toEqual([])
+  expect(told(old)).toEqual(old.map(() => []))
+  expect(told(after)).toEqual(after.map(() => ['przeniesienie']))
+  expect(statSync(JOURNAL).size).toBe(size)
+  // The window is told of things only.
+  const total = (await good('journal.list', { offset: 0, limit: 1 })).total as number
+  expect(total).toBe(journalLines().length - 1)
+  const last = (await good('journal.list', { offset: total - 3, limit: 10 })).entries as JournalEntry[]
+  expect(last.map((e) => e.what)).toEqual(['przywrocenie', 'przywrocenie', 'przywrocenie'])
+
+  // Somebody took the folder over. That nobody knows these things any more does not make them those of a stranger.
+  await back(after)
+  const take = (sid: string): void => void ps(`icacls '${HOLD}' /setowner '*${sid}' /T /C | Out-Null`)
+  const other = await wishes(files(`${dir}\\obce`, 1, 'obce'))
+  take(owner.sid)
+  const [no] = await putAs(other)
+  take('S-1-5-18')
+  expect(no).toMatchObject({ code: 'odmowa' })
+  expect(readdirSync(DRIVE).filter((n) => n.startsWith(`${STORE}.`))).toEqual([])
+
+  // What is cut off after that moment gets its lines as before.
+  const cut = files(`${dir}\\przerwane`, 12, 'przerwane')
+  const wanted = await wishes(cut)
+  writeFileSync(POINT, '{"crash":"group.sealed"}')
+  expect(await pipe.ask('q.put', { items: wanted, reason: 'x', keep: [] }, LONG).catch(() => null)).toBeNull()
+  await ready()
+  const now = (await list()).items
+  const came = now.filter((i) => cut.includes(i.path)).map((i) => i.id)
+  expect(came).toHaveLength(12)
+  expect(told(came)).toEqual(came.map(() => ['przeniesienie']))
+  await back(now.map((i) => i.id))
+  expect(paths.filter((p) => !existsSync(p))).toEqual([])
+  await nothing()
+  rmSync(JOURNAL)
 })
 
 // ------------------------------------------------------------------ cut off

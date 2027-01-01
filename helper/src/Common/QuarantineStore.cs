@@ -240,12 +240,17 @@ namespace RegulatedSpace
             foreach (string id in ids) gaps.Add(known == null || known.Contains(id), delegate() { return Foreign(folder, id, full, null, gaps); });
         }
 
-        /// <summary>What the journal says lies in the quarantine, and the groups these things would lie in; null = it cannot be read.</summary>
+        /// <summary>
+        /// What the journal says lies in the quarantine, and the groups these things would lie in; null = it cannot be read or has lost its
+        /// older half, so nobody can say of a thing that it was never one of these.
+        /// </summary>
         internal static HashSet<string> Known()
         {
             try
             {
-                HashSet<string> kept = new QuarantineTold(QuarantineJournal.Read()).Kept();
+                QuarantineTold told = new QuarantineTold(QuarantineJournal.Read());
+                if (told.Short) return null;
+                HashSet<string> kept = told.Kept();
                 foreach (string id in new List<string>(kept))
                 {
                     string group = Tickets.ValidId(id) ? QuarantineGroupId.GroupOf(id) : null;

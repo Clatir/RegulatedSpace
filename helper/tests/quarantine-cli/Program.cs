@@ -91,6 +91,7 @@ namespace RegulatedSpace.QuarantineCli
                     a.Set("proof", NetMeta.Proof(stamps)).Set("valid", NetMeta.ValidProof(NetMeta.Proof(stamps)));
                     break;
                 case "told": Told(new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), q, a); break;
+                case "cut": a.Set("text", new System.Text.UTF8Encoding(false).GetString(QuarantineCut.Half(new System.Text.UTF8Encoding(false).GetBytes(Json.Str(q, "text")), Json.Long(q, "now", 0)))); break;
                 case "absent":
                     Refusal why = QuarantineTold.Absent(q["lines"] == null ? null : new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), delegate(string path) { return Json.Bool(q, "others", false); });
                     a.Set("code", why.Code).Set("text", why.Message);
@@ -127,6 +128,7 @@ namespace RegulatedSpace.QuarantineCli
             QuarantineSum first = QuarantineSum.From(Json.Obj(q, "first")), now = QuarantineSum.From(Json.Obj(q, "now")), gone;
             bool owes = told.Owes(item, first, now, out gone);
             a.Set("lies", told.Lies(item)).Set("ended", told.Ended(item)).Set("kept", told.Kept().Contains(item)).Set("path", told.PathOf(item)).Set("rest", Sum(told.Rest(item, first))).Set("owes", owes).Set("gone", Sum(gone));
+            a.Set("short", told.Short).Set("settled", told.Settled(item, Json.Long(q, "movedAt", 0)));
         }
 
         static void Said(JObj a, string text) { a.Set("text", text).Set("valid", QuarantineWords.Valid(text)); }

@@ -5,6 +5,52 @@ using System.Collections.Generic;
 
 namespace RegulatedSpace
 {
+    /// <summary>
+    /// A journal that is full loses its older half, and its first line says then up to which moment lines about things that came may be
+    /// missing. They are not written again: with very many things in the quarantine that would fill it, and the half would go once more, for
+    /// ever. What the journal does not say of such a thing is unknown, and not untrue.
+    /// </summary>
+    public static class QuarantineCut
+    {
+        const string Until = "cutUntil";
+
+        /// <summary>The newer half, whole lines; `nowMs`: a clock that was wrong once must not keep later lines from being written.</summary>
+        public static byte[] Half(byte[] all, long nowMs)
+        {
+            int from = Array.IndexOf(all, (byte)'\n', all.Length / 2) + 1;
+            System.Text.UTF8Encoding utf8 = new System.Text.UTF8Encoding(false);
+            long? until = null;
+            foreach (string line in utf8.GetString(all, 0, from).Split('\n'))
+            {
+                long? one = Of(line) ?? Came(line);
+                if (until == null || one > until) until = one;
+            }
+            byte[] said = until == null ? new byte[0] : utf8.GetBytes(Json.Write(new JObj().Set(Until, Math.Min(until.Value, nowMs))) + "\n"), half = new byte[said.Length + all.Length - from];
+            said.CopyTo(half, 0);
+            Array.Copy(all, from, half, said.Length, all.Length - from);
+            return half;
+        }
+
+        /// <summary>The moment this line tells of; null = it is an ordinary one.</summary>
+        public static long? Of(string line)
+        {
+            Dictionary<string, object> o = line.StartsWith("{\"" + Until + "\":", StringComparison.Ordinal) ? Parsed(line) : null;
+            return o == null ? null : (long?)Json.Long(o, Until, 0);
+        }
+
+        static long? Came(string line)
+        {
+            Dictionary<string, object> o = Parsed(line);
+            return o == null || Json.Str(o, "what") != QuarantineTold.Moved || Json.Str(o, "item") == null ? null : (long?)Json.Long(o, "at", 0);
+        }
+
+        static Dictionary<string, object> Parsed(string line)
+        {
+            try { return line.Length == 0 ? null : Json.ParseObject(line); }
+            catch (FormatException) { return null; }
+        }
+    }
+
     /// <summary>So many files and so much of the disk. null in its place = nobody could count them.</summary>
     public sealed class QuarantineSum
     {
@@ -66,9 +112,13 @@ namespace RegulatedSpace
         /// <summary>What stayed after the last removal that was broken off; null = nobody could count it, or the line is from before these numbers.</summary>
         readonly Dictionary<string, QuarantineSum> left = new Dictionary<string, QuarantineSum>();
 
+        /// <summary>QuarantineCut; null = the journal has all its lines.</summary>
+        readonly long? cut;
+
         /// <summary>The lines from the oldest one. Those that cannot be read say nothing.</summary>
         public QuarantineTold(List<string> lines)
         {
+            if (lines.Count > 0) cut = QuarantineCut.Of(lines[0]);
             foreach (string line in lines)
             {
                 Dictionary<string, object> o;
@@ -86,6 +136,12 @@ namespace RegulatedSpace
         static string Mark(string what, string item) { return what + " " + item; }
 
         public bool Says(string what, string item) { return done.Contains(Mark(what, item)); }
+
+        /// <summary>It has lost its older half once, so a thing it does not know may have come all the same.</summary>
+        public bool Short { get { return cut != null; } }
+
+        /// <summary>Nothing has to be written about the coming of this thing: the line is there, or it went with the older half.</summary>
+        public bool Settled(string item, long movedAtMs) { return Says(Moved, item) || movedAtMs <= cut; }
 
         /// <summary>It was put back or removed, all of it.</summary>
         public bool Ended(string item) { return Says(Restored, item) || Says(Purged, item); }

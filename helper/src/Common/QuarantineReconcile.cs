@@ -133,7 +133,7 @@ namespace RegulatedSpace
         static bool Whole(QuarantineStore s, QuarantineEntry e, QuarantineTold journal, Disks disks)
         {
             string what = e.State == QuarantineState.Restored ? QuarantineJournal.Restored : e.State == QuarantineState.Purged ? QuarantineJournal.Purged : QuarantineJournal.Moved;
-            if (journal.Says(what, e.Id)) return true;
+            if (what == QuarantineJournal.Moved ? journal.Settled(e.Id, e.Meta.MovedAtMs) : journal.Says(what, e.Id)) return true;
             string path = e.Meta.Path;
             QuarantineSum sum = QuarantineSum.Came(e.Meta);
             if (what == QuarantineJournal.Purged) sum = journal.Rest(e.Id, Before(e));

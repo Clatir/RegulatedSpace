@@ -58,7 +58,7 @@ namespace RegulatedSpace
                         goto case QuarantineState.Held;
                     // One that went without this program had come all the same; that it is not here now the window sees by itself.
                     case QuarantineState.Held:
-                        if (!journal.Says(QuarantineJournal.Moved, id)) lines.Add(delegate() { return QuarantineJournal.TryAddMoved(g.Meta.Of(t), path); });
+                        if (!journal.Settled(id, g.Meta.MovedAtMs)) lines.Add(delegate() { return QuarantineJournal.TryAddMoved(g.Meta.Of(t), path); });
                         break;
                     case QuarantineState.Restored:
                         over.Add(t.N);

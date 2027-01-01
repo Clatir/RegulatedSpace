@@ -350,23 +350,22 @@ namespace RegulatedSpace
             return now.Exists && now.Length >= MostBytes;
         }
 
-        /// <summary>The older half goes when the file is full.</summary>
+        /// <summary>The older half goes when the file is full, and the first line says so (QuarantineCut).</summary>
         static void Shorten()
         {
             if (!Full()) return;
             Leave();
-            byte[] all = File.ReadAllBytes(File_);
-            int from = Array.IndexOf(all, (byte)'\n', all.Length / 2) + 1;
+            byte[] half = QuarantineCut.Half(File.ReadAllBytes(File_), Tickets.NowMs());
             string tmp = File_ + ".new";
             using (FileStream f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                f.Write(all, from, all.Length - from);
+                f.Write(half, 0, half.Length);
                 f.Flush(true);
             }
             if (!Native.MoveFileEx(tmp, File_, Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) throw new System.ComponentModel.Win32Exception();
         }
 
-        /// <summary>Whole lines, the oldest first.</summary>
+        /// <summary>Whole lines, the oldest first; the very first one can be that of QuarantineCut.</summary>
         public static List<string> Read()
         {
             List<string> all = new List<string>();

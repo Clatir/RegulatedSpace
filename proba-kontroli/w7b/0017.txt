@@ -1,0 +1,178 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | ? { $_ -match '^  +(ok|x|-) |passed|failed|KONIEC|przerwania|zabita|czas:|dowiązanie' } | Out-String -W …  [0.2 s]
+  x   1 tests\windows\quarantine-group.spec.ts:191:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (1.7s)
+  x   2 tests\windows\quarantine-group.spec.ts:244:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem (1.7s)
+  x   3 tests\windows\quarantine-group.spec.ts:265:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana (3.4s)
+  x   4 tests\windows\quarantine-group.spec.ts:286:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (18.5s)
+  x   5 tests\windows\quarantine-group.spec.ts:334:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich (2.5s)
+  x   6 tests\windows\quarantine-group.spec.ts:359:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam (12.0s)
+dowiązanie w trzymanym pustym folderze: 4392
+  x   7 tests\windows\quarantine-group.spec.ts:396:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie (8.8s)
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A396%3A1 › folder powrotu%2C który w trakcie stał się dowiązaniem%2C nie dostaje niczego%3A rzeczy zostają w kwarantannie,line=412,col=13::  7) tests\windows\quarantine-group.spec.ts:396:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie %0A    Error: expect(received).toBe(expected) // Object.is equality%0A%0A    Expected: "0"%0A    Received: "4392"%0A%0A      410 |   await ready()%0A      411 |   console.log(`dowiązanie w trzymanym pustym folderze: ${r}`)%0A    > 412 |   expect(r).toBe('0')%0A          |             ^%0A      413 |   expect(new Set(results.map((x) => x.code))).toEqual(new Set(['odmowa']))%0A      414 |   expect(readdirSync(target)).toEqual([])%0A      415 |   expect((await list()).total).toBe(12)%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:412:13
+  x   8 tests\windows\quarantine-group.spec.ts:424:1 › rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a ruszona w kwarantannie nie wraca (7.5s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts:191:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy,line=82,col=47::  1) tests\windows\quarantine-group.spec.ts:191:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy 
+    Error: {"re":1,"ok":false,"code":"argument","error":"Za dużo rzeczy naraz (najwyżej 200)."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "ok": true,
+    +   "ok": false,
+      }
+
+      80 | async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
+      81 |   const r = await pipe.ask(cmd, args, LONG)
+    > 82 |   expect(r, JSON.stringify(r).slice(0, 2000)).toMatchObject({ ok: true })
+         |                                               ^
+      83 |   return r
+      84 | }
+      85 | /** What the window sends of each: its number, its size and the mark of how it is now. */
+        at good (C:\rs\kg\tests\windows\quarantine-group.spec.ts:82:47)
+        at wishes (C:\rs\kg\tests\windows\quarantine-group.spec.ts:87:18)
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:210:17
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts:244:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem,line=258,col=48::  2) tests\windows\quarantine-group.spec.ts:244:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem 
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 2
+
+    @@ -1,7 +1,6 @@
+      Array [
+    -   true,
+        false,
+        false,
+        false,
+        false,
+        false,
+    @@ -10,7 +9,8 @@
+        false,
+        false,
+        false,
+        false,
+        false,
+    -   true,
+    +   false,
+    +   false,
+      ]
+
+      256 |   const ids = await put([`${dir}\\folder`, ...many, `${dir}\\dwie.txt`])
+      257 |   expect(groups()).toHaveLength(1)
+    > 258 |   expect(ids.map((id) => id.endsWith('0000'))).toEqual([true, ...many.map(() => false), true])
+          |                                                ^
+      259 |   expect((await list()).total).toBe(9 + 14)
+      260 |   await back([...ids, ...lone])
+      261 |   expect(textsBelow(dir).sort()).toEqual([...few.map(textOf), ...many.map(textOf), 'w środku', 'dwie', 'dwie'].sort())
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:258:48
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts:265:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana,line=186,col=46::  3) tests\windows\quarantine-group.spec.ts:265:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana 
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "uzywany-fc156bb761b842cf99d62aacac6785fb",
+    + ]
+
+      184 |   expect(held()).toEqual([])
+      185 |   expect((await list()).total).toBe(0)
+    > 186 |   expect(readdirSync(`${TEST.data}\\seals`)).toEqual([])
+          |                                              ^
+      187 | }
+      188 |
+      189 | // ------------------------------------------------------------------ there and back
+        at nothing (C:\rs\kg\tests\windows\quarantine-group.spec.ts:186:46)
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:281:3
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts:286:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego,line=325,col=36::  4) tests\windows\quarantine-group.spec.ts:286:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego 
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+    @@ -3,9 +3,9 @@
+        "odmowa",
+        "odmowa",
+        "uprawnienia",
+        "zmienione",
+        "zmienione",
+    -   "zmienione",
+    +   "brak",
+        "uzywane",
+        "zmienione",
+      ]
+
+      323 |   expect(together.map((r) => r.path)).toEqual(order.map((w) => w.path))
+      324 |   expect(odd.map(at)).toEqual(alone)
+    > 325 |   expect(alone.map((r) => r.code)).toEqual(['odmowa', 'odmowa', 'odmowa', 'uprawnienia', 'zmienione', 'zmienione', 'zmienione', 'uzywane', 'zmienione'])
+          |                                    ^
+      326 |   expect(plain.filter((p) => !at(p).id)).toEqual([])
+      327 |   expect(new Set(plain.map((p) => groupOf(at(p).id!))).size).toBe(1)
+      328 |   expect(held()).toEqual(groups())
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:325:36
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts:334:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich,line=349,col=26::  5) tests\windows\quarantine-group.spec.ts:334:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich 
+    Error: expect(received).toMatch(expected)
+
+    Expected pattern: /0000$/
+    Received string:  "f361e140f9804fdc8d4882f1b9396e1f"
+
+      347 |   closeSync(holds[1]!)
+      348 |   expect(results.filter((r) => r.error)).toMatchObject([{ path: paths[20], code: 'uzywane' }])
+    > 349 |   expect(results[3]!.id).toMatch(/0000$/)
+          |                          ^
+      350 |   // And on the way back: it need not be closed, because nobody else has written to it.
+      351 |   const kept = results.filter((r) => r.id)
+      352 |   const reading = openSync(itemOf(kept[7]!.id!), 'r')
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:349:26
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts:359:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam,line=186,col=46::  6) tests\windows\quarantine-group.spec.ts:359:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam 
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "uzywany-3a95690ee5774ac6966ef1cd8c338751",
+    + ]
+
+      184 |   expect(held()).toEqual([])
+      185 |   expect((await list()).total).toBe(0)
+    > 186 |   expect(readdirSync(`${TEST.data}\\seals`)).toEqual([])
+          |                                              ^
+      187 | }
+      188 |
+      189 | // ------------------------------------------------------------------ there and back
+        at nothing (C:\rs\kg\tests\windows\quarantine-group.spec.ts:186:46)
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:393:3
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts:396:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie,line=412,col=13::  7) tests\windows\quarantine-group.spec.ts:396:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie 
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "0"
+    Received: "4392"
+
+      410 |   await ready()
+      411 |   console.log(`dowiązanie w trzymanym pustym folderze: ${r}`)
+    > 412 |   expect(r).toBe('0')
+          |             ^
+      413 |   expect(new Set(results.map((x) => x.code))).toEqual(new Set(['odmowa']))
+      414 |   expect(readdirSync(target)).toEqual([])
+      415 |   expect((await list()).total).toBe(12)
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:412:13
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts:424:1 › rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a ruszona w kwarantannie nie wraca,line=441,col=16::  8) tests\windows\quarantine-group.spec.ts:424:1 › rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a ruszona w kwarantannie nie wraca 
+    Error: expect(received).toHaveLength(expected)
+
+    Expected length: 5
+    Received length: 9
+    Received array:  ["{\"id\":\"bbe28dbc59f044408a7d7344de450000\",\"meta\":\"9235e41b7a0c02ee24f89cf7e4bf88766977d9ba58f46e14d4cdf07184932562\",\"log\":\"01dd9a0bd064ef1e\",\"signature\":\"9c24bbf41cfec678d8c3cf76207d0807a3cbc1439802790771f714fe6f454cd1\"}", "", "{\"id\":\"bbe28dbc59f044408a7d7344de450000\",\"from\":0,\"stamps\":\"1f915cf2a629c98d430a8961a60ba368dd1b17a89dab1def8516096cf60f3f968aa1d7a5525a07499538276b2ff953e8895449c90a6d0659414cb524dff0d157\",\"signature\":\"7a2b666f82cc2951f394f726e83516e1665e241b3e36ef22606ee1b9658c0326\"}", "", "{\"id\":\"bbe28dbc59f044408a7d7344de450000\",\"from\":8,\"stamps\":\"e5bb178d7a4d8c5d53bcb0d1a6843514e60b569da5c151a79e06ad5964292388d965ccb1512cad5c04219d1715f8eb9fddaefde5bf1dfd86c3f988fad98b6d7d\",\"signature\":\"21887aef02d1da007ea436e3f37818c25f65c9f00282b961aebb61478b7cf711\"}", "", "{\"id\":\"bbe28dbc59f044408a7d7344de450000\",\"from\":16,\"stamps\":\"64e9968cbfd1954ce180919c1224e97fbc747caa9b51136ea2e43d64c29174fdacebd590809a0dbc1d3d7c81e34db3280a2765ba83ae8547c99396c0d1bf9a9a\",\"signature\":\"e5d9f94766164e50d165479f0d45c952dd9267b83b5bec288f6ef0cfd17b6492\"}", "", "{\"id\":\"bbe28dbc59f044408a7d7344de450000\",\"from\":24,\"stamps\":\"a12be7c3b54711124425e4db36360f1c470c7a86420de3de03e16454030eae54486a4cad9f386ce30a7bdf96f74c9bec\",\"signature\":\"53d32a2f8a653783bb5aefad8992351cb2c179734017ed98cfbb6d072e334bda\"}"]
+
+      439 |   const seal = readFileSync(`${TEST.data}\\seals\\${groupOf(ids[0]!)}.json`, 'utf8').trim().split('\n')
+      440 |   // One line before anything moved and one for each eight.
+    > 441 |   expect(seal).toHaveLength(1 + Math.ceil(30 / 8))
+          |                ^
+      442 |
+      443 |   // Read by somebody, written by somebody, and its rights changed.
+      444 |   readFileSync(itemOf(ids[1]!))
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:441:16

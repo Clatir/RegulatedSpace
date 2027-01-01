@@ -1,0 +1,6 @@
+klik 219 368
+czekaj 1
+ps Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\dowod\wolne.ps1 120'
+klik 1373 824
+czekaj 3
+zrzut

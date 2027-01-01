@@ -165,6 +165,24 @@ test('odinstalowanie: pytanie bez cofnięcia, czekanie, a resztki tylko po zazna
   await app.close()
 })
 
+test('folder, którego los jest nieznany, schodzi z listy do usunięcia', async () => {
+  const { app, page, errors } = await openPrograms(computer({ RS_FAKE_LOST: 'Roaming' }))
+  await row(page, 'Stary Odtwarzacz').click()
+  await page.getByTestId('program-uninstall').click()
+  await page.getByTestId('uninstall-confirm').click()
+  const done = page.getByTestId('finished-dialog')
+  await expect(done.getByTestId('leftover')).toHaveCount(2)
+  await done.getByTestId('leftover').filter({ hasText: 'Roaming' }).getByRole('checkbox').check()
+  await done.getByTestId('leftovers-move').click()
+  await expect(done.getByTestId('unsure-paths')).toContainText('Roaming')
+  await expect(done.getByTestId('leftover')).toHaveCount(1)
+  await expect(done.getByTestId('leftover')).not.toContainText('Roaming')
+  await shot(page, 'programy-nie-wiadomo')
+  await shotBig(app, page, 'programy-nie-wiadomo')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('przeglądarka: jej profil jest na liście niezaznaczony, z ostrzeżeniem o hasłach, a pytanie jest tylko przed „Usuń trwale”', async () => {
   const env = computer({ RS_FAKE_BROWSER: '1' })
   // Paths are joined with a backslash, which on Linux is a letter of the name like any other.

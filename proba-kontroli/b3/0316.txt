@@ -1,0 +1,25 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12060
+> ps $env:N='500'
+$env:OUT='C:\rs\n18-c.jsonl'
+node C:\rs\bench.mjs 7 'small' base=C:\rs\base\build\helper n18=C:\rs\n18\build\helper 2>&1 | Out-String -Width 2000  [0.3 s]
+node : file:///C:/rs/bench.mjs:118
+At C:\ProgramData\proba-s.ps1:4 char:1
++ node C:\rs\bench.mjs 7 'small' base=C:\rs\base\build\helper n18=C:\rs ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (file:///C:/rs/bench.mjs:118:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    if (i.code !== 0) throw new Error('install ' + c.name + ' ' + i.code + i.out)
+                            ^
+
+Error: install base 26{"code":26,"text":"Na tym komputerze jest już nowszy pomocnik, więc ten go nie zastąpi. Nic nie zostało zmienione. Zaktualizuj program na tym koncie i spróbuj jeszcze raz.","version":"1.1.3"}
+
+    at file:///C:/rs/bench.mjs:118:29
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.24.0

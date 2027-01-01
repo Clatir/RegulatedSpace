@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zm.txt') | Out-Null …  [2.2 s]
+421
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-siec2ms.ps1') | Out-Null …  [2.6 s]
+80
+> psu! Remove-Item C:\rs\out-siec2ms.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy  …  [7.1 s]
+ruszylo

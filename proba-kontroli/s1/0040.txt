@@ -1,0 +1,28 @@
+> klik 1018 510  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie;  ss -tno 'sport = :445'  [0.0 s]
+10:38:05
+Projekt
+~RegulatedSpace 1d0a52dfec784105be59e7175aacccb8.tmp
+~RegulatedSpace 6f3bf33db4cd49b49d33177f8ef43024.tmp
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+State      Recv-Q Send-Q Local Address:Port Peer Address:Port                            
+FIN-WAIT-1 0      197        10.1.0.51:445     10.1.0.51:54290 timer:(on,20sec,8)        
+FIN-WAIT-1 0      113        127.0.0.1:445     127.0.0.1:43030 timer:(on,15sec,7)        
+ESTAB      0      84         10.1.0.51:445     10.1.0.51:57828 timer:(on,210ms,0)        
+ESTAB      0      0          10.1.0.51:445     10.1.0.51:57812 timer:(keepalive,119min,0)
+FIN-WAIT-1 0      197        10.1.0.51:445     10.1.0.51:54286 timer:(on,20sec,8)        
+ESTAB      0      0          127.0.0.1:445     127.0.0.1:56982 timer:(keepalive,119min,0)
+ESTAB      0      0          10.1.0.51:445     10.1.0.51:57840 timer:(keepalive,119min,0)
+FIN-WAIT-1 0      113        10.1.0.51:445     10.1.0.51:54284 timer:(on,20sec,7)        
+ESTAB      0      84         10.1.0.51:445     10.1.0.51:57818 timer:(on,185ms,0)        
+FIN-WAIT-1 0      113        10.1.0.51:445     10.1.0.51:54304 timer:(on,5.280sec,6)
+> czekaj 50  [50.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie  [0.0 s]
+10:38:55
+Projekt
+~RegulatedSpace 1d0a52dfec784105be59e7175aacccb8.tmp
+~RegulatedSpace 6f3bf33db4cd49b49d33177f8ef43024.tmp
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp

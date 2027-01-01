@@ -1,0 +1,12 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 10 | % { $_.Substring(0, [Math]::Min(1700, $_.Length)) }  [1.5 s]
+04:23:21.164 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"duzy","dysk":"C→D","plikow":1,"bajtow":3000000000,"proba":1,"zimno":false,"ms":21631,"koniec":"Przeniesiono „pomiar-duzy”D:\\Cel\\pomiar-duzyKopia jest zgodna z oryginałem: 1 plik, 2,8 GB. Oryginał leży w kwarantannie. Miejsce na starym dysku wróci dopiero po opróżnieniu kwarantanny.ZamknijPrzejd","etapy":[[1,"move-progress: Zaczynam… ¦ okno: Przenieść „pomiar-duzy” na inny dysk?"],[363,"move-progress: Kopiuję: poniżej 0,1%. Każdy plik jest kopiowany i porównywany, więc to potrwa. ¦ okno: Przenieść „pomiar-duzy” na inny dysk?"],[582,"move-progress: Kopiuję: 3,5%. Każdy plik jest kopiowany i porównywany, więc to potrwa. ¦ okno: Przenieść „pomiar-duzy
+04:23:46.793 cisza po 2520 ms
+04:24:01.541 cel: D:\Cel\pomiar-duzy | 
+04:24:04.085 cisza po 2514 ms
+04:24:26.441 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"duzy","dysk":"C→D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":21057,"koniec":"Przeniesiono „pomiar-duzy”D:\\Cel\\pomiar-duzyKopia jest zgodna z oryginałem: 1 plik, 2,8 GB. Oryginał leży w kwarantannie. Miejsce na starym dysku wróci dopiero po opróżnieniu kwarantanny.ZamknijPrzejd","etapy":[[1,"move-progress: Zaczynam… ¦ okno: Przenieść „pomiar-duzy” na inny dysk?"],[322,"move-progress: Kopiuję: poniżej 0,1%. Każdy plik jest kopiowany i porównywany, więc to potrwa. ¦ okno: Przenieść „pomiar-duzy” na inny dysk?"],[560,"move-progress: Kopiuję: 3,5%. Każdy plik jest kopiowany i porównywany, więc to potrwa. ¦ okno: Przenieść „pomiar-duzy
+04:24:51.672 cisza po 2539 ms
+04:25:06.272 cel: D:\Cel\pomiar-duzy | 
+04:25:09.822 cisza po 3523 ms
+04:25:33.424 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"duzy","dysk":"C→D","plikow":1,"bajtow":3000000000,"proba":3,"zimno":false,"ms":22148,"koniec":"Przeniesiono „pomiar-duzy”D:\\Cel\\pomiar-duzyKopia jest zgodna z oryginałem: 1 plik, 2,8 GB. Oryginał leży w kwarantannie. Miejsce na starym dysku wróci dopiero po opróżnieniu kwarantanny.ZamknijPrzejd","etapy":[[0,"move-progress: Zaczynam… ¦ okno: Przenieść „pomiar-duzy” na inny dysk?"],[355,"move-progress: Kopiuję: poniżej 0,1%. Każdy plik jest kopiowany i porównywany, więc to potrwa. ¦ okno: Przenieść „pomiar-duzy” na inny dysk?"],[588,"move-progress: Kopiuję: 3,5%. Każdy plik jest kopiowany i porównywany, więc to potrwa. ¦ okno: Przenieść „pomiar-duzy
+04:25:35.469 === przenies:male:C:D:2
+> spokoj 2  [1.6 s]

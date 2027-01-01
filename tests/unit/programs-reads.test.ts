@@ -53,7 +53,7 @@ function computer(o: { ids?: string[]; answer?: (cmd: string, args: Record<strin
     engine: { places: async (paths) => paths.map(() => null) },
     history: createHistory({ file: join(dir, 'usage.json'), log: () => undefined }),
     settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
-    dataFolders: o.dataFolders ?? [],
+    dataFolders: (o.dataFolders ?? []).map((path) => ({ path, whose: 'konto' as const })),
     profile: 'C:\\Users\\Test',
     removed: async () => undefined,
     ended: () => void ended++,

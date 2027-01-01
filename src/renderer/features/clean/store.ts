@@ -1,7 +1,8 @@
 /** The categories with their numbers, shared by „Czyszczenie” and „Do zrobienia” so that both count the same. */
 import { create } from 'zustand'
-import { STOPPED } from '@shared/bin'
+import { STOPPED, UNKNOWN } from '@shared/bin'
 import { categoryOf, PICK_DAYS, programName } from '@shared/catalog'
+import type { PutResult } from '@shared/quarantine'
 import type { CleanAsk, CleanDone, CleanList, CleanPlace, CleanReady, CleanSeen, CleanStep, RunningApp } from '@shared/clean'
 import { errorText } from '../../lib/errors'
 import { remember } from '../../lib/remember'
@@ -9,6 +10,7 @@ import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { toast, toastError } from '../../store/toasts'
 import { useBin } from '../quarantine/store'
+import { lookingWords } from '../quarantine/words'
 import { askAgain, type DiskState, useDisk } from '../scan/store'
 
 /** The question before a cleaning and the work after it. It lives beside the pages, because either may take minutes: its window can be hidden. */
@@ -86,6 +88,8 @@ export function loadClean(): void {
     const ids = (s: DiskState): string => (s.scans ?? []).map((x) => x.id).join()
     useDisk.subscribe((now, was) => void ((now.rev !== was.rev || (now.scans !== was.scans && was.scans && ids(now) !== ids(was))) && reloadClean()))
     useBin.subscribe((now, was) => void (now.changes !== was.changes && !useClean.getState().running && reloadClean()))
+    // The click before it was about the parts to come; the waiting for the helper ends with one of its own.
+    useBin.subscribe((now, was) => void (lookingWords(now.progress) && !lookingWords(was.progress) && change({ stopping: false })))
     useApp.subscribe((now, was) => void (now.helper?.agent === 'running' && was.helper?.agent !== 'running' && reloadClean()))
   }
   void reloadClean()
@@ -156,20 +160,21 @@ export const stopQuestion = (): void => {
   void window.rs.bin.stop()
 }
 
-/** Whether something of the category is still at its place; what waits in the quarantine is not. */
-const stays = (d: CleanDone): boolean => d.refused.some((r) => !r.id) || (d.skipped !== null && !d.waiting?.length && !d.unsure)
+/** What lies in the quarantine is not at its place, and of what nobody knows the place of it is not said either. */
+const staysThere = (r: PutResult): boolean => !r.id && r.code !== UNKNOWN
+/** Whether something of the category is still at its place. */
+const stays = (d: CleanDone): boolean => d.refused.some(staysThere) || (d.skipped !== null && !d.waiting?.length && !d.unsure)
 /** Of the things ticked one by one, those that are still there. */
 function left(done: readonly CleanDone[], picked: readonly string[]): string[] {
   const d = done.find((x) => categoryOf(x.id)?.pick)
   if (!d) return [...picked]
   if (!stays(d)) return []
+  const away = new Set(d.refused.filter((r) => !staysThere(r)).map((r) => r.path))
+  const rest = picked.filter((p) => !away.has(p))
   // After „Nie” everything is back, except what lies in the quarantine for a reason of its own.
-  if (ownChoice(d.why)) {
-    const lying = new Set(d.refused.filter((r) => r.id).map((r) => r.path))
-    return picked.filter((p) => !lying.has(p))
-  }
-  const refused = new Set(d.refused.filter((r) => !r.id).map((r) => r.path))
-  return refused.size || d.ids.length ? picked.filter((p) => refused.has(p)) : [...picked]
+  if (ownChoice(d.why)) return rest
+  const refused = new Set(d.refused.filter(staysThere).map((r) => r.path))
+  return refused.size || d.ids.length ? rest.filter((p) => refused.has(p)) : rest
 }
 const OWN: readonly (string | undefined)[] = ['zgoda', STOPPED]
 /** The person's own „Nie” or „Przerwij” is no failure (ui.md). */
@@ -177,7 +182,7 @@ export const ownChoice = (code: string | undefined): boolean => OWN.includes(cod
 
 /** What the last cleaning left because of the person's own „Nie” or „Przerwij”: the same question again. */
 export function leftToAsk(done: readonly CleanDone[], asked: readonly CleanAsk[]): CleanAsk[] {
-  const ids = new Set(done.filter((d) => stays(d) && (ownChoice(d.why) || d.refused.some((r) => !r.id && ownChoice(r.code)))).map((d) => d.id))
+  const ids = new Set(done.filter((d) => stays(d) && (ownChoice(d.why) || d.refused.some((r) => staysThere(r) && ownChoice(r.code)))).map((d) => d.id))
   return asked.flatMap((a) => (!ids.has(a.id) ? [] : a.only ? [{ ...a, only: left(done, a.only) }] : [a])).filter((a) => !a.only || a.only.length)
 }
 

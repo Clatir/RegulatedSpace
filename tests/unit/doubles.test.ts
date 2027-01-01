@@ -1,9 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { gainOf } from '@shared/doubles'
-import type { PutItem, PutResult } from '@shared/quarantine'
+import type { PutItem, PutResult, QuarantineItem } from '@shared/quarantine'
 import type { DoubleCandidate } from '@scan/doubles'
 import { createDoubles } from '../../src/main/doubles'
+import { createBin, type Bin } from '../../src/main/quarantine'
+import { createNetBooks } from '../../src/main/quarantine/netBooks'
 
 const MB = 1024 * 1024
 
@@ -14,7 +19,7 @@ interface Disk {
 
 interface Volume { letter: string; serial: string; kind: 'internal' | 'network'; share?: string; own?: boolean | null; ownFolder?: string | null }
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; waits?: string; breaks?: string; keeps?: string; volumes?: Volume[]; fails?: (cmd: string, args: Record<string, unknown>) => string | null; hangs?: (cmd: string) => Promise<unknown> | null } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; waits?: string; breaks?: string; keeps?: string; volumes?: Volume[]; together?: Bin['together']; fails?: (cmd: string, args: Record<string, unknown>) => string | null; hangs?: (cmd: string) => Promise<unknown> | null } = {}) {
   const erased: string[][] = []
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
@@ -51,7 +56,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
     link: { agent: agent as never, service: agent as never, onEvent: (cb) => (events.add(cb), () => void events.delete(cb)) },
     engine: { doubles: async () => ({ files: candidates, left: { away: 4, owned: 1, cloud: 2, small: 3 } }), list: async () => (o.volumes?.map((v) => ({ id: v.letter, volume: { ...v, path: `${v.letter}:\\` }, finishedAt: 5 })) ?? [{ id: 's', volume: { path: 'C:\\', kind: 'internal' }, finishedAt: 5 }]) as never },
     programs: async () => ({ folders: [], whole: true }),
-    together: (work) =>
+    together: o.together ?? ((work) =>
       work({
         put: async (items) => {
           put.push(items)
@@ -60,6 +65,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
           return { ok: true, value: items.map((i): PutResult => ({ path: i.path, id: `q-${i.path}` })) }
         },
         restore: async () => ({ ok: true, value: [] }),
+        found: () => false,
         eraseMoved: async (moved) => {
           erased.push(moved.map((m) => m.path))
           if (o.breaks) return { ok: false, code: 'czesciowo', error: o.breaks, unsure: true }
@@ -67,7 +73,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
           if (o.keeps) return { ok: true, value: { removed: { files: moved.length - 1, bytes: (moved.length - 1) * 5 * MB, places: moved.length - 1 }, refused: moved.filter((m) => m.path === o.keeps).map((m) => ({ ...m, code: 'zostalo', error: 'Plik jest używany.' })) } }
           return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB, places: moved.length }, refused: [] } }
         }
-      }),
+      })),
     noErase: () => (o.damaged ? { ok: false, code: 'odmowa', error: 'Lista może być niepełna.' } : null),
     away: () => (asked++, away),
     keep: () => keep,
@@ -535,6 +541,53 @@ describe('one bad group among many', () => {
     w.doubles.onProgress((p) => said.push(p && `${p.phase} ${p.done}/${p.total}`))
     await w.doubles.take(r.run, copies(r), false)
     expect(said.slice(0, said.indexOf(null) + 1)).toEqual(['zostaja 0/450', 'zostaja 200/450', 'zostaja 400/450', 'zostaja 450/450', null])
+  })
+})
+
+describe('duplicates when the service ends in the middle of their part', () => {
+  const four = Object.fromEntries(['a', 'b', 'c', 'd'].map((n) => [`C:\\${n}`, { text: 'xyz' }]))
+  let dir = ''
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  /** The quarantine of the window as it is, over a service that takes one copy and ends. */
+  const over = (readable: boolean) => {
+    dir = mkdtempSync(join(tmpdir(), 'rs-doubles-'))
+    const lying: QuarantineItem[] = []
+    const asked: unknown[] = []
+    const service = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
+      if (cmd === 'q.list') return readable ? { re: 1, ok: true, items: lying, total: lying.length, version: 1, gaps: [] } : { re: 1, ok: false, code: 'blad', error: 'Usługa pomocnika nie działa.' }
+      if (cmd === 'q.put') {
+        const { path, bytes, files } = (args.items as PutItem[])[0]!
+        lying.push({ id: 'q1', path, dir: false, bytes, files, movedAt: Date.now(), expired: false, reason: '' })
+        return { re: 1, ok: false, code: 'blad', error: 'Usługa pomocnika przerwała połączenie.' }
+      }
+      if (cmd === 'q.ticket') asked.push(args.ids)
+      return { re: 1, ok: true, entries: [], total: 0 }
+    }
+    const bin = createBin({ link: { service, consent: async () => ({ re: 1, ok: true }), agent: async () => ({ re: 1, ok: true, items: [], total: 0, version: 1, gaps: [], volumes: [], silent: [] }) }, books: createNetBooks({ journal: join(dir, 'j.json'), bins: join(dir, 'b.json'), purges: join(dir, 'p.json'), moves: join(dir, 'm.json'), log: () => undefined }), engine: { items: async () => [], bin: async () => undefined } as never, settings: () => ({ keep: [] }), awake: (w) => w(), log: () => undefined })
+    return { w: world({ ...four }, { together: bin.together }), lying, asked, bin }
+  }
+  const copies = (r: { groups: { files: { id: number; path: string }[] }[] }) => r.groups[0]!.files.filter((f) => f.path !== 'C:\\a').map((f) => f.id)
+
+  it('the one that went is told as moved, and is not removed for good without the word of the service', async () => {
+    for (const forGood of [false, true]) {
+      const { w, lying, asked } = over(true)
+      const r = await find(w)
+      const got = await w.doubles.take(r.run, copies(r), forGood)
+      const broke = { code: 'blad', error: 'Usługa pomocnika przerwała połączenie.' }
+      expect(lying.map((q) => q.path)).toEqual(['C:\\b'])
+      expect(got).toMatchObject({ ok: true, value: { results: [{ path: 'C:\\b', id: 'q1', ...(forGood && { code: 'zostalo' }) }, { path: 'C:\\c', ...broke }, { path: 'C:\\d', ...broke }], lost: [], notRemoved: null } })
+      expect(got.ok && got.value.removed).toEqual(forGood ? { files: 0, bytes: 0, places: 0 } : null)
+      expect(asked).toEqual([])
+    }
+  })
+  it('without a list of the quarantine none of them is told as moved or left', async () => {
+    const { w, bin } = over(false)
+    const r = await find(w)
+    const work = w.doubles.take(r.run, copies(r), false)
+    await vi.waitFor(() => expect(bin.busy()).not.toBeNull())
+    setTimeout(() => void bin.stop(), 50)
+    const got = await work
+    expect(got.ok && got.value.results.map((x) => [x.id, x.code])).toEqual([[undefined, 'nie-wiadomo'], [undefined, 'nie-wiadomo'], [undefined, 'nie-wiadomo']])
   })
 })
 

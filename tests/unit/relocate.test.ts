@@ -251,6 +251,10 @@ describe('przenoszenie na inny dysk', () => {
   it('gdy kwarantanna nie znajduje oryginału, nie wiadomo, gdzie jest: „są teraz dwie” byłoby zmyślone', async () => {
     expect(await moved({ put: () => ({ code: 'brak', error: 'Nie ma takiego pliku ani folderu.' }) })).toMatchObject({ ok: true, value: { original: 'unknown', why: 'Nie ma takiego pliku ani folderu.' } })
   })
+  it('gdy kwarantanna sama nie wie, czy go wzięła, to nie jest „na swoim miejscu”', async () => {
+    const why = 'Usługa pomocnika przerwała połączenie. Nie wiadomo, czy ta rzecz jest już w kwarantannie, czy nadal na swoim miejscu.'
+    expect(await moved({ put: () => ({ code: 'nie-wiadomo', error: why }) })).toMatchObject({ ok: true, value: { original: 'unknown', why } })
+  })
   it('odpowiedź bez wyniku to nie „w kwarantannie”: pyta ją, co w niej leży', async () => {
     const there = { path: FILMY, movedAt: Date.now() + 1000 }
     for (const results of [[], [{ path: FILMY }]]) {

@@ -4,9 +4,9 @@
  * they are one list, one journal and one operation.
  */
 import type { Outcome, Settings } from '@shared/api'
-import { ALLOWED, LEFT, NOTED, STOPPED, UNANSWERED, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erasure, type LeftBehind, type Purged, type Purging, type RemovedTotals, type Waiting } from '@shared/bin'
+import { ALLOWED, LEFT, NOTED, STOPPED, UNANSWERED, UNKNOWN, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erasure, type LeftBehind, type Purged, type Purging, type RemovedTotals, type Waiting } from '@shared/bin'
 import { counted, formatNumber, formatSize } from '@shared/format'
-import { onNetwork, type NetWeighed } from '@shared/net'
+import { NET_ID, onNetwork, type NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import { keptElsewhere, keptWords, letterOf, marksElsewhere, unsaid, type NetLetter } from '@shared/shares'
@@ -15,6 +15,7 @@ import type { RemoteEngine } from '../scan/engine'
 import { createNet } from './net'
 import type { NetBooks } from './netBooks'
 import { allPages, said, type Fail } from './pages'
+import { aboutDisk, atWork, backUnknown, began, earliest, foundBack, foundThere, NOBODY, putUnknown, unanswered, type Began } from './unanswered'
 
 /**
  * So many things are asked for at once. The service looks around before every part (what runs, what is planned, what is installed),
@@ -51,12 +52,21 @@ const WATCH_MS = 700
 /** Without the agent the removal goes on by itself: so many times in a row nothing may be known of it. */
 const LOST_MS = 2000
 const LOST_TIMES = 30
+/**
+ * After a part without an answer the list is asked for so often and so long. The next question starts a service that has ended (ServiceLink.cs),
+ * and the agent starts again by itself a few seconds after its end (helper/client.ts).
+ */
+const AGAIN_MS = 1000
+const BACK_MS = 2 * 60_000
+const LOOKING = 'Pomocnik przerwał pracę. Trwa sprawdzanie, co już zostało zrobione.'
 /** The word of rs-admin for what it left alone after „Przerwij” (PurgeSteps.cs). */
 const STOPPED_WHY = 'usuwanie zostało przerwane'
 /** An answer has room for so many reasons; a thing without one is named all the same. */
 const UNSAID = 'Nie da się jej teraz usunąć. Takich rzeczy jest za dużo, żeby podać powód każdej.'
 const NOT_FAR = 'Z dysku sieciowego nic nie zniknęło, bo na dyskach tego komputera nie udało się usunąć niczego.'
 const NOTHING = 'Nic nie zostało usunięte.'
+/** Of a thing found in the list: nobody knows whether it changed on its way, which the service says only in its answer. */
+const FOUND = 'Pomocnik przerwał pracę w trakcie przenoszenia, więc ta rzecz nie została usunięta. Leży w kwarantannie.'
 const REASON = 'Usunięte z ekranu „Dysk”'
 const FOR_GOOD = 'Usuń trwale'
 /** A scan is a picture from its day; on a network disk others write too. */
@@ -100,6 +110,8 @@ export interface BinSteps {
   restore(ids: string[], expect?: Expected, ask?: boolean): Promise<Outcome<RestoreResult[]>>
   /** The second half of „Usuń trwale”: one consent for all that `put` has moved. A „Nie” brings everything back; without an answer it waits in the quarantine. */
   eraseMoved(moved: readonly PutResult[]): Promise<Erasure>
+  /** Whether only the list says that it was moved: `eraseMoved` leaves such a one in the quarantine. */
+  found(id: string): boolean
 }
 
 export interface Bin extends BinApi {
@@ -157,6 +169,11 @@ async function within(work: Promise<unknown>, ms: number, late: () => void): Pro
 }
 const pause = (ms: number): Promise<void> => new Promise((over) => setTimeout(over, ms))
 
+const NOT_MOVED = 'Nie udało się przenieść do kwarantanny.'
+const NOT_BACK = 'Nie udało się przywrócić.'
+/** What became of a part sent at `since` that got the answer `r` or none. `done`: what is known of the parts before. */
+type Settle<T, R> = (side: Side, part: readonly T[], since: Began, r: HelperReply, done: readonly R[]) => Promise<R[]>
+
 /** What Windows' consent came to. */
 type Answer = Pick<Fail, 'code'> & { ok: boolean; error?: string; lost?: true }
 /** `whole`: nothing of it was removed, that is known. */
@@ -180,6 +197,7 @@ const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozyc
 const someOf = (paths: readonly string[]): string => `${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ` i ${paths.length - 3} więcej` : ''}`
 /** Where everything is after it was given back; `was`: from where each thing had been taken. */
 function backWords(back: Outcome<RestoreResult[]>, was: ReadonlyMap<string, string>): string {
+  if (back.ok && back.value.some((b) => b.code === UNKNOWN)) return 'Nie wiadomo, czy wszystkie pliki wróciły. Sprawdź to na ekranie „Kwarantanna”.'
   if (!back.ok || back.value.some((b) => b.error)) {
     const all = !back.ok || back.value.every((b) => b.error)
     const asks = back.ok && back.value.some((b) => b.code === 'uprawnienia')
@@ -207,6 +225,8 @@ export function createBin(d: BinDeps): Bin {
   let stopRemoval: (() => void) | null = null
   /** What this operation has moved, by the number in the quarantine: a removal that is not agreed to says what lies there. */
   const brought = new Map<string, Waiting>()
+  /** Those of them that only the list knows of, because their part got no answer. */
+  const found = new Set<string>()
   const tell = (p: BinProgress | null): void => {
     now = p
     for (const cb of [...watchers]) cb(p)
@@ -217,6 +237,7 @@ export function createBin(d: BinDeps): Bin {
     working = true
     stopping = false
     brought.clear()
+    found.clear()
     try {
       return await d.awake(work)
     } finally {
@@ -247,6 +268,16 @@ export function createBin(d: BinDeps): Bin {
       if (!rows.length || offset >= Number(r.total) || rows.some((e) => e.id === newest)) break
     }
     newest = top ?? newest
+  }
+  /** As many of the newest entries as there may be from after that moment; fewer when the journal cannot be read. */
+  const linesSince = async (at: number): Promise<JournalEntry[]> => {
+    const lines: JournalEntry[] = []
+    for (;;) {
+      const r = await d.link.service('journal.list', { offset: lines.length, limit: JOURNAL_READ })
+      const rows = r.ok && Array.isArray(r.entries) ? (r.entries as JournalEntry[]) : []
+      lines.push(...rows)
+      if (!rows.length || lines.length >= Number(r.total) || rows.at(-1)!.at < at) return lines
+    }
   }
   const goneFor = (): AwayPlace[] => {
     const moved = new Map<string, number>()
@@ -336,6 +367,36 @@ export function createBin(d: BinDeps): Bin {
     await mark(sides.includes('near'))
     say()
   }
+
+  /**
+   * Reads the list of a side that left a part without an answer, as soon as there is somebody to answer; false = nobody did in time, the
+   * answer was a refusal, or „Przerwij” ended the waiting. Somebody may still be at work on that part (the agent fell or went silent, not
+   * the service; a cut connection looks the same), and the list would show it half done: so a command that needs the lock goes first.
+   */
+  const reread = async (side: Side): Promise<boolean> => {
+    const was = stopping
+    stopping = false
+    let busy = true
+    if (now) tell({ ...now, note: LOOKING })
+    const look = async (): Promise<boolean> => {
+      if (busy) busy = atWork(side === 'near' ? await d.link.service('q.allowBack', { ids: [NOBODY] }) : await net.weigh([NET_ID + NOBODY]))
+      if (busy) return false
+      await readSide(side)
+      return last[side]!.ok
+    }
+    const until = performance.now() + BACK_MS
+    try {
+      for (;;) {
+        let here: boolean | undefined
+        const answer = look().then((ok) => (here = ok))
+        while (here === undefined && !stopping && performance.now() < until) await Promise.race([answer, pause(AGAIN_MS)])
+        if (here || stopping || performance.now() >= until || (!busy && !atWork(last[side]!))) return here === true
+        await pause(AGAIN_MS)
+      }
+    } finally {
+      stopping ||= was
+    }
+  }
   const split = <T>(all: readonly T[], side: (one: T) => Side): Record<Side, T[]> => ({ near: all.filter((x) => side(x) === 'near'), far: all.filter((x) => side(x) === 'far') })
   const touched = (parts: Record<Side, readonly unknown[]>): Side[] => SIDES.filter((side) => parts[side].length)
 
@@ -350,7 +411,7 @@ export function createBin(d: BinDeps): Bin {
    * the service names the thing in its refusal; `named`: the consent may be about fewer than were asked for, so that it can
    * name every place; `result`: the answer about a thing that did not move.
    */
-  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; named(item: T, reply: HelperReply): boolean; result(item: T, code: string, error: string): R; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
+  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; named(item: T, reply: HelperReply): boolean; result(item: T, code: string, error: string): R; settle: Settle<T, R>; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
     const results: R[] = []
     const stay = (part: T[], code: string, error: string): void => void results.push(...part.map((i) => o.result(i, code, error)))
     const left = [...all]
@@ -389,18 +450,20 @@ export function createBin(d: BinDeps): Bin {
         continue
       }
       tell({ what: o.what, done: 0, total: part.length })
+      const since = began()
       const r = await o.act(t.ticketId)
       if (r.ok && Array.isArray(r.results)) results.push(...(r.results as R[]))
+      else if (unanswered(r)) results.push(...(await o.settle('near', part, since, r, results)))
       else stay(part, r.code ?? 'blad', r.error ?? 'Nie udało się przenieść.')
     }
     return results
   }
 
   /**
-   * Everything of one side and then of the other, a part at a time. A part that got no answer ends its own side only; when nothing
-   * was answered at all, the whole of it is one failure.
+   * Everything of one side and then of the other, a part at a time. A part that got no answer ends its own side only, and `settle`
+   * says what became of it; when nothing was answered at all and nothing has gone, the whole of it is one failure.
    */
-  const inParts = async <T, R>(parts: Record<Side, T[]>, o: { what: 'przeniesienie' | 'przywrocenie'; size(one: T): { path: string; files: number } | undefined; ask(side: Side, part: T[]): Promise<HelperReply>; stay(one: T, code: string, error: string): R; or: string }): Promise<Outcome<R[]>> => {
+  const inParts = async <T, R extends { code?: string; error?: string }>(parts: Record<Side, T[]>, o: { what: 'przeniesienie' | 'przywrocenie'; size(one: T): { path: string; files: number } | undefined; ask(side: Side, part: T[]): Promise<HelperReply>; stay(one: T, code: string, error: string): R; settle: Settle<T, R>; or: string }): Promise<Outcome<R[]>> => {
     const results: R[] = []
     const total = parts.near.length + parts.far.length
     let done = 0
@@ -417,13 +480,16 @@ export function createBin(d: BinDeps): Bin {
         }
         tell({ what: o.what, done: done + at, total })
         n = partOf(all.slice(at, at + most).map(o.size))
-        const from = performance.now()
-        const r = await o.ask(side, all.slice(at, at + n))
-        if (side === 'near') most = Math.min(MOST, 2 * n, Math.max(BATCH, Math.round((n * PART_MS) / Math.max(1, performance.now() - from))))
+        const since = began()
+        const part = all.slice(at, at + n)
+        const r = await o.ask(side, part)
+        if (side === 'near') most = Math.min(MOST, 2 * n, Math.max(BATCH, Math.round((n * PART_MS) / Math.max(1, performance.now() - since.tick))))
         if (!r.ok || !Array.isArray(r.results)) {
           failure = said(r, o.or)
+          const ended = unanswered(r) ? await o.settle(side, part, since, r, results) : []
+          answered ||= ended.some((x) => !x.error || x.code === UNKNOWN)
           // What has gone is gone: the rest says why it stayed.
-          results.push(...all.slice(at).map((i) => o.stay(i, failure!.code ?? 'blad', failure!.error)))
+          results.push(...ended, ...all.slice(at + ended.length).map((i) => o.stay(i, failure!.code ?? 'blad', failure!.error)))
           break
         }
         answered = true
@@ -453,13 +519,35 @@ export function createBin(d: BinDeps): Bin {
         if (kept) stayed.push({ path: i.path, code: 'odmowa', error: `${keptWords(kept)} Zostaje na swoim miejscu.` })
         return !kept
       })
+    let dark = false
+    const settle: Settle<PutItem, PutResult> = async (side, part, since, r, done) => {
+      const why = said(r, NOT_MOVED)
+      const known = new Set([...lying[side].map((q) => q.id), ...brought.keys(), ...done.flatMap((x) => x.id ?? [])])
+      const before = last[side]
+      const old = new Set(before?.ok ? before.value.gaps : [])
+      if (!(await reread(side))) {
+        dark = true
+        return part.map((i) => putUnknown(i.path, why.error))
+      }
+      const now = last[side]
+      const gaps = now?.ok ? now.value.gaps.filter((g) => !old.has(g)) : []
+      const sure = (path: string): boolean => (side === 'far' ? net.sees(path) : !gaps.some((g) => aboutDisk(g, path)))
+      const there = foundThere(part, lying[side], known, since, side === 'far')
+      for (const q of there.values()) found.add(q.id)
+      return part.map((i): PutResult => {
+        const q = there.get(i)
+        if (q) return { path: i.path, id: q.id, ...(q.shared && { shared: true }) }
+        return sure(i.path) ? { path: i.path, code: why.code ?? 'blad', error: why.error } : putUnknown(i.path, why.error)
+      })
+    }
     try {
       const all = await inParts<PutItem, PutResult>(parts, {
         what: 'przeniesienie',
         size: (i) => i,
         ask: (side, part) => (side === 'far' ? net.put(part, reason, d.settings().keep, letters!) : d.link.service('q.put', { items: part, reason, keep: d.settings().keep })),
         stay: (i, code, error) => ({ path: i.path, code, error }),
-        or: 'Nie udało się przenieść do kwarantanny.'
+        settle,
+        or: NOT_MOVED
       })
       if (!all.ok && !stayed.length) return all
       const sizes = new Map(items.map((i) => [i.path, i]))
@@ -478,6 +566,7 @@ export function createBin(d: BinDeps): Bin {
           path: (i) => i.path,
           named: (i, r) => !Array.isArray(r.paths) || r.paths.includes(i.path),
           result: (i, code, error) => ({ path: i.path, code, error }),
+          settle,
           what: 'przeniesienie',
           refused: 'To należy do administratora komputera, a zgody Windowsa nie było. Zostaje na swoim miejscu.'
         }
@@ -486,7 +575,9 @@ export function createBin(d: BinDeps): Bin {
       const after = new Map(given.map((r) => [r.path, r]))
       return { ok: true, value: results.map((r) => (asks.has(r.path) ? (after.get(r.path) ?? r) : r)) }
     } finally {
-      await changed(touched(parts))
+      // A list nobody could read in time is not waited for once more: it is told when it comes.
+      const told = changed(touched(parts))
+      if (!dark) await told
     }
   }
 
@@ -522,13 +613,28 @@ export function createBin(d: BinDeps): Bin {
     const parts = split(ids, sideOf)
     const seen = new Map(ids.map((id, k) => [id, expect[k] ?? null]))
     const there = new Map(lying.near.map((i) => [i.id, i]))
+    let dark = false
+    const settle: Settle<string, RestoreResult> = async (side, part, since, r) => {
+      const why = said(r, NOT_BACK)
+      if (!(await reread(side))) {
+        dark = true
+        return part.map((id) => backUnknown(id, why.error))
+      }
+      const here = new Set(lying[side].map((q) => q.id))
+      const gone = part.filter((id) => !here.has(id))
+      // What came back from a network disk the window writes down itself, and only with an answer.
+      const lines = side === 'near' && gone.length ? await linesSince(earliest(since)) : []
+      const back = foundBack(gone, lines, (id) => (brought.get(id) ?? there.get(id))?.path, since)
+      return part.map((id): RestoreResult => (here.has(id) ? { id, code: why.code ?? 'blad', error: why.error } : back.has(id) ? { id, path: back.get(id)! } : backUnknown(id, why.error)))
+    }
     try {
       const all = await inParts<string, RestoreResult>(parts, {
         what: 'przywrocenie',
         size: (id) => there.get(id),
         ask: (side, part) => (side === 'far' ? net.restore(part, part.map((id) => seen.get(id)!)) : d.link.service('q.restore', { ids: part })),
         stay: (id, code, error) => ({ id, code, error }),
-        or: 'Nie udało się przywrócić.'
+        settle,
+        or: NOT_BACK
       })
       if (!all.ok) return all
       const results = all.value
@@ -541,13 +647,16 @@ export function createBin(d: BinDeps): Bin {
         path: (id) => from.get(id) ?? id,
         named: (id, r) => !Array.isArray(r.ids) || r.ids.includes(id),
         result: (id, code, error) => ({ id, code, error }),
+        settle,
         what: 'przywrocenie',
         refused: 'Do tego miejsca może pisać tylko administrator komputera, a zgody Windowsa nie było. Zostaje w kwarantannie.'
       })
       const after = new Map(given.map((r) => [r.id, r]))
       return { ok: true, value: results.map((r) => (asks.has(r.id) ? (after.get(r.id) ?? r) : r)) }
     } finally {
-      await changed(touched(parts))
+      // A list nobody could read in time is not waited for once more: it is told when it comes.
+      const told = changed(touched(parts))
+      if (!dark) await told
     }
   }
 
@@ -749,8 +858,9 @@ export function createBin(d: BinDeps): Bin {
     if (r.ok) return r
     const odd = all.filter((m) => m.id && m.error).map((m) => m.path)
     // Otherwise the rest is back, so everything is at its place and there is nothing to tell apart.
-    const stayed = r.code === 'czesciowo' || r.waiting ? all.filter((m) => !m.id && m.code !== 'brak').map((m) => m.path) : []
-    const error = [r.error, odd.length && `W kwarantannie leży to, co zmieniło się po drodze: ${someOf(odd)}.`, stayed.length && `Na swoim miejscu zostało: ${someOf(stayed)}.`].filter(Boolean).join(' ')
+    const stayed = r.code === 'czesciowo' || r.waiting ? all.filter((m) => !m.id && m.code !== 'brak' && m.code !== UNKNOWN).map((m) => m.path) : []
+    const unknown = all.filter((m) => m.code === UNKNOWN).map((m) => m.path)
+    const error = [r.error, odd.length && `W kwarantannie leży to, co zmieniło się po drodze: ${someOf(odd)}.`, stayed.length && `Na swoim miejscu zostało: ${someOf(stayed)}.`, unknown.length && `Nie wiadomo, czy w kwarantannie, czy na swoim miejscu jest: ${someOf(unknown)}.`].filter(Boolean).join(' ')
     return { ...r, error, ...(stayed.length && { stayed }) }
   }
 
@@ -765,28 +875,31 @@ export function createBin(d: BinDeps): Bin {
     // One that changed at the last moment lies there with an error: it is not what the user saw, so it is not removed.
     const ids = moved.flatMap((m) => (m.id && !m.error ? [m.id] : []))
     const all = new Set(ids)
+    // Nor is one that only the list knows of: whether it changed nobody has said.
+    const going = ids.filter((id) => !found.has(id))
+    const held = ids.filter((id) => found.has(id)).map((id): LeftBehind => ({ id, path: pathOf(id), error: FOUND }))
     const stayed = [...refused, ...moved.filter((m) => !m.id || m.error)]
-    /** `left`: what lies in the quarantine still, each with its reason. */
-    const over = (removed: RemovedTotals, left: readonly LeftBehind[]): Erasure => ({ ok: true, value: { removed: { files: removed.files, bytes: removed.bytes, ...(removed.note && { note: removed.note }), places: ids.length - left.length }, refused: [...stayed, ...left.map(({ id, path, error, code }): PutResult => ({ path, id, code: code ?? LEFT, error }))] } })
+    /** `rest`: what else lies in the quarantine still, each with its reason. */
+    const over = (removed: RemovedTotals, rest: readonly LeftBehind[], left = [...rest, ...held]): Erasure => ({ ok: true, value: { removed: { files: removed.files, bytes: removed.bytes, ...(removed.note && { note: removed.note }), places: ids.length - left.length }, refused: [...stayed, ...left.map(({ id, path, error, code }): PutResult => ({ path, id, code: code ?? LEFT, error }))] } })
     let done: Removal
     // Also a click that came during the last part: after „Przerwij” nobody is asked for a consent.
     if (stopping || moved.some((m) => m.code === STOPPED)) done = { ok: false, code: STOPPED, error: `Przerwano. ${NOTHING}`, whole: true }
-    else if (!ids.length) return over({ files: 0, bytes: 0 }, [])
-    else done = await purge(ids, null)
+    else if (!going.length) return over({ files: 0, bytes: 0 }, [])
+    else done = await purge(going, null)
     if (done.ok) return over(done.value, done.value.left)
     if (!ids.length) return { ok: false, code: done.code, error: done.error }
     const { error, code } = done
     if (!done.whole) {
       if (done.named && done.left) return over({ files: 0, bytes: 0 }, done.left)
       // The removal may have begun: only the quarantine itself knows what is left, and half of a folder must not go back as a whole one.
-      const after = await read(touched(split(ids, sideOf)))
+      const after = await read(touched(split(going, sideOf)))
       const there = new Set(after.ok ? after.value.items.map((q) => q.id) : [])
       // A silent server shows nothing of what lies on it: that is no sign that it is gone.
       const blind = (id: string): boolean => !last[sideOf(id)]?.ok || (onNetwork(id) && net.unsure(id))
-      if (!after.ok || ids.some((id) => !there.has(id) && !gone.has(id) && blind(id))) return { ok: false, code, error: `${error} Nie wiadomo, czy coś zostało usunięte. Sprawdź to na ekranie „Kwarantanna”.`, unsure: true }
+      if (!after.ok || going.some((id) => !there.has(id) && !gone.has(id) && blind(id))) return { ok: false, code, error: `${error} Nie wiadomo, czy coś zostało usunięte. Sprawdź to na ekranie „Kwarantanna”.`, unsure: true }
       const rest = after.value.items.filter((q) => all.has(q.id))
       const away = ids.length - rest.length
-      if (!rest.length) return over({ ...counted_, note }, [])
+      if (!rest.some((q) => !found.has(q.id))) return over({ ...counted_, note }, [])
       if (away || rest.some((q) => q.partial)) {
         d.log('warn', 'usunięto trwale tylko część', error)
         return { ok: false, code: 'czesciowo', error: `Nie wszystko dało się usunąć. ${away ? `Usunięto trwale: ${positions(away)} z ${ids.length}. ` : 'Część plików jest już usunięta trwale. '}Reszta leży w kwarantannie: stamtąd możesz ją usunąć jeszcze raz albo przywrócić.`, unsure: true }
@@ -847,7 +960,8 @@ export function createBin(d: BinDeps): Bin {
           stopping ||= was
         }
       }),
-    eraseMoved: (moved) => step(() => eraseMoved(moved))
+    eraseMoved: (moved) => step(() => eraseMoved(moved)),
+    found: (id) => found.has(id)
   }
 
   return {

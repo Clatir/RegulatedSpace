@@ -296,6 +296,20 @@ describe('wynik', () => {
     expect(putMeasured).toHaveBeenCalledTimes(2)
   })
 
+  it('folder o nieznanym losie znika z listy do usunięcia i ma własny wiersz', async () => {
+    const [lost, held, other] = ['C:\\Dane\\los', 'C:\\Dane\\zajety', 'C:\\Dane\\inny']
+    ;(window.rs as unknown as { bin: unknown }).bin = { putMeasured: async () => ({ ok: true, value: [{ path: lost, code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać.' }, { path: held, code: 'uzywane', error: 'Inny program ma to otwarte.' }] }) }
+    usePrograms.setState({ finished: { program: row('a'), result: { gone: true, launcher: false, leftovers: [left(lost!), left(held!), left(other!)], gaps: [] } } })
+    await show(h(FinishedDialog))
+    for (const box of [...document.querySelectorAll('[data-testid="leftover"] input')].slice(0, 2)) await press(box)
+    await press(at('leftovers-move'))
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="leftover"]')].map((r) => r.textContent)
+    expect(rows).toHaveLength(2)
+    expect(rows.join()).not.toContain(lost)
+    expect(at('unsure-paths')!.textContent).toBe(`${lost}Pomocnik przestał odpowiadać.`)
+    expect(at('leftovers-refused')!.textContent).toBe(`${held}Inny program ma to otwarte.`)
+  })
+
   it('deinstalator, na który nie doczekano się końca, nie jest nazwany zamkniętym', async () => {
     usePrograms.setState({ finished: { program: row('a'), result: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } } })
     await show(h(FinishedDialog))

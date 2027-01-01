@@ -173,6 +173,43 @@ test('o rzeczy, której los jest nieznany, wynik nie mówi, że została na miej
   await app.close()
 })
 
+test('pomocnik pada w połowie partii: okno mówi, że sprawdza, a potem co poszło i co zostało', async () => {
+  const { app, page, errors } = await cleaning({ RS_FAKE_DIES_MS: '5000' })
+  await page.getByTestId('clean-temp-box').check()
+  await page.getByTestId('clean-go').click()
+  await page.getByTestId('clean-confirm-go').click()
+  await expect(page.getByTestId('clean-progress')).toContainText('Pomocnik przerwał pracę. Trwa sprawdzanie, co już zostało zrobione.')
+  await expect(page.getByTestId('clean-stop')).toBeEnabled()
+  await shot(page, 'czyszczenie-czekanie')
+  await shotBig(app, page, 'czyszczenie-czekanie')
+  const done = page.getByTestId('clean-done')
+  await expect(done.getByTestId('clean-done-rows')).toContainText('Do kwarantanny:', { timeout: 30_000 })
+  await expect(done.getByTestId('clean-done-rows')).toContainText('Zostało na miejscu:')
+  await expect(done.getByTestId('clean-done-unsure')).toHaveCount(0)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('pomocnik nie wraca: „Przerwij” kończy czekanie, a wynik liczy osobno to, o czym nie wiadomo', async () => {
+  const { app, page, errors } = await cleaning({ RS_FAKE_DIES_MS: '600000' })
+  await page.getByTestId('clean-temp-box').check()
+  await page.getByTestId('clean-go').click()
+  await page.getByTestId('clean-confirm-go').click()
+  await expect(page.getByTestId('clean-progress')).toContainText('Trwa sprawdzanie, co już zostało zrobione.')
+  await page.getByTestId('clean-stop').click()
+  const done = page.getByTestId('clean-done')
+  // The first part was broken off; the others were never sent, so they did stay.
+  const says = (await done.getByTestId('clean-done-rows').innerText()).replace(/\u00a0/g, ' ')
+  const [, stayed, lost] = /Zostało na miejscu: (\d+) pozycji\. Nie wiadomo, gdzie leży: (\d+) pozycji\./.exec(says)!
+  expect([Number(stayed) + Number(lost), Number(lost) < Number(stayed)]).toEqual([738, true])
+  await expect(done.getByTestId('clean-done-lost')).toContainText(`w kwarantannie: ${lost}\u00a0pozycji.`)
+  await expect(done.getByTestId('clean-to-bin')).toBeVisible()
+  await shot(page, 'czyszczenie-nie-wraca')
+  await shotBig(app, page, 'czyszczenie-nie-wraca')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('długie liczenie przed pytaniem ma licznik i da się schować', async () => {
   const { app, page, errors } = await cleaning({ RS_FAKE_MEASURE_MS: '2500' })
   await page.getByTestId('clean-chrome-cache-box').check()

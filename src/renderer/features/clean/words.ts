@@ -5,7 +5,7 @@ import { programName } from '@shared/catalog'
 import type { CleanCategory } from '@shared/catalog/types'
 import { counted, formatDate, formatSize, plural } from '@shared/format'
 import type { PutResult } from '@shared/quarantine'
-import { goneWord, UNSURE } from '../quarantine/words'
+import { apartFromLost, goneWord } from '../quarantine/words'
 
 export type Shelf = 'bezpieczne' | 'do-przejrzenia' | 'osobno'
 export const SHELVES: { id: Shelf; name: string; hint: string }[] = [
@@ -138,8 +138,7 @@ export const apart = (all: readonly PutResult[]): [PutResult[], PutResult[]] => 
 
 export function doneWords(d: CleanDone): string {
   const [lying, rest] = apart(d.refused)
-  const left = rest.filter((r) => r.code !== UNSURE)
-  const lost = rest.length - left.length
+  const [left, { length: lost }] = apartFromLost(rest)
   const won = d.freed ? `Wolnego miejsca jest więcej o ${formatSize(d.freed)}.` : null
   const moved = d.removed.files ? `${goneWord(d.removed.note)}: ${files(d.removed.files)}, ${formatSize(d.removed.bytes)}.` : d.moved.files ? `Do kwarantanny: ${files(d.moved.files)}, ${formatSize(d.moved.bytes)}.` : null
   const stayed = left.length ? `Zostało na miejscu: ${counted(left.length, 'pozycja', 'pozycje', 'pozycji')}.` : null

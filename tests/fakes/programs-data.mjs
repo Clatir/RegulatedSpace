@@ -11,6 +11,7 @@
 //   RS_FAKE_JOURNAL=<n>       so many more lines in the journal
 //   RS_FAKE_IN_USE=<text>     a path with this text is open in another program: q.put refuses it
 //   RS_FAKE_LOST=<text>       nobody knows what became of a path with this text (the code is the window's own, after a lost answer)
+//   RS_FAKE_DIES_MS=<n>       the service breaks off half-way through the first q.put of several things and answers nothing for so long
 //   RS_FAKE_SHARED=<text>     a path with this text has files with other names elsewhere
 //   RS_FAKE_TAKEN=<text>      the old name of a path with this text is taken: it comes back under another one
 //   RS_FAKE_ADMIN=<text>      where a path with this text lies, only an administrator may write: to take it (q.put) and to put it
@@ -369,12 +370,25 @@ export function createProgramsData(env, tell = () => undefined) {
     }
   }
 
+  let died = false
+  let silentUntil = 0
+  /** Half of the part is done and nobody says which half. */
+  function breakOff(call) {
+    died = true
+    put({ ...call, items: call.items.slice(0, Math.ceil(call.items.length / 2)) })
+    silentUntil = Date.now() + Number(env.RS_FAKE_DIES_MS)
+    return silence()
+  }
+  const silence = () => no('blad', 'Pomocnik przestał odpowiadać.')
+
   /** The reply to a command of the service, null when it is none of these. */
   function service(call) {
+    if (Date.now() < silentUntil) return silence()
     switch (call.cmd) {
       case 'usage.system':
         return ok({ traces: pc.traces.system, coverage: pc.coverage, gaps: [] })
       case 'q.put':
+        if (env.RS_FAKE_DIES_MS && !died && call.items?.length > 1) return breakOff(call)
         return slowly(() => {
           const order = call.ticketId ? agreed('take', call.ticketId) : call
           return order ? put(order, !!call.ticketId) : stale()

@@ -1,0 +1,9 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 7 | % { $_.Substring(0, [Math]::Min(900, $_.Length)) }  [0.2 s]
+06:05:48.877 === dism
+06:05:51.432 cisza po 2527 ms
+06:06:05.385 Zaznaczone: 1 kategoria, nie wiadomo ile
+06:06:17.854 WYNIK {"op":"dism","zimno":false,"ms":10683,"koniec":"Czyszczenie skończoneZastąpione wersje składników WindowsaWyczyszczone. Wolnego miejsca jest więcej o 11,9 MB.Zamknij","etapy":[[2,"clean-progress: Zaczynam… ¦ okno: Trwa czyszczenie"],[4,"clean-progress: Zastąpione wersje składników Windowsa: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to 0 s. ¦ okno: Trwa czyszczenie"],[10677,"clean-progress: Zaczynam… ¦ okno: Trwa czyszczenie"],[10683,"okno: Czyszczenie skończone"]],"pts":[[478,"clean-progress: Zastąpione wersje składników Windowsa: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to 0 s. ¦ okno: Trwa czyszczeni"],[1468,"clean-progress: 
+06:06:20.409 cisza po 2523 ms
+06:06:20.787 WYNIK {"op":"odniesienie","co":"dism-drugi-raz","ms":377}
+06:06:20.788 === KONIEC
+> spokoj 2  [1.2 s]

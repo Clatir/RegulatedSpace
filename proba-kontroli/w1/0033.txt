@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 160  [0.0 s]
+> ps '@echo off …  [54.4 s]
+stare ustawienia: False, stara kopia: False
+
+  ok 1 tests\windows\quarantine.spec.ts:3416:1 › na całkiem pełnym dysku przeniesienie i przywrócenie mówią zdaniem, co zrobić, i niczego nie ruszają (10.3s)
+  1 passed (50.3s)
+KONIEC 0

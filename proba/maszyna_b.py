@@ -107,12 +107,21 @@ class B(kanal.Machine):
     def run_ps(self, code, exe='powershell'):
         code = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8;\n" + code
         open(r'C:\ProgramData\proba-s.ps1', 'w', encoding='utf-8-sig').write(code)
-        try:
-            r = subprocess.run([exe, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', r'C:\ProgramData\proba-s.ps1'], capture_output=True, timeout=self.limit)
-        except subprocess.TimeoutExpired:
-            return f'(przerwane po {self.limit} s)'
-        d = lambda b: b.decode('utf8', 'replace').replace('\r', '')
-        return (d(r.stdout) + (f'\n[błędy] {d(r.stderr)}' if r.stderr.strip() else '')).rstrip()
+        # Output goes to files, not pipes: a program left running inherits the handle and would block a pipe read past the limit.
+        o, e = r'C:\ProgramData\proba-o.txt', r'C:\ProgramData\proba-e.txt'
+        self.nr = getattr(self, 'nr', 0) + 1
+        o, e = o.replace('proba-o', f'proba-o{self.nr}'), e.replace('proba-e', f'proba-e{self.nr}')
+        late = ''
+        with open(o, 'wb') as fo, open(e, 'wb') as fe:
+            p = subprocess.Popen([exe, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', r'C:\ProgramData\proba-s.ps1'], stdout=fo, stderr=fe, stdin=subprocess.DEVNULL)
+            try:
+                p.wait(self.limit)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                late = f'\n(przerwane po {self.limit} s)'
+        d = lambda f: open(f, 'rb').read().decode('utf8', 'replace').replace('\r', '')
+        err = d(e)
+        return (d(o) + (f'\n[błędy] {err}' if err.strip() else '') + late).strip('\n').rstrip()
 
     def do_ps(self, arg): return self.run_ps(arg)
 

@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 14 | Out-String -Width 1500  [0.2 s]
+        at C:\rs\nowe\tests\windows\samba.spec.ts:357:42
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-6cb64-server-says-that-it-is-full\error-context.md
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-6cb64-server-says-that-it-is-full\error-context.md
+
+  5 failed
+    tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays 
+    tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays 
+    tests\windows\samba.spec.ts:347:3 › samba: rs-samba-stara: a full server says that it is full ──
+    tests\windows\samba.spec.ts:305:3 › samba: rs-samba-nowa: a move that was called off, or whose server went away, leaves the original and nothing half done 
+    tests\windows\samba.spec.ts:347:3 › samba: rs-samba-nowa: a full server says that it is full ───
+  5 passed (4.0m)
+KONIEC 1

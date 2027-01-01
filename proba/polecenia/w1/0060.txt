@@ -1,0 +1,2 @@
+bez-zrzutu
+ps foreach($b in "stare","koniec2"){ $b; Get-Content C:\rs\$b-test.txt -Encoding utf8 | Where-Object { $_ -match "^czas" } | Out-String -Width 250 }

@@ -1,0 +1,196 @@
+> ps cd C:\rs …  [14.5 s]
+{"things":150,"asked":300,"rounds":33}
+
+Progress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  
+                                                                                       
+                                                                                       
+  161 data files processed.                                           
+
+ Phase duration (Data attribute verification): 0.02 milliseconds.
+
+Windows has scanned the file system and found no problems.
+No further action is required.
+
+     80831 KB total disk space.
+     40992 KB in 607 files.
+       136 KB in 163 indexes.
+         0 KB in bad sectors.
+      3491 KB in use by the system.
+      2048 KB occupied by the log file.
+     36212 KB available on disk.
+
+      4096 bytes in each allocation unit.
+     20207 total allocation units on disk.
+      9053 allocation units available on disk.
+Total duration: 9.23 milliseconds (9 ms).
+
+kod zywego 0
+The type of the file system is NTFS.
+
+WARNING!  /F parameter not specified.
+Running CHKDSK in read-only mode.
+
+Stage 1: Examining basic file system structure ...
+Progress: 0 of 768 done; Stage:  0%; Total:  3%; ETA:   0:00:04    
+Progress: 768 of 768 done; Stage: 100%; Total: 20%; ETA:   0:00:04 .  
+                                                                                       
+                                                                                       
+  768 file records processed.                                                        
+
+File verification completed.
+ Phase duration (File record verification): 3.05 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 36%; ETA:   0:00:04 .. 
+                                                                                       
+                                                                                       
+  0 large file records processed.                                   
+
+ Phase duration (Orphan file record recovery): 0.03 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 36%; ETA:   0:00:03 ...
+                                                                                       
+                                                                                       
+  0 bad file records processed.                                     
+
+ Phase duration (Bad file record checking): 0.02 milliseconds.
+
+Stage 2: Examining file name linkage ...
+Progress: 1090 of 1090 done; Stage: 100%; Total: 79%; ETA:   0:00:01    
+                                                                                       
+                                                                                       
+  1090 index entries processed.                                                       
+
+Index verification completed.
+ Phase duration (Index verification): 3.52 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 79%; ETA:   0:00:01 .  
+                                                                                       
+                                                                                       
+  0 unindexed files scanned.                                        
+
+ Phase duration (Orphan reconnection): 0.10 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 79%; ETA:   0:00:01 .. 
+                                                                                       
+                                                                                       
+  0 unindexed files recovered to lost and found.                    
+
+ Phase duration (Orphan recovery to lost and found): 0.02 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 80%; ETA:   0:00:01 ...
+                                                                                       
+                                                                                       
+  0 reparse records processed.                                      
+
+Progress: 0 of 0 done; Stage: 99%; Total: 80%; ETA:   0:00:01    
+                                                                                       
+                                                                                       
+  0 reparse records processed.                                      
+
+ Phase duration (Reparse point and Object ID verification): 0.07 milliseconds.
+
+Stage 3: Examining security descriptors ...
+Security descriptor verification completed.
+ Phase duration (Security descriptor verification): 0.53 milliseconds.
+Progress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  
+                                                                                       
+                                                                                       
+  161 data files processed.                                           
+
+ Phase duration (Data attribute verification): 0.03 milliseconds.
+
+Windows has scanned the file system and found no problems.
+No further action is required.
+
+     80831 KB total disk space.
+     40336 KB in 457 files.
+       112 KB in 163 indexes.
+         0 KB in bad sectors.
+      3235 KB in use by the system.
+      2048 KB occupied by the log file.
+     37148 KB available on disk.
+
+      4096 bytes in each allocation unit.
+     20207 total allocation units on disk.
+      9287 allocation units available on disk.
+Total duration: 7.47 milliseconds (7 ms).
+
+kod 0
+The type of the file system is NTFS.
+
+Stage 1: Examining basic file system structure ...
+Progress: 0 of 768 done; Stage:  0%; Total:  0%; ETA:   0:00:04    
+Progress: 768 of 768 done; Stage: 100%; Total: 17%; ETA:   0:00:04 .  
+                                                                                       
+                                                                                       
+  768 file records processed.                                                        
+
+File verification completed.
+ Phase duration (File record verification): 2.95 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 33%; ETA:   0:00:04 .. 
+                                                                                       
+                                                                                       
+  0 large file records processed.                                   
+
+ Phase duration (Orphan file record recovery): 0.03 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 33%; ETA:   0:00:03 ...
+                                                                                       
+                                                                                       
+  0 bad file records processed.                                     
+
+ Phase duration (Bad file record checking): 0.05 milliseconds.
+
+Stage 2: Examining file name linkage ...
+Progress: 1090 of 1090 done; Stage: 100%; Total: 78%; ETA:   0:00:01    
+                                                                                       
+                                                                                       
+  1090 index entries processed.                                                       
+
+Index verification completed.
+ Phase duration (Index verification): 4.95 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 78%; ETA:   0:00:01 .  
+                                                                                       
+                                                                                       
+  0 unindexed files scanned.                                        
+
+ Phase duration (Orphan reconnection): 0.09 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 78%; ETA:   0:00:01 .. 
+                                                                                       
+                                                                                       
+  0 unindexed files recovered to lost and found.                    
+
+ Phase duration (Orphan recovery to lost and found): 0.17 milliseconds.
+Progress: 0 of 0 done; Stage: 99%; Total: 79%; ETA:   0:00:01 ...
+                                                                                       
+                                                                                       
+  0 reparse records processed.                                      
+
+Progress: 0 of 0 done; Stage: 99%; Total: 79%; ETA:   0:00:01    
+                                                                                       
+                                                                                       
+  0 reparse records processed.                                      
+
+ Phase duration (Reparse point and Object ID verification): 0.05 milliseconds.
+
+Stage 3: Examining security descriptors ...
+Security descriptor verification completed.
+ Phase duration (Security descriptor verification): 0.48 milliseconds.
+Progress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  
+                                                                                       
+                                                                                       
+  161 data files processed.                                           
+
+ Phase duration (Data attribute verification): 0.02 milliseconds.
+
+Windows has scanned the file system and found no problems.
+No further action is required.
+
+     80831 KB total disk space.
+      7568 KB in 456 files.
+       112 KB in 163 indexes.
+         0 KB in bad sectors.
+      3231 KB in use by the system.
+      2048 KB occupied by the log file.
+     69920 KB available on disk.
+
+      4096 bytes in each allocation unit.
+     20207 total allocation units on disk.
+     17480 allocation units available on disk.
+Total duration: 10.51 milliseconds (10 ms).
+
+kod naprawy 0

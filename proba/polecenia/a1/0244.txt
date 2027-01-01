@@ -1,0 +1,12 @@
+klik 1031 315
+czekaj 4
+zrzut
+ps gci C:\Users\Test\Documents\Otwarte -Recurse | % FullName
+klik 1021 157
+czekaj 4
+tekst D:\
+klawisz enter
+czekaj 2
+klawisz enter
+czekaj 3
+zrzut

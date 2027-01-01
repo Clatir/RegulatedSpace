@@ -1,0 +1,6 @@
+klik 526 465
+czekaj 3
+klik 1016 285
+czekaj 12
+spokoj 40
+ps Test-Path E:\film.mkv; gci C:\Users\Test\Videos | % { "$($_.Name) $($_.Length)" }

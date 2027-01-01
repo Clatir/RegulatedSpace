@@ -1,0 +1,9 @@
+> limit 400  [0.0 s]
+> wroc stary  [21.4 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 3  [3.0 s]
+> psu! Get-Process WinStore.App -ea 0 | Stop-Process -Force; Start-Sleep 2; (New-Object -ComObject WScript.Shell).AppActivate('RegulatedSpace')  [7.3 s]
+True
+> ruch 700 500  [0.1 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

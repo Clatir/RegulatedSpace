@@ -74,9 +74,15 @@ namespace RegulatedSpace.QuarantineCli
             QuarantineGroupLog log = QuarantineGroupLog.Read(file);
             foreach (object o in (List<object>)q["steps"])
             {
-                Dictionary<string, object> step = (Dictionary<string, object>)o, as_ = Json.Obj(step, "names");
-                Dictionary<int, string> names = new Dictionary<int, string>();
-                if (as_ != null) foreach (KeyValuePair<string, object> one in as_) names[int.Parse(one.Key)] = (string)one.Value;
+                Dictionary<string, object> step = (Dictionary<string, object>)o, as_ = Json.Obj(step, "names"), was = Json.Obj(step, "was");
+                Dictionary<int, object> names = new Dictionary<int, object>();
+                if (as_ != null) foreach (KeyValuePair<string, object> one in as_) names[int.Parse(one.Key)] = one.Value;
+                if (was != null)
+                    foreach (KeyValuePair<string, object> one in was)
+                    {
+                        List<object> two = (List<object>)one.Value;
+                        names[int.Parse(one.Key)] = new QuarantineSum((long)(double)two[0], (long)(double)two[1], 1);
+                    }
                 int at = log.End;
                 byte[] line = log.Add(Json.Str(step, "what"), Json.Long(step, "at", 0), Numbers(step, "n"), names);
                 if (file.Length < log.Length) Array.Resize(ref file, log.Length);
@@ -102,6 +108,7 @@ namespace RegulatedSpace.QuarantineCli
             {
                 QuarantineGroupLog.Word w = again.Of(n);
                 JObj word = new JObj().Set("what", w.What).Set("at", w.AtMs);
+                if (w.Was != null) word.Set("was", new List<object> { w.Was.Files, w.Was.Bytes });
                 words.Set(n.ToString(), w.Name == null ? word : word.Set("name", w.Name));
             }
             a.Set("words", words).Set("end", again.End).Set("length", file.Length).Set("bytes", Convert.ToBase64String(file));

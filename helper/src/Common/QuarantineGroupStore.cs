@@ -274,15 +274,15 @@ namespace RegulatedSpace
         // ------------------------------------------------------------ what happened to them
 
         /// <summary>
-        /// What is about to happen to these things, or that the journal knows how it ended; `lasting` = on the disk when this returns. `names`:
-        /// of those that go back under another one. What fails here has not been said, so what it was about must not happen.
+        /// What is about to happen to these things, or that the journal knows how it ended; `lasting` = on the disk when this returns. `notes`:
+        /// as in QuarantineGroupLog.Add. What fails here has not been said, so what it was about must not happen.
         /// </summary>
-        public void Say(string what, IEnumerable<int> things, IDictionary<int, string> names, bool lasting)
+        public void Say(string what, IEnumerable<int> things, IDictionary<int, object> notes, bool lasting)
         {
             if (log == null) Anew();
             FileStream f = Writing();
             f.Seek(log.End, SeekOrigin.Begin);
-            byte[] lines = log.Add(what, Tickets.NowMs(), things, names);
+            byte[] lines = log.Add(what, Tickets.NowMs(), things, notes);
             f.Write(lines, 0, lines.Length);
             f.Flush();
             if (lasting) Settle();

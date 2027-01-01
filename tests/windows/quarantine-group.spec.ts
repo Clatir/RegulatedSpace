@@ -910,6 +910,39 @@ test('wiersz dziennika o usuniętej rzeczy, którego nie dało się zapisać, do
   await nothing()
 })
 
+test('po przerwanym rs-admin dziennik mówi, ile było w rzeczy, gdy znikała, a nie gdy przyszła', async () => {
+  const dir = fresh('Liczby'), other = `${DRIVE}aa pierwsza nazwa.txt`
+  const ids = await put(files(dir, 12))
+  writeFileSync(itemOf(ids[2]!), Buffer.alloc(50_000))
+  // The file counts at its other name from now on, so there is nothing of it here.
+  linkSync(itemOf(ids[3]!), other)
+  const t = await ticket(ids)
+  const sums = new Map((await list()).items.map((i) => [i.id, [i.files, i.bytes]]))
+  expect(sums.get(ids[2]!)![1]).toBeGreaterThanOrEqual(50_000)
+  writeFileSync(POINT, JSON.stringify({ crash: 'purge.journal' }))
+  expect(purge(t)).toBe(99)
+  rmSync(POINT)
+  expect(told(ids)).toEqual(ids.map((_, i) => (i ? ['przeniesienie'] : ['przeniesienie', 'usuniecie'])))
+  await tidied()
+  const gone = (await journal()).filter((e) => e.what === 'usuniecie' && ids.includes(e.item!))
+  expect(new Map(gone.map((e) => [e.item, [e.files, e.bytes]]))).toEqual(sums)
+  expect(gone.reduce((n, e) => n + e.bytes, 0)).toBe(t.bytes)
+  rmSync(other)
+  await nothing()
+})
+
+test('dysk rzeczy nie potwierdza zapisu: dziennik na innym dysku milczy o usunięciu, a następne polecenie to dopisuje', async () => {
+  const ids = await put(files(fresh('Niepotwierdzone'), 12))
+  const t = await ticket(ids)
+  writeFileSync(POINT, JSON.stringify({ fail: 'journal.settle', passes: 0 }))
+  try { expect(purge(t)).toBe(0) } finally { rmSync(POINT) }
+  expect(told(ids)).toEqual(ids.map(() => ['przeniesienie']))
+  expect(groups()).toHaveLength(1)
+  await tidied()
+  expect(told(ids)).toEqual(ids.map(() => ['przeniesienie', 'usuniecie']))
+  await nothing()
+})
+
 test('„Przerwij” działa między rzeczami grupy: reszta leży cała, bez śladu usuwania, i wraca', async () => {
   const dir = fresh('Przerwane')
   const paths = files(dir, 40), ids = await put(paths)

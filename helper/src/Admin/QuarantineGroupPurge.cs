@@ -115,7 +115,7 @@ namespace RegulatedSpace
                 try
                 {
                     QuarantinePoints.Asked("purge.mark");
-                    foreach (List<Thing> g in groups) g[0].Entry.Group.Say(QuarantineGroupLog.Purge, g.ConvertAll<int>(delegate(Thing x) { return x.N; }), null, false);
+                    foreach (List<Thing> g in groups) g[0].Entry.Group.Say(QuarantineGroupLog.Purge, g.ConvertAll<int>(delegate(Thing x) { return x.N; }), Changed(g), false);
                     QuarantinePoints.At("purge.said");
                     QuarantineGroup.Settle(groups.ConvertAll<QuarantineGroup>(delegate(List<Thing> g) { return g[0].Entry.Group; }));
                     QuarantinePoints.At("purge.marked");
@@ -146,6 +146,17 @@ namespace RegulatedSpace
                         steps.Thing();
                     }
             }
+        }
+
+        /// <summary>
+        /// The numbers of those that are not as they came. Should the program end before the journal has them, they are written from here, as
+        /// those of a single thing are from its mark.
+        /// </summary>
+        static Dictionary<int, object> Changed(List<Thing> things)
+        {
+            Dictionary<int, object> all = new Dictionary<int, object>();
+            foreach (Thing x in things) if (x.Files != 1 || x.Bytes != x.Entry.Meta.Bytes) all[x.N] = x.Was;
+            return all;
         }
 
         /// <summary>

@@ -165,8 +165,8 @@ describe.skipIf(!able)('two copies of the description', () => {
   })
 })
 
-type Step = { what: string; at?: number; n: number[]; names?: Record<string, string> }
-type Word = { what: string; at: number; name?: string }
+type Step = { what: string; at?: number; n: number[]; names?: Record<string, string>; was?: Record<string, [number, number]> }
+type Word = { what: string; at: number; name?: string; was?: [number, number] }
 
 describe.skipIf(!able)('what happened to the things of a group', () => {
   /** The file after these lines were written one after another, as the service does it; then `bytes` replaces what lies there, and it is read. */
@@ -222,7 +222,8 @@ describe.skipIf(!able)('what happened to the things of a group', () => {
     const line = (body: string): string => `\n${createHash('sha256').update(body).digest('hex').slice(0, 16)} ${body}\n`
     const ok = '{"what":"koniec","at":5,"n":"7"}'
     const bad = ['', '5', '[]', '{', '{"what":"inne","at":5,"n":"1"}', '{"at":5,"n":"1"}', '{"what":"koniec","n":"1"}', '{"what":"koniec","at":-1,"n":"1"}', '{"what":"koniec","at":5}', '{"what":"koniec","at":5,"n":"1000"}', '{"what":"koniec","at":5,"n":"2-1"}', '{"what":"koniec","at":5,"n":1}',
-      '{"what":"powrot","at":5,"n":"1","as":{"2":"a"}}', '{"what":"powrot","at":5,"n":"1","as":{"1":"a\\\\b"}}', '{"what":"powrot","at":5,"n":"1","as":{"1":5}}', '{"what":"powrot","at":5,"n":"1","as":{"x":"a"}}', '{"what":"powrot","at":5,"n":"1","as":5}', '{"what":"usuwanie","at":5,"n":"1","as":{"1":"a"}}']
+      '{"what":"powrot","at":5,"n":"1","as":{"2":"a"}}', '{"what":"powrot","at":5,"n":"1","as":{"1":"a\\\\b"}}', '{"what":"powrot","at":5,"n":"1","as":{"1":5}}', '{"what":"powrot","at":5,"n":"1","as":{"x":"a"}}', '{"what":"powrot","at":5,"n":"1","as":5}', '{"what":"usuwanie","at":5,"n":"1","as":{"1":"a"}}',
+      ...['{"2":[1,5]}', '{"1":[1]}', '{"1":[1,5,0]}', '{"1":[-1,5]}', '{"1":[1,0.5]}', '{"1":["1","5"]}', '{"1":5}', '{"x":[1,5]}', '5'].map((was) => `{"what":"usuwanie","at":5,"n":"1","was":${was}}`), '{"what":"powrot","at":5,"n":"1","was":{"1":[1,5]}}']
     const a = tool.ask(...bad.map((b) => ({ of: 'group.log', bytes: Buffer.from(line(b) + line(ok)).toString('base64'), steps: [] })))
     expect(bad.filter((_, i) => JSON.stringify(a[i]!.words) !== JSON.stringify({ 7: { what: 'koniec', at: 5 } }))).toEqual([])
     expect(tool.ask({ of: 'group.log', bytes: Buffer.from(line(ok).replace('"7"', '"8"')).toString('base64'), steps: [] })[0]!.words).toEqual({})
@@ -270,6 +271,17 @@ describe.skipIf(!able)('what happened to the things of a group', () => {
       expect(Object.keys(a.words).length).toBe(1000)
       expect(Object.entries(a.words).filter(([n, w]) => w.name !== (Number(n) % 250 < 240 ? `nazwa ${n}` : undefined))).toEqual([])
     }
+  })
+
+  it('a thing that changed since it came says how much of it there was when it was removed, also when it is written anew', () => {
+    // One question may not have more than 256 of them in one place.
+    const part = (from: number): Step => ({ what: 'usuwanie', at: 7, n: Array.from({ length: 500 }, (_, i) => from + i), was: Object.fromEntries(Array.from({ length: 240 }, (_, i) => [String(from + i * 2), [i % 2, 2 ** 40 + i]])) })
+    const both = [part(0), part(500)], all: Record<string, [number, number]> = { ...both[0]!.was, ...both[1]!.was }
+    for (const a of [log(both), written(both)]) {
+      expect(Object.keys(a.words).length).toBe(1000)
+      expect(Object.entries(a.words).filter(([n, w]) => JSON.stringify(w.was) !== JSON.stringify(all[n]))).toEqual([])
+    }
+    expect(log([both[0]!, { what: 'koniec', at: 8, n: [0] }]).words[0]).toEqual({ what: 'koniec', at: 8 })
   })
 
   it('what was about to happen to a thing that lies there all the same is not said any more', () => {

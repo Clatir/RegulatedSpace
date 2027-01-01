@@ -67,7 +67,7 @@ namespace RegulatedSpace
                         break;
                     case QuarantineState.Purged:
                         over.Add(t.N);
-                        if (!journal.Says(QuarantineJournal.Purged, id)) lines.Add(delegate() { return QuarantineJournal.TryAddPurged(id, path, new QuarantineSum(1, t.Bytes, 1), g.Meta.MovedAtMs); });
+                        if (!journal.Says(QuarantineJournal.Purged, id)) lines.Add(delegate() { return QuarantineJournal.TryAddPurged(id, path, w.Was ?? new QuarantineSum(1, t.Bytes, 1), g.Meta.MovedAtMs); });
                         break;
                 }
             }

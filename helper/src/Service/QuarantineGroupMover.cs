@@ -771,9 +771,9 @@ namespace RegulatedSpace
             while (!r.To.Taken.Add(r.Name));
         }
 
-        static Dictionary<int, string> NewNames(List<Returning> some)
+        static Dictionary<int, object> NewNames(List<Returning> some)
         {
-            Dictionary<int, string> names = new Dictionary<int, string>();
+            Dictionary<int, object> names = new Dictionary<int, object>();
             foreach (Returning r in some) if (r.Name != r.Entry.Meta.Name) names[r.Entry.N] = r.Name;
             return names;
         }

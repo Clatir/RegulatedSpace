@@ -377,6 +377,11 @@ namespace RegulatedSpace
             public long AtMs;
             /// <summary>Of one that goes back under another name than it had; null = the same.</summary>
             public string Name;
+            /// <summary>What there was of one that is removed, for the journal; null = as the description says.</summary>
+            public QuarantineSum Was;
+
+            /// <summary>What a line says of this thing alone; null = nothing.</summary>
+            internal object Note { get { return (object)Name ?? Was; } }
         }
 
         readonly Dictionary<int, Word> words = new Dictionary<int, Word>();
@@ -405,36 +410,48 @@ namespace RegulatedSpace
         static string MarkOf(string body) { return QuarantineMeta.HashOf(Encoding.UTF8.GetBytes(body)).Substring(0, Mark); }
 
         /// <summary>
-        /// A line to be written at `End`, and remembered; with very many new names more than one, for an object of our JSON has no more than
-        /// 256 keys. It begins with the end of a line: what lies before it may be one that was cut off.
+        /// A line to be written at `End`, and remembered; with very many `notes` more than one, for an object of our JSON has no more than
+        /// 256 keys. It begins with the end of a line: what lies before it may be one that was cut off. `notes`: of some of them, the new
+        /// name (a text) or what there was (QuarantineSum); null = of none.
         /// </summary>
-        public byte[] Add(string what, long atMs, IEnumerable<int> things, IDictionary<int, string> names)
+        public byte[] Add(string what, long atMs, IEnumerable<int> things, IDictionary<int, object> notes)
         {
-            const int mostNames = 200;
-            List<int> plain = new List<int>(), named = new List<int>();
-            foreach (int n in new SortedSet<int>(things)) (names != null && names.ContainsKey(n) ? named : plain).Add(n);
+            const int mostNotes = 200;
+            List<int> plain = new List<int>(), noted = new List<int>();
+            foreach (int n in new SortedSet<int>(things)) (notes != null && notes.ContainsKey(n) ? noted : plain).Add(n);
             List<byte> all = new List<byte>();
-            for (int at = 0; at == 0 || at < named.Count; at += mostNames)
+            for (int at = 0; at == 0 || at < noted.Count; at += mostNotes)
             {
-                List<int> some = named.GetRange(at, Math.Min(mostNames, named.Count - at));
-                JObj as_ = new JObj();
-                foreach (int n in some) as_.Set(n.ToString(CultureInfo.InvariantCulture), names[n]);
-                if (at == 0) some.AddRange(plain);
-                JObj o = new JObj().Set("what", what).Set("at", atMs).Set("n", QuarantineRanges.Write(some));
-                string body = Json.Write(as_.Count == 0 ? o : o.Set("as", as_));
-                all.AddRange(Encoding.UTF8.GetBytes("\n" + MarkOf(body) + " " + body + "\n"));
+                List<int> some = noted.GetRange(at, Math.Min(mostNotes, noted.Count - at));
+                JObj said = new JObj();
                 foreach (int n in some)
                 {
-                    Word w = new Word();
-                    w.What = what;
-                    w.AtMs = atMs;
-                    if (names != null) names.TryGetValue(n, out w.Name);
-                    words[n] = w;
+                    QuarantineSum was = notes[n] as QuarantineSum;
+                    said.Set(n.ToString(CultureInfo.InvariantCulture), was == null ? notes[n] : new List<object> { was.Files, was.Bytes });
                 }
+                if (at == 0) some.AddRange(plain);
+                JObj o = new JObj().Set("what", what).Set("at", atMs).Set("n", QuarantineRanges.Write(some));
+                string body = Json.Write(said.Count == 0 ? o : o.Set(what == Back ? "as" : "was", said));
+                all.AddRange(Encoding.UTF8.GetBytes("\n" + MarkOf(body) + " " + body + "\n"));
+                foreach (int n in some) Remember(n, what, atMs, notes);
             }
             End += all.Count;
             Length = Math.Max(Length, End);
             return all.ToArray();
+        }
+
+        void Remember(int n, string what, long atMs, IDictionary<int, object> notes)
+        {
+            Word w = new Word();
+            w.What = what;
+            w.AtMs = atMs;
+            object note;
+            if (notes != null && notes.TryGetValue(n, out note))
+            {
+                w.Name = note as string;
+                w.Was = note as QuarantineSum;
+            }
+            words[n] = w;
         }
 
         public static QuarantineGroupLog Read(byte[] file)
@@ -476,35 +493,45 @@ namespace RegulatedSpace
                 long when = Json.Long(o, "at", -1);
                 if ((what != Back && what != Purge && what != Closed) || when < 0) return;
                 List<int> things = QuarantineRanges.Read(Json.Str(o, "n"), QuarantineGroupId.Most);
-                Dictionary<int, string> names = NamesOf(o, what, things);
-                foreach (int n in things)
-                {
-                    Word w = new Word();
-                    w.What = what;
-                    w.AtMs = when;
-                    names.TryGetValue(n, out w.Name);
-                    words[n] = w;
-                }
+                Dictionary<int, object> notes = NotesOf(o, what, things);
+                foreach (int n in things) Remember(n, what, when, notes);
             }
             catch (FormatException) { }
         }
 
-        static Dictionary<int, string> NamesOf(Dictionary<string, object> o, string what, List<int> things)
+        static Dictionary<int, object> NotesOf(Dictionary<string, object> o, string what, List<int> things)
         {
-            Dictionary<int, string> names = new Dictionary<int, string>();
-            object v;
-            if (!o.TryGetValue("as", out v)) return names;
-            Dictionary<string, object> all = v as Dictionary<string, object>;
-            if (all == null || what != Back) throw new FormatException("as");
-            HashSet<int> of = new HashSet<int>(things);
-            foreach (KeyValuePair<string, object> one in all)
+            Dictionary<int, object> notes = new Dictionary<int, object>();
+            foreach (string key in new[] { "as", "was" })
             {
-                int n = QuarantineRanges.Read(one.Key, QuarantineGroupId.Most)[0];
-                string name = one.Value as string;
-                if (!of.Contains(n) || !QuarantineMeta.ValidName(name)) throw new FormatException("as");
-                names[n] = name;
+                object v;
+                if (!o.TryGetValue(key, out v)) continue;
+                Dictionary<string, object> all = v as Dictionary<string, object>;
+                if (all == null || what != (key == "as" ? Back : Purge)) throw new FormatException(key);
+                HashSet<int> of = new HashSet<int>(things);
+                foreach (KeyValuePair<string, object> one in all)
+                {
+                    int n = QuarantineRanges.Read(one.Key, QuarantineGroupId.Most)[0];
+                    if (!of.Contains(n)) throw new FormatException(key);
+                    if (key == "was") notes[n] = SumOf(one.Value as List<object>);
+                    else if (QuarantineMeta.ValidName(one.Value as string)) notes[n] = one.Value;
+                    else throw new FormatException(key);
+                }
             }
-            return names;
+            return notes;
+        }
+
+        static QuarantineSum SumOf(List<object> a)
+        {
+            if (a == null || a.Count != 2) throw new FormatException("was");
+            long[] two = new long[2];
+            for (int i = 0; i < 2; i++)
+            {
+                double d = a[i] is double ? (double)a[i] : -1;
+                if (!(d >= 0 && d <= 1L << 53) || d != Math.Floor(d)) throw new FormatException("was");
+                two[i] = (long)d;
+            }
+            return new QuarantineSum(two[0], two[1], 1);
         }
 
         /// <summary>
@@ -532,9 +559,9 @@ namespace RegulatedSpace
             foreach (List<int> those in same.Values)
             {
                 Word first = words[those[0]];
-                Dictionary<int, string> names = new Dictionary<int, string>();
-                foreach (int n in those) if (words[n].Name != null) names[n] = words[n].Name;
-                all.AddRange(log.Add(first.What, first.What == Closed ? closed : first.AtMs, those, names));
+                Dictionary<int, object> notes = new Dictionary<int, object>();
+                foreach (int n in those) if (words[n].Note != null) notes[n] = words[n].Note;
+                all.AddRange(log.Add(first.What, first.What == Closed ? closed : first.AtMs, those, notes));
             }
             all.AddRange(Empty((all.Count + spare + Room - 1) / Room * Room - all.Count));
             log.Length = all.Count;

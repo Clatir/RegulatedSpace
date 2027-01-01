@@ -1,0 +1,13 @@
+limit 900
+bez-zrzutu
+ps <<X
+$s=New-Object -ComObject Microsoft.Update.Session; $r=$s.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0")
+$c=New-Object -ComObject Microsoft.Update.UpdateColl; $r.Updates | ? { $_.Title -match 'KB4052623|KB5007651' } | % { [void]$c.Add($_) }
+$d=$s.CreateUpdateDownloader(); $d.Updates=$c; "pobranie $($d.Download().ResultCode)"
+$i=$s.CreateUpdateInstaller(); $i.Updates=$c; "instalacja $($i.Install().ResultCode)"
+Get-MpComputerStatus | select AMProductVersion,AMEngineVersion,AntivirusSignatureVersion | fl
+X
+host <<X
+cd ~; which node dotnet git; node -v; dotnet --list-sdks; df -h . | tail -1; echo $DYSKI; ls $DYSKI $DYSKI/nas
+rm -rf rs; git clone -q --depth 1 -b claude/w-spis https://github.com/Clatir/RegulatedSpace rs && cd rs && git log --oneline -1
+X

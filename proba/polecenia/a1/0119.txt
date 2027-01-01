@@ -1,0 +1,30 @@
+klik 72 85
+czekaj 2
+klik 657 293
+czekaj 3
+klik 412 450
+czekaj 3
+zrzut
+limit 300
+zamknij
+zegar 2027-01-16T12:00:00
+start
+czekaj-na-windows
+czekaj 100
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 20
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 5
+klik 72 51
+czekaj 6
+zrzut
+klik 72 255
+czekaj 4
+klik 240 93
+czekaj 4
+zrzut
+klik 1110 138
+czekaj 4
+zrzut

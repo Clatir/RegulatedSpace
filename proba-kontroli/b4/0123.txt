@@ -1,0 +1,8 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 6 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [0.2 s]
+06:30:10.443 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"drugi":true,"zimno":false,"ms":578,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[0,"bin-progress: Przenos
+06:30:14.846 cisza po 3019 ms
+06:30:16.895 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":369,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[19,"bin-progress: Czekam na odpowiedź w o
+06:30:20.445 cisza po 3013 ms
+06:30:30.546 cisza po 3538 ms
+06:30:34.681 WYNIK {"op":"usun-trwale-z-dysku","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":969,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[1,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-pliczek”?"],[600,"bin-progress:
+> zrzut   [0.2 s]

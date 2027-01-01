@@ -1,0 +1,8 @@
+czekaj 15
+zrzut
+klik 72 119
+czekaj 4
+klik 1330 195
+tekst Teams
+czekaj 2
+zrzut

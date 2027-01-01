@@ -1,0 +1,20 @@
+limit 300
+klik 618 611
+czekaj 12
+zrzut
+ps <<X
+"program: $(Test-Path C:\Users\Test\AppData\Local\Programs\regulated-space)"
+"usluga: $((Get-Service RegulatedSpaceHelper -ea 0).Status)"
+"PF: $(Test-Path 'C:\Program Files\RegulatedSpace')"
+"PD: $((gci C:\ProgramData -Force | ? Name -match regul | % Name) -join ',')"
+"HKLM: $(Test-Path HKLM:\SOFTWARE\RegulatedSpace)"
+"zadania: $((Get-ScheduledTask | ? {$_.TaskPath -match 'Regul'} | % TaskName) -join ',')"
+"roaming: $((gci C:\Users\Test\AppData\Roaming\RegulatedSpace -ea 0).Count)"
+"local: $((gci C:\Users\Test\AppData\Local -Force | ? Name -match regul | % Name) -join ',')"
+"kwarantanny: $((gci C:\,D:\ -Force -ea 0 | ? Name -match Regul | % FullName) -join ',')"
+"menu: $((gci 'C:\Users\Test\AppData\Roaming\Microsoft\Windows\Start Menu' -Recurse | ? Name -match regul | % Name) -join ',')"
+Get-Process | ? Name -match '^rs-|Regul' | % { "proces $($_.Name)" }
+"zrodla dziennika: $((gci HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application | ? Name -match 'Regul|rs-' | % Name) -join ',')"
+"firewall: $((Get-NetFirewallRule | ? DisplayName -match regul).Count)"
+X
+psu gci N:\ -Force | % Name; (gci HKCU:\Software | ? Name -match regul | % Name); (gci HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | ? Name -match regul | % Name)

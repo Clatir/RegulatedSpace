@@ -1,0 +1,13 @@
+ps "select vdisk file=C:\ProgramData\dowod\g.vhd`nattach vdisk" | Set-Content C:\ProgramData\dowod\dpo.txt -Encoding ascii; diskpart /s C:\ProgramData\dowod\dpo.txt | select -Last 1
+czekaj 4
+klik 72 85
+czekaj 2
+klik 350 150
+czekaj 2
+zrzut
+klik 823 412
+czekaj 2
+klik 305 454
+tekst plik ea.zip
+czekaj 3
+zrzut

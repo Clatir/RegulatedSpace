@@ -1,0 +1,36 @@
+> bez-zrzutu   [0.0 s]
+> limit 280  [0.0 s]
+> psu C:\g\obciaz.exe \\nas\dane\g\male-1000 1000  [14.5 s]
+1000 plików
+podanie innemu wątkowi                      19 us, procesor: program 2, system 16
+to samo z OpenThread                        22 us, procesor: program 3, system 18
+odczyt 0: otwarcie                          4491 us, procesor: program 0, system 250
+   pytanie All                              136 us, procesor: program 0, system 47
+   odczyt treści                            261 us, procesor: program 0, system 47
+   zamknięcie                               8 us, procesor: program 0, system 0
+odczyt 1: otwarcie                          40 us, procesor: program 0, system 47
+   pytanie All                              148 us, procesor: program 0, system 63
+   odczyt treści                            263 us, procesor: program 0, system 94
+   zamknięcie                               26 us, procesor: program 0, system 31
+odczyt z pamięcią 0: otwarcie               420 us, procesor: program 16, system 188
+   pytanie All                              180 us, procesor: program 0, system 31
+   odczyt treści                            29 us, procesor: program 0, system 16
+   zamknięcie                               10 us, procesor: program 0, system 16
+odczyt z pamięcią 1: otwarcie               43 us, procesor: program 0, system 47
+   pytanie All                              201 us, procesor: program 0, system 0
+   odczyt treści                            22 us, procesor: program 0, system 16
+   zamknięcie                               12 us, procesor: program 0, system 16
+odczyt i prawo dat 0: otwarcie              437 us, procesor: program 0, system 156
+   pytanie All                              196 us, procesor: program 0, system 63
+   odczyt treści                            289 us, procesor: program 0, system 0
+   zamknięcie                               244 us, procesor: program 0, system 109
+odczyt i prawo dat 1: otwarcie              417 us, procesor: program 16, system 141
+   pytanie All                              198 us, procesor: program 0, system 31
+   odczyt treści                            289 us, procesor: program 0, system 78
+   zamknięcie                               237 us, procesor: program 0, system 63
+same atrybuty 0: otwarcie                   46 us, procesor: program 0, system 47
+   pytanie All                              7 us, procesor: program 0, system 16
+   zamknięcie                               26 us, procesor: program 0, system 16
+same atrybuty 1: otwarcie                   46 us, procesor: program 0, system 47
+   pytanie All                              5 us, procesor: program 0, system 16
+   zamknięcie                               24 us, procesor: program 0, system 16

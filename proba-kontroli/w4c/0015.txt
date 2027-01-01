@@ -1,0 +1,20 @@
+> klik 307 629  [0.2 s]
+> czekaj 1  [1.0 s]
+> klik 1286 790  [0.2 s]
+> czekaj 3  [3.0 s]
+> ps Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\ProgramData\kier\zabij8.ps1','200','V','C:\probny.v …  [5.3 s]
+czekam na rs-admin, 200
+> zrzut   [0.2 s]
+> klik 864 562  [0.2 s]
+> czekaj 15  [15.0 s]
+> spokoj 50  [1.2 s]
+> ps gc C:\ProgramData\kier\zabij.txt  [0.3 s]
+czekam na rs-admin, 200
+rs-admin wstrzymany (0) przy 200 z 1511 o 17:23:22.667
+
+DiskPart successfully detached the virtual disk file.
+V: jest: False o 17:23:23.962
+rs-admin zabity o 17:23:23.971
+> zrzut   [0.2 s]
+> kolko 714 480 30  [1.0 s]
+> czekaj 1  [1.0 s]

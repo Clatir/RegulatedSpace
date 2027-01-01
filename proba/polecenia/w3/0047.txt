@@ -1,0 +1,7 @@
+limit 300
+wroc stary
+czekaj 3
+psu copy N:\RS-spis.exe C:\proba-pliki\RS-spis.exe -Force; (Get-FileHash C:\proba-pliki\RS-spis.exe).Hash
+psu! Start-Process C:\proba-pliki\RS-spis.exe
+czekaj 50
+zrzut

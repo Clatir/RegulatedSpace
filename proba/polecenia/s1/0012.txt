@@ -1,0 +1,7 @@
+klik 1021 191
+czekaj 4
+tekst S:\
+czekaj 1
+klawisz enter
+czekaj 2
+zrzut

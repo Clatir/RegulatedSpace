@@ -1,0 +1,7 @@
+bez-zrzutu
+ps <<XX
+'zainstalowany: ' + (Get-FileHash 'C:\Program Files\RegulatedSpace Test\rs-service.exe').Hash.Substring(0,16) + '  ' + (Get-Item 'C:\Program Files\RegulatedSpace Test\rs-service.exe').LastWriteTime
+'programy: ' + (Get-FileHash C:\rs-test\programy\helper-test\rs-service.exe).Hash.Substring(0,16)
+Get-ChildItem C:\rs\*\build\helper-test\rs-service.exe | ForEach-Object { $_.FullName + ' ' + (Get-FileHash $_).Hash.Substring(0,16) + ' ' + $_.LastWriteTime }
+Get-Content C:\rs\m9-test.txt -Encoding utf8 | Select-String "^ +(ok|x|-) |passed|failed|KONIEC" | Select-Object -Last 4 | Out-String -Width 190
+XX

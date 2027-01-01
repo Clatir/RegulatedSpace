@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps Add-Type -TypeDefinition @' …  [63.3 s]
+gotowe 62976 ms
+
+Bytes Per Cluster :                4096  (4 KB)
+Mft Valid Data Length :            787,00 MB
+
+
+
+
+Bytes Per Cluster :                4096  (4 KB)
+Mft Valid Data Length :            1,41 GB

@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps Get-CimInstance Win32_Process -Filter "Name='rs-agent.exe' or Name='node.exe'" | % { "$($_.Name) $($_.CreationDate.ToString('HH:mm:ss')) $($_.CommandL …  [8.3 s]
+node.exe 12:32:25 "C:\Program Files\nodejs\node.exe" skroty.mjs 5 D:\pary zimno s3=C:\rs\s3 s8=C:\rs\s8 s3_4=C:\rs\s3 s8_4=C:\rs\s8
+rs-agent.exe 12:38:29 C:\rs\s3\build\helper\rs-agent.exe
+
+piątek, 1 stycznia 2027 12:38:39
+281

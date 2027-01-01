@@ -1,0 +1,7 @@
+> czekaj 110  [110.0 s]
+> zrzut   [0.1 s]
+> ps (gci 'D:\$RegulatedSpace.Quarantine' -recurse -force -file | measure -sum Length) | select Count,Sum; Get-Date  [1.6 s]
+
+Count        Sum
+-----        ---
+  101 1282036487

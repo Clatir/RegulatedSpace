@@ -1,0 +1,19 @@
+klik 400 490
+prawy 400 490
+czekaj 2
+klik 485 650
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst D:\Z serwera
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+zrzut
+klik 1020 379
+czekaj 12
+zrzut
+psu cd 'D:\Z serwera\Projekt'; (gci -Recurse -File -Force).Count; gci -Force -Recurse -Exclude 'plik*' | select Name,Length,CreationTime,LastWriteTime,Attributes | ft -Auto | Out-String -Width 200
+host ls -A /proba/nas/Kopie /proba/nas; cd /proba/nas/*siec/*/item && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum

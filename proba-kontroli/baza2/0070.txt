@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> limit 210  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 150 <<'XPS' …  [94.7 s]
+GIMP* -> C:\Users\Test\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\GIMP 3.2.8.lnk
+Audacity* -> C:\Users\Test\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Audacity 4.0\Audacity 4.0.lnk
+Telegram* -> C:\Users\Test\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Telegram Desktop\Telegram.lnk
+Zoom Workplace* -> C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Zoom\Zoom Workplace.lnk
+Epic Games Launcher* -> C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Epic Games Launcher.lnk
+Greenshot -> C:\Users\Test\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Greenshot\Greenshot.lnk
+Adobe Acrobat* -> C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Adobe Acrobat.lnk
+7-Zip File Manager* -> C:\ProgramData\Microsoft\Windows\Start Menu\Programs\7-Zip\7-Zip File Manager.lnk

@@ -1,0 +1,21 @@
+klik 1015 658
+czekaj 2
+zrzut
+prad
+czekaj-na-windows
+czekaj 15
+ps <<X
+'w Temp: ' + @(gci C:\Users\Test\AppData\Local\Temp -filter stary-*.tmp).Count
+'folderow w kwarantannie: ' + @([IO.Directory]::GetDirectories('C:\`$RegulatedSpace.Quarantine')).Count
+X
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 10
+zrzut
+klik 72 255
+czekaj 5
+zrzut
+ps <<X
+'w Temp: ' + @(gci C:\Users\Test\AppData\Local\Temp -filter stary-*.tmp).Count
+'folderow w kwarantannie: ' + @([IO.Directory]::GetDirectories('C:\`$RegulatedSpace.Quarantine')).Count
+X

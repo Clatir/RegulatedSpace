@@ -1,0 +1,18 @@
+> klik 1020 246  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]
+> ps $p=''; gc C:\ProgramData\dowod\wolne.txt | ? {$v=($_ -split ' ')[1,2] -join ' '; $r=$v -ne $p; $p=$v; $r}; "jest: $(Test-Path C:\Windows.old)"  [1.3 s]
+03:54:01.4 103807496192 
+03:54:04.5 103830802432 
+03:54:16.3 103830798336 
+03:54:24.5 103830794240 
+03:54:25.0 103830794240 rs-admin
+03:54:25.5 103830786048 cleanmgr,DismHost,rs-admin,TiWorker
+03:54:27.6 103830487040 cleanmgr,DismHost,rs-admin,TiWorker
+03:54:28.1 103830237184 cleanmgr,DismHost,rs-admin,TiWorker
+03:54:28.6 103830220800 cleanmgr,DismHost,rs-admin,TiWorker
+03:54:30.6 103830298624 cleanmgr,rs-admin,TiWorker
+03:54:31.1 103830298624 TiWorker
+jest: True

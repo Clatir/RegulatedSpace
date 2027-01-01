@@ -1,0 +1,15 @@
+> host iptables -F INPUT; ss -tno 'sport = :445'  [0.0 s]
+State Recv-Q Send-Q Local Address:Port Peer Address:Port                           
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:53366 timer:(keepalive,91min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:53360 timer:(keepalive,91min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:53386 timer:(keepalive,91min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:53376 timer:(keepalive,91min,0)
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:56056 timer:(keepalive,90min,0)
+> klik 170 289  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 145 119  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> host ls -A /proba/nas/Kopie  [0.0 s]
+Projekt
+~RegulatedSpace 9f7fc106b5934d87907604c922bbd74b.tmp

@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\skan-d3.jsonl, C:\rs\skan-c3.jsonl | ForEach-Object { $_.Substring(25, [Math]::Min(300, $_.Length) - 25) }  [0.2 s]
+.045Z","round":0,"scen":"scan D","build":"base","odpowiedz":3,"pierwszy":1388,"ms":3016,"phases":{"mft":1495,"names":49,"write":83},"size":53082280}
+.666Z","round":0,"scen":"scan D","build":"l4","odpowiedz":3,"pierwszy":1330,"ms":2964,"phases":{"mft":1499,"names":49,"write":86},"size":53082280}
+.283Z","round":1,"scen":"scan D","build":"l4","odpowiedz":3,"pierwszy":1342,"ms":2973,"phases":{"mft":1496,"names":50,"write":85},"size":53082280}
+.862Z","round":1,"scen":"scan D","build":"base","odpowiedz":3,"pierwszy":1311,"ms":2937,"phases":{"mft":1491,"names":50,"write":84},"size":53082280}
+.456Z","round":2,"scen":"scan D","build":"base","odpowiedz":3,"pierwszy":1341,"ms":2962,"phases":{"mft":1489,"names":49,"write":84},"size":53082280}
+.037Z","round":2,"scen":"scan D","build":"l4","odpowiedz":3,"pierwszy":1318,"ms":2948,"phases":{"mft":1494,"names":48,"write":87},"size":53082280}
+.285Z","round":0,"scen":"scan C","build":"base","odpowiedz":3,"pierwszy":221,"ms":5229,"phases":{"mft":4739,"names":94,"write":175},"size":153028816}
+.930Z","round":0,"scen":"scan C","build":"l4","odpowiedz":3,"pierwszy":178,"ms":4992,"phases":{"mft":4538,"names":92,"write":184},"size":153028920}
+.699Z","round":1,"scen":"scan C","build":"l4","odpowiedz":3,"pierwszy":166,"ms":4979,"phases":{"mft":4532,"names":90,"write":190},"size":153028920}
+.487Z","round":1,"scen":"scan C","build":"base","odpowiedz":3,"pierwszy":159,"ms":5144,"phases":{"mft":4723,"names":88,"write":174},"size":153028920}

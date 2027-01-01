@@ -1,0 +1,6 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 4 | % { $_.Substring(0, [Math]::Min(400, $_.Length)) }  [0.2 s]
+03:48:35.271 WYNIK {"op":"start-programu","zimno":false,"ms":1965}
+03:48:35.271 === KONIEC
+03:49:49.307 === przenies:pliczek:D:C:1
+03:49:52.454 cisza po 2512 ms
+> zrzut   [0.2 s]

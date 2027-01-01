@@ -1,0 +1,12 @@
+limit 300
+klik 819 348
+czekaj 3
+zrzut
+klik 985 348
+czekaj 1
+klik 390 390
+tekst 7z2409
+czekaj 3
+klik 600 470
+czekaj 2
+zrzut

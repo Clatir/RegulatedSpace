@@ -1,0 +1,8 @@
+host ss -K 'sport = :445' 'dport = :49388' | tail -1; ss -tno 'sport = :445'; rm -f /var/log/samba/log.smbd.old; for p in $(pgrep smbd); do smbcontrol $p debug 10; done
+klik 1018 492
+czekaj 3
+zrzut
+host date +%T; ls -A /proba/nas/Kopie;  ss -tn 'sport = :445'
+czekaj 10
+zrzut
+host date +%T; for p in $(pgrep smbd); do smbcontrol $p debug 0; done; ls -A /proba/nas/Kopie;  ss -tn 'sport = :445';  grep -a -n 'sending oplock break\|deferring\|remove_deferred\|timeout at\|break_from\|rto' -A1 /var/log/samba/log.smbd.old /var/log/samba/log.smbd | tail -50

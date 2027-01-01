@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps mkdir C:\g -Force | Out-Null; [IO.File]::WriteAllBytes('C:\g\Skan.cs',[Convert]::FromBase64String('Ly8gc2thbiA8c3JjIGZvbGRlcj4gPGRzdCBmb2xkZXI+IDx0aHJ …  [2.2 s]

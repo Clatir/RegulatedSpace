@@ -1,0 +1,7 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 5 | % { $_.Substring(0, [Math]::Min(660, $_.Length)) }  [1.9 s]
+03:07:59.989 === KONIEC
+03:09:26.233 === folder:male:D:1
+03:12:12.667 cisza po 90261 ms (limit)
+03:13:50.403 cisza po 90335 ms (limit)
+03:13:58.552 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"D","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":5472,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[1,"bin-progress: Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[5472,"dymek: Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×"]],"pts":[[356,"bin-progress: Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[1250,"bin-progress: Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[2057,"bin-progress: Przenoszę
+> spokoj 3  [1.4 s]

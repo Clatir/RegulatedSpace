@@ -1,0 +1,56 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 44 tests using 1 worker
+
+  ok  1 tests\windows\quarantine-group.spec.ts:237:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (4.8s)
+  ok  2 tests\windows\quarantine-group.spec.ts:290:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem (1.5s)
+  ok  3 tests\windows\quarantine-group.spec.ts:311:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana (3.2s)
+uchwyty usługi: 510 przed, 2354 i 2359 w trakcie, 357 po
+  ok  4 tests\windows\quarantine-group.spec.ts:330:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (11.5s)
+  ok  5 tests\windows\quarantine-group.spec.ts:369:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (23.4s)
+  ok  6 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (25.8s)
+  ok  7 tests\windows\quarantine-group.spec.ts:447:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich (2.4s)
+  ok  8 tests\windows\quarantine-group.spec.ts:472:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam (11.8s)
+dowiązanie w trzymanym pustym folderze: 0
+  ok  9 tests\windows\quarantine-group.spec.ts:509:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie (8.5s)
+  ok 10 tests\windows\quarantine-group.spec.ts:536:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.5s)
+  ok 11 tests\windows\quarantine-group.spec.ts:558:1 › rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a ruszona w kwarantannie nie wraca (12.9s)
+  ok 12 tests\windows\quarantine-group.spec.ts:593:1 › ktoś dostaje prawa do jednej z rzeczy administratora w trakcie ich przenoszenia: ona jedna zostaje i nie wraca za zgodą (15.4s)
+  ok 13 tests\windows\quarantine-group.spec.ts:611:1 › gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód (7.0s)
+  ok 14 tests\windows\quarantine-group.spec.ts:632:1 › zanik prądu w połowie rzeczy administratora: bez znacznika zostaje najwyżej osiem, reszta wraca za zgodą (44.5s)
+  ok 15 tests\windows\quarantine-group.spec.ts:663:1 › jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno (9.5s)
+  ok 16 tests\windows\quarantine-group.spec.ts:690:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować (3.6s)
+  ok 17 tests\windows\quarantine-group.spec.ts:711:1 › prawa zmienione przez „Kontynuuj” wracają, a opis, który konto mogło poprawić, nie wstawia pliku tam, gdzie pisze tylko administrator (9.9s)
+  ok 18 tests\windows\quarantine-group.spec.ts:734:1 › pełny dziennik traci starszą połowę raz: rzeczy, które dalej leżą w kwarantannie, nie zapełniają go od nowa (5.6s)
+  ok 19 tests\windows\quarantine-group.spec.ts:794:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na innym dysku niż dziennik: liczby jak na liście, a dziennik zna każdą rzecz (3.3s)
+  ok 20 tests\windows\quarantine-group.spec.ts:794:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na dysku z dziennikiem: liczby jak na liście, a dziennik zna każdą rzecz (4.0s)
+  ok 21 tests\windows\quarantine-group.spec.ts:827:1 › rzecz zmieniona po pytaniu o zgodę zostaje z powodem, a reszta tej samej grupy znika (3.3s)
+  ok 22 tests\windows\quarantine-group.spec.ts:858:1 › inny opis grupy niż przy pytaniu o zgodę zatrzymuje całą grupę, a jedna zepsuta kopia niczego (2.4s)
+  ok 23 tests\windows\quarantine-group.spec.ts:887:1 › rzecz otwarta w programie zostaje sama i potem wraca, a gdy nie da się zapisać, że usuwanie trwa, nie znika nic (3.0s)
+  ok 24 tests\windows\quarantine-group.spec.ts:916:1 › wiersz dziennika o usuniętej rzeczy, którego nie dało się zapisać, dochodzi z grupy, więc ona nie znika przed nim (1.5s)
+  ok 25 tests\windows\quarantine-group.spec.ts:928:1 › po przerwanym rs-admin dziennik mówi, ile było w rzeczy, gdy znikała, a nie gdy przyszła (1.5s)
+  ok 26 tests\windows\quarantine-group.spec.ts:952:1 › dysk rzeczy nie potwierdza zapisu: dziennik na innym dysku milczy o usunięciu, a następne polecenie to dopisuje (1.5s)
+  ok 27 tests\windows\quarantine-group.spec.ts:964:1 › „Przerwij” działa między rzeczami grupy: reszta leży cała, bez śladu usuwania, i wraca (6.1s)
+rs-admin przerwany (punkt, ile zostało z 23): [["group.drop.item",0],["group.drop.meta.json",0],["group.drop.meta.kopia.json",0],["group.drop.stan.jsonl",0],[1,23],[2,22],[3,22],[4,22],[5,22],[6,21],[7,21],[8,20],[14,17],[20,14],[26,11],[32,8],[38,5],[44,2],[50,0],[56,0],[62,0],[68,0],[74,0],[80,0],[86,0]]
+  ok 28 tests\windows\quarantine-group.spec.ts:995:1 › rs-admin przerwany w każdym punkcie usuwania dwóch grup i osobnego pliku: nic nie wraca do życia i nic nie ginie bez śladu (46.9s)
+q.put: przerwania w punktach: 22
+  ok 29 tests\windows\quarantine-group.spec.ts:1069:3 › usługa przerwana w każdym punkcie, gdy wiele plików idzie do kwarantanny: każdy jest dokładnie raz (32.1s)
+q.restore: przerwania w punktach: 13
+  ok 30 tests\windows\quarantine-group.spec.ts:1069:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (21.7s)
+usługa zabita 51 razy, z tego 50 w trakcie (ziarno 843704566), w tym 25 razy między rzeczami; całość trwa 213 i 159 ms
+  ok 31 tests\windows\quarantine-group.spec.ts:1096:1 › usługa zabita w losowej chwili 50 razy, z grupą i osobnymi rzeczami naraz: każdy plik jest dokładnie raz (1.3m)
+nic: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+atrybuty opisu: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+podmieniony bajt opisu: zmienione 0, ubyło 1, uporządkowane 1, odczytane 2
+opis jak był: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+rzecz zabrana z wpisu: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+  x  32 tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to (5.7s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A1215%3A1 › lista z pamięci jest taka jak z pełnego odczytu%2C cokolwiek i ktokolwiek zmienił%2C a czytane jest tylko to,line=1232,col=42::  1) tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to %0A    Error: ENOENT: no such file or directory, rename 'T:\Na boku\item' -> 'T:\$RegulatedSpace.Quarantine Test\eae0406f5298490388b4e40266cb6f9a\item'%0A%0A      1230 |     ['opis jak był', () => writeFileSync(meta, was), 1, 1],%0A      1231 |     ['rzecz zabrana z wpisu', () => renameSync(`${entry}\\item`, `${aside}\\item`), 1, 2],%0A    > 1232 |     ['rzecz z powrotem we wpisie', () => renameSync(`${aside}\\item`, `${entry}\\item`), 1, 1],%0A           |                                          ^%0A      1233 |     ['rzecz zabrana z grupy', () => renameSync(itemOf(v.group[7]!), `${aside}\\siódma`), 1, 30],%0A      1234 |     ['rzecz z powrotem w grupie', () => renameSync(`${aside}\\siódma`, itemOf(v.group[7]!)), 1, 1],%0A      1235 |     ['coś obcego w grupie', () => writeFileSync(`${group}\\item\\obcy.txt`, 'obcy'), 1, 32],%0A        at act (C:\rs\kg\tests\windows\quarantine-group.spec.ts:1232:42)%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:1256:11
+  ok 33 tests\windows\quarantine-group.spec.ts:1267:1 › same różnice, bez pełnego odczytu po drodze, prowadzą do tej samej listy (6.0s)
+  ok 34 tests\windows\quarantine-group.spec.ts:1301:1 › opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem (1.9s)
+  ok 35 tests\windows\quarantine-group.spec.ts:1330:1 › prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają (13.1s)
+  ok 36 tests\windows\quarantine-group.spec.ts:1354:1 › dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założony na nowo nie udaje starego (1.5s)
+  x  37 tests\windows\quarantine-group.spec.ts:1383:1 › nieznana wersja listy i różnica, która się nie mieści, dają zwykłą pierwszą stronę (1.6s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A1383%3A1 › nieznana wersja listy i różnica%2C która się nie mieści%2C dają zwykłą pierwszą stronę,line=82,col=47::  2) tests\windows\quarantine-group.spec.ts:1383:1 › nieznana wersja listy i różnica, która się nie mieści, dają zwykłą pierwszą stronę %0A    Error: {"re":215,"ok":false,"code":"argument","error":"Za dużo rzeczy naraz. Podziel je na części."}%0A%0A    expect(received).toMatchObject(expected)%0A%0A    - Expected  - 1%0A    + Received  + 1%0A%0A      Object {%0A    -   "ok": true,%0A    +   "ok": false,%0A      }%0A%0A      80 | async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {%0A      81 |   const r = await pipe.ask(cmd, args, LONG)%0A    > 82 |   expect(r, JSON.stringify(r).slice(0, 2000)).toMatchObject({ ok: true })%0A         |                                               ^%0A      83 |   return r%0A      84 | }%0A      85 | /** As many at once as one question may have. */%0A        at good (C:\rs\kg\tests\windows\quarantine-group.spec.ts:82:47)%0A        at putAs (C:\rs\kg\tests\windows\quarantine-group.spec.ts:97:84)%0A        at put (C:\rs\kg\tests\windows\quarantine-group.spec.ts:100:19)%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:1392:15

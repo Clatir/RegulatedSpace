@@ -1,0 +1,12 @@
+limit 200
+psu <<X
+$t=(Invoke-WebRequest https://raw.githubusercontent.com/Clatir/RegulatedSpace/claude/w-spis/tests/windows/chmura.ps1 -UseBasicParsing).Content -replace '#requires -Version 7',''
+Set-Content "$env:TEMP\chmura.ps1" $t -Encoding UTF8
+& "$env:TEMP\chmura.ps1" -Zbuduj -Folder "$HOME\Documents\Chmura"
+gci "$HOME\Documents\Chmura" -force | % { "$($_.Name) $($_.Length) 0x{0:x}" -f [int]$_.Attributes }
+X
+ps <<X
+foreach($f in 'C:\Users\Test\Documents\Chmura\tylko w chmurze.bin','C:\Users\Test\Downloads\7z2409-x64.exe'){ (fsutil file layout $f) -match 'File Attributes|Atrybuty pliku|Reparse|EA ' | select -First 6; "-- attrib: $(attrib $f)"; (gi $f -force).Attributes }
+X
+klik 808 355
+spokoj 180

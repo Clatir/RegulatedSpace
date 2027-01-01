@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-robota2.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.3 s]
+bez :  35 files changed, 1016 insertions(+), 294 deletions(-)
+programow 4
+testowych 4
+=== bez tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker

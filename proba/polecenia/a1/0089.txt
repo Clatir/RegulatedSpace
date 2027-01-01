@@ -1,0 +1,16 @@
+klawisz esc
+klawisz esc
+klik 1268 151
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 10
+psu <<X
+Get-PSDrive N | select Name,Root,Used,Free | fl
+gci N:\ -Recurse -Directory | select -first 40 | % { $f=gci $_.FullName -File; "$($_.FullName) $($f.Count) $(($f|measure Length -sum).Sum)" }
+X
+klik 72 85
+czekaj 3
+klik 1067 106
+czekaj 15
+spokoj 120
+zrzut

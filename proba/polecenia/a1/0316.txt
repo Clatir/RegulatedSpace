@@ -1,0 +1,8 @@
+ps <<X
+$m=Get-MpComputerStatus; "engine $($m.AMEngineVersion) plat $($m.AMProductVersion) sig $($m.AntivirusSignatureVersion) nis $($m.NISEnabled) beh $($m.BehaviorMonitorEnabled) ioav $($m.IoavProtectionEnabled) onacc $($m.OnAccessProtectionEnabled) quick $($m.QuickScanEndTime) mode $($m.AMRunningMode)"
+"uptime $((Get-Date)-(gcim Win32_OperatingSystem).LastBootUpTime)"
+Get-Counter '\Procesor(_Total)\% czasu procesora','\Processor(_Total)\% Processor Time' -EA 0 | Out-Null
+"cpu $((gcim Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime) %"
+"SAC $((gp HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy -EA 0).VerifiedAndReputablePolicyState)  VBS $((gcim -Namespace root\Microsoft\Windows\DeviceGuard Win32_DeviceGuard).VirtualizationBasedSecurityStatus)"
+$t=@(); 1..6 | % { $f="C:\Windows\Temp\kier$_.exe"; $w=[Diagnostics.Stopwatch]::StartNew(); copy 'C:\Program Files\Mozilla Firefox\uninstall\helper.exe' $f; $a=$w.ElapsedMilliseconds; $s=[IO.File]::OpenRead($f); $s.Close(); $t+="$a+$($w.ElapsedMilliseconds-$a)"; del $f }; "kopia+otwarcie helper.exe [ms]: $($t -join ', ')"
+bez-zrzutu

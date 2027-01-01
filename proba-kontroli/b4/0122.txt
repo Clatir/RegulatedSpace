@@ -1,0 +1,6 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 4 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.3 s]
+06:29:57.816 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":172,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Przywracam na 
+06:30:00.383 cisza po 2508 ms
+06:30:10.443 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"drugi":true,"zimno":false,"ms":578,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 2
+06:30:14.846 cisza po 3019 ms
+> bez-zrzutu   [0.0 s]

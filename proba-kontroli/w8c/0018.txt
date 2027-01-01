@@ -1,0 +1,73 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-robota2.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [4.2 s]
+bez :  35 files changed, 1016 insertions(+), 294 deletions(-)
+programow 4
+testowych 4
+=== bez tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+  x  1 tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo (1.5s)
+
+
+
+  1) tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "z0.exe z1.exe z2.exe z3.exe z4.exe z5.exe z6.exe z7.exe wszystkie; z0.exe z1.exe z2.exe z3.exe z4.exe z6.exe z7.exe nie wszystkie"
+    Received: "z0.exe z1.exe z3.exe z4.exe z5.exe z6.exe z7.exe nie wszystkie; z0.exe z1.exe z3.exe z4.exe z6.exe z7.exe nie wszystkie"
+
+      2334 |   const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks-again'])
+      2335 |   const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `z${i}.exe`)
+    > 2336 |   expect(r.out.trim()).toBe(`${all.join(' ')} wszystkie; ${all.filter((z) => z !== 'z5.exe').join(' ')} nie wszystkie`)
+           |                        ^
+      2337 | })
+      2338 |
+      2339 | test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
+        at C:\rs\bez\tests\windows\quarantine.spec.ts:2336:24
+
+    Error Context: test-results\windows\windows-quarantine-zadanie-f4b22-est-pytane-jeszcze-raz-samo\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-zadanie-f4b22-est-pytane-jeszcze-raz-samo\error-context.md
+
+  1 failed
+    tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo 
+=== raz tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+  x  1 tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo (1.2s)
+
+
+
+  1) tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "z0.exe z1.exe z2.exe z3.exe z4.exe z5.exe z6.exe z7.exe wszystkie; z0.exe z1.exe z2.exe z3.exe z4.exe z6.exe z7.exe nie wszystkie"
+    Received: "z0.exe z1.exe z3.exe z4.exe z5.exe z6.exe z7.exe nie wszystkie; z0.exe z1.exe z3.exe z4.exe z6.exe z7.exe nie wszystkie"
+
+      2334 |   const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks-again'])
+      2335 |   const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `z${i}.exe`)
+    > 2336 |   expect(r.out.trim()).toBe(`${all.join(' ')} wszystkie; ${all.filter((z) => z !== 'z5.exe').join(' ')} nie wszystkie`)
+           |                        ^
+      2337 | })
+      2338 |
+      2339 | test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
+        at C:\rs\raz\tests\windows\quarantine.spec.ts:2336:24
+
+    Error Context: test-results\windows\windows-quarantine-zadanie-f4b22-est-pytane-jeszcze-raz-samo\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-zadanie-f4b22-est-pytane-jeszcze-raz-samo\error-context.md
+
+  1 failed
+    tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo 
+=== czesto
+spokoj, naraz 1: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 294 ms na liste
+spokoj, naraz 4: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 158 ms na liste
+spokoj, naraz 8: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 149 ms na liste
+procesor, naraz 1: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 566 ms na liste
+procesor, naraz 4: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 774 ms na liste
+procesor, naraz 8: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 1313 ms na liste

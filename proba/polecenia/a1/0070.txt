@@ -1,0 +1,15 @@
+limit 250
+ps [IO.Directory]::Delete('D:\Duzo',$true); [IO.Directory]::Delete('D:\Duzo2',$true); del C:\Users\Test\AppData\Local\Temp\stary-*.tmp; & C:\ProgramData\dowod\stan.ps1 przed1; (gci C:\ProgramData\dowod\przed1).Count
+klik 72 119
+czekaj 4
+spokoj 30
+zrzut
+klik 338 123
+czekaj 4
+zrzut
+klik 385 123
+czekaj 4
+zrzut
+klik 455 123
+czekaj 4
+zrzut

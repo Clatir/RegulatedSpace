@@ -1,0 +1,13 @@
+bez-zrzutu
+limit 560
+ps <<XX
+mkdir C:\rs -Force | Out-Null
+git config --system --add safe.directory '*'
+git clone -q https://github.com/Clatir/RegulatedSpace C:\rs\base 2>&1 | Out-String
+cd C:\rs\base; git checkout -q bf412306; git log --oneline -1
+npm ci --no-audit --no-fund 2>&1 | Select-Object -Last 5 | Out-String
+node scripts/build-helper.mjs 2>&1 | Out-String
+node scripts/build-helper.mjs --test 2>&1 | Out-String
+Get-PhysicalDisk | ft FriendlyName,MediaType,BusType,Size | Out-String
+(Get-CimInstance Win32_Processor).Name
+XX

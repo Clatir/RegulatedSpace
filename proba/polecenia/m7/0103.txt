@@ -1,0 +1,4 @@
+bez-zrzutu
+psu <<X
+ cd C:\g; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c node przen.mjs 2 male-1000@SD base=C:\rs\base\build\helper n1=C:\rs\rs\build\helper?WATKI=1 n4=C:\rs\rs\build\helper?WATKI=4 n8=C:\rs\rs\build\helper?WATKI=8 n16=C:\rs\rs\build\helper?WATKI=16 auto=C:\rs\rs\build\helper  > C:\g\b112559.txt 2>&1 & echo KONIEC >> C:\g\b112559.txt'
+X

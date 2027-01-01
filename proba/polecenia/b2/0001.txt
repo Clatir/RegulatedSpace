@@ -1,0 +1,19 @@
+limit 170
+ps <<X
+$ErrorActionPreference='Continue'
+"$([Environment]::OSVersion.Version) $((gcim Win32_OperatingSystem).Caption) | $((gcim Win32_Processor).Name) x $env:NUMBER_OF_PROCESSORS | RAM $([math]::Round((gcim Win32_ComputerSystem).TotalPhysicalMemory/1GB,1)) GB"
+gcim Win32_LogicalDisk | % { "$($_.DeviceID) $($_.FileSystem) $([math]::Round($_.Size/1GB)) GB wolne $([math]::Round($_.FreeSpace/1GB)) GB" }
+Get-PhysicalDisk | select DeviceId,FriendlyName,MediaType,BusType,Size | ft -auto | Out-String
+Get-Partition | select DiskNumber,DriveLetter,Size | ft -auto | Out-String
+"Defender: "; Get-MpComputerStatus | select RealTimeProtectionEnabled,AntivirusEnabled,AMRunningMode | fl | Out-String
+"node $(node --version) ; python $(python --version)"
+"UAC: " + (gp HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | select EnableLUA,ConsentPromptBehaviorAdmin | Out-String)
+"whoami $(whoami) admin: " + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
+mkdir C:\ProgramData\dowod,C:\pomiar -Force | Out-Null
+$ProgressPreference='SilentlyContinue'
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.3/RegulatedSpace-Setup.exe -OutFile C:\pomiar\RegulatedSpace-Setup.exe
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.3/SHA256SUMS.txt -OutFile C:\pomiar\SHA256SUMS.txt
+gc C:\pomiar\SHA256SUMS.txt; (Get-FileHash C:\pomiar\RegulatedSpace-Setup.exe).Hash
+fsutil behavior query disablelastaccess; fsutil behavior query disabledeletenotify
+Get-Disk | select Number,FriendlyName,IsSystem | ft | Out-String
+X

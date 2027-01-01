@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> limit 400  [0.0 s]
+> psu Get-ChildItem D:\g-dane, C:\g-dane | % FullName …  [162.4 s]
+D:\g-dane\cel
+D:\g-dane\duzy-1
+D:\g-dane\male-30000
+C:\g-dane\duzy-1
+C:\g-dane\gleboki-60
+C:\g-dane\male-30000
+C:\g-dane\male-5000
+C:\g-dane\nazwy-3000
+C:\g-dane\srednie-1000
+w1: kopia 11521, zrzut 2, oba odczyty 9434, razem 20957 ms
+c1: kopia 10518, zrzut 3615, oba odczyty 9386, razem 23519 ms
+c3: kopia 9360, zrzut 4242, oba odczyty 9396, razem 22998 ms
+u1: kopia 20113, zrzut 1, oba odczyty 9493, razem 29607 ms
+u3: kopia 11555, zrzut 2, oba odczyty 9379, razem 20936 ms
+c3: kopia 9480, zrzut 4292, oba odczyty 9393, razem 23165 ms
+u3: kopia 11527, zrzut 1, oba odczyty 9465, razem 20993 ms

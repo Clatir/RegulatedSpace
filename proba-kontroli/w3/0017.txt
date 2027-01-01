@@ -1,0 +1,7 @@
+> limit 300  [0.0 s]
+> bez-zrzutu   [0.0 s]
+> psu Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class Q{ …  [5.8 s]
+Un_A 2728 ["C:\Users\Test\AppData\Local\Temp\~nsuA.tmp\Un_A.exe"  _?=C:\Program Files\Mozilla Firefox\uninstall\]
+konsent/msi: 0
+> X   [0.0 s]
+NIEZNANE POLECENIE albo błąd: X: 'A' object has no attribute 'do_X'

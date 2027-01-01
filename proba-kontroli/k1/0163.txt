@@ -1,0 +1,71 @@
+> psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\foldery9.ps1  [10.6 s]
+C:\Users\Test\AppData\Local\Adobe|Acrobat/ARM/Color/NGL
+C:\Users\Test\AppData\Local\Audacity|Audacity4
+C:\Users\Test\AppData\Local\babl-0.1|
+C:\Users\Test\AppData\Local\Comms|Unistore/UnistoreDB
+C:\Users\Test\AppData\Local\ConnectedDevicesPlatform|L.Test
+C:\Users\Test\AppData\Local\D3DSCache|1933c870be838b51/19f4e3cfcda13cab/2120bf8673373355/314a237d41a0010c/31d62d659c7344fa/31f4bf792bb529c2/3afbdadf9abbe905/4fd1bd4f3533d234/b5a3c58d1e2d9326/ff52f4efa9f2c454
+C:\Users\Test\AppData\Local\Discord|app-1.0.9275/install-state/packages
+C:\Users\Test\AppData\Local\EpicGamesLauncher|Intermediate/Saved
+C:\Users\Test\AppData\Local\gegl-0.4|plug-ins
+C:\Users\Test\AppData\Local\GIMP|3.2
+C:\Users\Test\AppData\Local\Google|Chrome
+C:\Users\Test\AppData\Local\Greenshot|
+C:\Users\Test\AppData\Local\Microsoft|Credentials/Edge/Feeds/Feeds Cache/GameDVR/input/Internet Explorer/Media Player/OneDrive/PenWorkspace/PlayReady/RMSLocalStorage/TokenBroker/Vault/Windows/Windows Sidebar/WindowsApps
+C:\Users\Test\AppData\Local\Mozilla|Firefox
+C:\Users\Test\AppData\Local\npm-cache|_cacache/_logs
+C:\Users\Test\AppData\Local\Packages|ActiveSync/adobe.acrobatreaderdc.protectedmode/AdobeAcrobatReaderCoreApp_33qsgwvbcw8mw/Clipchamp.Clipchamp_yxz26nhyzhsrt/cr.sb.odm3E4D1A088C1F6D498C84F3C86DE73CE49F82A104/cr.sb.odmF5200EAFD3AD904629CBB0F87A78A3C7211081FE/fx.sb.cdmaead3483b5e3a557227b77554c4d4739fd53e90f/Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy/Microsoft.ApplicationCompatibilityEnhancements_8wekyb3d8bbwe/Microsoft.AV1VideoExtension_8wekyb3d8bbwe/Microsoft.AVCEncoderVideoExtension_8wekyb3d8bbwe/Microsoft.BingNews_8wekyb3d8bbwe/Microsoft.BingSearch_8wekyb3d8bbwe/Microsoft.BingWeather_8wekyb3d8bbwe/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/Microsoft.Edge.GameAssist_8wekyb3d8bbwe/Microsoft.GamingApp_8wekyb3d8bbwe/Microsoft.GetHelp_8wekyb3d8bbwe/Microsoft.HEIFImageExtension_8wekyb3d8bbwe/Microsoft.HEVCVideoExtension_8wekyb3d8bbwe/Microsoft.MicrosoftEdge.Stable_8wekyb3d8bbwe/Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe/Microsoft.MicrosoftSolitaireCollection_8wekyb3d8bbwe/Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe/Microsoft.MPEG2VideoExtension_8wekyb3d8bbwe/Microsoft.NET.Native.Framework.2.2_8wekyb3d8bbwe/Microsoft.NET.Native.Runtime.2.2_8wekyb3d8bbwe/Microsoft.OutlookForWindows_8wekyb3d8bbwe/Microsoft.Paint_8wekyb3d8bbwe/Microsoft.PowerAutomateDesktop_8wekyb3d8bbwe/Microsoft.RawImageExtension_8wekyb3d8bbwe/Microsoft.ScreenSketch_8wekyb3d8bbwe/Microsoft.SecHealthUI_8wekyb3d8bbwe/Microsoft.StartExperiencesApp_8wekyb3d8bbwe/Microsoft.StorePurchaseApp_8wekyb3d8bbwe/Microsoft.Todos_8wekyb3d8bbwe/Microsoft.UI.Xaml.2.8_8wekyb3d8bbwe/Microsoft.VCLibs.140.00.UWPDesktop_8wekyb3d8bbwe/Microsoft.VCLibs.140.00_8wekyb3d8bbwe/Microsoft.VisualStudioCode_8wekyb3d8bbwe/Microsoft.VP9VideoExtensions_8wekyb3d8bbwe/Microsoft.WebMediaExtensions_8wekyb3d8bbwe/Microsoft.WebpImageExtension_8wekyb3d8bbwe/Microsoft.WidgetsPlatformRuntime_8wekyb3d8bbwe/Microsoft.Win32WebViewHost_cw5n1h2txyewy/Microsoft.Windows.ContentDeliveryManager_cw5n1h2txyewy/Microsoft.Windows.DevHome_8wekyb3d8bbwe/Microsoft.Windows.NarratorQuickStart_8wekyb3d8bbwe/Microsoft.Windows.Photos_8wekyb3d8bbwe/Microsoft.Windows.ShellExperienceHost_cw5n1h2txyewy/Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy/Microsoft.WindowsAlarms_8wekyb3d8bbwe/Microsoft.WindowsAppRuntime.1.5_8wekyb3d8bbwe/Microsoft.WindowsAppRuntime.2_8wekyb3d8bbwe/Microsoft.WindowsCalculator_8wekyb3d8bbwe/Microsoft.WindowsCamera_8wekyb3d8bbwe/Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe/Microsoft.WindowsNotepad_8wekyb3d8bbwe/Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe/Microsoft.WindowsStore_8wekyb3d8bbwe/Microsoft.WindowsTerminal_8wekyb3d8bbwe/Microsoft.Winget.Source_8wekyb3d8bbwe/Microsoft.Xbox.TCUI_8wekyb3d8bbwe/Microsoft.XboxGamingOverlay_8wekyb3d8bbwe/Microsoft.XboxIdentityProvider_8wekyb3d8bbwe/Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe/Microsoft.YourPhone_8wekyb3d8bbwe/Microsoft.ZuneMusic_8wekyb3d8bbwe/MicrosoftCorporationII.QuickAssist_8wekyb3d8bbwe/MicrosoftWindows.Client.CBS_cw5n1h2txyewy/MicrosoftWindows.Client.CoreAI_cw5n1h2txyewy/MicrosoftWindows.Client.OOBE_cw5n1h2txyewy/MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy/MicrosoftWindows.CrossDevice_cw5n1h2txyewy/MSTeams_8wekyb3d8bbwe/NotepadPlusPlus_2247w0b46hfww/windows.immersivecontrolpanel_cw5n1h2txyewy/windows_ie_ac_001
+C:\Users\Test\AppData\Local\PlaceholderTileLogoFolder|CloudConfigured
+C:\Users\Test\AppData\Local\Programs|Common/GIMP 3/Greenshot/Microsoft VS Code/regulated-space
+C:\Users\Test\AppData\Local\Publishers|8wekyb3d8bbwe
+C:\Users\Test\AppData\Local\qBittorrent|cache/logs
+C:\Users\Test\AppData\Local\SolidDocuments|Acrobat
+C:\Users\Test\AppData\Local\SquirrelTemp|
+C:\Users\Test\AppData\Local\Steam|htmlcache
+C:\Users\Test\AppData\Local\Temp|6BC8.tmp/A312.tmp/acrobat_sbx/acrord32_super_sbx/B22A.tmp/chrome_chrome_BITS_4476_784932542/collab_low/gimp-3.2-XAP6103/ListSync/Low/lu373611z6u.tmp/lu626414ltj.tmp/msedgeedge_BITS_10532_1574031281/node-compile-cache/scoped_dir6712_1290206308/scoped_dir8392_1857262406/scoped_dir8424_2053093926/steam/vscode-stable-user-x64/WinGet
+C:\Users\Test\AppData\Local\ToastNotificationManagerCompat|Apps
+C:\Users\Test\AppData\Local\UnrealEngine|5.5
+C:\Users\Test\AppData\Local\UnrealEngineLauncher|com
+C:\Users\Test\AppData\Local\VirtualStore|
+C:\Users\Test\AppData\Local\Zoom|data/plugin
+C:\Users\Test\AppData\Roaming\Adobe|Acrobat/Flash Player/Headlights/Linguistics/LogTransport2/LogTransport2CC/NGL/RTTransfer/Sonar
+C:\Users\Test\AppData\Roaming\Audacity|Audacity4
+C:\Users\Test\AppData\Roaming\Code|agent-host/Backups/blob_storage/Cache/CachedConfigurations/CachedData/CachedProfilesData/Code Cache/DawnGraphiteCache/DawnWebGPUCache/Dictionaries/GPUCache/Local Storage/logs/Network/Shared Dictionary/User
+C:\Users\Test\AppData\Roaming\com.adobe.dunamis|1214d6a5-9037-4e12-a44c-808b313423f8/14c9d351-1fa3-48c3-9fba-70bed5ff0a1f/56079431-ea46-4833-94f9-1ff5658cdb1c/61f56613-c62c-4b17-84dd-62b60d5776aa/6d9d9777-7ded-4768-8191-9a707d72b009/7bf4212a-365e-494d-bec2-25c9b31dde91/8bdf3d81-9a75-48e4-a3fc-bb880156ccab/960a7eb0-6d0f-4c04-be6b-29e3faecb460/b63a5f78-7c09-4b5b-b771-794653009918/f2eb6c79-671d-4de2-b7be-3b2eea7abc47/feedback
+C:\Users\Test\AppData\Roaming\discord|1.0.9275/blob_storage/Cache/Code Cache/Crashpad/DawnGraphiteCache/DawnWebGPUCache/GPUCache/GPUPersistentCache/GrShaderCache/Local Storage/logs/module_data/Network/sentry/Service Worker/Session Storage/ShaderCache/Shared Dictionary/WebStorage
+C:\Users\Test\AppData\Roaming\GIMP|3.2
+C:\Users\Test\AppData\Roaming\Greenshot|
+C:\Users\Test\AppData\Roaming\LibreOffice|4
+C:\Users\Test\AppData\Roaming\Microsoft|Credentials/Crypto/Installer/Internet Explorer/Network/Protect/Speech/Spelling/SystemCertificates/Vault/Windows
+C:\Users\Test\AppData\Roaming\Mozilla|Firefox
+C:\Users\Test\AppData\Roaming\Notepad++|plugins/themes/userDefineLangs
+C:\Users\Test\AppData\Roaming\qBittorrent|
+C:\Users\Test\AppData\Roaming\RegulatedSpace|blob_storage/Cache/Code Cache/DawnGraphiteCache/DawnWebGPUCache/Extension State/GPUCache/GPUPersistentCache/GrShaderCache/Local Storage/logs/Network/scans/ShaderCache/Shared Dictionary/updates
+C:\Users\Test\AppData\Roaming\Telegram Desktop|modules/tdata
+C:\Users\Test\AppData\Roaming\vlc|
+C:\Users\Test\AppData\Roaming\Zoom|data/logs/reports
+C:\Users\Test\AppData\LocalLow\Adobe|Acrobat/CRLogs/GrowthSDK/Linguistics
+C:\Users\Test\AppData\LocalLow\Microsoft|CryptnetUrlCache/Internet Explorer/RMSLocalStorage
+C:\Users\Test\AppData\LocalLow\Temp|Adobe
+C:\ProgramData\Adobe|ARM
+C:\ProgramData\Epic|EpicGamesLauncher
+C:\ProgramData\kier|
+C:\ProgramData\Microsoft|AppV/Crypto/Device Stage/DeviceSync/Diagnosis/DiagnosticLogCSP/DRM/EdgeUpdate/IdentityCRL/MapData/MF/NetFramework/Network/Provisioning/Search/Settings/SmsRouter/Speech_OneCore/Storage Health/UEV/User Account Pictures/Vault/WDF/Windows/Windows Defender/Windows Defender Advanced Threat Protection/Windows Security Health/WinMSIPC/WwanSvc
+C:\ProgramData\Microsoft OneDrive|setup
+C:\ProgramData\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38|updates
+C:\ProgramData\Package Cache|{24486C0E-319F-4DF7-A234-5F6B153E4846}v14.52.37029/{B3040AC3-4248-4745-83E9-DD2B95B3CF73}v14.52.37029/{be2c4202-8de2-4274-95c7-ef71b2bfdcad}
+C:\ProgramData\Packages|
+C:\ProgramData\proba|
+C:\ProgramData\qemu-ga|
+C:\ProgramData\regid.1991-06.com.microsoft|
+C:\ProgramData\RegulatedSpace|
+C:\ProgramData\SoftwareDistribution|
+C:\ProgramData\SquirrelMachineInstalls|
+C:\ProgramData\ssh|
+C:\ProgramData\USOPrivate|ExpeditedAppRegistrations/UpdateStore
+C:\ProgramData\USOShared|Logs
+C:\Users\Test\.vscode : True
+> klik 58 85  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 300 140  [0.3 s]
+> czekaj 4  [4.0 s]

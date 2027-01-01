@@ -1,0 +1,15 @@
+migawka zainst
+klik 400 256
+czekaj 1
+klik 1224 822
+czekaj 3
+zrzut
+klik 1010 241
+czekaj 5
+zrzut
+klik 560 530
+czekaj 2
+zrzut
+klik 825 611
+czekaj 4
+ps test-path D:\Archiwum; gci 'D:\$RegulatedSpace.Quarantine' -recurse -force -depth 2 -ea 0 | select -first 5 FullName

@@ -1,0 +1,9 @@
+> limit 300  [0.0 s]
+> wroc stary  [22.1 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 3  [3.0 s]
+> psu $ProgressPreference='SilentlyContinue'; New-Item D:\bud -ItemType Directory -Force | Out-Null …  [5.8 s]
+RegulatedSpace-claude-w-spis
+z.zip
+            if ((attributes & 0x401000) != 0) flags |= NodeFlags.Recall;
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,22 @@
+limit 90
+ps <<X
+$env:WSL_UTF8='1'
+wsl.exe -d rs-samba-new -u root -- sh -c "tail -20 /var/log/samba/log.smbd"
+foreach ($v in 'rs-samba-old','rs-samba-new') {
+ Start-Process wsl.exe -ArgumentList '-d',$v,'-u','root','--','sh','-c','"mkdir -p /run/samba; exec smbd -F --no-process-group < /dev/null"' -WindowStyle Hidden -RedirectStandardOutput "C:\wsl\$v.out" -RedirectStandardError "C:\wsl\$v.err"
+}
+sleep 2
+foreach ($v in @('rs-samba-old',10446,'127.0.0.1','S:'), @('rs-samba-new',10447,'localhost','T:')) {
+ wsl.exe -d $v[0] -u root -- sh -c "netstat -ltn | grep 1044"
+ $w=[Diagnostics.Stopwatch]::StartNew()
+ net use $v[3] "\\$($v[2])\rs-domyslne" nas12345 /user:nas /tcpport:$($v[1]) /persistent:no 2>&1
+ "net use $($w.ElapsedMilliseconds) ms"
+ $r="$($v[3])\"
+ [IO.File]::WriteAllText("${r}a.txt",'x'); [IO.File]::Move("${r}a.txt","${r}b.txt"); [IO.Directory]::GetFiles($r); [IO.File]::Delete("${r}b.txt")
+ "razem $($w.ElapsedMilliseconds) ms"
+}
+net use
+Get-SmbConnection | ft ServerName,ShareName,Dialect,UserName | Out-String
+Get-Content C:\wsl\*.err,C:\wsl\*.out | select -First 20
+X
+bez-zrzutu

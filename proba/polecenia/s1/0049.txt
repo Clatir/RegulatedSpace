@@ -1,0 +1,16 @@
+klik 284 426
+czekaj 1
+klik 400 458
+prawy 400 458
+czekaj 2
+klik 485 618
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst D:\Z serwera
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+zrzut

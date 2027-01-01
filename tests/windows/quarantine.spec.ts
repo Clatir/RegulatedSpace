@@ -211,6 +211,12 @@ function file(path: string, size: number | string = 5000): string {
   writeFileSync(raw(path), typeof size === 'string' ? size : Buffer.alloc(size, 7))
   return path
 }
+/** A folder with one file, `w.txt`: many of them in one command go each alone, and many files do not (quarantine-group.spec.ts). */
+function box(path: string, size?: number | string): string {
+  mkdirSync(path)
+  file(`${path}\\w.txt`, size)
+  return path
+}
 /** The entries on the disk, also those the list does not show. */
 const held = (): string[] => (existsSync(HOLD) ? readdirSync(HOLD) : [])
 const itemOf = (id: string): string => `${HOLD}\\${id}\\item`
@@ -3225,14 +3231,14 @@ interface Victims {
   paths: string[]
   texts: string[]
 }
-function victims(name: string, folders: number, files: number, mark: string): Victims {
+/** `plain`: every third one is a single file; ten of these in one command share one entry (quarantine-group.spec.ts). */
+function victims(name: string, folders: number, files: number, mark: string, plain = true): Victims {
   const dir = fresh(name)
   const v: Victims = { dir, paths: [], texts: [] }
   for (let i = 0; i < folders; i++) {
     const path = `${dir}\\f${i}`
     v.paths.push(path)
-    // Every third one is a single file.
-    if (i % 3 === 2) {
+    if (plain && i % 3 === 2) {
       v.texts.push(`${mark}-${i}`)
       writeFileSync(path, v.texts.at(-1)!)
       continue
@@ -3268,13 +3274,15 @@ test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zal
   test.setTimeout(10 * 60_000)
   const dir = fresh('Naraz')
   const single = Array.from({ length: 40 }, (_, i) => file(`${dir}\\p${i}.txt`, `treść ${i}`))
+  // Those go together, and each of these alone.
+  const boxes = Array.from({ length: 30 }, (_, i) => box(`${dir}\\pudło ${i}`, `w pudle ${i}`))
   const names = [file(`${dir}\\pierwsza.txt`, 'dwie nazwy'), `${dir}\\druga.txt`]
   linkSync(names[0]!, names[1]!)
   for (const f of ['d', 'e']) mkdirSync(`${dir}\\${f}`)
   const inside = file(`${dir}\\d\\w.txt`, 'z folderu d')
   const hidden = file(`${dir}\\e\\w.txt`, 'z folderu e')
   file(`${dir}\\d\\zostaje.txt`, 'zostaje')
-  const order = [...single.slice(0, 15), ...names, inside, `${dir}\\d`, ...single.slice(15), `${dir}\\e`, hidden, single[0]!]
+  const order = [...single.slice(0, 15), ...boxes.slice(0, 10), ...names, inside, `${dir}\\d`, ...single.slice(15), ...boxes.slice(10), `${dir}\\e`, hidden, single[0]!]
   const items = new Map((await measure(...new Set(order))).map((m) => [m.path, exact(m)]))
   const results = await putAs(order.map((p) => items.get(p)!))
   expect(results.map((r) => r.path)).toEqual(order)
@@ -3282,9 +3290,11 @@ test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zal
   expect(results.filter((r) => !r.id)).toMatchObject([{ path: `${dir}\\d`, code: 'zmienione' }, { path: hidden, code: 'brak' }, { path: single[0], code: 'brak' }])
   const gone = results.filter((r) => r.id)
   expect(gone.filter((r) => r.error)).toEqual([])
-  expect(held().sort()).toEqual(gone.map((r) => r.id!).sort())
+  const together = new Set(gone.filter((r) => single.includes(r.path)).map((r) => `${r.id!.slice(0, 28)}0000`))
+  expect(together.size).toBe(1)
+  expect(held().sort()).toEqual([...together, ...gone.filter((r) => !single.includes(r.path)).map((r) => r.id!)].sort())
   expect((await list()).map((i) => i.path).sort()).toEqual(gone.map((r) => r.path).sort())
-  const lines = (await journal(100)).slice(0, gone.length)
+  const lines = (await journal(200)).slice(0, gone.length)
   expect(lines.map((e) => [e.what, e.path, (e.undo as { id: string } | null)?.id]).sort()).toEqual(gone.map((r) => ['przeniesienie', r.path, r.id]).sort())
 
   // The folder they came from is gone as well: the first one that goes back makes it, the others find it.
@@ -3292,6 +3302,7 @@ test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zal
   const returning = await restore(...gone.map((r) => r.id!))
   expect(returning).toEqual(gone.map((r) => ({ id: r.id, path: r.path })))
   for (const [i, f] of single.entries()) expect(readFileSync(f, 'utf8')).toBe(`treść ${i}`)
+  for (const [i, f] of boxes.entries()) expect(readFileSync(`${f}\\w.txt`, 'utf8')).toBe(`w pudle ${i}`)
   expect(statSync(names[0]!).ino).toBe(statSync(names[1]!).ino)
   expect(readFileSync(hidden, 'utf8')).toBe('z folderu e')
   expect(held()).toEqual([])
@@ -3299,28 +3310,30 @@ test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zal
   // Two of the same place, among many: the first of them gets its name back, as when they go alone.
   const twice: string[] = []
   for (const text of ['starszy', 'nowszy']) twice.push((await put(file(`${dir}\\ten sam.txt`, text)))[0]!.id!)
-  const rest = (await put(...single)).map((r) => r.id!)
+  const rest = (await put(...boxes, ...single)).map((r) => r.id!)
   const both = await restore(...rest.slice(0, 20), ...twice, ...rest.slice(20))
   expect(both.filter((r) => r.error)).toEqual([])
+  expect(both.map((r) => r.id)).toEqual([...rest.slice(0, 20), ...twice, ...rest.slice(20)])
   expect(both.slice(20, 22).map((r) => r.path)).toEqual([`${dir}\\ten sam.txt`, `${dir}\\ten sam (przywrócone).txt`])
   expect(readFileSync(`${dir}\\ten sam.txt`, 'utf8')).toBe('starszy')
 })
 
-test('wiele rzeczy naraz przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz', async () => {
-  const dir = fresh('Naraz obok obcego')
-  const paths = Array.from({ length: 40 }, (_, i) => file(`${dir}\\${i}.txt`, String(i)))
-  const items = (await measure(...paths)).map(exact)
-  expect(existsSync(HOLD)).toBe(false)
-  expect(psAs(owner, `New-Item -ItemType Directory '${HOLD}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
-  const before = strange()
-  const results = await moved(items)
-  const aside = strange().filter((n) => !before.includes(n))
-  expect(aside).toHaveLength(1)
-  expect(readdirSync(DRIVE + aside[0]!)).toEqual([])
-  expect(held().sort()).toEqual(results.map((r) => r.id!).sort())
-  await back(...results.map((r) => r.id!))
-  rmSync(DRIVE + aside[0]!, { recursive: true })
-})
+for (const together of [true, false])
+  test(`wiele ${together ? 'plików razem' : 'folderów naraz'} przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz`, async () => {
+    const dir = fresh('Naraz obok obcego')
+    const paths = Array.from({ length: 40 }, (_, i) => (together ? file(`${dir}\\${i}.txt`, String(i)) : box(`${dir}\\${i}`, String(i))))
+    const items = (await measure(...paths)).map(exact)
+    expect(existsSync(HOLD)).toBe(false)
+    expect(psAs(owner, `New-Item -ItemType Directory '${HOLD}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
+    const before = strange()
+    const results = await moved(items)
+    const aside = strange().filter((n) => !before.includes(n))
+    expect(aside).toHaveLength(1)
+    expect(readdirSync(DRIVE + aside[0]!)).toEqual([])
+    expect(held().sort()).toEqual(together ? [`${results[0]!.id!.slice(0, 28)}0000`] : results.map((r) => r.id!).sort())
+    await back(...results.map((r) => r.id!))
+    rmSync(DRIVE + aside[0]!, { recursive: true })
+  })
 
 test('po przerwanym rs-admin następne przenoszenie najpierw sprząta, choć przed chwilą wszystko było przejrzane', async () => {
   const dir = fresh('Po obcym')
@@ -3752,7 +3765,7 @@ test('wątki, które czekają na swoją kolej przy zapisie, śpią, a nie zajmuj
 
 test('liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis', async () => {
   const dir = fresh('Watki')
-  const paths = Array.from({ length: 12 }, (_, i) => file(`${dir}\\${i}.txt`, 100))
+  const paths = Array.from({ length: 12 }, (_, i) => box(`${dir}\\${i}`, 100))
   const said = (): string[] => readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split('\n').flatMap((l) => /naraz: (\d+)/.exec(l)?.[1] ?? [])
   await measure(...paths)
   expect(said().at(-1)).toBe('8')
@@ -3760,10 +3773,10 @@ test('liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis'
   expect(said().at(-1)).toBe('32')
 })
 
-test('usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała', async () => {
+test('usługa przerwana w środku wielu osobnych rzeczy: w połowie jest najwyżej osiem, każda cała', async () => {
   const most = 8
   for (const [what, n] of [['q.put', 200], ['q.put', 330], ['q.restore', 150], ['q.restore', 260]] as const) {
-    const v = victims('Wiele w polowie', 80, 1, `${what}${n}`)
+    const v = victims('Wiele w polowie', 80, 1, `${what}${n}`, false)
     const items = (await measure(...v.paths)).map(exact)
     const ids = what === 'q.restore' ? (await moved(items)).map((r) => r.id!) : []
     writeFileSync(POINT, JSON.stringify({ crash: n }))

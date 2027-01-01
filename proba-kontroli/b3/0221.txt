@@ -1,0 +1,80 @@
+> bez-zrzutu   [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agg.mjs') | Out-Null …  [0.2 s]
+838
+> ps node C:\rs\agg.mjs C:\rs\restore-prof.txt 2>&1 | Out-String -Width 150  [0.2 s]
+PROCESY ms
+  19574 Idle
+  13388 rs-service.exe
+    435 WindowsTerminal.exe
+    431 System
+    324 xperf.exe
+     42 svchost.exe
+     36 dwm.exe
+     12 node.exe
+     11 conhost.exe
+      9 WindowsAzureGuestAgent.exe
+      8 Runner.Worker.exe
+      7 provjobd.exe3276555413
+MODULY
+   8634 clr.dll
+   2938 ntoskrnl.exe
+    747 Ntfs.sys
+    315 FLTMGR.SYS
+    228 mscorlib.ni.dll
+    114 ntdll.dll
+    113 Unknown
+     59 KernelBase.dll
+     36 WdFilter.sys
+     33 vcruntime140_clr0400.dll
+     24 kernel32.dll
+     20 cng.sys
+     16 bcryptprimitives.dll
+     14 bfs.sys
+     14 Wof.sys
+     10 bcrypt.dll
+FUNKCJE
+   7426 clr.dll!AwareLock::Contention
+    675 clr.dll!JIT_MonEnterWorker_InlineGetThread_GetThread_PatchLabel
+    228 mscorlib.ni.dll!Unknown
+    173 ntoskrnl.exe!ExAllocateHeapPool
+    170 ntoskrnl.exe!HalpInterruptSendIpi
+    118 ntoskrnl.exe!ExReleaseResourceLite
+    113 Unknown!Unknown
+    109 ntoskrnl.exe!KiAbEntryFreeAndEnableInterrupts
+     92 ntoskrnl.exe!KiAcquireQueuedSpinLockInstrumented
+     92 ntoskrnl.exe!ExFreePoolWithTag
+     77 ntoskrnl.exe!KeAbPreAcquire
+     71 ntoskrnl.exe!ExpAcquireResourceSharedLite
+     69 FLTMGR.SYS!FltpPerformPreCallbacksWorker
+     60 clr.dll!ThreadNative::SpinWait
+     46 ntoskrnl.exe!KeAcquireGuardedMutex
+     45 ntoskrnl.exe!KeClockInterruptNotify
+     43 ntoskrnl.exe!RtlpHpLfhSubsegmentDelayFreeListProcess
+     37 ntoskrnl.exe!ExReleaseFastMutex
+     37 ntoskrnl.exe!KiInterruptSubDispatchNoLockNoEtw
+     36 WdFilter.sys!Unknown
+     34 Ntfs.sys!NtfsFindPrefixHashEntry
+     33 ntoskrnl.exe!KiSystemServiceUser
+     32 ntoskrnl.exe!KiDpcInterrupt
+     31 ntoskrnl.exe!KeReleaseInStackQueuedSpinLock
+     31 clr.dll!CrstBase::SpinEnter
+     30 vcruntime140_clr0400.dll!memset_repmovs
+     28 ntoskrnl.exe!SwapContext
+     26 Ntfs.sys!NtfsCollateNames
+     26 ntoskrnl.exe!KeSetEvent
+     25 Ntfs.sys!memcpy
+     25 ntoskrnl.exe!ExAcquireResourceExclusiveLite
+     24 ntoskrnl.exe!ExpInterlockedPopEntrySListFault
+     24 ntoskrnl.exe!CcPinFileData
+     24 Ntfs.sys!NtfsWriteLog
+     23 Ntfs.sys!NtfsCommonCleanup
+     22 ntoskrnl.exe!ObpReferenceObjectByHandleWithTag
+     22 Ntfs.sys!NtfsCheckAttributeRecord
+     21 ntoskrnl.exe!IopDequeueIrpFromThread
+     20 ntoskrnl.exe!ExReleaseRundownProtectionCacheAwareEx
+     20 ntoskrnl.exe!CcGetVirtualAddress
+     20 clr.dll!WKS::gc_heap::plan_phase
+     19 ntoskrnl.exe!KiAcquireSpinLockInstrumented
+     19 ntoskrnl.exe!ExpInterlockedPopEntrySListEnd
+     18 ntoskrnl.exe!IopfCompleteRequest
+     18 ntoskrnl.exe!RtlpHpLfhSubsegmentDelayFreeListBatch

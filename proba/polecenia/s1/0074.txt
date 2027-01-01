@@ -1,0 +1,1 @@
+host ss -tln | grep 4415; docker exec s415 ps | grep smbd

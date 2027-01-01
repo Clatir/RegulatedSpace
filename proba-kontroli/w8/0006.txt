@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\baza.txt -Tail 12 | Out-String -Width 200; Get-Process node | Measure-Object | % Count  [0.5 s]
+> node scripts/check-node.mjs
+
+
+added 435 packages in 4m
+rs-service.exe 1.1.4: zbudowany, 147 plik├│w
+rs-admin.exe 1.1.4: zbudowany, 95 plik├│w
+rs-agent.exe 1.1.4: zbudowany, 169 plik├│w
+rs-setup.exe 1.1.4: zbudowany, 93 plik├│w
+out/renderer/assets/index-DzOlHAv4.js                          719.90 kB
+
+[32mΓ£ô built in 318ms[39m
+GOTOWE
+
+0
+
+[błędy] Get-Process : Cannot find a process with the name "node". Verify the process name and call the cmdlet again.
+At C:\ProgramData\proba-s.ps1:2 char:62
++ ... s\baza.txt -Tail 12 | Out-String -Width 200; Get-Process node | Measu ...
++                                                  ~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (node:String) [Get-Process], ProcessCommandException
+    + FullyQualifiedErrorId : NoProcessFoundForGivenName,Microsoft.PowerShell.Commands.GetProcessCommand

@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps cd C:\rs\base; cmd /c "git fetch -q origin claude/w-dziennik 2>&1" …  [4.3 s]
+feaf2246 Test: dysk, który nie potwierdza zapisu, zostawia wpis o usunięciu na później
+?? tests/windows/system-czas-d.spec.ts
+rs-setup.exe 1.1.5: zbudowany, 97 plików
+rs-setup.exe 1.1.5 (test): zbudowany, 97 plików

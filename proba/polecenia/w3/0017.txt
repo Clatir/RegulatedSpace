@@ -1,0 +1,11 @@
+limit 300
+bez-zrzutu
+psu <<X
+Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class Q{
+[DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a,bool i,int p);
+[DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr p,int w,IntPtr b,int s,out int n);
+public static string Cmd(int pid){ IntPtr h=OpenProcess(0x1000,false,pid); if(h==IntPtr.Zero) return "brak dostepu"; IntPtr b=Marshal.AllocHGlobal(70000); int n; int st=NtQueryInformationProcess(h,60,b,70000,out n); return st!=0? "0x"+st.ToString("x") : Marshal.PtrToStringUni(Marshal.ReadIntPtr(b,8),(ushort)Marshal.ReadInt16(b)/2); } }'
+Get-Process Un_A | % { "Un_A $($_.Id) [$([Q]::Cmd($_.Id))]" }
+"konsent/msi: " + (Get-Process msiexec -ea 0 | measure).Count
+X
+X

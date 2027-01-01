@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n16-test.txt -Tail 1  [0.2 s]
+  ok 12 tests\windows\quarantine.spec.ts:3285:1 â€º ostatni wolny klaster zostaje dla folderu, do ktÃ³rego rzecz wraca: znak powrotu go nie zabiera (7.5s)

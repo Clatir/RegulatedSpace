@@ -1,0 +1,2 @@
+wroc zegar0
+czekaj 10

@@ -1,0 +1,38 @@
+> klik 912 237  [0.3 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.1 s]
+> ps Get-Process steam,steamwebhelper -ea 0 | group Name | % { "$($_.Name) $($_.Count)" }  [1.2 s]
+> ps & C:\ProgramData\dowod\przegl.ps1 pr1 …  [19.9 s]
+\Local\Google\Chrome\User Data\Local State 10568 88f7892f84
+\Local\Google\Chrome\User Data\Default\Bookmarks BRAK
+\Local\Google\Chrome\User Data\Default\Login Data 40960 7febca9b08
+\Local\Google\Chrome\User Data\Default\Web Data 161792 cd5e1dee41
+\Local\Google\Chrome\User Data\Default\History 212992 d4dfe2c4f3
+\Local\Google\Chrome\User Data\Default\Network\Cookies 36864 72b2d68237
+\Local\Google\Chrome\User Data\Default\Preferences 23859 9246432d7a
+\Local\Google\Chrome\User Data\Default\Secure Preferences 26701 a214e9df45
+\Local\Microsoft\Edge\User Data\Local State 25998 0ccd60e3cc
+\Local\Microsoft\Edge\User Data\Default\Bookmarks BRAK
+\Local\Microsoft\Edge\User Data\Default\Login Data 51200 2d6ae06327
+\Local\Microsoft\Edge\User Data\Default\Web Data 233472 25bdaee13d
+\Local\Microsoft\Edge\User Data\Default\History 258048 c96764c248
+\Local\Microsoft\Edge\User Data\Default\Network\Cookies 61440 cee66d899f
+\Local\Microsoft\Edge\User Data\Default\Preferences 27185 8c1066b01a
+\Local\Microsoft\Edge\User Data\Default\Secure Preferences 128827 a7b28712b7
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\places.sqlite 5242880 8aa741cdfd
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\cookies.sqlite 524288 39581e8f1c
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\logins.json BRAK
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\key4.db 294912 72f4bba681
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\prefs.js 17965 0d1d3e5fcb
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\sessionstore.jsonlz4 BRAK
+C:\Users\Test\AppData\Local\Temp : rzeczy 6800, bajtow 455478868, odcisk 8D62202396A8AB28
+C:\Users\Test\AppData\Local\Google\Chrome\User Data\Default\Cache : rzeczy 136, bajtow 22639706, odcisk 29B280349E7E7DC1
+C:\Users\Test\AppData\Local\Microsoft\Edge\User Data\Default\Cache : rzeczy 328, bajtow 50307296, odcisk B4246C47C94E6B98
+C:\Users\Test\AppData\Local\Mozilla\Firefox\Profiles : rzeczy 2012, bajtow 157644922, odcisk F17E34F20DF4A4BF
+> ruch 800 600  [0.1 s]
+> kolko 800 600 -40  [4.1 s]
+> czekaj 2  [2.0 s]
+> klik 916 156  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 219 359  [0.3 s]
+> czekaj 2  [2.0 s]

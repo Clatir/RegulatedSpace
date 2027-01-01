@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b160431.txt -Encoding utf8  [1.3 s]
+{"rodzaj":"male","plikow":3000,"bajtow":19973892,"ms":5464}
+{"scen":"male-3000@CD","build":"base","round":0,"ms":7897,"f.start":371,"f.check":255,"f.copy":4198,"f.compare":3074,"cpu":71,"C":{"odcz":6320,"zap":95,"MBo":46,"MBz":2},"D":{"odcz":3055,"zap":3195,"MBo":21,"MBz":47},"p.rs-agent":4032,"pliki":3000}
+{"scen":"male-3000@CD","build":"n1","round":0,"ms":8809,"f.start":94,"f.check":136,"f.copy":1870,"f.compare":6708,"cpu":59,"C":{"odcz":6012,"zap":98,"MBo":42,"MBz":1},"D":{"odcz":3000,"zap":3191,"MBo":21,"MBz":44},"p.rs-agent":4500,"pliki":3000}
+== male-3000@CD base: 7897 (7897–7897) ms, n=1; check 255 (255–255), copy 4198 (4198–4198), compare 3074 (3074–3074), start 371 (371–371), cpu 71 (71–71)%
+== male-3000@CD n1: 8809 (8809–8809) ms, n=1; check 136 (136–136), copy 1870 (1870–1870), compare 6708 (6708–6708), start 94 (94–94), cpu 59 (59–59)%
+{"rodzaj":"male","plikow":1000,"bajtow":6647148,"ms":2925}

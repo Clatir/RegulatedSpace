@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps $n="TiWorker","TrustedInstaller","MsMpEng","MpCmdRun","CompatTelRunner","SearchIndexer","defrag","ngen","mscorsvw","DismHost"; $a=(Get-Process $n -ea  …  [21.8 s]
+RUCH 17.3

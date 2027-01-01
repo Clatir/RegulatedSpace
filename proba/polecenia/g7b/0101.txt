@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\g\b163034.txt | % { $_.Substring(0,[Math]::Min(150,$_.Length)) }

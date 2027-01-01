@@ -1,0 +1,11 @@
+host date; ls -la --time-style=full-iso $DYSKI/nas/Kopie $DYSKI/nas/Kopie/*; smbstatus 2>/dev/null | head -40; tail -20 /var/log/samba/log.smbd
+siec on
+czekaj 20
+psu <<X
+Get-Date
+'--- zapis na N: '
+Measure-Command { 'x' | Set-Content N:\Kopie\t1.txt; Rename-Item N:\Kopie\t1.txt t2.txt; Remove-Item N:\Kopie\t2.txt } | % TotalSeconds
+Measure-Command { md N:\Kopie\td | out-null; 'x' | Set-Content N:\Kopie\td\a; Rename-Item N:\Kopie\td td2; Remove-Item N:\Kopie\td2 -Recurse } | % TotalSeconds
+gci N:\Kopie -Force | select Name
+X
+zrzut

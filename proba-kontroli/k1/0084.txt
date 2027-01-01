@@ -1,0 +1,16 @@
+> klik 917 596  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 391 171  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 194 242  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 290 93  [0.3 s]
+> klawisz ctrl-a  [0.1 s]
+> tekst Node.js  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 194 242  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> ps $s=Get-MpComputerStatus; "RT=$($s.RealTimeProtectionEnabled) AV=$($s.AntivirusEnabled) Tamper=$($s.IsTamperProtected)"; (Get-MpPreference).ExclusionPa …  [5.0 s]
+RT=True AV=True Tamper=True
+INTEL(R) XEON(R) PLATINUM 8573C                         4

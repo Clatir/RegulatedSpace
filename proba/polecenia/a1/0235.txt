@@ -1,0 +1,11 @@
+klik 823 293
+czekaj 1
+klik 290 336 3
+tekst Otwarte
+czekaj 3
+klik 400 438
+czekaj 2
+zrzut
+klik 1315 822
+czekaj 4
+zrzut

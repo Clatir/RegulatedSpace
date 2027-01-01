@@ -1,0 +1,19 @@
+> klik 918 315  [0.4 s]
+> bez-zrzutu   [0.0 s]
+> limit 450  [0.0 s]
+> psu powershell -ExecutionPolicy Bypass -Command "& C:\ProgramData\kier\uchwyt8.ps1 'P:\Kopie','S:\Kopie','N:\Kopie'"  [90.4 s]
+P:\Kopie po wypisaniu folderu: zmieniona w 41 ms
+P:\Kopie uchwyt bez DELETE: zmieniona w 42 ms
+P:\Kopie uchwyt z DELETE: blad 32 w 14 ms
+S:\Kopie po wypisaniu folderu: zmieniona w 10 ms
+S:\Kopie uchwyt bez DELETE: zmieniona w 10 ms
+S:\Kopie uchwyt z DELETE: blad 5 w 35140 ms
+N:\Kopie po wypisaniu folderu: zmieniona w 196 ms
+N:\Kopie uchwyt bez DELETE: zmieniona w 29 ms
+N:\Kopie uchwyt z DELETE: blad 5 w 35527 ms
+> host tail -5 /var/log/samba/log.* 2>/dev/null | tail -20  [0.0 s]
+[2027/01/01 02:35:57.556866,  0] source3/smbd/server.c:2119(main)
+  smbd version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+[2027/01/01 02:51:15.592710,  0] source3/smbd/smb2_oplock.c:1705(delay_for_handle_lease_break_fsp_done)
+  delay_for_handle_lease_break_fsp_done: share_mode_watch_recv returned NT_STATUS_IO_TIMEOUT

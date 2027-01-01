@@ -1,0 +1,9 @@
+bez-zrzutu
+limit 900
+ps <<XX
+& C:\rs\sys.ps1 "powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\awaria.ps1 proces put.folder,put.written,put.meta,put.half,put.moved,put.flushed,put.sealed,put.journal,back.written,back.mark,back.half,back.moved,back.flushed,back.journal,back.done,purge.written,purge.mark,purge.half,purge.removed,purge.flushed,purge.journal,drop.item,drop.meta V" 400
+XX
+ps <<XX
+& C:\rs\sys.ps1 "powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\awaria.ps1 prad put.meta,put.half,put.flushed,put.sealed,put.journal,back.half,back.flushed,back.journal,purge.half,purge.flushed,purge.journal C" 500
+& C:\rs\sys.ps1 "powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\awaria.ps1 prad put.half,put.moved V 1" 200
+XX

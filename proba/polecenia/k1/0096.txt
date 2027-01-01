@@ -1,0 +1,9 @@
+psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stare.ps1
+klik 58 85
+czekaj 3
+klik 450 105
+czekaj 10
+spokoj 60
+klik 80 187
+czekaj 8
+zrzut

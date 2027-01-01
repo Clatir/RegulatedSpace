@@ -1,0 +1,21 @@
+klik 139 112
+czekaj 4
+zrzut
+klik 139 180
+czekaj 4
+zrzut
+klik 139 252
+czekaj 5
+zrzut
+klik 139 317
+czekaj 12
+zrzut
+klik 139 387
+czekaj 8
+zrzut
+klik 139 453
+czekaj 6
+zrzut
+klik 139 522
+czekaj 4
+zrzut

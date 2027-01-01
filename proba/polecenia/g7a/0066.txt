@@ -1,0 +1,2 @@
+bez-zrzutu
+ps gci C:\g\b*.txt | sort LastWriteTime | select -last 2 | % { $_.Name; Get-Content $_ -Tail 5 }; Get-Process node,rs-*,TiWorker,MsMpEng -ea 0 | ft Name,Id,CPU | Out-String

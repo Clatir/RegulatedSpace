@@ -1,0 +1,27 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n16-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expecte …  [0.2 s]
+
+  ok  1 tests\windows\quarantine.spec.ts:481:1 › wiele plików otwartych naraz nie zatrzymuje przenoszenia na minuty, a wolne idą (2.9s)
+  ok  2 tests\windows\quarantine.spec.ts:1331:1 › dziennik, do którego nie da się pisać (pełny dysk): lista, przywracanie i usuwanie działają, a wpisy dochodzą później (2.2s)
+  ok  3 tests\windows\quarantine.spec.ts:1693:1 › bez dziennika zmian na dysku rzecz administratora zostaje na miejscu, a z kwarantanny nie wraca jako nietknięta (20.8s)
+  ok  4 tests\windows\quarantine.spec.ts:1727:1 › zapis do pliku, który program wciąż trzyma otwarty, zmienia znacznik od razu, także bez dziennika zmian (1.6s)
+  ok  5 tests\windows\quarantine.spec.ts:3065:1 › wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zależy, w swojej kolejności (2.0s)
+  ok  6 tests\windows\quarantine.spec.ts:3107:1 › wiele rzeczy naraz przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz (2.8s)
+  ok  7 tests\windows\quarantine.spec.ts:3170:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (14.0s)
+  ok  8 tests\windows\quarantine.spec.ts:3211:1 › wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden (1.2s)
+  ok  9 tests\windows\quarantine.spec.ts:3227:1 › gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rzecz i tak jest przywrócona (1.4s)
+  ok 10 tests\windows\quarantine.spec.ts:3263:41 › dysk zapełniony do ostatniego bajtu, bez krótkich nazw: przywracanie i trwałe usuwanie działają, plik i folder (7.3s)
+  ok 11 tests\windows\quarantine.spec.ts:3263:41 › dysk zapełniony do ostatniego bajtu, z krótkimi nazwami: przywracanie i trwałe usuwanie działają, plik i folder (7.7s)
+  ok 12 tests\windows\quarantine.spec.ts:3285:1 › ostatni wolny klaster zostaje dla folderu, do którego rzecz wraca: znak powrotu go nie zabiera (7.5s)
+  ok 13 tests\windows\quarantine.spec.ts:3303:1 › znak powrotu ma własne miejsce na dysku, na który czeka się wtedy krócej, ale tylko gdy miejsca jest z zapasem (15.6s)
+  ok 14 tests\windows\quarantine.spec.ts:3324:1 › zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik (31.0s)
+  ok 15 tests\windows\quarantine.spec.ts:3351:1 › wątki, które czekają na swoją kolej przy zapisie, śpią, a nie zajmują procesora (4.6s)
+q.put, punkt 200: w kwarantannie 15, na miejscu 65, w połowie 4
+q.put, punkt 330: w kwarantannie 27, na miejscu 53, w połowie 0
+q.restore, punkt 150: w kwarantannie 52, na miejscu 28, w połowie 0
+q.restore, punkt 260: w kwarantannie 36, na miejscu 44, w połowie 0
+  ok 16 tests\windows\quarantine.spec.ts:3368:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała (5.1s)
+  ok 17 tests\windows\quarantine.spec.ts:3395:1 › usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest dokładnie raz (15.6s)
+  ok 18 tests\windows\quarantine.spec.ts:3554:1 › dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co jeszcze leży (1.4s)
+  18 passed (3.1m)
+KONIEC 0

@@ -1,0 +1,12 @@
+> klik 618 611  [0.4 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> host ls -A /proba/nas /proba/nas/*siec; df -h / | tail -1  [0.0 s]
+/proba/nas:
+Dokumenty
+Filmy
+Kopie
+Zdjecia
+/dev/root       145G  101G   44G  70% /
+
+[błędy] ls: cannot access '/proba/nas/*siec': No such file or directory

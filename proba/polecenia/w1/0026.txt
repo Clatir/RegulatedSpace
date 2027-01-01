@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+schtasks /end /tn rs-testy-stare | Out-Null
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*C:\rs\stare*' -and $_.Name -match 'node|cmd' } | ForEach-Object { "konczy $($_.ProcessId) $($_.Name)"; Stop-Process -Id $_.ProcessId -Force -EA 0 }
+Get-Content C:\rs\stare-test.txt -Encoding utf8 -Tail 3 | Out-String -Width 300
+XX

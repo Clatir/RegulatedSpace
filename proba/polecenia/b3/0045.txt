@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Select-String -Path C:\rs\prof.txt -Pattern "L " | Select-Object -First 15 | % Line

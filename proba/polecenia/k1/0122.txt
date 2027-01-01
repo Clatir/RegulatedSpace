@@ -1,0 +1,4 @@
+klik 300 361
+czekaj 2
+prawy 300 361
+czekaj 2

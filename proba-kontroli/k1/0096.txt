@@ -1,0 +1,10 @@
+> psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stare.ps1  [29.7 s]
+plikow: 6000
+> klik 58 85  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 450 105  [0.3 s]
+> czekaj 10  [10.0 s]
+> spokoj 60  [1.3 s]
+> klik 80 187  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.2 s]

@@ -1,0 +1,8 @@
+bez-zrzutu
+limit 95
+psu <<XKX
+if(!(Test-Path 'D:\g-dane\duzy-1')){ C:\g\narz.exe gen duzy D:\g-dane\duzy-1 1 3221225472 }
+C:\g\narz.exe zrzuc D
+foreach($b in 1024,4096){ C:\g\Krzywa.exe big "D:\g-dane\duzy-1\film 0.mkv" $b 1,2,4,8 }
+gci C:\ | measure; (Get-Volume C).SizeRemaining/1GB
+XKX

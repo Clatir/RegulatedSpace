@@ -1,0 +1,18 @@
+klik 350 160
+czekaj 3
+klik 300 418
+tekst *.mkv
+czekaj 3
+zrzut
+klawisz ctrl-a
+tekst [a-z](.*
+czekaj 3
+zrzut
+klawisz ctrl-a
+tekst "zażółć" & <b>x</b> %s \\ ?
+czekaj 3
+zrzut
+klawisz ctrl-a
+tekst umowa pdf
+czekaj 3
+zrzut

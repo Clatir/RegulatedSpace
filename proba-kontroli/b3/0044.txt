@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> ps '' | Set-Content C:\rs\prof.txt …  [29.4 s]
+{"round":0,"scen":"small","build":"p","n":1000,"measure":198,"put":8463,"putParts":[[40,546],[80,784],[160,1305],[200,1601],[200,1626],[200,1580],[120,1021]],"list":213,"listFirst":213,"restore":4020,"restoreParts":[[40,167],[80,310],[160,658],[200,761],[200,777],[200,801],[120,546]],"ticket":150,"purge":844}

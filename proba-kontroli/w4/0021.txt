@@ -1,0 +1,25 @@
+> limit 400  [0.0 s]
+> ps Get-Process RegulatedSpace -EA 0 | ? { $_.MainWindowHandle -ne 0 } | % { [void]$_.CloseMainWindow() } …  [71.9 s]
+d6b033d2 Partia bez odpowiedzi: lista dopiero, gdy nikt już nad nią nie pracuje
+  • no code signing certificate configured, signing is skipped  path=release\RegulatedSpace-Setup.exe
+  • building block map  blockMapFile=release\RegulatedSpace-Setup.exe.blockmap
+przed: 0
+C:\Users\runneradmin\AppData\Local\Programs\regulated-space\resources\app.asar 01/01/2027 11:27:50 
+
+[błędy] Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\ProgramData\proba-s.ps1:9 char:112
++ ... sar | % { "$($_.FullName) $($_.LastWriteTime) $((Get-FileHash $_.Full ...
++                                                      ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\ProgramData\proba-s.ps1:10 char:18
++ "zbudowany: " + (Get-FileHash C:\rs\base\release\win-unpacked\resourc ...
++                  ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+> spokoj 20  [1.2 s]
+> zrzut   [0.1 s]

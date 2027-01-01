@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> limit 260  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Pierwszy.cs') | Out-Null …  [0.2 s]
+1289
+> ps cd C:\rs; C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:C:\rs\pierwszy.exe C:\rs\Pierwszy.cs …  [24.2 s]
+C: otwarcie 0,4  pierwszy odczyt 0,6  drugi 0,3 ms
+C: otwarcie 0,0  pierwszy odczyt 0,3  drugi 0,3 ms
+C: otwarcie 0,0  pierwszy odczyt 0,4  drugi 0,3 ms
+C: otwarcie 0,0  pierwszy odczyt 0,3  drugi 0,3 ms
+D: otwarcie 0,4  pierwszy odczyt 0,5  drugi 0,1 ms
+D: otwarcie 0,0  pierwszy odczyt 0,1  drugi 0,1 ms
+D: otwarcie 0,0  pierwszy odczyt 0,1  drugi 0,1 ms
+D: otwarcie 0,0  pierwszy odczyt 0,1  drugi 0,1 ms
+pula NTFS:
+\Memory\Pool Nonpaged Bytes 1 503 MB
+\Memory\Pool Paged Bytes 2 557 MB
+s1 D z pamieci  start 20  mft 344  names 47  write 95  razem 486, procesor 547, suma 4B-B8-DD-9F-E5-1B-38-8A
+x2 D z pamieci  start 20  mft 361  names 46  write 35  razem 442, procesor 641, suma 4B-E5-9E-D5-B0-FD-92-90
+s1 D z pamieci  start 20  mft 346  names 46  write 96  razem 488, procesor 547, suma 4B-B8-DD-9F-E5-1B-38-8A
+x2 D z pamieci  start 20  mft 362  names 46  write 35  razem 444, procesor 594, suma 4B-E5-9E-D5-B0-FD-92-90
+s1 D z pamieci  start 20  mft 346  names 46  write 94  razem 486, procesor 531, suma 4B-B8-DD-9F-E5-1B-38-8A
+x2 D z pamieci  start 20  mft 357  names 45  write 36  razem 438, procesor 625, suma 4B-E5-9E-D5-B0-FD-92-90

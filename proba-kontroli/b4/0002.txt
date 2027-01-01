@@ -1,0 +1,11 @@
+> limit 180  [0.0 s]
+> ps $ProgressPreference='SilentlyContinue' …  [51.1 s]
+Microsoft Windows Server 2025 Datacenter | AMD EPYC 9V74 80-Core Processor                 x 4 | 16 GB
+C: NTFS 150 GB wolne 25 GB
+D: NTFS 220 GB wolne 220 GB
+0 Virtual_Disk NVME Premium SSD NVMe
+1 Microsoft NVMe Direct Disk v2 SSD NVMe
+Defender: False node v22.24.0
+suma zgodna: True
+instalacja kod 0
+> bez-zrzutu   [0.0 s]

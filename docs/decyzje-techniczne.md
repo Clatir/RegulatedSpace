@@ -483,7 +483,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T737 | Kolejka kończy się zaraz po ostatnim deinstalatorze, foldery dopisują się później bez utraty zaznaczeń, a „zainstalowany od nowa” to tylko wpis, którego nie było na początku. |
 | T738 | Nazwę aplikacji ze Sklepu rozwija lista w oknie; usługa i dziennik używają nazwy paczki, bo usługa nie ładuje cudzych plików. |
 | T739 | Plik wykonywalny w folderze profilu z kropką na początku jest „obok programu”: nigdy hurtem, pojedynczo wolno (RS-2, T431). |
-| T740 | Po partii bez odpowiedzi okno czeka na pomocnika do 2 minut, czyta listę i dziennik i dopasowuje rzeczy po ścieżce i czasie od początku partii. „Przerwij” kończy czekanie od razu. |
+| T740 | Po partii bez odpowiedzi okno czeka na pomocnika do 2 minut, czyta listę i dziennik i dopasowuje rzeczy po ścieżce i czasie od początku partii. „Przerwij” kończy czekanie od razu, a po nim albo po limicie program nic więcej w tej operacji nie wysyła do milczącej strony. Zapas na różnicę zegarów: 2 s w sieci, 0,1 s na dyskach komputera. |
 | T741 | Przed tą listą idzie polecenie z nieistniejącym numerem, które czeka na koniec cudzej pracy i nic nie zmienia: inaczej lista pokazałaby pracę w połowie. |
 | T742 | Rzecz znana tylko z listy wraca przez „Cofnij”, ale nie trafia do trwałego usunięcia w tej samej operacji. |
 | T743 | Gdy nie wiadomo, gdzie jest jeden plik bazy danych, pozostałe zostają tam, gdzie są, ze zdaniem. |

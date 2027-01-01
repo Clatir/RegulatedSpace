@@ -1,0 +1,3 @@
+klik 940 363
+czekaj 1
+ps Get-CimInstance Win32_Process | ? CommandLine -match 'trzymaj.ps1' | % { "$($_.ProcessId) $($_.Name)"; Invoke-CimMethod $_ Terminate | Out-Null }; Start-Process schtasks -ArgumentList '/delete /tn ProbaTrz /f' -Wait -WindowStyle Hidden; Get-ScheduledTask Proba* | % TaskName; gci C:\ProgramData\dowod | % Name

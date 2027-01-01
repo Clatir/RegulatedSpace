@@ -18,7 +18,11 @@ namespace RegulatedSpace
         Restored,
         Purged,
         /// <summary>A thing without its description. Nothing here ever touches it.</summary>
-        Unknown
+        Unknown,
+        /// <summary>Of a group: it is not here any more, and the journal has told how it ended.</summary>
+        Closed,
+        /// <summary>Of a group: it came, and is gone without this program. Nobody knows where it is.</summary>
+        Lost
     }
 
     public sealed class QuarantineParent

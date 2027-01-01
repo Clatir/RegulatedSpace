@@ -1,11 +1,11 @@
-// One question per line of stdin (JSON), one answer per line: tests/unit/quarantine-rules.test.ts, quarantine-journal.test.ts and quarantine-record.test.ts.
+// One question per line of stdin (JSON), one answer per line: tests/unit/quarantine-rules.test.ts, quarantine-group.test.ts, quarantine-journal.test.ts and quarantine-record.test.ts.
 using System;
 using System.Collections.Generic;
 using System.IO;
 
 namespace RegulatedSpace.QuarantineCli
 {
-    static class Program
+    static partial class Program
     {
         static int Main()
         {
@@ -97,7 +97,9 @@ namespace RegulatedSpace.QuarantineCli
                     break;
                 case "cleaned": a.Set("asked", CleanWords.Asked(Json.Str(q, "kind"), Texts(q, "letters"))).Set("text", CleanWords.Done(Json.Str(q, "kind"), Texts(q, "letters"), (int)Json.Long(q, "exit", 0))).Set("worked", CleanWords.Worked((int)Json.Long(q, "exit", 0))).Set("ok", CleanWords.Well((int)Json.Long(q, "exit", 0))); break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
-                default: throw new FormatException(of);
+                default:
+                    if (!Group(of, q, a)) throw new FormatException(of);
+                    break;
             }
         }
 

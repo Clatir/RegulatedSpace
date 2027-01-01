@@ -1,0 +1,10 @@
+wroc zegar0
+czekaj 12
+host for d in $DYSKI/nas/*; do echo "$d $(find "$d" -type f | wc -l) $(du -sh "$d" | cut -f1)"; done
+klik 72 85
+czekaj 3
+klik 1067 106
+czekaj 6
+klik 823 314
+czekaj 2
+zrzut

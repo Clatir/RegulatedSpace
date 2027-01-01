@@ -1,0 +1,11 @@
+limit 150
+ps <<X
+"node: $((Get-Process node -ea 0).Count)"; gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0,[Math]::Min(200,$_.Length)) }
+Get-Process RegulatedSpace -ea 0 | Stop-Process -Force
+sleep 3
+C:\pomiar\narz.exe gen osobne $env:TEMP 10000 0 40
+Start-Process "$env:LOCALAPPDATA\Programs\regulated-space\RegulatedSpace.exe"
+sleep 6
+(Get-CimInstance Win32_Process -Filter "Name='RegulatedSpace.exe'" | select -First 1).CommandLine
+X
+spokoj 10

@@ -1038,6 +1038,22 @@ describe('a part without an answer', () => {
     expect(sort(rows(await work))).toEqual({ moved: ['q1', 'q2', 'q3'], stayed: 2, unknown: 0 })
     expect(sent(t)).toHaveLength(1)
   })
+  it('also after a cut connection: whoever is still at work has to be done first', async () => {
+    vi.useFakeTimers()
+    let asks = 0
+    const t = bin({
+      dies: () => 2,
+      service: (cmd) => {
+        if (cmd !== 'q.allowBack') return null
+        if (++asks < 4) return no('zajete', 'Trwa inna operacja na kwarantannie. Poczekaj, aż się skończy.')
+        if (asks === 4) t.lie([...t.lying(), of(things(3)[2]!.path, Date.now(), 'q3')])
+        return null
+      }
+    })
+    const work = t.b.putMeasured(things(5), 'Próba')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(sort(rows(await work))).toEqual({ moved: ['q1', 'q2', 'q3'], stayed: 2, unknown: 0 })
+  })
   it('a disk that the list could not read says nothing about what is not there', async () => {
     const gone = async (before: string[], after: string[]) => {
       const gaps = [...before]

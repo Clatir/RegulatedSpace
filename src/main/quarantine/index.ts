@@ -370,13 +370,13 @@ export function createBin(d: BinDeps): Bin {
 
   /**
    * Reads the list of a side that left a part without an answer, as soon as there is somebody to answer; false = nobody did in time, the
-   * answer was a refusal, or „Przerwij” ended the waiting. `lost`: the service may still be at work on that part, so first it has to be
-   * done with it.
+   * answer was a refusal, or „Przerwij” ended the waiting. Somebody may still be at work on that part (the agent fell or went silent, not
+   * the service; a cut connection looks the same), and the list would show it half done: so a command that needs the lock goes first.
    */
-  const reread = async (side: Side, lost: boolean): Promise<boolean> => {
+  const reread = async (side: Side): Promise<boolean> => {
     const was = stopping
     stopping = false
-    let busy = lost
+    let busy = true
     if (now) tell({ ...now, note: LOOKING })
     const look = async (): Promise<boolean> => {
       if (busy) busy = atWork(side === 'near' ? await d.link.service('q.allowBack', { ids: [NOBODY] }) : await net.weigh([NET_ID + NOBODY]))
@@ -525,7 +525,7 @@ export function createBin(d: BinDeps): Bin {
       const known = new Set([...lying[side].map((q) => q.id), ...brought.keys(), ...done.flatMap((x) => x.id ?? [])])
       const before = last[side]
       const old = new Set(before?.ok ? before.value.gaps : [])
-      if (!(await reread(side, r.lost === true))) {
+      if (!(await reread(side))) {
         dark = true
         return part.map((i) => putUnknown(i.path, why.error))
       }
@@ -616,7 +616,7 @@ export function createBin(d: BinDeps): Bin {
     let dark = false
     const settle: Settle<string, RestoreResult> = async (side, part, since, r) => {
       const why = said(r, NOT_BACK)
-      if (!(await reread(side, r.lost === true))) {
+      if (!(await reread(side))) {
         dark = true
         return part.map((id) => backUnknown(id, why.error))
       }

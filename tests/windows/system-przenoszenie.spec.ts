@@ -121,9 +121,9 @@ interface Pause {
   then: () => void | Promise<void>
 }
 /** One move to its end, with something done in a pause. */
-async function move(path: string, to: string, pause?: Pause): Promise<Line> {
+async function move(path: string, to: string, pause?: Pause, limits: Record<string, unknown> = LIMITS): Promise<Line> {
   const before = agent.lines.length
-  const started = await agent.ask('move.start', { path, to, test: { ...LIMITS, pause: pause?.at } })
+  const started = await agent.ask('move.start', { path, to, test: { ...limits, pause: pause?.at } })
   if (!started.ok) return started
   if (pause) {
     await agent.until((l) => agent.lines.indexOf(l) >= before && l.type === 'move.test' && l.moveId === started.moveId, 120_000)
@@ -189,6 +189,32 @@ test('a copy has everything the original has, and the original is as it was', as
   for (let i = 1; i < progress.length; i++) expect(Number(progress[i]!.done)).toBeGreaterThanOrEqual(Number(progress[i - 1]!.done))
   // move.json holds nothing once everything has ended.
   expect(statSync(`${process.env.LOCALAPPDATA}\\RegulatedSpace Test\\move.json`).size).toBe(0)
+})
+
+test('large files of any length arrive whole, written past the memory of Windows and through it', async () => {
+  const path = `${FROM}\\Duże`
+  mkdirSync(path, { recursive: true })
+  const KB = 1024
+  const MB = KB * KB
+  // Past its memory Windows writes whole pages only, so the last one of each is cut off afterwards.
+  for (const [i, size] of [MB - 1, MB, MB + 1, 4 * MB - 1, 4 * MB, 4 * MB + 4095, 9 * MB + 13].entries()) {
+    const data = Buffer.alloc(size)
+    for (let at = 0; at < size; at += 509) data[at] = (at / 509 + i * 37) % 251
+    data[size - 1] = 77
+    writeFileSync(`${path}\\${i}.bin`, data)
+    writeFileSync(`${path}\\${i}.bin:opis`, data)
+  }
+  const before = exact(path)
+  const was = picture(path)
+  await fresh()
+  for (const arm of [false, true]) {
+    const what = arm ? 'przez pamięć Windowsa' : 'z pominięciem pamięci Windowsa'
+    const r = await move(path, `${DISK}Duże`, undefined, { ...LIMITS, arm })
+    expect(r, `${what}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', files: 7 })
+    same(picture(`${DISK}Duże`), was, what)
+    untouched(path, before, `${what}: oryginał się zmienił`)
+    wipe(`${DISK}Duże`)
+  }
 })
 
 test('a single file moves too, to a folder and under a new name', async () => {

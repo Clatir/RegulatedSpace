@@ -169,8 +169,13 @@ namespace RegulatedSpace.Files
             return h;
         }
 
-        /// <summary>`large` = past the memory of Windows; a server keeps its own memory anyway.</summary>
-        protected virtual bool Direct(bool large) { return large; }
+        /// <summary>
+        /// Set for a copy on a disk without an arm: what is large is written past the memory of Windows. An arm that also has the
+        /// original under it would go to and fro with every block, and Windows gathers more before it writes.
+        /// </summary>
+        public bool Armless;
+
+        protected virtual bool Direct(bool large) { return large && Armless; }
 
         public IMoveData Open(string stream, bool write, bool large)
         {
@@ -397,9 +402,12 @@ namespace RegulatedSpace.Files
         readonly SafeFileHandle chosen;
         readonly VolumeFacts volume;
         readonly string account;
+        /// <summary>Says how large files are written (DiskItem.Armless).</summary>
+        public bool Armless;
 
         public DiskTarget(SafeFileHandle chosen, VolumeFacts volume, string account)
         {
+            Armless = FileApi.Armless(volume.Letter);
             this.chosen = chosen;
             this.volume = volume;
             this.account = account;
@@ -425,7 +433,7 @@ namespace RegulatedSpace.Files
 
         SafeFileHandle Of(IMoveItem folder) { return folder == null ? chosen : ((DiskItem)folder).Handle; }
 
-        DiskItem Item(SafeFileHandle h, uint main) { return new DiskItem(h, disk, false, ClusterBytes, account, main); }
+        DiskItem Item(SafeFileHandle h, uint main) { return new DiskItem(h, disk, false, ClusterBytes, account, main) { Armless = Armless }; }
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use, long reference)
         {

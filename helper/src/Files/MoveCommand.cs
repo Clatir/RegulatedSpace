@@ -80,6 +80,9 @@ namespace RegulatedSpace.Files
             public int Patience = MoveAsk.Patient;
 
 #if RS_TEST
+            /// <summary>Whether the disk of the copy has an arm, whatever Windows says; null = as it says.</summary>
+            public bool? Arm;
+
             /// <summary>A shared folder of this very computer, made by the test.</summary>
             static string Root(string path, string account)
             {
@@ -101,6 +104,7 @@ namespace RegulatedSpace.Files
                 l.To = Json.Str(t, "to") == null ? null : Root(Json.Str(t, "to"), account);
                 l.Pause = Json.Str(t, "pause");
                 l.Patience = (int)Json.Long(t, "patience", MoveAsk.Patient);
+                if (Json.Has(t, "arm")) l.Arm = Json.Bool(t, "arm", false);
 #endif
                 return l;
             }
@@ -497,6 +501,9 @@ namespace RegulatedSpace.Files
                 v.Memory = new DiskMemory();
                 IMoveSource source = v.NetFrom == null ? new DiskSource(v.From) : new NetSource(v.NetFrom);
                 IMoveTarget target = v.NetTo == null ? (IMoveTarget)new DiskTarget(v.Folder.Handle, v.Folder.Volume, account) : new NetTarget(v.NetTo, v.Tried);
+#if RS_TEST
+                if (limits.Arm != null && target is DiskTarget) ((DiskTarget)target).Armless = !limits.Arm.Value;
+#endif
                 v.Mover = new Mover(source, target, v.Memory, v.Top, v.Left.Name, v.Name);
                 if (v.Tried != null) v.Mover.Itself = v.Tried.In;
                 foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = limits.Patience;

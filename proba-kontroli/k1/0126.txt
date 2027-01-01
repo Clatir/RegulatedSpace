@@ -1,0 +1,41 @@
+> bez-zrzutu   [0.0 s]
+> host smbstatus -p | tail -12; echo ---; smbstatus -L | tail -40; ss -tnp state established '( sport = :445 )' | head -20  [0.1 s]
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:44930)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:44494)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:32784)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:39504)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:34184)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:58088)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:43882)          SMB3_11           -                    partial(AES-128-CMAC)
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:42612)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:37778)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:41018)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:35264)          SMB3_11           -                    AES-128-CMAC         
+9089    nas          nas          127.0.0.1 (ipv4:127.0.0.1:41036)          SMB3_11           -                    AES-128-CMAC         
+---
+
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+9089         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:32:18 2027
+9089         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:30:52 2027
+9089         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:26:47 2027
+9089         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:24:53 2027
+9089         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:21:55 2027
+9089         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 01:54:20 2027
+9089         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 01:44:48 2027
+
+Recv-Q Send-Q Local Address:Port Peer Address:Port Process                                    
+0      0          127.0.0.1:445     127.0.0.1:42612 users:(("smbd[127.0.0.1]",pid=9089,fd=36))
+0      0          127.0.0.1:445     127.0.0.1:44930 users:(("smbd[127.0.0.1]",pid=9089,fd=33))
+0      0          127.0.0.1:445     127.0.0.1:59102 users:(("smbd[127.0.0.1]",pid=9089,fd=30))
+0      0          127.0.0.1:445     127.0.0.1:34184 users:(("smbd[127.0.0.1]",pid=9089,fd=13))
+0      0          127.0.0.1:445     127.0.0.1:44494 users:(("smbd[127.0.0.1]",pid=9089,fd=35))
+0      0          127.0.0.1:445     127.0.0.1:35264 users:(("smbd[127.0.0.1]",pid=9089,fd=40))
+0      0          127.0.0.1:445     127.0.0.1:41036 users:(("smbd[127.0.0.1]",pid=9089,fd=37))
+0      0          127.0.0.1:445     127.0.0.1:58088 users:(("smbd[127.0.0.1]",pid=9089,fd=29))
+0      0          127.0.0.1:445     127.0.0.1:41018 users:(("smbd[127.0.0.1]",pid=9089,fd=8)) 
+0      0          127.0.0.1:445     127.0.0.1:32784 users:(("smbd[127.0.0.1]",pid=9089,fd=38))
+0      0          127.0.0.1:445     127.0.0.1:39504 users:(("smbd[127.0.0.1]",pid=9089,fd=27))
+0      0          127.0.0.1:445     127.0.0.1:37778 users:(("smbd[127.0.0.1]",pid=9089,fd=39))
+0      0          127.0.0.1:445     127.0.0.1:43882 users:(("smbd[127.0.0.1]",pid=9089,fd=41))

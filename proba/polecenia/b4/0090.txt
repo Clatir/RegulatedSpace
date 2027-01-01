@@ -1,0 +1,2 @@
+ps gcim Win32_Process -Filter "name='node.exe'" | ? { $_.CommandLine -like '*zad.mjs*' } | % { taskkill /PID $_.ProcessId /T /F }; taskkill /IM RegulatedSpace.exe /F 2>$null; del C:\pomiar\sondy\* -ea 0
+bez-zrzutu

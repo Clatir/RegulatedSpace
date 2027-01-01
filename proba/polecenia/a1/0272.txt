@@ -1,0 +1,15 @@
+klik 996 200
+czekaj 1
+klik 540 161
+tekst RegulatedSpace
+czekaj 3
+klik 1011 315
+czekaj 2
+klik 807 390
+czekaj 2
+klik 969 423
+czekaj 7
+zrzut
+klik 733 493
+czekaj 7
+zrzut

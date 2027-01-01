@@ -1,0 +1,20 @@
+> limit 200  [0.0 s]
+> psu $t=(Invoke-WebRequest https://raw.githubusercontent.com/Clatir/RegulatedSpace/claude/w-spis/tests/windows/chmura.ps1 -UseBasicParsing).Content -replac …  [12.5 s]
+tylko w chmurze.bin 104857600 0x401620
+> ps foreach($f in 'C:\Users\Test\Documents\Chmura\tylko w chmurze.bin','C:\Users\Test\Downloads\7z2409-x64.exe'){ (fsutil file layout $f) -match 'File Att …  [2.5 s]
+File attributes         : 0x00401620: Archive | Sparse | Reparse point | Offline | Recall on data access
+Stream                  : 0x0c0  ::$REPARSE_POINT
+    Reparse Data        : Reparse Tag Value : 0x9000401a
+                        : Reparse Data Length: 0x7c      
+-- attrib: A      O             C:\Users\Test\Documents\Chmura\tylko w chmurze.bin
+4199968
+File attributes         : 0x00000020: Archive
+    Ea Information      : Ea Size: 0x1fc     
+                        : Ea Buffer Offset: 0x0       
+                        : Ea Name: $KERNEL.PURGE.ESBCACHE
+                        : Ea Value Length: 0x57      
+                        : Ea Buffer Offset: 0x78      
+-- attrib: A                    C:\Users\Test\Downloads\7z2409-x64.exe
+Archive
+> klik 808 355  [0.4 s]
+> spokoj 180  [8.1 s]

@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<X
+$env:GITHUB_WORKSPACE; gci $env:GITHUB_WORKSPACE | % Name; Test-Path $env:GITHUB_WORKSPACE\node_modules\@playwright\test; node -v; gci C:\ -Directory | % Name; Get-Volume | ft DriveLetter,SizeRemaining | Out-String
+X

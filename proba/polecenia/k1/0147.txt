@@ -1,0 +1,7 @@
+bez-zrzutu
+host ls -la /proba/nas/Kopie; for c in s415 s417 s419 s422; do echo $c; docker exec $c ls -A /proba/nas/Kopie; done
+psu <<X
+$p='N:\Kopie\zmiana'; New-Item -ItemType Directory $p | Out-Null; 'x' | Out-File "$p\a.txt"
+(Measure-Command { Rename-Item "$p\a.txt" 'b.txt' }).TotalMilliseconds; (Measure-Command { Rename-Item $p 'zmiana2' }).TotalMilliseconds
+Get-ChildItem N:\Kopie -Recurse | select FullName | ft -auto | out-string; Remove-Item 'N:\Kopie\zmiana2' -Recurse
+X

@@ -1,0 +1,203 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+55421
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [0.2 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+13258
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [0.2 s]
+1770
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [0.2 s]
+11192
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 11:34:50
+> ps rmdir -r -fo C:\ProgramData\rs-proto-a -EA 0 …  [317.1 s]
+== prad put.folder (pieczecie i dziennik na V)
+obraz w 142 ms
+zatrzymany: put.folder
+  na miejscu 2000, w kwarantannie 0, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 0, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad put.written (pieczecie i dziennik na V)
+obraz w 144 ms
+zatrzymany: put.written
+  na miejscu 2000, w kwarantannie 0, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 0, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad put.meta (pieczecie i dziennik na V)
+obraz w 141 ms
+zatrzymany: put.meta
+  na miejscu 2000, w kwarantannie 0, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 2000, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 0, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 1; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad put.half (pieczecie i dziennik na V)
+obraz w 144 ms
+zatrzymany: put.half
+  na miejscu 1483, w kwarantannie 517, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 1483, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 0, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 517, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 517; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 517; bez opisu 0
+  wróciło teraz 517; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad put.moved (pieczecie i dziennik na V)
+obraz w 148 ms
+zatrzymany: put.moved
+  na miejscu 1, w kwarantannie 1999, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 1, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 0, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 1999, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1999; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1999; bez opisu 0
+  wróciło teraz 1999; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad put.flushed (pieczecie i dziennik na V)
+obraz w 148 ms
+zatrzymany: put.flushed
+  na miejscu 1, w kwarantannie 1999, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 1, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 0, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 1999, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1999; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1999; bez opisu 0
+  wróciło teraz 1999; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad put.sealed (pieczecie i dziennik na V)
+obraz w 141 ms
+zatrzymany: put.sealed
+  na miejscu 0, w kwarantannie 2000, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 2000, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  wróciło teraz 2000; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad put.journal (pieczecie i dziennik na V)
+obraz w 147 ms
+zatrzymany: put.journal
+  na miejscu 0, w kwarantannie 2000, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  wróciło teraz 2000; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad back.written (pieczecie i dziennik na V)
+obraz w 141 ms
+zatrzymany: back.written
+  na miejscu 0, w kwarantannie 2000, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  wróciło teraz 2000; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad back.mark (pieczecie i dziennik na V)
+obraz w 138 ms
+zatrzymany: back.mark
+  na miejscu 0, w kwarantannie 2000, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 2000, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  wróciło teraz 2000; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad back.half (pieczecie i dziennik na V)
+obraz w 144 ms
+zatrzymany: back.half
+  na miejscu 901, w kwarantannie 1099, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 1099, wróciło 901, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 901, usunięcia 0; sprzątnięte grupy 0; leży 1099; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1099; bez opisu 0
+  wróciło teraz 1099; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad back.moved (pieczecie i dziennik na V)
+obraz w 145 ms
+zatrzymany: back.moved
+  na miejscu 1999, w kwarantannie 1, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 1, wróciło 1999, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 1999, usunięcia 0; sprzątnięte grupy 0; leży 1; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1; bez opisu 0
+  wróciło teraz 1; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad back.flushed (pieczecie i dziennik na V)
+obraz w 141 ms
+zatrzymany: back.flushed
+  na miejscu 1999, w kwarantannie 1, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 1, wróciło 1999, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 1999, usunięcia 0; sprzątnięte grupy 0; leży 1; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1; bez opisu 0
+  wróciło teraz 1; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad back.journal (pieczecie i dziennik na V)
+obraz w 142 ms
+zatrzymany: back.journal
+  na miejscu 2000, w kwarantannie 0, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 2000, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 1; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad back.done (pieczecie i dziennik na V)
+obraz w 138 ms
+zatrzymany: back.done
+  na miejscu 2000, w kwarantannie 0, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 2000, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 1; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad purge.written (pieczecie i dziennik na V)
+obraz w 144 ms
+zatrzymany: purge.written
+  na miejscu 0, w kwarantannie 2000, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  wróciło teraz 2000; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad purge.mark (pieczecie i dziennik na V)
+obraz w 138 ms
+zatrzymany: purge.mark
+  na miejscu 0, w kwarantannie 2000, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 2000; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  wróciło teraz 2000; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad purge.half (pieczecie i dziennik na V)
+obraz w 141 ms
+zatrzymany: purge.half
+  na miejscu 0, w kwarantannie 2000, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 2000; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 2000; bez opisu 0
+  wróciło teraz 2000; całych na swoim miejscu 2000 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad purge.removed (pieczecie i dziennik na V)
+obraz w 145 ms
+zatrzymany: purge.removed
+  na miejscu 0, w kwarantannie 1, w obu 0, w żadnym 1999; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 1; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 1999; sprzątnięte grupy 0; leży 1; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1; bez opisu 0
+  wróciło teraz 1; całych na swoim miejscu 1 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad purge.flushed (pieczecie i dziennik na V)
+obraz w 142 ms
+zatrzymany: purge.flushed
+  na miejscu 0, w kwarantannie 1, w obu 0, w żadnym 1999; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 1; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 1999; sprzątnięte grupy 0; leży 1; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 1; bez opisu 0
+  wróciło teraz 1; całych na swoim miejscu 1 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad purge.journal (pieczecie i dziennik na V)
+obraz w 145 ms
+zatrzymany: purge.journal
+  na miejscu 0, w kwarantannie 0, w obu 0, w żadnym 2000; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 1; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 0 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad drop.item (pieczecie i dziennik na V)
+obraz w 142 ms
+zatrzymany: drop.item
+  na miejscu 0, w kwarantannie 0, w obu 0, w żadnym 2000; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 1; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 0 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+== prad drop.meta (pieczecie i dziennik na V)
+obraz w 144 ms
+zatrzymany: drop.meta
+  na miejscu 0, w kwarantannie 0, w obu 0, w żadnym 2000; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 2000, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 1; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 0 z 2000; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.

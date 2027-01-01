@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> limit 280  [0.0 s]
+> host python3 /tmp/drzewo.py $DYSKI/nas/male 4000 8; chmod -R a+rX $DYSKI/nas/male; testparm -s 2>/dev/null | head -40  [0.8 s]
+# Global parameters
+[global]
+	netbios name = NAS
+	security = USER
+	server signing = required
+	server string = NAS
+	idmap config * : backend = tdb
+	map archive = No
+	vfs objects = acl_xattr streams_xattr
+
+
+[dane]
+	path = /proba/nas
+	read only = No
+	valid users = nas
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Chodz.cs') | Out-Null …  [2.0 s]
+2344
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\narz.ps1') | Out-Null …  [1.9 s]
+762
+> psu! cd C:\rs; powershell -ExecutionPolicy Bypass -File C:\rs\narz.ps1 s3 Chodz.cs …  [288.0 s]
+(nadal pracuje)

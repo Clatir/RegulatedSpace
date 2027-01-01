@@ -228,9 +228,10 @@ test('a Disk Cleanup that needs too long is left to work, and it is said so; the
   const listening = new Promise<void>((r) => (ready = r))
   const frozen = freezeNext()
   await listening
-  const { done, freed } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 10 }, 'Usuwanie poprzedniego Windowsa z dysku C: (Windows jeszcze pracował, gdy program przestał czekać)')
+  const first = clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 10 }, 'Usuwanie poprzedniego Windowsa z dysku C: (Windows jeszcze pracował, gdy program przestał czekać)')
   const { pid, go } = await frozen
   try {
+    const { done, freed } = await first
     expect(done).toMatchObject({ ok: false, code: 'trwa', error: expect.stringContaining('nadal sprząta w tle') })
     // It is not known yet how much was won, nobody ended the tool, and the selection is gone from the registry all the same.
     expect(freed).toBeUndefined()

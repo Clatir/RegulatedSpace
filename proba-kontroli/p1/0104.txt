@@ -1,0 +1,202 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 200 | % { $_.Substring(0, [Math]::Min(220, $_.Length)) }  [1.6 s]
+05:13:07.586 === odnPrzenies:male:N:D:1:5000
+05:13:23.282 cisza po 2555 ms
+05:13:41.595 cisza po 3061 ms
+05:14:48.193 WYNIK {"op":"odniesienie","dane":"male","dysk":"N→D","zimno":false,"plikow":5000,"bajtow":33298844,"proba":1,"robocopy-MT1":14457,"robocopy-MT1-zrzut":38,"robocopy-MT16":5982,"robocopy-MT16-zrzut":36,"czytaj
+05:14:58.441 === wiele:N:500:2
+05:15:03.789 cisza po 3561 ms
+05:15:08.239 Zaznaczone: 500 pozycji · na dysku 6,0 MB · 500 plików
+05:15:11.985 cisza po 2534 ms
+05:15:29.130 WYNIK {"op":"do-kwarantanny","dane":"osobne","dysk":"N","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":15814,"koniec":"Przeniesiono do kwarantanny: 500 pozycji, 6,0 MB. Miejsce wróci dopiero po o
+05:15:31.726 cisza po 2546 ms
+05:15:36.783 cisza po 2541 ms
+05:15:52.892 WYNIK {"op":"przywroc","dane":"osobne","dysk":"N","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":14599,"koniec":"Przywrócono: 500 pozycji.×","etapy":[[799,"bin-progress: Przywracam na miejsce: 0 
+05:15:55.479 cisza po 2550 ms
+05:16:00.238 Zaznaczone: 500 pozycji · na dysku 6,0 MB · 500 plików
+05:16:19.012 cisza po 3058 ms
+05:16:37.873 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"N","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":17313,"koniec":"Usunięto trwale: 500 plików, 6,0 MB.×","etapy":[[4,"bin-progress: Licz
+05:16:46.113 cisza po 5604 ms
+05:16:50.895 Zaznaczone: 500 pozycji · na dysku 6,0 MB · 500 plików
+05:16:54.639 cisza po 2534 ms
+05:17:29.265 WYNIK {"op":"usun-trwale-z-dysku","dane":"osobne","dysk":"N","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":32880,"koniec":"Usunięto trwale: 500 plików, 6,0 MB.×","etapy":[[5,"bin-progress: Krok 
+05:17:35.459 cisza po 3557 ms
+05:17:40.211 Zaznaczone: 500 pozycji · na dysku 6,0 MB · 500 plików
+05:17:43.953 cisza po 2536 ms
+05:17:59.343 WYNIK {"op":"do-kwarantanny","dane":"osobne","dysk":"N","plikow":500,"bajtow":3322606,"proba":2,"zimno":false,"ms":13972,"koniec":"Przeniesiono do kwarantanny: 500 pozycji, 6,0 MB. Miejsce wróci dopiero po o
+05:18:01.931 cisza po 2548 ms
+05:18:06.990 cisza po 2540 ms
+05:18:22.856 WYNIK {"op":"przywroc","dane":"osobne","dysk":"N","plikow":500,"bajtow":3322606,"proba":2,"zimno":false,"ms":14224,"koniec":"Przywrócono: 500 pozycji.×","etapy":[[707,"bin-progress: Przywracam na miejsce: 0 
+05:18:25.434 cisza po 2542 ms
+05:18:30.147 Zaznaczone: 500 pozycji · na dysku 6,0 MB · 500 plików
+05:18:48.865 cisza po 3064 ms
+05:19:07.729 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"N","plikow":500,"bajtow":3322606,"proba":2,"zimno":false,"ms":17313,"koniec":"Usunięto trwale: 500 plików, 6,0 MB.×","etapy":[[4,"bin-progress: Licz
+05:19:13.932 cisza po 3574 ms
+05:19:18.633 Zaznaczone: 500 pozycji · na dysku 6,0 MB · 500 plików
+05:19:22.389 cisza po 2533 ms
+05:19:55.527 WYNIK {"op":"usun-trwale-z-dysku","dane":"osobne","dysk":"N","plikow":500,"bajtow":3322606,"proba":2,"zimno":false,"ms":31501,"koniec":"Usunięto trwale: 500 plików, 6,0 MB.×","etapy":[[4,"bin-progress: Krok 
+05:19:55.527 === przenies:male:D:C:2
+05:21:39.751 cisza po 23951 ms
+05:21:50.151 cel: C:\Cel\pomiar-male | 
+05:21:52.750 cisza po 2554 ms
+05:25:52.454 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"male","dysk":"D→C","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":238241,"koniec":"Przeniesiono „pomiar-male”C:\\Cel\\pomiar-maleKopia jest zg
+05:27:36.513 cisza po 5087 ms
+05:27:46.115 cel: C:\Cel\pomiar-male | 
+05:27:48.710 cisza po 2551 ms
+05:31:31.628 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"male","dysk":"D→C","plikow":30000,"bajtow":199660904,"proba":2,"zimno":false,"ms":221353,"koniec":"Przeniesiono „pomiar-male”C:\\Cel\\pomiar-maleKopia jest zg
+05:31:48.412 === odnPrzenies:male:D:C:1
+05:33:28.196 cisza po 24455 ms
+05:34:15.035 cisza po 3566 ms
+05:38:06.499 WYNIK {"op":"odniesienie","dane":"male","dysk":"D→C","zimno":false,"plikow":30000,"bajtow":199660904,"proba":1,"robocopy-MT1":35406,"robocopy-MT1-zrzut":38,"robocopy-MT16":22529,"robocopy-MT16-zrzut":35,"czy
+05:38:20.278 === KONIEC
+05:39:41.347 === przenies:duzy:D:C:2
+05:41:00.165 cisza po 68226 ms
+05:41:11.209 cel: C:\Cel\pomiar-duzy | 
+05:41:13.807 cisza po 2554 ms
+05:41:37.893 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"duzy","dysk":"D→C","plikow":1,"bajtow":3000000000,"proba":1,"zimno":false,"ms":22655,"koniec":"Przeniesiono „pomiar-duzy”C:\\Cel\\pomiar-duzyKopia jest zgodna
+05:42:59.890 cisza po 66727 ms
+05:43:09.322 cel: C:\Cel\pomiar-duzy | 
+05:43:11.920 cisza po 2554 ms
+05:43:34.635 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"duzy","dysk":"D→C","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":21256,"koniec":"Przeniesiono „pomiar-duzy”C:\\Cel\\pomiar-duzyKopia jest zgodna
+05:43:38.784 === odnPrzenies:duzy:D:C:1
+05:44:55.314 cisza po 66215 ms
+05:45:09.580 cisza po 3566 ms
+05:45:24.546 cisza po 2540 ms
+05:45:55.493 WYNIK {"op":"odniesienie","dane":"duzy","dysk":"D→C","zimno":false,"plikow":1,"bajtow":3000000000,"proba":1,"robocopy-MT1":10524,"robocopy-MT1-zrzut":54,"robocopy-MT16":12277,"robocopy-MT16-zrzut":34,"roboco
+05:45:55.532 === wiele:D:5000:2
+05:46:11.656 cisza po 5095 ms
+05:46:17.192 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+05:46:21.004 cisza po 2541 ms
+05:47:01.941 WYNIK {"op":"do-kwarantanny","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":39606,"koniec":"Przeniesiono do kwarantanny: 5 000 pozycji, 40,8 MB. Miejsce wróci dopiero
+05:47:04.538 cisza po 2544 ms
+05:47:09.616 cisza po 2546 ms
+05:47:38.525 WYNIK {"op":"przywroc","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":27240,"koniec":"Przywrócono: 5 000 pozycji.×","etapy":[[10,"bin-progress: Przywracam na miejsce:
+05:47:41.110 cisza po 2544 ms
+05:47:45.894 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+05:48:31.738 cisza po 4597 ms
+05:48:51.418 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":18006,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy":[[4,"bin-progress:
+05:49:07.350 cisza po 5088 ms
+05:49:12.209 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+05:49:16.001 cisza po 2537 ms
+05:50:14.656 WYNIK {"op":"usun-trwale-z-dysku","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":56898,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy":[[29,"bin-progress:
+05:50:30.564 cisza po 5090 ms
+05:50:35.362 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+05:50:39.140 cisza po 2534 ms
+05:51:20.072 WYNIK {"op":"do-kwarantanny","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":2,"zimno":false,"ms":39544,"koniec":"Przeniesiono do kwarantanny: 5 000 pozycji, 40,8 MB. Miejsce wróci dopiero
+05:51:25.209 cisza po 5096 ms
+05:51:30.255 cisza po 2543 ms
+05:51:58.659 WYNIK {"op":"przywroc","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":2,"zimno":false,"ms":26708,"koniec":"Przywrócono: 5 000 pozycji.×","etapy":[[9,"bin-progress: Przywracam na miejsce: 
+05:52:01.252 cisza po 2553 ms
+05:52:06.054 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+05:52:49.866 cisza po 3051 ms
+05:53:09.258 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":2,"zimno":false,"ms":17832,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy":[[4,"bin-progress:
+05:53:25.045 cisza po 5082 ms
+05:53:29.910 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+05:53:33.704 cisza po 2539 ms
+05:54:31.358 WYNIK {"op":"usun-trwale-z-dysku","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":2,"zimno":false,"ms":55981,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy":[[28,"bin-progress:
+05:54:31.359 === odniesienie:male:D:2
+05:55:55.681 cisza po 5098 ms
+05:57:24.091 cisza po 5097 ms
+05:58:52.011 cisza po 5092 ms
+06:00:21.686 cisza po 5092 ms
+06:01:49.965 cisza po 5088 ms
+06:02:07.106 WYNIK {"op":"odniesienie","dane":"male","dysk":"D","zimno":false,"plikow":30000,"bajtow":199660904,"proba":1,"move":53.3,"zmiana-pewna":36.5,"rmdir":6286,"usun-8-watkow":4200,"robocopy-mir":17127}
+06:03:37.340 cisza po 5099 ms
+06:05:12.784 cisza po 5086 ms
+06:06:46.669 cisza po 5609 ms
+06:08:15.318 cisza po 5086 ms
+06:09:43.088 cisza po 5096 ms
+06:10:00.595 WYNIK {"op":"odniesienie","dane":"male","dysk":"D","zimno":false,"plikow":30000,"bajtow":199660904,"proba":2,"move":38.6,"zmiana-pewna":36.5,"rmdir":6269,"usun-8-watkow":3562,"robocopy-mir":17492}
+06:10:00.616 === folder:duzy:D:2
+06:10:08.966 cisza po 3052 ms
+06:10:39.554 BŁĄD folder:duzy:D:2 Error: nie da się kliknąć: q('nav-disk')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async Rs.page (file:///C:/pomiar/rs.mjs:123:20)
+    at async Rs.scan (file:///C:/pomiar/rs.mjs:125:5)
+    at async Object.folder (file:///C:/pomiar/zad.mjs:76:16)
+    at async main (file:///C:/pomiar/zad.mjs:287:11)
+06:10:40.572 === temp:10000:1:ct
+06:11:18.958 cisza po 5049 ms
+06:11:28.693 Zaznaczone: 1 kategoria, 81,7 MB
+06:11:31.274 cisza po 2537 ms
+06:11:35.700 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":2670,"koniec":"1","etapy":[[11,"clean-measuring: Sprawdzam na dysku, ile tego jest 
+06:11:35.702 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.81,7 MBMiejsca, z których to zniknie:C:\Users\Test\AppData\Local\Temp10 000
+06:11:38.278 cisza po 2536 ms
+06:14:13.500 WYNIK {"op":"czyszczenie-kwarantanna","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":153717,"koniec":"Do kwarantanny trafiło 81,7 MBPliki tymczasoweDo kwarantanny: 1
+06:14:16.086 cisza po 2543 ms
+06:15:25.531 WYNIK {"op":"czyszczenie-cofnij","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":67965,"koniec":"Przywrócono: 10 000 pozycji.×","etapy":[[8,""],[67965,"dymek: Przywró
+06:15:28.121 cisza po 2547 ms
+06:15:34.272 Zaznaczone: 1 kategoria, 81,7 MB
+06:15:39.762 cisza po 2542 ms
+06:18:10.227 WYNIK {"op":"czyszczenie-kwarantanna","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"drugi":true,"zimno":false,"ms":148868,"koniec":"Do kwarantanny trafiło 81,7 MBPliki tymczasoweDo k
+06:18:13.842 cisza po 3571 ms
+06:18:24.700 WYNIK {"op":"kwarantanna-odczyt","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"total":"W kwarantannie: 10 000 pozycji, 10 000 plików, 81,7 MB.","lista":36,"szukanie":120,"znalezione"
+06:18:27.464 cisza po 2557 ms
+06:19:13.594 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":44622,"koniec":"Usunięto trwale: 10 000 plików, 81,7 MB.×","etapy":[[6,"bin-progres
+06:19:45.806 cisza po 5095 ms
+06:19:51.459 Zaznaczone: 1 kategoria, 81,7 MB
+06:19:58.681 cisza po 4575 ms
+06:23:17.630 WYNIK {"op":"czyszczenie-trwale","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":197196,"koniec":"Usunięto trwale 81,7 MBPliki tymczasoweUsunięto trwale: 10 000 plikó
+06:23:18.137 === kosz:5000:2
+06:23:36.432 cisza po 3569 ms
+06:23:43.023 Zaznaczone: 1 kategoria, 1,1 GB
+06:23:45.607 cisza po 2540 ms
+06:23:47.488 WYNIK {"op":"kosz-liczenie","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":40,"koniec":"1","etapy":[[3,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno
+06:23:47.490 Wyczyścić 1 kategorię?Twój KoszPlików z Kosza nie będzie można przywrócić.1,1 GBBez cofnięcia: Twój Kosz (D:\$Recycle.Bin\S-1-5-21-1157679980-3468891741-4040961370-1000, C:\$Recycle.Bin\S-1-5-21-1157679980-3
+06:23:50.078 cisza po 2549 ms
+06:24:01.288 WYNIK {"op":"kosz-oproznienie","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":9715,"koniec":"Czyszczenie skończoneTwój KoszWyczyszczone. Wolnego miejsca jest więcej o 1
+06:24:18.915 cisza po 3053 ms
+06:24:23.644 UWAGA powershell.exe -NoProfile -Command Clear-RecycleBin -Force kod 1 Clear-RecycleBin : System nie może odnaleźć określonej ścieżki
+At line:1 char:1
++ Clear-RecycleBin -Force
++ ~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (RecycleBin:String) [Clear-RecycleBin], Win32Exception
+    + FullyQualifiedErrorId : FailedToClearRecycleBin,Micros
+06:24:24.642 WYNIK {"op":"odniesienie","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"co":"Clear-RecycleBin","ms":4728,"sam-powershell":997}
+06:24:42.893 cisza po 3056 ms
+06:24:49.802 Zaznaczone: 1 kategoria, 40,8 MB
+06:24:52.383 cisza po 2538 ms
+06:24:54.271 WYNIK {"op":"kosz-liczenie","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":2,"zimno":false,"ms":29,"koniec":"1","etapy":[[3,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno
+06:24:54.272 Wyczyścić 1 kategorię?Twój KoszPlików z Kosza nie będzie można przywrócić.40,8 MBBez cofnięcia: Twój Kosz (D:\$Recycle.Bin\S-1-5-21-1157679980-3468891741-4040961370-1000): 5 000 plików, 40,8 MB. Usuwa to Win
+06:24:56.858 cisza po 2547 ms
+06:25:07.568 WYNIK {"op":"kosz-oproznienie","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":2,"zimno":false,"ms":9306,"koniec":"Czyszczenie skończoneTwój KoszWyczyszczone. Wolnego miejsca jest więcej o 4
+06:25:25.832 cisza po 3572 ms
+06:25:30.701 UWAGA powershell.exe -NoProfile -Command Clear-RecycleBin -Force kod 1 Clear-RecycleBin : System nie może odnaleźć określonej ścieżki
+At line:1 char:1
++ Clear-RecycleBin -Force
++ ~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (RecycleBin:String) [Clear-RecycleBin], Win32Exception
+    + FullyQualifiedErrorId : FailedToClearRecycleBin,Micros
+06:25:31.679 WYNIK {"op":"odniesienie","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":2,"co":"Clear-RecycleBin","ms":4868,"sam-powershell":977}
+06:25:31.679 === listy:3
+06:25:36.961 cisza po 2540 ms
+06:25:58.936 WYNIK {"op":"listy-pierwszy-raz","zimno":false,"programy":49,"co-zamula":7,"startup":2,"tasks":700,"services":1467,"addons":304,"live":2259,"diagnosis":340,"sensors":18}
+06:26:04.134 cisza po 2533 ms
+06:26:22.009 WYNIK {"op":"listy-pierwszy-raz","zimno":false,"programy":57,"co-zamula":7,"startup":106,"tasks":14,"services":20,"addons":90,"live":2035,"diagnosis":157,"sensors":13}
+06:26:27.224 cisza po 2545 ms
+06:26:44.915 WYNIK {"op":"listy-pierwszy-raz","zimno":false,"programy":35,"co-zamula":7,"startup":61,"tasks":10,"services":20,"addons":91,"live":2026,"diagnosis":157,"sensors":13}
+06:26:44.916 === start:3
+06:26:50.132 cisza po 2547 ms
+06:26:51.757 WYNIK {"op":"start-programu","zimno":false,"ms":1619}
+06:26:56.999 cisza po 2547 ms
+06:26:58.529 WYNIK {"op":"start-programu","zimno":false,"ms":1525}
+06:27:03.745 cisza po 2547 ms
+06:27:05.370 WYNIK {"op":"start-programu","zimno":false,"ms":1619}
+06:27:05.371 === otworz:C:3
+06:27:10.603 cisza po 2546 ms
+06:27:19.975 WYNIK {"op":"otwarcie-zapisanego-skanu","dysk":"C","zimno":false,"juz":true,"ms":165}
+06:27:25.193 cisza po 2541 ms
+06:27:34.542 WYNIK {"op":"otwarcie-zapisanego-skanu","dysk":"C","zimno":false,"juz":true,"ms":158}
+06:27:39.754 cisza po 2543 ms
+06:27:49.111 WYNIK {"op":"otwarcie-zapisanego-skanu","dysk":"C","zimno":false,"juz":true,"ms":158}
+06:27:49.111 === szukaj:C:2
+06:27:51.100 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"dll","ms":330,"suma":"46 267 pozycji i 13 750 dalszych nazw, razem na dysku 19,7 GB. Miejsce dalszych nazw liczy się przy głównej nazwie pliku. Lista pokaz
+06:27:52.666 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"RegulatedSpace","ms":296,"suma":"10 pozycji, razem na dysku 800 MB."}
+06:27:54.176 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"*.png","ms":398,"suma":"19 784 pozycje i 7 604 dalsze nazwy, razem na dysku 490 MB. Miejsce dalszych nazw liczy się przy głównej nazwie pliku. Lista pokazu
+06:27:55.592 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"dll","ms":320,"suma":"46 267 pozycji i 13 750 dalszych nazw, razem na dysku 19,7 GB. Miejsce dalszych nazw liczy się przy głównej nazwie pliku. Lista pokaz
+06:27:57.148 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"RegulatedSpace","ms":310,"suma":"10 pozycji, razem na dysku 800 MB."}
+06:27:58.652 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"*.png","ms":392,"suma":"19 784 pozycje i 7 604 dalsze nazwy, razem na dysku 490 MB. Miejsce dalszych nazw liczy się przy głównej nazwie pliku. Lista pokazu
+06:27:58.652 === widoki:C:2
+06:28:02.808 WYNIK {"op":"widoki-skanu","dysk":"C","Foldery":12,"Mapa":23,"Największe pliki":8,"Małe pliki":73,"Rodzaje":10}
+06:28:06.480 WYNIK {"op":"widoki-skanu","dysk":"C","Foldery":13,"Mapa":6,"Największe pliki":5,"Małe pliki":14,"Rodzaje":6}
+06:28:06.480 === KONIEC
+> bez-zrzutu   [0.0 s]

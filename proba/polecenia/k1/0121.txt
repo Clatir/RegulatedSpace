@@ -1,0 +1,10 @@
+wroc zainstalowany
+host <<X
+smbd --version; testparm -s 2>/dev/null; ls -la $DYSKI/nas; smbstatus -b | tail -5; df -h $DYSKI | tail -1; which docker podman; cat /etc/os-release | head -3
+X
+psu <<X
+Get-SmbMapping | ft -auto | out-string
+Get-SmbConnection | select ServerName,ShareName,Dialect,Signed,UserName | ft -auto | out-string
+Get-ChildItem N:\ -Force | select Name,Length | ft -auto | out-string
+Get-ChildItem D:\ | select Name | ft -auto | out-string
+X

@@ -1,0 +1,4 @@
+zrzut
+klik 723 293
+czekaj 3
+zrzut

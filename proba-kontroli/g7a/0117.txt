@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Process TiWorker,MsMpEng -ea 0 | ft Name,Id,CPU | Out-String  [1.6 s]
+
+Name      Id       CPU
+----      --       ---
+MsMpEng 5176 444,09375

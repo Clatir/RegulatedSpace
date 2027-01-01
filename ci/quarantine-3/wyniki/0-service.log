@@ -1,22 +1,22 @@
-2027-01-01T02:02:56.268Z INFO start 1.1.3, proces 5984
-2027-01-01T02:02:58.002Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: path
-2027-01-01T02:02:58.014Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: path
-2027-01-01T02:02:58.017Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: parents
-2027-01-01T02:02:58.021Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: parents
-2027-01-01T02:02:58.023Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: path
-2027-01-01T02:02:58.027Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: path
-2027-01-01T02:02:58.030Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: path
-2027-01-01T02:02:58.035Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: path
-2027-01-01T02:02:58.037Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: path
-2027-01-01T02:02:58.041Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: meta.json: path
-2027-01-01T02:02:58.059Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: JSON: niezamknięty tekst
-2027-01-01T02:02:58.063Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: JSON: niezamknięty tekst
-2027-01-01T02:02:58.127Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: JSON: niezamknięty tekst
-2027-01-01T02:02:58.190Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: JSON: niezamknięty tekst
-2027-01-01T02:02:58.190Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
-2027-01-01T02:02:58.199Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: obcy właściciel pliku meta.json
-2027-01-01T02:02:58.199Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: obcy właściciel pliku meta.json
-2027-01-01T02:02:58.251Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: obcy właściciel pliku meta.json
-2027-01-01T02:02:58.314Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: obcy właściciel pliku meta.json
-2027-01-01T02:02:58.314Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
-2027-01-01T02:02:58.318Z WARN wpis kwarantanny e69ee908722340269f5125ef01c2e491: obcy właściciel pliku meta.json
+2027-01-01T04:08:12.620Z INFO start 1.1.3, proces 6244
+2027-01-01T04:08:14.287Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: path
+2027-01-01T04:08:14.297Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: path
+2027-01-01T04:08:14.300Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: parents
+2027-01-01T04:08:14.305Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: parents
+2027-01-01T04:08:14.309Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: path
+2027-01-01T04:08:14.311Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: path
+2027-01-01T04:08:14.314Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: path
+2027-01-01T04:08:14.320Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: path
+2027-01-01T04:08:14.322Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: path
+2027-01-01T04:08:14.327Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: meta.json: path
+2027-01-01T04:08:14.340Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: JSON: niezamknięty tekst
+2027-01-01T04:08:14.342Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: JSON: niezamknięty tekst
+2027-01-01T04:08:14.395Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: JSON: niezamknięty tekst
+2027-01-01T04:08:14.447Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: JSON: niezamknięty tekst
+2027-01-01T04:08:14.447Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-01T04:08:14.455Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: obcy właściciel pliku meta.json
+2027-01-01T04:08:14.455Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: obcy właściciel pliku meta.json
+2027-01-01T04:08:14.508Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: obcy właściciel pliku meta.json
+2027-01-01T04:08:14.567Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: obcy właściciel pliku meta.json
+2027-01-01T04:08:14.567Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-01T04:08:14.571Z WARN wpis kwarantanny 31d4db62f7914541a2d01f51a5254225: obcy właściciel pliku meta.json

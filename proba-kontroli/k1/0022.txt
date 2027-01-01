@@ -1,0 +1,45 @@
+> limit 250  [0.0 s]
+> ps & C:\ProgramData\kier\easpis.ps1 C:\  [57.3 s]
+plikow 246711, z EA 45346 (21439574856 B), OFFLINE/RECALL wg Windowsa 0, odmowy 0
+26631 C:\Program Files\WindowsApps
+13548 C:\Windows\WinSxS
+2351 C:\Windows\System32
+628 C:\Windows\Microsoft.NET
+365 C:\Program Files\VideoLAN
+343 C:\Users\Test
+340 C:\Program Files (x86)\Microsoft
+288 C:\Windows\SysWOW64
+151 C:\Windows\SystemApps
+84 C:\Program Files\LibreOffice
+82 C:\Windows\assembly
+80 C:\Program Files\Zoom
+65 C:\Program Files\Audacity 4
+56 C:\Program Files (x86)\Common Files
+44 C:\Program Files (x86)\Steam
+-- w C:\Users: 344
+273604608 C:\Users\Test\AppData\Roaming\Telegram Desktop\Telegram.exe
+250925056 C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe
+238354432 C:\Users\Test\AppData\Local\Programs\Microsoft VS Code\Code.exe
+236208128 C:\Users\Test\AppData\Local\Discord\app-1.0.9275\Discord.exe
+180711424 C:\Users\Test\AppData\Local\Programs\Microsoft VS Code\5333c1dd67\resources\app\node_modules.asar.unpacked\@microsoft\copilot-sdk-win32-x64\prebuilds\win32-x64\runtime.node
+164691968 C:\Users\Test\AppData\Local\Temp\WinGet\Discord.Discord.1.0.9275\DiscordSetup.exe
+114679808 C:\Users\Test\Downloads\RegulatedSpace-Setup.exe
+54157312 C:\Users\Test\AppData\Local\Microsoft\OneDrive\26.228.1122.0005\OneDrive.Sync.Service.dll
+25784320 C:\Users\Test\AppData\Local\Programs\regulated-space\dxcompiler.dll
+25763840 C:\Users\Test\AppData\Local\Discord\app-1.0.9275\dxcompiler.dll
+25645056 C:\Users\Test\AppData\Local\Programs\Microsoft VS Code\5333c1dd67\dxcompiler.dll
+22175744 C:\Users\Test\AppData\Local\Discord\app-1.0.9275\modules\discord_voice-1\discord_voice\discord_voice.node
+17395712 C:\Users\Test\AppData\Local\Programs\Microsoft VS Code\bin\code-tunnel.exe
+15073280 C:\Users\Test\AppData\Local\Discord\app-1.0.9275\modules\discord_krisp-1\discord_krisp\discord_krisp.node
+13643776 C:\Users\Test\AppData\Local\Microsoft\OneDrive\26.228.1122.0005\FileSyncClient.dll
+13643776 C:\Users\Test\AppData\Local\Microsoft\OneDrive\26.228.1122.0005\SyncEngine.dll
+11952128 C:\Users\Test\AppData\Local\Microsoft\OneDrive\26.228.1122.0005\avcodec-63.dll
+8675328 C:\Users\Test\AppData\Local\Discord\app-1.0.9275\modules\discord_voice-1\discord_voice\mediapipe.dll
+8101888 C:\Users\Test\AppData\Local\Programs\Microsoft VS Code\5333c1dd67\libGLESv2.dll
+7266304 C:\Users\Test\AppData\Local\Programs\GIMP 3\bin\gimp-3.exe
+7241728 C:\Users\Test\AppData\Local\Discord\app-1.0.9275\libGLESv2.dll
+6950912 C:\Users\Test\AppData\Local\Programs\GIMP 3\bin\libgtk-3-0.dll
+6639616 C:\Users\Test\AppData\Local\Microsoft\OneDrive\26.228.1122.0005\FileSyncSessions.dll
+6381568 C:\Users\Test\AppData\Local\Microsoft\OneDrive\26.228.1122.0005\Microsoft.ReactNative.dll
+5533696 C:\Users\Test\AppData\Local\Discord\app-1.0.9275\vk_swiftshader.dll
+> bez-zrzutu   [0.0 s]

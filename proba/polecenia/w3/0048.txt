@@ -1,0 +1,2 @@
+czekaj 15
+psu Get-Process | ? { $_.Name -match 'Regulated|rs-|RS-|consent' } | select Name,Id,StartTime,Path | ft -AutoSize | Out-String -Width 200; (Get-Item 'C:\Users\Test\AppData\Local\Programs\*egulated*\*.exe' -ea 0 | select FullName,Length,LastWriteTime | fl | Out-String); gci "$env:LOCALAPPDATA\Programs","C:\Program Files" -Filter *egulated* | % FullName

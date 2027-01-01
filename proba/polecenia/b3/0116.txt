@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\baza4-test.txt -Encoding utf8 | Select-String "^ +(ok|x)|code|error.:|passed|failed|KONIEC|Expected|Received|^ +>" | Out-String -Width 260

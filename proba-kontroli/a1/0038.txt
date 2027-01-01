@@ -1,0 +1,13 @@
+> ps & C:\ProgramData\dowod\odcisk.ps1 'D:\Filmy' C:\ProgramData\dowod\filmy1.txt  [11.8 s]
+D:\Filmy : rzeczy 3, bajtow 2629644683, odcisk 633AB50CE098A786
+> klik 485 520  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1021 157  [0.3 s]
+> czekaj 3  [3.0 s]
+> tekst C:\Users\Test\Videos\Cel  [1.2 s]
+> klawisz enter  [0.1 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> klik 526 465  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

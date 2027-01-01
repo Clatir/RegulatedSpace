@@ -1,0 +1,3 @@
+limit 120
+ps cd C:\pomiar; node start.mjs 2>&1 | Out-String
+spokoj 15

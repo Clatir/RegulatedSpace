@@ -1,0 +1,37 @@
+> bez-zrzutu   [0.0 s]
+> ps net use; cmd /c "net use * /delete /y" 2>&1; Restart-Service LanmanWorkstation -Force; net use; Get-SmbShare | select Name,Path | Out-String; Get-SmbS …  [3.7 s]
+New connections will not be remembered.
+
+
+Status       Local     Remote                    Network
+
+-------------------------------------------------------------------------------
+OK           O:        \\localhost\rs-far        Microsoft Windows Network
+The command completed successfully.
+
+You have these remote connections:
+
+    O:              \\localhost\rs-far
+Continuing will cancel the connections.
+
+The command completed successfully.
+
+New connections will not be remembered.
+
+There are no entries in the list.
+
+
+Name    Path                               
+----    ----                               
+ADMIN$  C:\Windows                         
+C$      C:\                                
+D$      D:\                                
+IPC$                                       
+rs-far  S:\serwer                          
+rs-near C:\rs-test\przenoszenie-siec\serwer
+S$      S:\                                
+W$      W:\
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\nowe3`r`nset CI=1`r`nrmdir /s /q C:\rs-test\programy`r`ncall npx playwright test -c playwright.windows …  [0.3 s]
+SUCCESS: The scheduled task "rs-testy-nowe3" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-nowe3".

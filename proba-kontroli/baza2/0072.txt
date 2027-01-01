@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> limit 120  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS' …  [16.4 s]
+OneDriveSetup = C:\Windows\System32\OneDriveSetup.exe /thfirstsetup
+OneDriveSetup = C:\Windows\System32\OneDriveSetup.exe /thfirstsetup
+OneDrive = "C:\Users\Test\AppData\Local\Microsoft\OneDrive\OneDrive.exe" /background
+Discord = "C:\Users\Test\AppData\Local\Discord\Discord.exe" --processStart Discord.exe --process-start-args "--start-inactive"
+Steam = "C:\Program Files (x86)\Steam\steam.exe" -silent
+Greenshot = "C:\Users\Test\AppData\Local\Programs\Greenshot\Greenshot.exe"
+Mozilla-Firefox-308046B0AF4A39CB = "C:\Program Files\Mozilla Firefox\firefox.exe" -os-autostart
+MicrosoftEdgeAutoLaunch_2601F365331078934833C24AD8FFD7E4 = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --no-startup-window --win-session-start
+
+DeviceID         Size    FreeSpace
+--------         ----    ---------
+C:       170766888960 110494760960
+D:        85881516032  80593481728
+X:                                
+
+
+5

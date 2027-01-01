@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb2.ps1') | Out-Null …  [0.3 s]
+1066
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Przod.cs') | Out-Null …  [0.2 s]
+2054
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Czesto.cs') | Out-Null …  [0.3 s]
+4239
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Narz.cs') | Out-Null …  [0.3 s]
+26261
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.3 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skan.mjs') | Out-Null …  [0.3 s]
+3852
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skroty.mjs') | Out-Null …  [0.3 s]
+2699
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\dwa.mjs') | Out-Null …  [0.3 s]
+1662
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zad2.mjs') | Out-Null …  [0.4 s]
+975
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-robota1.ps1') | Out-Null …  [0.2 s]
+624
+> ps Remove-Item C:\rs\out-robota1.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy  …  [0.3 s]
+ruszylo

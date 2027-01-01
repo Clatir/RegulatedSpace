@@ -1,0 +1,4 @@
+klik 1016 285
+czekaj 6
+zrzut
+ps & C:\ProgramData\dowod\dodcisk.ps1 '\\?\C:\Users\Test\Cel\Dziwne' | sc C:\ProgramData\dowod\dz5.txt; $f={ $p=$_ -split ' '; if($p[0] -eq 'F'){"$($p[1]) $($p[3..9] -join ' ')"}else{$_} }; $a=gc C:\ProgramData\dowod\dz2.txt|%{& $f}; $b=gc C:\ProgramData\dowod\dz5.txt|%{& $f}; "roznice:"; compare $a $b | fl; "D: $([IO.Directory]::Exists('\\?\D:\Dziwne'))"; fsutil file queryCaseSensitiveInfo C:\Users\Test\Cel\Dziwne\Wielkosc

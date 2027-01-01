@@ -1,0 +1,40 @@
+> klik 917 596  [0.3 s]
+> czekaj 8  [8.0 s]
+> klik 772 474  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 391 249  [0.3 s]
+> czekaj 3  [3.0 s]
+> ps auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}","{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable | Out-Null …  [1.6 s]
+> klik 295 93 3  [0.6 s]
+> klawisz ctrl-a  [0.1 s]
+> tekst Firefox  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 194 242  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 295 93 3  [0.6 s]
+> klawisz ctrl-a  [0.1 s]
+> tekst Node  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 194 242  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1344 748  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 1014 343  [0.3 s]
+> czekaj 9  [9.0 s]
+> klik 618 608  [0.4 s]
+> czekaj 13  [13.0 s]
+> zrzut   [0.1 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc1.ps1 | select -Last 12  [4.3 s]
+03:47:54.711 koniec msiexec.exe, zyl 5 653 ms
+03:48:18.983 start  helper.exe (rodzic rs-agent.exe)
+03:48:19.220 start  consent.exe (rodzic svchost.exe)
+03:48:28.361 koniec consent.exe, zyl 9 141 ms
+03:48:28.375 start  helper.exe (rodzic helper.exe)
+03:48:28.656 start  uninstaller.exe (rodzic helper.exe)
+03:48:28.809 start  Un_A.exe (rodzic uninstaller.exe)
+03:48:28.824 koniec uninstaller.exe, zyl 168 ms
+03:48:28.833 koniec helper.exe, zyl 457 ms
+03:48:28.944 koniec helper.exe, zyl 9 961 ms
+03:48:31.889 start  msiexec.exe (rodzic rs-agent.exe)
+teraz zyja: msiexec(), Un_A()

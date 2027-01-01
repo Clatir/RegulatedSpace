@@ -1,0 +1,39 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 40 | Out-String -Width 1500  [0.2 s]
+Running 2 tests using 1 worker
+
+rs-samba-stara: Version 4.15.13, 5855 ms
+rs-samba-nowa: Version 4.23.15, 3926 ms
+odmowa: Na dysku T: jest za mało miejsca: potrzeba 250 MB razem z zapasem, a wolne jest 200 MB.
+move.failed: Na dysku T: skończyło się miejsce. Oryginał leży tam, gdzie leżał.
+blad: Na dysku T: skończyło się miejsce.
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+sieć: czeka 3056 ms, wątek 1984: <Do>b__0, limit 600000 ms
+sieć: trwało 4474 ms, wątek 1984: <Do>b__0, limit 600000 ms
+przenoszenie: cel, etap copy, błąd 112: There is not enough space on the disk.    at RegulatedSpace.Files.DiskAsk.Ask[T](Func`1 what)
+   at RegulatedSpace.Files.MoveAsk.Slowly(Action what)
+   at RegulatedSpace.Files.Mover.CopyData(IMoveItem from, IMoveItem to, DataFacts d)
+   at RegulatedSpace.Files.Mover.Fill(Entry e, IMoveItem from, IMoveItem to)
+   at RegulatedSpace.Files.Mover.CopyOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+  ok 1 tests\windows\samba.spec.ts:348:3 › samba: rs-samba-stara: a full server says that it is full (8.5s)
+odmowa: Na dysku T: jest za mało miejsca: potrzeba 250 MB razem z zapasem, a wolne jest 200 MB.
+move.failed: Na dysku T: skończyło się miejsce. Oryginał leży tam, gdzie leżał.
+blad: Na dysku T: skończyło się miejsce.
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+sieć: czeka 3053 ms, wątek 8516: <Do>b__0, limit 600000 ms
+sieć: trwało 4288 ms, wątek 8516: <Do>b__0, limit 600000 ms
+przenoszenie: cel, etap copy, błąd 112: There is not enough space on the disk.    at RegulatedSpace.Files.DiskAsk.Ask[T](Func`1 what)
+   at RegulatedSpace.Files.MoveAsk.Slowly(Action what)
+   at RegulatedSpace.Files.Mover.CopyData(IMoveItem from, IMoveItem to, DataFacts d)
+   at RegulatedSpace.Files.Mover.Fill(Entry e, IMoveItem from, IMoveItem to)
+   at RegulatedSpace.Files.Mover.CopyOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+  ok 2 tests\windows\samba.spec.ts:348:3 › samba: rs-samba-nowa: a full server says that it is full (7.9s)
+
+  2 passed (31.9s)
+KONIEC 0

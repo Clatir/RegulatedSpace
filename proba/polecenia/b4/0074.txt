@@ -1,0 +1,2 @@
+ps taskkill /PID 4412 /T /F; taskkill /IM RegulatedSpace.exe /F; Get-Date
+bez-zrzutu

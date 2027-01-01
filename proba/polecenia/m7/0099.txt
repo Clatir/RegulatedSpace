@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 300
+psu <<XKX
+C:\g\skan.exe C:\g-dane\male-3000 D:\g-dane 1 a,b,c,a,b 2>&1
+C:\g\skan.exe C:\g-dane\male-3000 D:\g-dane 4 a,b,c,a,b 2>&1
+XKX

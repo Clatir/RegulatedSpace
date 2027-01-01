@@ -1,0 +1,18 @@
+limit 280
+ps <<X
+$ErrorActionPreference='Continue'
+$env:WSL_UTF8='1'
+$w=[Diagnostics.Stopwatch]::StartNew()
+mkdir C:\wsl -Force | Out-Null
+foreach ($v in @('v3.16','3.16.9','rs-samba-old',10446), @('v3.24','3.24.4','rs-samba-new',10447)) {
+ $f="C:\wsl\$($v[2]).tar.gz"
+ curl.exe -sSfL -o $f "https://dl-cdn.alpinelinux.org/alpine/$($v[0])/releases/x86_64/alpine-minirootfs-$($v[1])-x86_64.tar.gz"
+ "pobrane $($w.ElapsedMilliseconds) ms $((Get-FileHash $f).Hash)"
+ wsl.exe --import $v[2] "C:\wsl\$($v[2])" $f --version 2 2>&1
+ "import $($w.ElapsedMilliseconds) ms"
+ wsl.exe -d $v[2] -u root -- sh -c "apk add --no-cache samba-server samba-common-tools acl attr 2>&1 | tail -3; smbd --version; uname -a; df -h / | tail -1" 2>&1
+ "apk $($w.ElapsedMilliseconds) ms"
+}
+wsl.exe -l -v
+X
+bez-zrzutu

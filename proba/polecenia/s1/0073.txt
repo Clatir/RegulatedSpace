@@ -1,0 +1,4 @@
+klik 1018 367
+czekaj 60
+zrzut
+host ls -A /proba/s415/zwykly

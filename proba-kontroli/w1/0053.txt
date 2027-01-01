@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\koniec1-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select- …  [0.3 s]
+ok: 113
+
+  x   13 tests\windows\quarantine.spec.ts:697:1 › dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa (1.3s)
+    Error: EBUSY: resource busy or locked, unlink 'D:\rs-kwarantanna-exfat.vhdx'
+    > 45 |   rmSync(file, { force: true })
+  1 failed
+  113 passed (28.2m)
+KONIEC 1 
+
+
+
+KONIEC 1

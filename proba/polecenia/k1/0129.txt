@@ -1,0 +1,18 @@
+klik 918 333
+limit 250
+psu! <<X
+New-Item -ItemType Directory C:\Udzial\Kopie -Force | Out-Null
+New-SmbShare -Name wudzial -Path C:\Udzial -FullAccess 'Test' | ft -auto | out-string
+(Get-SmbServerConfiguration).EnableLeasing
+[Environment]::OSVersion.Version.ToString(); (gp 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion; (gp 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
+X
+psu <<X
+net use P: \\172.17.0.3\dane /user:nas nas12345 /persistent:no
+net use Q: \\172.17.0.4\dane /user:nas nas12345 /persistent:no
+net use R: \\172.17.0.5\dane /user:nas nas12345 /persistent:no
+net use S: \\172.17.0.6\dane /user:nas nas12345 /persistent:no
+net use T: \\172.17.0.6\zwykly /user:nas nas12345 /persistent:no
+net use W: \\localhost\wudzial /persistent:no
+foreach($d in 'N:\Kopie','P:\Kopie','Q:\Kopie','R:\Kopie','S:\Kopie','T:\Kopie','W:\Kopie','D:\'){ powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\uchwyt.ps1 $d }
+X
+psu! Get-SmbConnection | select ServerName,ShareName,Dialect,Signed | ft -auto | out-string

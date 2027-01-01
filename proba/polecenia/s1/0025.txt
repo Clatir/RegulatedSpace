@@ -1,0 +1,4 @@
+host stat -c '%n | otw %x | zm %y' /proba/nas/Kopie/Projekt /proba/nas/Kopie/Projekt/* /proba/nas/Kopie/Projekt/2019/*/* /proba/nas/Kopie/Projekt/drobne/'plik 1.txt' | sed 's/000000000 //'; mount | grep ' / '
+klik 875 271
+czekaj 3
+zrzut

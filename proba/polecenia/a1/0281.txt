@@ -1,0 +1,13 @@
+klik 500 352
+czekaj 1
+klik 1098 822
+czekaj 12
+ps (gci C:\Users\Test\Documents\Mnogo -Recurse -File).Count
+klik 327 93
+czekaj 3
+klik 600 167
+czekaj 1
+zrzut
+kolko 800 600 2
+czekaj 1
+zrzut

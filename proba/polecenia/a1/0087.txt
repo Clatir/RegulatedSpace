@@ -1,0 +1,16 @@
+klawisz shift-f10
+czekaj 3
+klik 453 754
+czekaj 4
+zrzut
+ps Get-Process explorer | % { "$($_.Id) 7-zip.dll: " + [bool]($_.Modules | ? ModuleName -like '7-zip*') }
+klawisz esc
+klawisz esc
+klik 1268 151
+czekaj 1
+klik 1010 617
+czekaj 4
+klik 1010 462
+czekaj 5
+zrzut
+ps & C:\ProgramData\dowod\stan.ps1 pocof1; & C:\ProgramData\dowod\porownaj.ps1 przed1 pocof1; [IO.File]::Exists('C:\hiberfil.sys'); (gci C:\ -Force -filter hiberfil.sys).Length

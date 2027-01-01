@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'bieg-piec2' -and $_.ProcessId -ne $PID } | % { "$($_.ProcessId) $($_.Name)"; Stop-Process - …  [1.6 s]
+856 cmd.exe
+3404 powershell.exe
+1312 node.exe
+9616 cmd.exe
+7444 node.exe
+9796 node.exe

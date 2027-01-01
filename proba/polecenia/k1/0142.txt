@@ -1,0 +1,4 @@
+klik 300 623
+czekaj 1
+prawy 300 623
+czekaj 2

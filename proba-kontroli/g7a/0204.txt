@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b170449.txt -Encoding utf8  [2.8 s]
+{"rodzaj":"duzy","plikow":1,"bajtow":3221225472,"ms":4819}
+{"scen":"duzy-1@DC","build":"base","round":0,"ms":38087,"f.start":214,"f.check":2865,"f.copy":17059,"f.compare":17949,"cpu":24,"D":{"odcz":1536,"zap":307,"MBo":6442,"MBz":394},"C":{"odcz":882,"zap":3311,"MBo":3223,"MBz":3224},"p.rs-agent":13375,"pliki":1}
+{"scen":"duzy-1@DC","build":"n1","round":0,"ms":35551,"f.start":141,"f.check":107,"f.copy":19074,"f.compare":16230,"cpu":21,"D":{"odcz":1533,"zap":0,"MBo":6430,"MBz":0},"C":{"odcz":825,"zap":913,"MBo":3205,"MBz":3223},"p.rs-agent":14125,"pliki":1}

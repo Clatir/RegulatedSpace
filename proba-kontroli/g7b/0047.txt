@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\t1-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Out-String -Width 260  [0.2 s]
+Running 1 test using 1 worker
+
+DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+This operation takes effect immediately (no reboot required)
+ DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+porównanie: 50868224 B z dysku, kopia ma 49840759 B
+przerwanie (copy): 121 ms od początku
+przerwanie (compare): 4988 ms od początku
+  ok 1 tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them (2.0m)
+
+  1 passed (2.3m)
+KONIEC 0

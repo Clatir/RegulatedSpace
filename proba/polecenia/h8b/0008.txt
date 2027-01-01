@@ -1,0 +1,14 @@
+bez-zrzutu
+limit 200
+host <<XX
+cat > /tmp/drzewo.py <<'P'
+# drzewo.py <folder> <folders> <files in each>: a tree of folders, three levels deep
+import os,sys
+top,n,k=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); os.makedirs(top,exist_ok=True)
+for i in range(n):
+    d=f"{top}/dzial {i//400}/grupa {i//20%20}/teczka {i}"; os.makedirs(d)
+    for j in range(k):
+        with open(f"{d}/plik {j} {i}.txt","wb") as f: f.write(b"x"*(100+(i*7+j)%3000))
+P
+python3 /tmp/drzewo.py $DYSKI/nas/male 4000 8; chmod -R a+rX $DYSKI/nas/male; nproc; tc qdisc show dev lo; ls $DYSKI/nas
+XX

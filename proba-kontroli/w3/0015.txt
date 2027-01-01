@@ -1,0 +1,8 @@
+> limit 300  [0.0 s]
+> usun-migawke stary  [2.0 s]
+usunięta
+> migawka stary  [39.3 s]
+zapisana
+> klik 1256 697  [0.4 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

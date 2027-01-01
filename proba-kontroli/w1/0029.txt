@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> limit 160  [0.0 s]
+> ps '@echo off …  [51.5 s]
+stare ustawienia: False, stara kopia: False
+
+  x  1 tests\windows\quarantine.spec.ts:3415:1 › na całkiem pełnym dysku przeniesienie i przywrócenie mówią zdaniem, co zrobić, i niczego nie ruszają (7.2s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 2
+    + Received  + 1
+    -     "code": "pelny",
+    -     "error": "Dysk V: jest całkiem pełny i nie ma na nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz.",
+    +     "path": "V:\\Pelny\\film.bin",
+    > 3440 |     expect(await restore(first!.id!)).toEqual([{ id: first!.id, ...full('V') }])
+  1 failed
+KONIEC 1

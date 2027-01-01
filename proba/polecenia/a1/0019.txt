@@ -1,0 +1,6 @@
+klik 618 611
+czekaj 8
+zrzut
+ps gsv RegulatedSpace* | select Name,Status,StartType | ft -auto; gci 'C:\Program Files\RegulatedSpace' | select Name,Length; (gcim Win32_Service -Filter "Name like 'Regulated%'") | select Name,StartName,PathName | fl
+klik 1342 47
+czekaj 2

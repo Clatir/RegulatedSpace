@@ -1,0 +1,5 @@
+ps <<X
+Remove-Item C:\pomiar\sondy\* -ea 0; mkdir C:\pomiar\sondy -Force | Out-Null; icacls C:\pomiar\sondy /grant "*S-1-5-32-545:(OI)(CI)M" | Out-Null
+Start-Process C:\pomiar\narz.exe -ArgumentList 'sonda C:\pomiar\sondy\system.jsonl 400 CD' -WindowStyle Hidden; sleep 2; (gc C:\pomiar\sondy\system.jsonl -Tail 1).Substring(0,300)
+X
+bez-zrzutu

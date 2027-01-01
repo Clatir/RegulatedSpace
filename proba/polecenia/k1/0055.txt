@@ -1,0 +1,14 @@
+klik 618 611
+czekaj 8
+spokoj 20
+zrzut
+ps <<X
+fsutil volume diskfree D: | select -first 1; Test-Path D:\Filmy\Wakacje-2022.mkv
+$v='C:\ProgramData\kier\maly.vhdx'
+"create vdisk file=$v maximum=400 type=expandable","select vdisk file=$v","attach vdisk","create partition primary","format fs=ntfs label=Maly quick","assign letter=E" | sc C:\ProgramData\kier\dp.txt -Encoding ASCII
+diskpart /s C:\ProgramData\kier\dp.txt | select -last 6
+$b=New-Object byte[] 1048576; (New-Object Random 4).NextBytes($b); $s=[IO.File]::Create('E:\film.mkv'); try { while($true){ $s.Write($b,0,$b.Length); $s.Flush() } } catch { "pelny: $($_.Exception.InnerException.Message)" }; try{$s.Close()}catch{}
+$f=(gwmi Win32_LogicalDisk -Filter "DeviceID='E:'").FreeSpace; "zostalo $f"; if($f -ge 4096){ fsutil file createnew E:\zapychacz.bin $f }
+fsutil volume diskfree E: | select -first 1; gci E:\ | % { "$($_.Name) $($_.Length)" }
+icacls E:\ | select -first 6
+X

@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\skan-test.txt -Tail 1

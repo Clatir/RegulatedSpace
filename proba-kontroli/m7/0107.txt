@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> psu cmd /c rd /s /q "\\nas\dane\g\male-1000"; Get-ChildItem \\nas\dane\g | % FullName  [5.2 s]

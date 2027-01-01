@@ -1,0 +1,24 @@
+> limit 300  [0.0 s]
+> wroc stary  [23.8 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 3  [3.0 s]
+> czekaj 2  [2.0 s]
+> ps Add-MpPreference -ExclusionPath 'C:\Program Files\Mozilla Firefox','C:\Users\Test\AppData\Local\Temp'  [2.2 s]
+> klik 1256 697  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1014 377  [0.3 s]
+> czekaj 7  [7.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 14  [14.0 s]
+> zrzut   [0.2 s]
+> ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' -and $_ -notmatch 'powershell' } | select -Last 9  [3.3 s]
+11:18:42.127 koniec helper.exe pid=0x2120 rodzic=
+11:18:47.570 koniec Un_A.exe pid=0x2db4 rodzic=
+11:21:21.109 start helper.exe pid=0x222c rodzic=rs-agent.exe
+11:21:28.460 start helper.exe pid=0x2050 rodzic=helper.exe
+11:21:28.837 start uninstaller.exe pid=0x241c rodzic=helper.exe
+11:21:29.025 start Un_A.exe pid=0xd28 rodzic=uninstaller.exe
+11:21:29.044 koniec uninstaller.exe pid=0x241c rodzic=
+11:21:29.054 koniec helper.exe pid=0x2050 rodzic=
+11:21:29.176 koniec helper.exe pid=0x222c rodzic=
+> bez-zrzutu   [0.0 s]

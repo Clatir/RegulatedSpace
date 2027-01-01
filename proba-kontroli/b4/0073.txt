@@ -1,0 +1,9 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 3 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) } …  [1.3 s]
+04:03:48.218 === odnPrzenies:male:C:D:2
+04:04:11.948 cisza po 2534 ms
+04:05:10.027 cisza po 3022 ms
+4412 5036 node.exe node  zad.mjs skan:C:3 tempOdniesienie:10000:2:C:grupa-1,zwykla-1 przenies:male:C:D:3 odnPrzenies:male:C:D:2 przenies:duzy:C:D:3 odnPrzenies:duzy:C:D:2 temp:10000:2:ct wiele:D:10000:3 tempOdniesienie:10000:3:D kosz:10000:3 resztki:5000:3 otworz:C:3 szukaj:C:3 widoki:C:3 listy:3 start:3 zrzuty:C zrzuty:D przenies:srednie:D:C:3 odnPrzenies:srednie:D:C:2 duplikaty:D:3 zimno skan:C:2 folder:male:D:2 cieplo temp:30000:1:c mft:C:2 spis:C:1 dism  
+3312 4412 narz.exe C:\pomiar\narz.exe klikacz
+1840 4412 narz.exe C:\pomiar\narz.exe sonda C:\pomiar\sondy\s-1798776196066.jsonl 250 CD
+3816 4412 narz.exe C:\pomiar\narz.exe czytaj D:\Cel\odn 1
+> bez-zrzutu   [0.0 s]

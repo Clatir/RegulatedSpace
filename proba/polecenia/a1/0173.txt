@@ -1,0 +1,1 @@
+ps gp 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' | ? {"$($_.DisplayName) $($_.Publisher)" -match 'mozil|firef'} | fl DisplayName,Publisher,InstallLocation; Get-Service *Mozilla* | fl Name,Status; gci 'C:\Program Files*\*Mozilla*' -Directory | % FullName

@@ -1,0 +1,8 @@
+> ps (gi C:\Users\Test\Downloads\RegulatedSpace-Setup.exe).VersionInfo.ProductVersion; gci C:\Users\Test\AppData\Local\RegulatedSpace -Recurse | % FullName …  [1.9 s]
+1.1.2
+C:\Users\Test\AppData\Local\RegulatedSpace\move.json
+1.1.3.0
+> klik 1048 49  [0.3 s]
+> psu Start-Process explorer.exe C:\Users\Test\Downloads  [4.4 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]

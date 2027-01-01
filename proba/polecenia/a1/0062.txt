@@ -1,0 +1,48 @@
+klik 1373 824
+czekaj 4
+klik 1015 398
+czekaj 0
+ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force; "zabita $(Get-Date -f HH:mm:ss.fff)" } else { 'nie dziala' }
+czekaj 6
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\kwar.ps1
+klik 386 498
+czekaj 6
+spokoj 60
+klik 1373 824
+czekaj 4
+klik 1015 398
+czekaj 0.6
+ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force; "zabita $(Get-Date -f HH:mm:ss.fff)" } else { 'nie dziala' }
+czekaj 6
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\kwar.ps1
+klik 386 498
+czekaj 6
+spokoj 60
+klik 1373 824
+czekaj 4
+klik 1015 398
+czekaj 1
+ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force; "zabita $(Get-Date -f HH:mm:ss.fff)" } else { 'nie dziala' }
+czekaj 6
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\kwar.ps1
+klik 386 498
+czekaj 6
+spokoj 60
+klik 1373 824
+czekaj 4
+klik 1015 398
+czekaj 1.5
+ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force; "zabita $(Get-Date -f HH:mm:ss.fff)" } else { 'nie dziala' }
+czekaj 6
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\kwar.ps1
+klik 386 498
+czekaj 6
+spokoj 60

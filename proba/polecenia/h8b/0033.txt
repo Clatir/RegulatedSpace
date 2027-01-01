@@ -1,0 +1,4 @@
+bez-zrzutu
+host <<XX
+tc qdisc add dev lo root netem delay 2500us; ping -c 3 -q 127.0.0.1 | tail -1
+XX

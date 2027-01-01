@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b103635.txt -Encoding utf8  [5.0 s]
+{"scen":"male-3000@CD","build":"base","round":0,"ms":147013,"f.start":874,"f.check":99247,"f.copy":28755,"f.compare":18137,"cpu":79,"C":{"odcz":42984,"zap":72949,"MBo":2121,"MBz":2967},"D":{"odcz":4826,"zap":3274,"MBo":31,"MBz":44},"p.rs-agent":10296,"pliki":3000}
+{"scen":"male-3000@CD","build":"n1","round":0,"ms":32884,"f.start":1564,"f.check":4906,"f.copy":11840,"f.compare":14574,"cpu":76,"C":{"odcz":6708,"zap":4654,"MBo":92,"MBz":370},"D":{"odcz":3002,"zap":3260,"MBo":21,"MBz":46},"p.rs-agent":7610,"pliki":3000}
+{"scen":"male-3000@CD","build":"n2","round":0,"ms":26441,"f.start":355,"f.check":1712,"f.copy":13024,"f.compare":11350,"cpu":70,"C":{"odcz":12119,"zap":1460,"MBo":402,"MBz":935},"D":{"odcz":3000,"zap":3235,"MBo":21,"MBz":45},"p.rs-agent":8766,"pliki":3000}
+{"scen":"male-3000@CD","build":"n4","round":0,"ms":24347,"f.start":295,"f.check":921,"f.copy":11928,"f.compare":11203,"cpu":70,"C":{"odcz":11844,"zap":2078,"MBo":104,"MBz":123},"D":{"odcz":3000,"zap":3226,"MBo":21,"MBz":44},"p.rs-agent":8750,"pliki":3000}
+{"scen":"male-3000@CD","build":"n8","round":0,"ms":17306,"f.start":278,"f.check":554,"f.copy":9347,"f.compare":7127,"cpu":82,"C":{"odcz":9006,"zap":5692,"MBo":65,"MBz":123},"D":{"odcz":3000,"zap":3203,"MBo":21,"MBz":43},"p.rs-agent":8282,"pliki":3000}
+{"scen":"male-3000@CD","build":"n16","round":0,"ms":61515,"f.start":2266,"f.check":2937,"f.copy":25213,"f.compare":31098,"cpu":89,"C":{"odcz":25903,"zap":41941,"MBo":224,"MBz":516},"D":{"odcz":6043,"zap":3323,"MBo":40,"MBz":47},"p.rs-agent":10843,"pliki":3000}
+{"scen":"male-3000@CD","build":"auto","round":0,"ms":47050,"f.start":327,"f.check":1149,"f.copy":24552,"f.compare":21022,"cpu":71,"C":{"odcz":9066,"zap":75460,"MBo":248,"MBz":464},"D":{"odcz":3170,"zap":3281,"MBo":22,"MBz":45},"p.rs-agent":10234,"pliki":3000}

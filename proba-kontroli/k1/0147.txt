@@ -1,0 +1,18 @@
+> bez-zrzutu   [0.0 s]
+> host ls -la /proba/nas/Kopie; for c in s415 s417 s419 s422; do echo $c; docker exec $c ls -A /proba/nas/Kopie; done  [0.2 s]
+total 8
+drwxr-xr-x 2 nas root 4096 Jan  1 02:53 .
+drwxr-xr-x 6 nas root 4096 Dec 31 23:22 ..
+s415
+s417
+s419
+s422
+~RegulatedSpace proba 9d6cbe2a0b744ed29594b249733b8ca9.tmp
+> psu $p='N:\Kopie\zmiana'; New-Item -ItemType Directory $p | Out-Null; 'x' | Out-File "$p\a.txt" …  [7.3 s]
+39,4181
+20,8757
+
+FullName              
+--------              
+N:\Kopie\zmiana2      
+N:\Kopie\zmiana2\b.txt

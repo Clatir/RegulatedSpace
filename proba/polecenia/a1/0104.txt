@@ -1,0 +1,1 @@
+psu & C:\ProgramData\dowod\uchwyt.ps1 'N:\Kopie'; & C:\ProgramData\dowod\uchwyt.ps1 'D:\'

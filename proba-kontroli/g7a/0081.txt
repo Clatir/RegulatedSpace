@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b162439.txt -Encoding utf8  [1.6 s]
+{"scen":"male-3000@CD","build":"p0","round":0,"ms":40024,"f.start":749,"f.check":689,"f.copy":26572,"f.compare":12014,"cpu":58,"C":{"odcz":20993,"zap":26773,"MBo":242,"MBz":634},"D":{"odcz":4134,"zap":3392,"MBo":28,"MBz":48},"p.rs-agent":5687,"pliki":3000}
+== male-3000@CD p0: 40024 (40024–40024) ms, n=1; check 689 (689–689), copy 26572 (26572–26572), compare 12014 (12014–12014), start 749 (749–749), cpu 58 (58–58)%
+KONIEC

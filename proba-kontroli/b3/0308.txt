@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n18-test.txt -Tail 1  [0.2 s]
+  ok  7 tests\windows\quarantine.spec.ts:3263:41 â€º dysk zapeÅ‚niony do ostatniego bajtu, z krÃ³tkimi nazwami: przywracanie i trwaÅ‚e usuwanie dziaÅ‚ajÄ…, plik i folder (7.7s)

@@ -1,0 +1,8 @@
+klik 219 371
+klik 219 443
+klik 219 515
+klik 219 587
+czekaj 1
+klik 1373 824
+czekaj 4
+zrzut

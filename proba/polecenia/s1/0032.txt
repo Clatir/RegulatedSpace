@@ -1,0 +1,10 @@
+siec on
+czekaj 3
+host date +%T; ls -A /proba/nas/Kopie; smbstatus -L 2>/dev/null | tail -12
+klik 1018 510
+czekaj 4
+zrzut
+host date +%T; ls -A /proba/nas/Kopie; smbstatus 2>/dev/null | tail -22
+czekaj 20
+zrzut
+host date +%T; ls -A /proba/nas/Kopie

@@ -1,0 +1,7 @@
+ps sleep 3; gci D:\Filmy -force | select Name,Length
+psu Start-Process 'C:\Users\runneradmin\Desktop\RegulatedSpace.lnk'; Start-Process 'C:\Users\runneradmin\Desktop\RegulatedSpace.lnk'
+czekaj 7
+zrzut
+klik 72 85
+czekaj 3
+ps (gps RegulatedSpace | ? MainWindowTitle).Count

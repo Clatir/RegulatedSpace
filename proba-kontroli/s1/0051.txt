@@ -1,0 +1,9 @@
+> ps gci 'D:\Z serwera' -Force -Recurse | select FullName | Out-String -Width 200; gci $env:LOCALAPPDATA,$env:APPDATA -Filter *.log -Recurse -EA 0 | ? Full …  [1.3 s]
+
+FullName                                                                     
+--------                                                                     
+D:\Z serwera\~RegulatedSpace 249a569720184bbd9a73f0753b953444.tmp            
+D:\Z serwera\~RegulatedSpace 249a569720184bbd9a73f0753b953444.tmp\film 1.mkv 
+D:\Z serwera\~RegulatedSpace 249a569720184bbd9a73f0753b953444.tmp\film 10.mkv
+> zrzut   [0.1 s]
+> host iptables -F INPUT  [0.0 s]

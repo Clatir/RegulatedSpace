@@ -1,0 +1,4 @@
+klik 1018 648
+czekaj 12
+zrzut
+host ls -la /proba/s48/zwykly /proba/s48/zwykly/Album; cd /proba/s48/zwykly/Album && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum

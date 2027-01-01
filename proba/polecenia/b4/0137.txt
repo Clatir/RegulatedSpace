@@ -1,0 +1,6 @@
+klik 495 139
+czekaj 12
+spokoj 10
+klik 168 221
+czekaj 3
+spokoj 10

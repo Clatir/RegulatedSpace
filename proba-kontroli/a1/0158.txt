@@ -1,0 +1,14 @@
+> ps & C:\ProgramData\dowod\stan.ps1 przedod | out-null; foreach($p in 'C:\Program Files\VideoLAN','C:\Program Files\Audacity','C:\Program Files\nodejs','C …  [5.8 s]
+C:\Program Files\VideoLAN 583
+C:\Program Files\nodejs 1937
+C:\Users\Test\AppData\Roaming\Telegram Desktop 38
+C:\Program Files\Mozilla Firefox 80
+C:\Users\Test\AppData\Roaming\vlc 1
+C:\Users\Test\AppData\Roaming\audacity 3
+C:\Users\Test\AppData\Local\npm-cache 824
+C:\Users\Test\AppData\Roaming\Mozilla 231
+C:\Users\Test\AppData\Local\Mozilla 2059
+C:\ProgramData\Mozilla* 0
+> klik 1344 727  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

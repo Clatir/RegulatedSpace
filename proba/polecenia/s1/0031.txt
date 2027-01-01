@@ -1,0 +1,26 @@
+klik 400 479
+prawy 400 479
+czekaj 2
+klik 485 639
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst N:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+klik 1018 463
+czekaj 6
+siec off
+czekaj 20
+zrzut
+czekaj 30
+zrzut
+czekaj 30
+zrzut
+czekaj 30
+zrzut
+czekaj 30
+zrzut

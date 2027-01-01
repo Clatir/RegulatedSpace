@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> limit 260  [0.0 s]
+> ps '@echo off …  [12.4 s]
+stare ustawienia: False, stara kopia: False
+
+recycle-bin: 0 s, {"re":6,"ok":false,"code":"odmowa","error":"Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz."}, zwolnione undefined
+  ok 1 tests\windows\system-czyszczenie.spec.ts:119:1 › the bin is emptied only when nothing was thrown away after the scan (6.1s)
+  1 passed (9.2s)
+KONIEC 0

@@ -1,0 +1,10 @@
+klik 300 642
+czekaj 2
+zrzut
+klik 290 454 3
+tekst Firefox
+czekaj 2
+zrzut
+klik 300 640
+czekaj 2
+zrzut

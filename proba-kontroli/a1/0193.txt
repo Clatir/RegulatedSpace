@@ -1,0 +1,9 @@
+> ps [IO.File]::Delete('\\?\D:\Dziwne\samotny surogat '+[char]0xD83C+'.txt'); & C:\ProgramData\dowod\dodcisk.ps1 | sc C:\ProgramData\dowod\dz2.txt; (gc C:\ …  [1.6 s]
+22
+> klik 1016 333  [0.3 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\porcel.ps1  [1.9 s]
+a 22 b 22 roznice:
+D: False
+Case sensitive attribute on directory C:\Users\Test\Cel\Dziwne\Wielkosc is enabled.

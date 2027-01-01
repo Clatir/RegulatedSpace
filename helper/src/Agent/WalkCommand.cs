@@ -9,8 +9,8 @@ namespace RegulatedSpace
 {
     public static class WalkCommand
     {
-        /// <summary>A server answers slowly but many at once; a disk of this computer the other way round.</summary>
-        const int NetworkThreads = 8, DiskThreads = 4;
+        /// <summary>Nearly all of the time a folder on a server takes is the way there and back; a disk of this computer answers at once.</summary>
+        const int NetworkThreads = 32, DiskThreads = 4;
         const int AtOnce = 3;
         const int RetryMs = 2000;
         const long EveryMs = 200;

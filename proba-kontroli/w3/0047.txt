@@ -1,0 +1,9 @@
+> limit 300  [0.0 s]
+> wroc stary  [24.1 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 3  [3.0 s]
+> psu copy N:\RS-spis.exe C:\proba-pliki\RS-spis.exe -Force; (Get-FileHash C:\proba-pliki\RS-spis.exe).Hash  [9.5 s]
+FC5F86056A5A9D50E822B93672E2D74C747F87B7F0112A292D1E179D5438CF4D
+> psu! Start-Process C:\proba-pliki\RS-spis.exe  [15.2 s]
+> czekaj 50  [50.0 s]
+> zrzut   [0.2 s]

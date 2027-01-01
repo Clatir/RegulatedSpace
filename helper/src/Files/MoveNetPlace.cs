@@ -1,6 +1,7 @@
 // The two ends of a move on a network disk: opening them without following a link, telling whether two ways lead to one
 // place, and trying what the server keeps of a file. The trying is done in a folder of its own in the chosen folder, which
-// this program takes away at the end; what it had no time for goes with the next trial in the same place (T564).
+// goes when it is closed, also when this program ends suddenly. Of a server that went off itself it stays, until this program
+// or the next trial in the same place takes it away (T564).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -433,11 +434,6 @@ namespace RegulatedSpace.Files
     {
         const uint DeleteOnClose = 0x1000;
         const uint Work = Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES | Native.DELETE;
-        /// <summary>
-        /// Of the folder of the trial, so without DELETE: Samba gives nothing a new name in a folder that the same computer has open
-        /// to be removed, and a trial that holds it so is refused by its own doing.
-        /// </summary>
-        const uint Stay = Work & ~Native.DELETE;
         const uint Options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT;
         /// <summary>Dates no disk has trouble with: 1980 to the first days of 2038.</summary>
         const long Early = 119600064000000000, Late = 137919168000000000;
@@ -445,13 +441,18 @@ namespace RegulatedSpace.Files
         readonly NetEnd end;
         readonly MoveAsk ask;
         SafeFileHandle folder;
-        /// <summary>It may be there: the server was asked to make it.</summary>
-        bool made;
+        /// <summary>`made`: the server was asked for the folder, so it may be there. `unsure`: it has not answered that.</summary>
+        bool made, unsure;
+        /// <summary>The path of the folder, when it was still there at the end.</summary>
+        string stayed;
         /// <summary>Not the name of a copy (isMovingCopy in src/shared/files.ts): if it ever stayed, a scan would call it the only one left.</summary>
         const string Start = "~RegulatedSpace proba ", End = ".tmp";
-        public readonly string Name = Start + Guid.NewGuid().ToString("N") + End;
-        /// <summary>The second name the file of the trial gets for a moment.</summary>
-        const string Second = "c";
+        public string Name { get; private set; }
+        /// <summary>
+        /// What the trial makes in it: a file, the second name it gets for a moment, a file that begins with a dot, one for a date, a
+        /// folder, and a folder where a file gets another name. None of them has more than a byte (Ours).
+        /// </summary>
+        const string Item = "a", Second = "c", Dot = ".a", Dated = "e", Inner = "b", Renaming = "d";
         public readonly MoveLimits Limits = new MoveLimits();
         /// <summary>The server gives every file a number of its own, the same each time (MoveNet.Lasting).</summary>
         public bool Numbers { get; private set; }
@@ -475,6 +476,12 @@ namespace RegulatedSpace.Files
             {
                 Make();
                 ready = true;
+            }
+            catch (Refusal r)
+            {
+                Dispose();
+                if (stayed == null) throw;
+                throw new Refusal(r.Code, r.Message + " Na serwerze mógł zostać folder próbny: „" + stayed + "”.");
             }
             catch (DiskProblem p)
             {
@@ -534,6 +541,8 @@ namespace RegulatedSpace.Files
             return h;
         }
 
+        const string NoRight = "Serwer nie pozwala Twojemu kontu tworzyć i usuwać plików w tym folderze. Wybierz inne miejsce docelowe.";
+
         /// <summary>The first thing of each kind the trial makes: what stands in the way of these is the right of the account.</summary>
         SafeFileHandle First(SafeFileHandle root, string name, uint access, uint options)
         {
@@ -541,23 +550,63 @@ namespace RegulatedSpace.Files
             catch (DiskProblem p)
             {
                 const int writeProtected = 19;
-                if (p.Error == DiskProblem.AccessDenied || p.Error == writeProtected) throw No("Serwer nie pozwala Twojemu kontu tworzyć i usuwać plików w tym folderze. Wybierz inne miejsce docelowe.");
+                if (p.Error == DiskProblem.AccessDenied || p.Error == writeProtected) throw No(NoRight);
                 throw;
             }
         }
 
+        /// <summary>
+        /// Another folder each time: the last one may still be on its way out (Later). From its second opening on it goes by itself
+        /// when it is closed. To be asked for that already as it is made, in a folder where one may add and not take away, a Samba
+        /// since 4.20 refuses, and leaves the folder it has made. Who has made it may still remove it, until it is closed.
+        /// </summary>
         void Begin()
         {
-            bool answered = true;
-            made = true;
-            try { folder = First(end.Handle, Name, Stay, NtFile.FILE_DIRECTORY_FILE); }
+            Name = Start + Guid.NewGuid().ToString("N") + End;
+            made = unsure = true;
+            SafeFileHandle first;
+            try { first = First(end.Handle, Name, Work, NtFile.FILE_DIRECTORY_FILE); }
             catch (DiskProblem p)
             {
-                answered = !p.Lost;
+                unsure = p.Lost;
                 throw;
             }
-            // The server may have made it before the connection broke.
-            finally { if (folder == null && answered) made = false; }
+            // A server may refuse a folder it has just made, and then it stays.
+            catch (Refusal)
+            {
+                unsure = false;
+                throw;
+            }
+            unsure = false;
+            folder = first;
+            SafeFileHandle going;
+            int status = ask.Open(out going, delegate(out SafeFileHandle o) { return NtFile.Open(end.Handle, Name, Native.DELETE | Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose | Options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
+            if (status >= 0)
+            {
+                folder = going;
+                ask.Close(first);
+                return;
+            }
+            DiskProblem refusal = ask.Refused(status);
+            if (refusal.Lost) throw refusal;
+            if (refusal.Error != DiskProblem.AccessDenied) return;
+            // „There is none” would come from the memory of Windows, so what did not go counts as left (Dispose).
+            unsure = ask.Open(delegate { return NtFile.Delete(first); }) < 0;
+            throw No(NoRight);
+        }
+
+        /// <summary>
+        /// A right of its own for files: what is made to go by itself does, and the second name of the file could not be removed.
+        /// </summary>
+        void Removable(string file)
+        {
+            SafeFileHandle h = null;
+            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(folder, file, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | Options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
+            if (h != null) ask.Close(h);
+            if (status >= 0) return;
+            DiskProblem p = ask.Refused(status);
+            if (p.Lost) throw p;
+            if (p.Error == DiskProblem.AccessDenied) throw No(NoRight);
         }
 
         void Make()
@@ -565,11 +614,12 @@ namespace RegulatedSpace.Files
             Sweep();
             Begin();
             Number = ask.Ask(delegate { return FileApi.Facts(folder, false); }).Reference;
-            using (Held file = new Held(ask, First(folder, "a", Work | FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose)))
-            using (Held inner = new Held(ask, First(folder, "b", Work, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose)))
+            bool steady = Renames();
+            using (Held file = new Held(ask, First(folder, Item, Work | FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose)))
+            using (Held inner = new Held(ask, First(folder, Inner, Work, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose)))
             {
+                Removable(Item);
                 ItemFacts first = ask.Ask(delegate { return FileApi.Facts(file, false); }), other = ask.Ask(delegate { return FileApi.Facts(inner, false); });
-                // The first byte: on FAT the number of a file comes from the place of its data.
                 ask.Do(delegate { FileApi.SetEnd(file, 1); });
                 Limits.Streams = Can("strumienie", delegate
                 {
@@ -589,16 +639,16 @@ namespace RegulatedSpace.Files
                     byte[] back = FileApi.Extra(file, MoveAsk.MostExtra);
                     return back != null && back.Length >= sample.Length && Encoding.ASCII.GetString(back, 8, 6) == "RS.TRY";
                 });
-                Limits.Attributes = Attributes("a", file, false);
-                Limits.OfFolders = Attributes("b", inner, true);
-                Dates("a", file);
+                Limits.Attributes = Attributes(Item, file, false);
+                Limits.OfFolders = Attributes(Inner, inner, true);
+                Dates(Item, file);
                 Limits.HidesDots = Can("nazwa z kropką", delegate
                 {
                     FolderPlace place;
                     // From the list of the folder: to who has just made the file a new Samba says what it was asked for, and Windows
                     // gives every other opening of it the same answer.
-                    using (Need(folder, ".a", Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose))
-                        return FileApi.Entries(folder, false, out place).Exists(delegate(FolderEntry e) { return e.Name == ".a" && (e.Attributes & ItemFacts.Hidden) != 0; });
+                    using (Need(folder, Dot, Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose))
+                        return FileApi.Entries(folder, false, out place).Exists(delegate(FolderEntry e) { return e.Name == Dot && (e.Attributes & ItemFacts.Hidden) != 0; });
                 });
                 Limits.Links = Can("druga nazwa", delegate
                 {
@@ -611,11 +661,36 @@ namespace RegulatedSpace.Files
                         return f.Links == 2 && f.Reference == first.Reference;
                     }
                 });
-                Rename(file, "d");
-                Numbers = first.Reference != 0 && first.Reference != other.Reference && Number != 0 && Back("d").Reference == first.Reference && MoveNet.Lasting(Limits.Written);
+                Numbers = first.Reference != 0 && first.Reference != other.Reference && Number != 0 && steady && MoveNet.Lasting(Limits.Written);
                 Limits.Links &= Numbers;
             }
             Tell();
+        }
+
+        /// <summary>
+        /// Gives a file another name; true = it kept its number. In a folder of its own, which is not open to be removed: Samba gives
+        /// nothing a new name in one that the same computer has open so, and the folder of the trial has to be, or it would stay
+        /// when this program ends suddenly.
+        /// </summary>
+        bool Renames()
+        {
+            bool steady;
+            SafeFileHandle inner = First(folder, Renaming, Work & ~Native.DELETE, NtFile.FILE_DIRECTORY_FILE);
+            try
+            {
+                using (Held file = new Held(ask, First(inner, Item, Work, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose)))
+                {
+                    long number = ask.Ask(delegate { return FileApi.Facts(file, false); }).Reference;
+                    // The first byte: on FAT the number of a file comes from the place of its data.
+                    ask.Do(delegate { FileApi.SetEnd(file, 1); });
+                    Rename(file, Second);
+                    steady = Back(Renaming + "\\" + Second).Reference == number;
+                }
+            }
+            finally { ask.Close(inner); }
+            // What does not go now goes with the folder of the trial (Dispose).
+            Removed(end, Name + "\\" + Renaming, Renaming, Native.SHARE_ALL);
+            return steady;
         }
 
         /// <summary>Without this nothing can be moved there.</summary>
@@ -634,12 +709,12 @@ namespace RegulatedSpace.Files
         /// <summary>A server that „cannot” do something may have had another reason, and the window shows only what follows from it.</summary>
         void Tell()
         {
-            if (refusals.Count > 0) AgentProgram.Send(new JObj().Set("type", "log").Set("level", "info").Set("message", "przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): " + string.Join(", ", refusals.ToArray())));
+            if (refusals.Count > 0) Log("info", "serwer odmówił przy próbie (numer błędu Windowsa): " + string.Join(", ", refusals.ToArray()));
         }
 
         /// <summary>
-        /// A trial whose program was ended, or whose server went away, leaves its folder. Only one nobody has open goes: another
-        /// computer may be trying the same server just now.
+        /// A trial whose server went off leaves its folder, and so does one that was ended just when it tried another name. Only one
+        /// nobody has open goes: another computer may be trying the same server just now.
         /// </summary>
         void Sweep()
         {
@@ -654,17 +729,61 @@ namespace RegulatedSpace.Files
             {
                 Guid ours;
                 string name = path.Substring(path.LastIndexOf('\\') + 1);
-                if (name.Length != Name.Length || !Guid.TryParseExact(name.Substring(Start.Length, name.Length - Start.Length - End.Length), "N", out ours)) continue;
-                Removed(end, name, 0);
+                if (name.Length != Start.Length + 32 + End.Length || !Guid.TryParseExact(name.Substring(Start.Length, name.Length - Start.Length - End.Length), "N", out ours)) continue;
+                Removed(end, name, "", 0);
             }
         }
 
+        /// <summary>The trial makes things of these names and kinds alone, and a longer file is somebody's. `within`: as in Cleared.</summary>
+        static bool Ours(FolderEntry e, string within)
+        {
+            if ((e.Attributes & ItemFacts.Reparse) != 0) return false;
+            if ((e.Attributes & ItemFacts.Directory) != 0) return within.Length == 0 && (e.Name == Inner || e.Name == Renaming);
+            string[] files = within.Length == 0 ? new[] { Item, Second, Dot, Dated } : within == Renaming ? new[] { Item, Second } : new string[0];
+            return e.Size <= 1 && Array.IndexOf(files, e.Name) >= 0;
+        }
+
         /// <summary>
-        /// Takes the folder of a trial away, and the second name of its file with it, which does not go by itself (Make): all the
-        /// rest goes with its last handle. Only a folder with nothing else in it goes. `share` 0 = only one that nobody has open.
-        /// null = there is none, false = it stays.
+        /// Takes away what a trial has made in this folder; false = something of somebody else is there. `look`: takes nothing, only
+        /// says that. `within`: the name of the folder inside that of the trial, "" = that one itself. `own` = of this trial, so what
+        /// does not let itself be opened is on its way out. To be asked inside Ask.Ask.
         /// </summary>
-        static bool? Removed(NetEnd end, string name, uint share)
+        static bool Cleared(MoveAsk ask, SafeFileHandle h, string within, bool look, bool own)
+        {
+            uint tag;
+            FolderPlace place;
+            if ((FileApi.Attributes(h, out tag) & ItemFacts.Reparse) != 0) return false;
+            foreach (FolderEntry e in FileApi.Entries(h, false, out place))
+            {
+                bool isFolder = (e.Attributes & ItemFacts.Directory) != 0;
+                if (!Ours(e, within))
+                {
+                    if (!own) return false;
+                    continue;
+                }
+                if (look && !isFolder) continue;
+                try
+                {
+                    using (Held one = new Held(ask, Opened(h, e.Name, Native.DELETE | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES | (isFolder ? Native.FILE_READ_DATA : 0), NtFile.FILE_OPEN, (isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE) | Options)))
+                    {
+                        if (isFolder && !Cleared(ask, one, e.Name, look, own)) return false;
+                        if (look) continue;
+                        // Stopped while it tried that one.
+                        if ((e.Attributes & ItemFacts.ReadOnly) != 0) FileApi.SetBasic(one, 0, 0, 0, Normal);
+                        int status = NtFile.Delete(one);
+                        if (status < 0) throw NtFile.Error(status, "próba");
+                    }
+                }
+                catch (Win32Exception x) { if (!own || ask.Problem(x.NativeErrorCode).Lost) throw; }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Takes the folder of a trial away with what the trial has made in it (Cleared), and only when nothing else is there.
+        /// `share` 0 = only one that nobody has open. null = there is none, false = it stays.
+        /// </summary>
+        static bool? Removed(NetEnd end, string name, string within, uint share)
         {
             MoveAsk ask = end.Ask;
             bool own = share != 0;
@@ -681,21 +800,8 @@ namespace RegulatedSpace.Files
             }
             try
             {
-                FolderPlace place;
-                uint tag;
-                bool empty = ask.Ask(delegate
-                {
-                    if ((FileApi.Attributes(h, out tag) & ItemFacts.Reparse) != 0) return false;
-                    List<FolderEntry> inside = FileApi.Entries(h, false, out place);
-                    int at = inside.FindIndex(delegate(FolderEntry e) { return e.Name == Second; });
-                    // What was open until now may still be on its way out.
-                    if (!own && inside.Count > (at < 0 ? 0 : 1)) return false;
-                    if (at < 0) return true;
-                    FolderEntry one = inside[at];
-                    // The file of a trial has one byte at most (Make); anything longer is somebody's.
-                    if ((one.Attributes & (ItemFacts.Directory | ItemFacts.Reparse)) != 0 || one.Size > 1) return false;
-                    using (Held second = new Held(ask, Opened(h, Second, Native.FILE_READ_ATTRIBUTES | Native.DELETE, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | Options))) return NtFile.Delete(second) >= 0;
-                });
+                // All of it is looked at before anything of it goes.
+                bool empty = (own || ask.Ask(delegate { return Cleared(ask, h, within, true, false); })) && ask.Ask(delegate { return Cleared(ask, h, within, false, own); });
                 // Windows and Samba refuse this for a folder with anything in it, so also for what came a moment later.
                 return empty && ask.Open(delegate { return NtFile.Delete(h); }, passing) >= 0;
             }
@@ -724,10 +830,12 @@ namespace RegulatedSpace.Files
             return ask.Ask(delegate { using (Held h = Need(folder, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options)) return FileApi.Facts(h, false); });
         }
 
+        /// <summary>FILE_ATTRIBUTE_NORMAL: none of the others.</summary>
+        const uint Normal = 0x80;
+
         /// <summary>Those that can be both set and taken away.</summary>
         uint Attributes(string name, SafeFileHandle h, bool isFolder)
         {
-            const uint normal = 0x80;
             uint kept = isFolder ? ItemFacts.Directory : 0;
             foreach (uint a in new[] { ItemFacts.ReadOnly, ItemFacts.Hidden, ItemFacts.SystemFile, ItemFacts.Archive, ItemFacts.Temporary, ItemFacts.NotIndexed })
             {
@@ -736,7 +844,7 @@ namespace RegulatedSpace.Files
                 uint one = a;
                 if (Can("atrybut " + one.ToString("x", CultureInfo.InvariantCulture), delegate { FileApi.SetBasic(h, 0, 0, 0, one); return true; }) && (Back(name).Attributes & a) != 0) kept |= a;
             }
-            ask.Do(delegate { FileApi.SetBasic(h, 0, 0, 0, normal); });
+            ask.Do(delegate { FileApi.SetBasic(h, 0, 0, 0, Normal); });
             return kept & ~(Back(name).Attributes & ~(ItemFacts.Directory | ItemFacts.Sparse));
         }
 
@@ -775,10 +883,10 @@ namespace RegulatedSpace.Files
             if (size > Limits.Largest) return false;
             if (size <= held) return true;
             bool can = true, late = folder == null;
-            // A file that has grown while it was copied: the folder of the trial went before the copying began.
-            if (late) Begin();
             try
             {
+                // A file that has grown while it was copied: the folder of the trial went before the copying began.
+                if (late) Begin();
                 ask.Slowly(delegate
                 {
                     using (Held h = Need(folder, "f", Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose))
@@ -833,10 +941,10 @@ namespace RegulatedSpace.Files
             if (step == MoveLimits.Own || date <= 0 || (date > Early && date < Late)) return null;
             bool kept = Can("data", delegate
             {
-                using (Held h = Need(folder, "e", Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose))
+                using (Held h = Need(folder, Dated, Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose))
                 {
                     FileApi.SetBasic(h, which == 0 ? date : 0, which == 1 ? date : 0, which == 2 ? date : 0, 0);
-                    ItemFacts f = Back("e");
+                    ItemFacts f = Back(Dated);
                     return MoveLimits.Near(which == 0 ? f.Created : which == 1 ? f.Accessed : f.Written, date, step);
                 }
             });
@@ -849,36 +957,44 @@ namespace RegulatedSpace.Files
         {
             if (!made) return;
             made = false;
-            bool was = folder != null;
-            if (was) ask.Close(folder);
+            // That alone takes it away. A server that did not hear it, or with something still open there, is asked again.
+            if (folder != null) ask.Close(folder);
             folder = null;
-            try { if (Removed(end, Name, Native.SHARE_ALL) != false && was) return; }
+            bool? gone = false;
+            try { gone = Removed(end, Name, "", Native.SHARE_ALL); }
             catch (DiskProblem) { }
-            Later(end.Place, Name, was);
+            if (gone == true || (gone == null && !unsure)) return;
+            stayed = end.Place.Path.TrimEnd('\\') + "\\" + Name;
+            Log("info", "na serwerze mógł zostać folder próbny, program spróbuje go jeszcze usunąć: " + stayed);
+            Later(end.Place, Name, unsure, stayed);
         }
+
+        static void Log(string level, string message) { AgentProgram.Send(new JObj().Set("type", "log").Set("level", level).Set("message", "przenoszenie: " + message)); }
 
         /// <summary>
         /// The server went away or would not give the folder up. It is asked again for some minutes on new connections, and nobody
-        /// waits for that; if this program ends first, the folder goes with the next trial there. `was` = it was made for certain: of
-        /// another one „there is none” may still change, the order to make it is on its way.
+        /// waits for that; if this program ends first, the folder goes with the next trial there. `unsure` = nobody knows whether it was
+        /// made: „there is none” may still change then, the order is on its way.
         /// </summary>
-        static void Later(NetPlace place, string name, bool was)
+        static void Later(NetPlace place, string name, bool unsure, string path)
         {
             Thread t = new Thread(delegate()
             {
+                bool? gone = false;
                 foreach (int seconds in new[] { 0, 5, 15, 30, 60, 120, 300 })
                 {
                     Thread.Sleep(seconds * 1000);
-                    bool? gone = false;
+                    gone = false;
                     try
                     {
                         using (MoveAsk ask = new MoveAsk(true, delegate { return false; }))
-                        using (NetEnd there = NetEnd.Open(place, ask)) gone = Removed(there, name, Native.SHARE_ALL);
+                        using (NetEnd there = NetEnd.Open(place, ask)) gone = Removed(there, name, "", Native.SHARE_ALL);
                     }
                     // Away still, or closed to this account by now. Anything else must not end the program either: nobody else is here.
                     catch (Exception) { }
-                    if (gone == true || (gone == null && was)) return;
+                    if (gone == true || (gone == null && !unsure)) return;
                 }
+                if (gone == false) Log("warn", "folder próbny został na serwerze, następna próba w tym miejscu znów spróbuje go usunąć: " + path);
             });
             t.IsBackground = true;
             t.Start();

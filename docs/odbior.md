@@ -367,3 +367,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Czyszczenie” → pliki tymczasowe (kilkaset albo więcej) → „Wyczyść…”, „Cofnij”, jeszcze raz „Wyczyść…” i na końcu „Opróżnij kwarantannę”.
 - **Oczekiwany efekt:** Przy wielu małych plikach odkładanie i trwałe usuwanie są wyraźnie krótsze niż w 1.1.3, a „Cofnij” nie dłuższe.
 - **Co oznacza błąd:** Dysk tego komputera potwierdza zapis inaczej niż dyski maszyn testowych. Napisz, ile było plików, który to dysk i ile trwało. Plikom nic nie grozi.
+
+### O68 Kolejka odinstalowania i profil przeglądarki (1.1.5)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Programy” → zaznacz zbędną przeglądarkę i jeszcze jeden zbędny program → „Odinstaluj zaznaczone”. Potem „Czyszczenie” → opróżnij Kosz i otwórz „Kwarantanna” → „Dziennik”.
+- **Oczekiwany efekt:** Drugi deinstalator otwiera się dopiero po zamknięciu pierwszego. Profil przeglądarki jest na liście, niezaznaczony, z ostrzeżeniem o hasłach i zakładkach. Kosz ma w Dzienniku tę samą liczbę co wynik czyszczenia.
+- **Co oznacza błąd:** „Nadal zainstalowany” przy programie, którego już nie ma: napisz, który to program. Plikom nic nie grozi.

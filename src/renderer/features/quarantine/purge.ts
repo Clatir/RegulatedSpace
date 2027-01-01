@@ -3,12 +3,12 @@
  * its window can be hidden, and the end is told wherever the person is by then.
  */
 import { create } from 'zustand'
-import { NOTED, STOPPED, LEFT, type BinTotals, type LeftBehind, type Waiting } from '@shared/bin'
+import { NOTED, STOPPED, LEFT, UNKNOWN, type BinTotals, type LeftBehind, type Waiting } from '@shared/bin'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { reloadBin, removedWords, restoreInTurn } from './store'
-import { totalsOf } from './words'
+import { LOST_TITLE, totalsOf } from './words'
 
 export type PurgeItem = Waiting & Partial<Pick<QuarantineItem, 'dir' | 'foreign'>>
 
@@ -70,19 +70,22 @@ export function putBack(): void {
   void restoreInTurn(p.items.map((i) => i.id), new Map(p.items.map((i) => [i.id, i.path])))
 }
 
-/** The same things as the quarantine shows them now; what is gone from it falls out. null = it cannot be read. */
-async function stillThere(items: readonly PurgeItem[]): Promise<PurgeItem[] | null> {
+/** The same things as the quarantine shows them now; what is gone from it falls out. When it cannot be read, what may have gone (`left`) does. */
+async function stillThere(items: readonly PurgeItem[], left: readonly LeftBehind[]): Promise<PurgeItem[]> {
   const { items: now } = await reloadBin()
-  if (!now) return null
+  if (!now) {
+    const lost = new Set(left.flatMap((l) => (l.code === UNKNOWN ? [l.id] : [])))
+    return items.filter((i) => !lost.has(i.id))
+  }
   const there = new Map(now.map((i) => [i.id, i]))
   return items.flatMap((i) => there.get(i.id) ?? [])
 }
 
 /** The window about what a removal has left, with what has gone besides. */
 async function openLeft(left: LeftBehind[], items: readonly PurgeItem[], gone: string | null): Promise<void> {
-  const rest = (await stillThere(items)) ?? [...items]
+  const rest = await stillThere(items, left)
   const back = usePurge.getState().purge
-  usePurge.setState({ purge: { ...FRESH, title: left.every((l) => l.code === STOPPED) ? 'Przerwano usuwanie' : 'Nie wszystko udało się usunąć', items: rest, sum: totalsOf(rest), left, gone, unasked: back?.hidden ?? false } })
+  usePurge.setState({ purge: { ...FRESH, title: left.every((l) => l.code === STOPPED) ? 'Przerwano usuwanie' : left.every((l) => l.code === UNKNOWN) ? LOST_TITLE : 'Nie wszystko udało się usunąć', items: rest, sum: totalsOf(rest), left, gone, unasked: back?.hidden ?? false } })
 }
 
 export async function runPurge(): Promise<void> {
@@ -110,7 +113,7 @@ export async function runPurge(): Promise<void> {
     const left = r.left ?? []
     // The list behind the window may no longer be what it was, and what cannot go is not asked about again.
     const stays = r.now ? new Set(left.map((l) => l.id)) : null
-    const items = ((await stillThere(p.items)) ?? p.items).filter((i) => !stays?.has(i.id))
+    const items = (await stillThere(p.items, left)).filter((i) => !stays?.has(i.id))
     // Of a folder only a part may have gone: then the list says something else than when it was asked about.
     const same = items.length === p.items.length && items.every((i, k) => i.files === p.items[k]!.files && i.bytes === p.items[k]!.bytes)
     // The numbers the service has just counted are truer than those of the list.

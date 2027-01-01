@@ -36,6 +36,8 @@ const NOT_LISTED = 'Tego programu już nie ma na liście zainstalowanych.'
 const OWN = 'RegulatedSpace nie odinstaluje się w środku własnej kolejki, bo jego deinstalator zamyka program. Odinstaluj go osobno.'
 const BY_PERSON = 'Kolejka została zatrzymana wcześniej, więc nic się z nim nie stało.'
 const UNTOUCHED = 'Z tym programem nic się nie stało.'
+/** The code of an uninstaller that was never opened, because there was no helper to open it. */
+export const NOT_OPENED = 'nie-otwarty'
 
 export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dispose(): void } {
   /** Stays after the end until the next queue begins. */
@@ -108,6 +110,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       if (r.code === 'zgoda') return { state: 'zostal', error: r.error }
       // Nobody watches the uninstaller any more, and the next one would only fail too.
       if (r.code === 'agent') return { state: 'blad', code: 'agent', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator mógł zostać otwarty. ${UNTOUCHED}` }
+      if (r.code === NOT_OPENED) return { state: 'blad', error: r.error, halt: `Program pomocniczy nie działał, więc kolejka się zatrzymała. ${UNTOUCHED}` }
       if (r.code === 'brak') {
         const now = await d.names()
         // It was there when the queue began: another uninstaller took it along.
@@ -127,12 +130,12 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
     Object.assign(row, { state: 'odinstalowany', result })
   }
 
-  /** Under an entry that was not there when the queue began it was updated or installed again, not removed. */
+  /** Under an entry that was not there when the queue began it was updated or installed again, not removed. Without the list only what is sure counts: its own entry is gone. The page says the same. */
   const renewed = async (row: QueueRow): Promise<boolean> => {
     const then = entries
     const was = then.get(row.id)!
     const now = await d.names()
-    return !now.ok || now.value.some((p) => !then.has(p.id) && p.name === was.name && p.publisher === was.publisher)
+    return now.ok && now.value.some((p) => !then.has(p.id) && p.name === was.name && p.publisher === was.publisher)
   }
 
   return {
@@ -150,7 +153,11 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       if (taken) return refused()
       taken = 'jeden'
       try {
-        return await d.uninstall(id)
+        const r = await d.uninstall(id)
+        // The last queue may have left it where it was.
+        const row = rows.find((x) => x.id === id)
+        if (row && r.ok && r.value.gone) isGone(row, r.value)
+        return r
       } finally {
         taken = null
       }

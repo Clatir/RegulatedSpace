@@ -13,6 +13,7 @@ import { onNetwork } from '@shared/net'
 import type { PutItem, PutResult } from '@shared/quarantine'
 import type { Busy } from '../features'
 import { someOf, type Bin, type BinSteps } from '../quarantine'
+import { torn, unknownMate } from '../quarantine/fates'
 import type { CleanItem } from '../../scan/catalog'
 import type { CleanDisk, RemoteEngine } from '../scan/engine'
 import { disksNow, type DisksNow, disksOf, isCounted, needScan, withoutBin, withoutScan } from './disks'
@@ -112,8 +113,6 @@ const names = (apps: readonly RunningApp[]): string => [...new Set(apps.map((a) 
 const mainFile = (path: string): string => path.replace(/(?<=[^\\])(-(wal|shm|journal))+$/i, '')
 const within = (path: string, top: string): boolean => `${low(path)}\\`.startsWith(`${low(top).replace(/\\$/, '')}\\`)
 const together = (name: string): string => `Zostaje razem z plikiem „${name}”, bo to jedna baza danych.`
-/** Of the other parts of a database, when of one nobody knows where it is: they are not carried to and fro on a guess. */
-const unknownMate = (name: string): string => `nie wiadomo, gdzie jest plik „${name}” z tej samej bazy danych`
 
 export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   const wait = d.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
@@ -408,14 +407,15 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
 
   /** A database without its journal, or a journal without its database, is a damaged one: when a part stays, the rest comes back. */
   const mend = async (bin: BinSteps, all: readonly Moving[]): Promise<void> => {
-    const torn = all.flatMap((m) => {
+    const split = all.flatMap((m) => {
       const lost = broken(m)
       return m.items.flatMap((i) => (lost.has(i.set) ? [{ m, i, p: m.went.get(i.path), known: lost.get(i.set)!.known, why: nameOf(lost.get(i.set)!.path) }] : []))
     })
     // Not asked about, because another part of it had stayed already.
-    for (const { m, i, p, why, known } of torn) if (p?.code === ADMIN) m.went.set(i.path, { path: i.path, code: 'zestaw', error: known ? together(why) : `Zostaje na swoim miejscu, bo ${unknownMate(why)}.` })
-    const lying = torn.flatMap(({ p, ...x }) => (p?.id ? [{ ...x, p, id: p.id }] : []))
-    for (const { m, i, p, why, known } of lying) if (!known) m.went.set(i.path, { ...p, error: `Leży w kwarantannie, ale ${unknownMate(why)}. Sprawdź to na ekranie „Kwarantanna”, zanim otworzysz program.` })
+    for (const { m, i, p, why, known } of split) if (p?.code === ADMIN) m.went.set(i.path, { path: i.path, code: 'zestaw', error: known ? together(why) : `Zostaje na swoim miejscu, bo ${unknownMate(why)}.` })
+    // One of which nobody knows where a part is, is not carried to and fro on a guess.
+    const lying = split.flatMap(({ p, ...x }) => (p?.id ? [{ ...x, p, id: p.id }] : []))
+    for (const { m, i, p, why, known } of lying) if (!known) m.went.set(i.path, { ...p, error: torn(why, false) })
     const away = lying.filter((x) => x.known)
     if (!away.length) return
     // Without a question: what would need one stays in the quarantine, and the result says so.
@@ -423,8 +423,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const back = new Map(r.ok ? r.value.map((b) => [b.id, b]) : [])
     for (const { m, i, p, id, why } of away) {
       const b = back.get(id)
-      if (b?.code === UNKNOWN) m.went.set(i.path, { path: i.path, code: UNKNOWN, error: b.error! })
-      else if (!b || b.error) m.went.set(i.path, { ...p, error: `Leży w kwarantannie, choć plik „${why}” z tej samej bazy danych został na miejscu. Przywróć go stamtąd, zanim otworzysz program.` })
+      if (b?.code === UNKNOWN || b?.code === 'brak') m.went.set(i.path, { path: i.path, code: UNKNOWN, error: b.error! })
+      else if (!b || b.error) m.went.set(i.path, { ...p, error: torn(why, true) })
       else m.went.set(i.path, { path: i.path, code: 'zestaw', error: `Wróciło ${b.path && b.path !== i.path ? `jako „${nameOf(b.path)}”` : 'na swoje miejsce'}, bo plik „${why}” z tej samej bazy danych zostaje.` })
     }
   }
@@ -468,7 +468,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const those = out.filter((o) => o.moved.files || o.ids.length)
     if (!those.length) return
     if (!stopped) tell({ id: those[0]!.id, what: 'zgoda', since: d.now() })
-    const r = await bin.eraseMoved(went, mates)
+    const sets = new Map(all.flatMap((m) => m.items.flatMap((i) => ((id) => (id ? [[id, i.set] as const] : []))(m.went.get(i.path)?.id))))
+    const r = await bin.eraseMoved(went, { mates, sets })
     const held = new Map((r.held ?? []).map(({ id, path, error }) => [id, { id, path, code: LEFT, error }]))
     if (!r.ok && r.waiting) {
       const waits = new Map(r.waiting.map((w) => [w.id, w]))
@@ -481,9 +482,10 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     }
     // One that changed on its way is not what was asked about, and what could not be removed lies there still.
     const stuck = new Map(r.ok ? r.value.refused.flatMap((p) => (p.id && (p.code === LEFT || p.code === STOPPED) ? [[p.id, p] as const] : [])) : held)
-    const lying = new Set([...went.filter((p) => p.id && p.error).map((p) => p.id!), ...stuck.keys()])
+    const apart = new Set(went.flatMap((p) => (p.id && p.error ? [p.id] : [])))
+    const lying = new Set([...apart, ...stuck.keys()])
     const sizes = new Map(all.flatMap((m) => m.items.flatMap((i) => (m.went.get(i.path)?.id ? [[m.went.get(i.path)!.id!, i] as const] : []))))
-    const nowhere = r.ok ? [] : nowhereOf(r.nowhere, r.unsure)
+    const nowhere = r.ok ? [] : nowhereOf(r)
     for (const o of those) {
       const ids = o.ids.filter((id) => lying.has(id))
       // Those without an id have said it already.
@@ -493,8 +495,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       o.refused.push(...kept.map((id) => stuck.get(id)!))
       const left = kept.reduce((s, id) => ({ files: s.files + sizes.get(id)!.files, bytes: s.bytes + sizes.get(id)!.bytes }), { files: 0, bytes: 0 })
       if (r.ok) o.removed = { files: o.moved.files - left.files, bytes: o.moved.bytes - left.bytes, places: o.ids.length - ids.length, ...(r.value.removed.note && o.ids.some(onNetwork) && { note: r.value.removed.note }) }
-      // Where all of it lies in the quarantine, nothing of this one came back.
-      else if (ids.length < o.ids.length) {
+      // Of a category in which every thing had its own reason to stay there, this says nothing.
+      else if (o.ids.some((id) => !apart.has(id))) {
         if (!o.skipped && !r.unsure && (r.code === 'zgoda' || r.code === STOPPED)) o.why = r.code
         else delete o.why
         if (r.unsure) o.unsure = true

@@ -49,6 +49,8 @@ describe.skipIf(!able)('the journal of the quarantine', () => {
     const after = [moved, partly({ files: 3, bytes: 300, names: 9000 })]
     expect(told(after, { first, now: { files: 3, bytes: 300, names: 3 } })).toMatchObject({ owes: true, gone: { names: 8997, onlyNames: true } })
     expect(told(after, { first, now: { files: 3, bytes: 300, names: 9000 } })).toMatchObject({ owes: false })
+    // The first names were in another thing that went whole: the files count here since then, and some of them are gone with their names.
+    expect(told([moved], { first: { files: 0, bytes: 0, names: 1000 }, now: { files: 600, bytes: 600, names: 600 } })).toMatchObject({ owes: true, gone: { names: 400, nothing: false, onlyNames: true } })
     // The mark of an older version does not say how many names there were: the same numbers then mean nothing.
     expect(told([moved], { first: { files: 3, bytes: 300 }, now: { files: 3, bytes: 300, names: 3 } })).toMatchObject({ owes: true, gone: null })
   })

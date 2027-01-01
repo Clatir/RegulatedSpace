@@ -23,7 +23,7 @@ import { sizeOf } from './parts'
 import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
 import { useDisk, type DiskState } from './store'
 
-type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean; nowhere?: string[]; unsure?: true } | { at: 'refused'; refused: PutResult[] }
+type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean; nowhere: PutResult[] } | { at: 'refused'; refused: PutResult[] }
 
 function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
   const [step, setStep] = useState<Step>({ at: 'ask' })
@@ -52,11 +52,11 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
     setStep({ at: 'move' })
     try {
       const r = await window.rs.bin.put(scanId, nodes)
-      if (!r.ok) return setStep({ at: 'failed', error: r.error })
+      if (!r.ok) return setStep({ at: 'failed', error: r.error, nowhere: [] })
       toastMoved(r.value, bytesOf)
       finish(r.value.filter((x) => !x.id || x.error))
     } catch (e) {
-      setStep({ at: 'failed', error: errorText(e) })
+      setStep({ at: 'failed', error: errorText(e), nowhere: [] })
     }
   }
 
@@ -71,18 +71,19 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
       if (!r.ok) {
         const lost = new Set(r.nowhere)
         if (lost.size) useDisk.setState((s) => ({ marked: s.marked.filter((m) => !lost.has(m.path)) }))
-        return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED, ...(lost.size && { nowhere: [...lost] }), ...(r.unsure && { unsure: true }) })
+        return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED, nowhere: nowhereOf(r) })
       }
       const stayed = new Set(r.value.refused.map((x) => x.path))
       finish(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))) : null))
     } catch (e) {
-      setStep({ at: 'failed', error: errorText(e) })
+      setStep({ at: 'failed', error: errorText(e), nowhere: [] })
     }
   }
 
-  const nowhere = (step.at === 'failed' && step.nowhere) || []
+  const nowhere = step.at === 'failed' ? step.nowhere : []
+  const astray = new Set(nowhere.map((r) => r.path))
   /** With the size each had, so without what nobody knows the place of. */
-  const listed = offered.filter((r) => !nowhere.includes(r.path))
+  const listed = offered.filter((r) => !astray.has(r.path))
   const amount = formatSize(sum.bytes)
   const title =
     step.at === 'refused'
@@ -129,7 +130,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
         <NotMoved rows={step.refused} testId="remove-refused" otherwise="Nie udało się usunąć." />
       ) : (
         <>
-          <NotMoved rows={nowhereOf(nowhere, step.at === 'failed' && step.unsure)} testId="remove-refused" />
+          <NotMoved rows={nowhere} testId="remove-refused" />
           {listed.length > 0 && (
             <>
               {!nowhere.length && (

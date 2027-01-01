@@ -1,0 +1,9 @@
+> limit 200  [0.0 s]
+> klik 265 167  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\obciaz.ps1  [200.2 s]
+BŁĄD: RuntimeError: PID lld does not exist
+> klawisz ctrl-shift-f9  [0.1 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]

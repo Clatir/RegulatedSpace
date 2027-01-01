@@ -1,0 +1,3 @@
+> wroc zegar0  [16.8 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 10  [10.0 s]

@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\stare6-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expe …  [0.2 s]
+
+  x  1 tests\windows\quarantine.spec.ts:2261:1 › lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło (0ms)
+  -  2 tests\windows\quarantine.spec.ts:3170:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu
+  -  3 tests\windows\quarantine.spec.ts:3211:1 › wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden
+  -  4 tests\windows\quarantine.spec.ts:3224:1 › gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rzecz i tak jest przywrócona
+    > 287 |     if (r.code !== 0) throw new Error(`${name}: ${r.out}`)
+  1 failed
+KONIEC 1

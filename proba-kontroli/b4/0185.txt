@@ -1,0 +1,42 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 40 | % { $_.Substring(0, [Math]::Min(170, $_.Length)) }  [0.2 s]
+07:29:56.277 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":5,"zimno":false,"ms":131,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:29:58.835 cisza po 2532 ms
+07:30:09.310 cisza po 4014 ms
+07:30:12.680 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":6,"zimno":false,"ms":317,"koniec":"Przeniesiono do kwarantanny: „p
+07:30:16.377 cisza po 2517 ms
+07:30:18.166 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":6,"zimno":false,"ms":125,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:30:18.175 === pliczek:D:6
+07:30:20.970 cisza po 2523 ms
+07:30:24.816 cisza po 3041 ms
+07:30:27.913 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":445,"koniec":"Przeniesiono do kwarantanny: „p
+07:30:31.587 cisza po 2506 ms
+07:30:33.387 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":121,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:30:35.930 cisza po 2516 ms
+07:30:39.750 cisza po 3032 ms
+07:30:42.587 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":275,"koniec":"Przeniesiono do kwarantanny: „p
+07:30:46.269 cisza po 2505 ms
+07:30:47.817 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":111,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:30:50.360 cisza po 2517 ms
+07:30:53.662 cisza po 2510 ms
+07:30:56.513 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":289,"koniec":"Przeniesiono do kwarantanny: „p
+07:31:00.179 cisza po 2507 ms
+07:31:01.966 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":121,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:31:04.506 cisza po 2514 ms
+07:31:08.342 cisza po 3039 ms
+07:31:11.450 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":4,"zimno":false,"ms":440,"koniec":"Przeniesiono do kwarantanny: „p
+07:31:15.115 cisza po 2512 ms
+07:31:16.679 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":4,"zimno":false,"ms":121,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:31:19.242 cisza po 2537 ms
+07:31:22.592 cisza po 2532 ms
+07:31:25.449 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":5,"zimno":false,"ms":267,"koniec":"Przeniesiono do kwarantanny: „p
+07:31:29.108 cisza po 2529 ms
+07:31:30.897 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":5,"zimno":false,"ms":126,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:31:33.439 cisza po 2511 ms
+07:31:36.729 cisza po 2517 ms
+07:31:39.572 WYNIK {"op":"do-kwarantanny","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":6,"zimno":false,"ms":280,"koniec":"Przeniesiono do kwarantanny: „p
+07:31:43.258 cisza po 2508 ms
+07:31:44.806 WYNIK {"op":"przywroc","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":6,"zimno":false,"ms":115,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1
+07:31:44.815 === temp:10000:1:c
+07:31:52.635 cisza po 2520 ms
+07:32:01.415 Zaznaczone: 1 kategoria, 81,7 MB
+> bez-zrzutu   [0.0 s]

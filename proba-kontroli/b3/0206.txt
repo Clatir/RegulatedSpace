@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n7-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expected …  [0.2 s]
+
+  ok  1 tests\windows\quarantine.spec.ts:2229:1 › zadanie dodane, wyłączone, włączone i usunięte między poleceniami: usługa wie o tym przy następnym (25.1s)
+  ok  2 tests\windows\quarantine.spec.ts:2261:1 › lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło (34.5s)
+  ok  3 tests\windows\quarantine.spec.ts:3170:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (14.1s)
+  ok  4 tests\windows\quarantine.spec.ts:3211:1 › wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden (1.2s)
+  ok  5 tests\windows\quarantine.spec.ts:3224:1 › gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rzecz i tak jest przywrócona (1.4s)
+  ok  6 tests\windows\quarantine.spec.ts:3260:41 › dysk zapełniony do ostatniego bajtu, bez krótkich nazw: przywracanie i trwałe usuwanie działają, plik i folder (7.4s)
+  ok  7 tests\windows\quarantine.spec.ts:3260:41 › dysk zapełniony do ostatniego bajtu, z krótkimi nazwami: przywracanie i trwałe usuwanie działają, plik i folder (8.1s)
+  ok  8 tests\windows\quarantine.spec.ts:3282:1 › ostatni wolny klaster zostaje dla folderu, do którego rzecz wraca: znak powrotu go nie zabiera (7.8s)
+  ok  9 tests\windows\quarantine.spec.ts:3300:1 › znak powrotu ma własne miejsce na dysku, na który czeka się wtedy krócej, ale tylko gdy miejsca jest z zapasem (16.2s)
+  ok 10 tests\windows\quarantine.spec.ts:3321:1 › zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik (31.3s)
+q.put, punkt 200: w kwarantannie 13, na miejscu 67, w połowie 2
+q.put, punkt 330: w kwarantannie 29, na miejscu 51, w połowie 3
+q.restore, punkt 150: w kwarantannie 52, na miejscu 28, w połowie 1
+q.restore, punkt 260: w kwarantannie 40, na miejscu 40, w połowie 1
+  ok 11 tests\windows\quarantine.spec.ts:3358:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała (6.1s)
+  11 passed (3.2m)
+KONIEC 0

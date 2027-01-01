@@ -1,0 +1,2 @@
+ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 1 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }
+bez-zrzutu

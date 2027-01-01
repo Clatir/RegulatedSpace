@@ -1,0 +1,27 @@
+ps w32tm /resync /force | out-null; Get-Date
+klik 290 93 3
+tekst vlc
+czekaj 2
+klik 194 242
+klik 290 93 3
+tekst audacity
+czekaj 2
+klik 194 242
+klik 290 93 3
+tekst node.js
+czekaj 2
+klik 194 242
+klik 290 93 3
+tekst telegram
+czekaj 2
+klik 194 242
+klik 290 93 3
+tekst firefox
+czekaj 2
+klik 194 242
+czekaj 1
+zrzut
+klik 290 93 3
+klawisz delete
+czekaj 2
+zrzut

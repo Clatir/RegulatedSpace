@@ -1,0 +1,2 @@
+> ps copy C:\pomiar\wyniki.jsonl C:\pomiar\wyniki-1.jsonl -Force  [0.2 s]
+> bez-zrzutu   [0.0 s]

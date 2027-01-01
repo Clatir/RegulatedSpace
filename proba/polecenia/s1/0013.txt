@@ -1,0 +1,4 @@
+klik 614 499
+czekaj 4
+zrzut
+host find /proba/s415 -name '*' | head; docker exec s415 sh -c "ls -la /dane/zwykly"

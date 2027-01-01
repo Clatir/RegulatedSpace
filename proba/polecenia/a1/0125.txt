@@ -1,0 +1,6 @@
+ps <<X
+Get-Date
+Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-Kernel-General';Id=1} -MaxEvents 8 | % { "$($_.TimeCreated) | $($_.Message -replace '\s+',' ')" }
+Get-Service w32time | fl Status,StartType
+Get-ScheduledTask -TaskPath '\Microsoft\Windows\Time*' | % { "$($_.TaskPath)$($_.TaskName) $($_.State)" }
+X

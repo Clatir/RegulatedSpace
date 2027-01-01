@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\ProgramData\RegulatedSpace\logs\service.log -Tail 15 -Encoding utf8 -EA 0 | Out-String -Width 200; Get-ChildItem C:\ProgramData\Regulat …  [0.2 s]

@@ -907,7 +907,7 @@ namespace RegulatedSpace
         {
             QuarantineVolume volume = VolumeOf(store.Volume);
             MakeAgain(ref parent, e.Meta, gone, store.Volume, who);
-            string full = store.Volume.Letter + ":" + Back(e, item, parent, path == null ? null : path.Substring(2), last);
+            string full = store.Volume.Letter + ":" + Back(e, item, parent, path == null ? null : path.Substring(2), last, store.Roomy);
             QuarantinePoints.At("restore.moved");
             string name = full.Substring(full.LastIndexOf('\\') + 1);
             string unread;
@@ -1084,16 +1084,16 @@ namespace RegulatedSpace
 
         /// <summary>
         /// The rename back; returns the path without the letter. What is there now is never replaced. `agreed` = the only path
-        /// it may get; null = any that is free. `last`: as for GiveBack.
+        /// it may get; null = any that is free. `last`: as for GiveBack, `roomy`: as for QuarantineFile.Write.
         /// </summary>
-        string Back(QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, string agreed, long? last)
+        string Back(QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, string agreed, long? last, bool roomy)
         {
             for (int i = 0; ; )
             {
                 string path = agreed ?? Free(parent, e.Meta, ref i);
                 // Says, should the program end right after the rename, that this was a restoring and where to.
                 QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
-                QuarantineFile.Write(e.Folder, QuarantineMeta.Restoring, new JObj().Set("path", path).Set("at", Tickets.NowMs()));
+                QuarantineFile.Write(e.Folder, QuarantineMeta.Restoring, new JObj().Set("path", path).Set("at", Tickets.NowMs()), roomy);
                 EnterMiddle();
                 QuarantinePoints.At("restore.checked");
                 if (last != null && (DiskLog.Last(item) != last || DiskLog.Last(e.Folder) != e.Last)) throw No(QuarantineSeal.Touched);

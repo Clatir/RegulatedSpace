@@ -102,6 +102,9 @@ namespace RegulatedSpace
             this.folder = folder;
         }
 
+        /// <summary>As the command began: a cluster for a mark of each of its things would not be missed here.</summary>
+        public bool Roomy { get { return Volume.FreeBytes > 64L << 20; } }
+
         static string FolderName { get { return QuarantineRules.FolderName + (Names.Test ? " Test" : ""); } }
         static string AsideName { get { return FolderName + ".obcy-"; } }
 
@@ -799,12 +802,12 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// On the disk when it returns. It asks for no place of its own: on a full disk a thing can still go back or be removed, and
-        /// that begins with such a mark.
+        /// On the disk when it returns. A place of its own (NtFile.OpenApart) makes the wait for many of them shorter, but only a
+        /// `roomy` disk is asked for it: on a full one a thing can still go back or be removed, and that begins with such a mark.
         /// </summary>
-        public static void Write(SafeFileHandle folder, string name, JObj content)
+        public static void Write(SafeFileHandle folder, string name, JObj content, bool roomy)
         {
-            using (FileStream f = Made(folder, name, Lines.Bytes(Json.Write(content)), false)) DiskFlush.Lasting(f.SafeFileHandle);
+            using (FileStream f = Made(folder, name, Lines.Bytes(Json.Write(content)), roomy)) DiskFlush.Lasting(f.SafeFileHandle);
         }
 
         /// <summary>What was done on this disk until now is there for good when it returns: for that one of its files is needed, this one.</summary>

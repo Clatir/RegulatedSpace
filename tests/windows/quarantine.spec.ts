@@ -3234,10 +3234,10 @@ test('gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rz
 const journalLines = (): { what: string; item: string }[] => readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { what: string; item: string })
 
 /** A small disk of its own, for a test that fills it or looks at it past Windows. `shortNames`: as the disk with Windows has them; others as a rule do not. */
-async function smallDisk(file: string, letter: string, shortNames: boolean, body: () => Promise<void>): Promise<void> {
+async function smallDisk(file: string, letter: string, shortNames: boolean, body: () => Promise<void>, megabytes = 80): Promise<void> {
   detach(file)
   try {
-    diskpart([`create vdisk file=${file} maximum=80 type=fixed`, `select vdisk file=${file}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', `assign letter=${letter}`])
+    diskpart([`create vdisk file=${file} maximum=${megabytes} type=fixed`, `select vdisk file=${file}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', `assign letter=${letter}`])
     run('fsutil.exe', ['8dot3name', 'set', `${letter}:`, shortNames ? '0' : '1'])
     await ready(`${letter}:\\`)
     await body()
@@ -3246,6 +3246,15 @@ async function smallDisk(file: string, letter: string, shortNames: boolean, body
     await stopService(TEST)
     detach(file)
   }
+}
+
+/** Writes until nothing more fits. */
+function fillDisk(letter: string): void {
+  const h = openSync(`${letter}:\\zapychacz.bin`, 'a')
+  for (let size = 16 << 20; size >= 512; ) try { writeSync(h, Buffer.alloc(size)) } catch { size /= 2 }
+  fsyncSync(h)
+  closeSync(h)
+  expect(statfsSync(`${letter}:\\`).bfree).toBe(0)
 }
 
 for (const shortNames of [false, true]) test(`dysk zapełniony do ostatniego bajtu, ${shortNames ? 'z krótkimi nazwami' : 'bez krótkich nazw'}: przywracanie i trwałe usuwanie działają, plik i folder`, async () => {
@@ -3259,22 +3268,54 @@ for (const shortNames of [false, true]) test(`dysk zapełniony do ostatniego baj
     for (let i = 0; i < 100; i++) file(`${dir}\\chwila ${i}`, 10)
     for (let i = 0; i < 100; i++) rmSync(`${dir}\\chwila ${i}`)
     const ids = (await put(...paths)).map((r) => r.id!)
-    const fill = (): void => {
-      const h = openSync('V:\\zapychacz.bin', 'a')
-      for (let size = 16 << 20; size >= 512; ) try { writeSync(h, Buffer.alloc(size)) } catch { size /= 2 }
-      fsyncSync(h)
-      closeSync(h)
-      expect(statfsSync('V:\\').bfree).toBe(0)
-    }
-    fill()
+    fillDisk('V')
     await back(ids[0]!)
     expect(readFileSync(paths[0]!)).toHaveLength(5000)
     // Its entry has left some room.
-    fill()
+    fillDisk('V')
     const t = await ticket(ids[1]!, ids[2]!)
     expect(purge(t)).toBe(0)
     expect(await page()).toMatchObject({ total: 0 })
   })
+})
+
+test('ostatni wolny klaster zostaje dla folderu, do którego rzecz wraca: znak powrotu go nie zabiera', async () => {
+  test.setTimeout(3 * 60_000)
+  await smallDisk('D:\\rs-ostatni.vhd', 'V', false, async () => {
+    const dir = 'V:\\Ostatni', path = `${dir}\\${'w'.repeat(200)}`
+    mkdirSync(dir)
+    const id = (await put(file(path, 5000)))[0]!.id!
+    // One such name still lies in the folder's own record, two do not: then the folder needs a cluster.
+    file(`${dir}\\${'z'.repeat(200)}`, 0)
+    file('V:\\jeden.bin', 4096)
+    fillDisk('V')
+    rmSync('V:\\jeden.bin')
+    expect(statfsSync('V:\\').bfree).toBe(1)
+    await back(id)
+    expect(readFileSync(path)).toHaveLength(5000)
+    expect(statfsSync('V:\\').bfree).toBeGreaterThan(0)
+  })
+})
+
+test('znak powrotu ma własne miejsce na dysku, na który czeka się wtedy krócej, ale tylko gdy miejsca jest z zapasem', async () => {
+  await smallDisk('D:\\rs-zapas.vhd', 'V', false, async () => {
+    mkdirSync('V:\\Zapas')
+    const ids = (await put(file('V:\\Zapas\\a.txt', 10), file('V:\\Zapas\\b.txt', 10))).map((r) => r.id!)
+    const places = async (id: string): Promise<number> => {
+      rmSync(`${POINT}.here`, { force: true })
+      writeFileSync(POINT, JSON.stringify({ pause: 'restore.checked', ms: 4000 }))
+      const asked = pipe.ask('q.restore', { ids: [id] }, LONG)
+      while (!existsSync(`${POINT}.here`)) await sleep(5)
+      const r = run('fsutil.exe', ['file', 'queryextents', `V:\\$RegulatedSpace.Quarantine Test\\${id}\\restore.json`])
+      expect(r.code, r.out).toBe(0)
+      expect(await asked).toMatchObject({ ok: true })
+      rmSync(POINT, { force: true })
+      return (r.out.match(/LCN/g) ?? []).length
+    }
+    expect(await places(ids[0]!)).toBe(1)
+    file('V:\\zajete.bin', statfsSync('V:\\').bfree * 4096 - (50 << 20))
+    expect(await places(ids[1]!)).toBe(0)
+  }, 160)
 })
 
 test('zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik', async () => {

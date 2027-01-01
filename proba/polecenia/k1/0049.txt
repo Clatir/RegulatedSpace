@@ -1,0 +1,9 @@
+klik 58 85
+czekaj 1
+klik 600 140
+czekaj 1
+klik 759 105
+czekaj 10
+spokoj 60
+klik 390 293
+czekaj 2

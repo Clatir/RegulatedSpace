@@ -1,0 +1,4 @@
+bez-zrzutu
+host <<XX
+uptime; tc qdisc show dev lo
+XX

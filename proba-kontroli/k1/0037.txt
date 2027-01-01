@@ -1,0 +1,8 @@
+> klik 962 443  [0.3 s]
+> czekaj 8  [8.0 s]
+> spokoj 30  [1.3 s]
+> psu & C:\Users\Test\.cargo\bin\rustc.exe --version 2>&1 | % { "$_" }; & C:\Users\Test\.cargo\bin\cargo.exe --version 2>&1 | % { "$_" } …  [9.8 s]
+rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+14
+alfa.exe

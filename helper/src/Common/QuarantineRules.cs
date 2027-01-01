@@ -280,7 +280,7 @@ namespace RegulatedSpace
 
         const uint Surrogate = 0x20000000;
 
-        /// <summary>The thing itself lies in a cloud, or a cloud decides whether it lies here (attributes and tag from the file table).</summary>
+        /// <summary>The thing itself lies in a cloud, or a cloud decides whether it lies here (attributes as in a list of a folder, and the tag).</summary>
         public static bool Cloud(uint attributes, uint tag)
         {
             const uint offline = 0x1000, recallOnOpen = 0x40000, pinned = 0x80000, unpinned = 0x100000, recallOnRead = 0x400000;

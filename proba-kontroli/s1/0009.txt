@@ -1,0 +1,17 @@
+> psu Stop-Process -Name firefox -EA 0  [7.3 s]
+> host docker rm -f s48; docker run -d --name s48 --network host -v /proba/s48:/dane alpine:3.9 sleep 99999 …  [3.0 s]
+s48
+867085f34833027c2f836ac2325b612393574909c57a9f31f549f2e7903b3f9c
+OK: 38 MiB in 48 packages
+Added user nas.
+Version 4.8.12
+LISTEN 0      50           0.0.0.0:4448      0.0.0.0:*   
+LISTEN 0      50              [::]:4448         [::]:*
+> psu Start-Process 'C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe'  [13.5 s]
+> czekaj 10  [10.0 s]
+> klik 145 119  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 759 139  [0.4 s]
+> czekaj 3  [3.0 s]
+> spokoj 60  [1.4 s]
+> zrzut   [0.3 s]

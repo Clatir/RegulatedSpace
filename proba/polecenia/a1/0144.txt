@@ -1,0 +1,8 @@
+klik 618 698
+czekaj 12
+spokoj 60
+zrzut
+kolko 800 600 7
+czekaj 2
+zrzut
+ps & C:\ProgramData\dowod\przegl.ps1 pr3; "kosz C: $((gci 'C:\$Recycle.Bin' -Recurse -Force -File -ea 0|measure Length -sum).Sum) D: $((gci 'D:\$RECYCLE.BIN' -Recurse -Force -File -ea 0|measure Length -sum).Sum)"; (Get-PSDrive C,D | % {"$($_.Name) wolne $($_.Free)"}); "Windows.old: $(Test-Path C:\Windows.old)"; "WER: $((gci C:\ProgramData\Microsoft\Windows\WER\ReportArchive -Recurse -Force -File -ea 0).Count)"; foreach($p in 'Local\Temp','Local\Google\Chrome\User Data\Default\Cache','Local\Microsoft\Edge\User Data\Default\Cache','Local\Mozilla\Firefox\Profiles','Local\D3DSCache','Roaming\discord\Cache','Roaming\discord\Code Cache','Local\Steam\htmlcache\Default\Cache\Cache_Data'){$q="C:\Users\Test\AppData\$p"; $m=gci $q -Recurse -Force -File -ea 0|measure Length -sum; "$p $($m.Count) $($m.Sum)"}

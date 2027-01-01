@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> limit 400  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Drzewo.cs') | Out-Null …  [0.2 s]
+663
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\narz.ps1') | Out-Null …  [0.2 s]
+762
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Chodz.cs') | Out-Null …  [0.2 s]
+2344
+> ps cd C:\rs …  [163.1 s]
+C:\rs\chodz-s5.exe
+DiskPart successfully assigned the drive letter or mount point.
+exfat R zapis 71 s
+DiskPart successfully assigned the drive letter or mount point.
+refs S zapis 12 s
+DiskPart successfully assigned the drive letter or mount point.
+ntfs T zapis 12 s
+R exFAT Fixed
+S ReFS Fixed
+T NTFS Fixed

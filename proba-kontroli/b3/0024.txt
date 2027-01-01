@@ -1,0 +1,13 @@
+> ps cd C:\rs\p3; git status --short | Select-Object -First 20; ls build\helper | Out-String  [0.3 s]
+
+
+    Directory: C:\rs\p3\build\helper
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         1.01.2027     03:52         980320 PresentMon-2.6.1-x64.exe                                             
+-a----         1.01.2027     03:52         333824 rs-admin.exe                                                         
+-a----         1.01.2027     03:52         715264 rs-agent.exe                                                         
+-a----         1.01.2027     03:52         572928 rs-service.exe                                                       
+-a----         1.01.2027     03:52        2936320 rs-setup.exe

@@ -1,0 +1,1 @@
+host ls -la /var/log/samba; tail -5 /var/log/samba/log.smbd; grep -c . /var/log/samba/log.*; date +%T; ls -A /proba/nas/Kopie

@@ -1,0 +1,109 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-skan2.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f …  [0.4 s]
+litera X zajeta: False
+=== piec tests/windows/scan.spec.ts .
+
+Running 13 tests using 1 worker
+
+C:: 1193635 plików, 219432 folderów, 5286 ms; Windows 137146068992 B (w trakcie 0 B, mapa zajętości 137103192064 B), pliki 134881271808 B, konta 2264797184 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Pobrane: wiek liczony od: zmiana, otwarcie 1704150000000 i 1704150000000, za nowe 0, pominięte []
+  ok  1 tests\windows\scan.spec.ts:99:1 › the system disk adds up with Windows, and a file kept only in the cloud stays there (11.0s)
+pliki i konta: 398016512 B, mapa zajetosci: 398016512 B, r�znica: 0 klastr�w
+Windows: zajete 402735104 B, zarezerwowane 1152 klastr�w
+Zgodne co do klastra.
+
+X: 4096: 5563 plików, 39 folderów, 48 ms; Windows 402735104 B (w trakcie 0 B, mapa zajętości 398016512 B), pliki 359542784 B, konta 43192320 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 40 folderów, 10 kont, 6005 nazw plików
+  ok  2 tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 4096 B is the same for both scanners (18.7s)
+pliki i konta: 408879104 B, mapa zajetosci: 408879104 B, r�znica: 0 klastr�w
+Windows: zajete 413073408 B, zarezerwowane 64 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 16992 ms; Windows 413073408 B (w trakcie 0 B, mapa zajętości 408354816 B), pliki 368246784 B, konta 44826624 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  x   3 tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 65536 B is the same for both scanners (35.1s)
+
+pliki i konta: 222200320 B, mapa zajetosci: 222200320 B, r�znica: 0 klastr�w
+Windows: zajete 227249664 B, zarezerwowane 9862 klastr�w
+Zgodne co do klastra.
+
+X: 512: 5563 plików, 39 folderów, 160 ms; Windows 227249664 B (w trakcie 0 B, mapa zajętości 222200320 B), pliki 183726080 B, konta 43523584 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 40 folderów, 10 kont, 6005 nazw plików
+  ok  4 tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 512 B is the same for both scanners (18.5s)
+X: zaraz po usunięciu (1): 5563 plików, 39 folderów, 64 ms; Windows 517828608 B (w trakcie 0 B, mapa zajętości 398827520 B), pliki 359542784 B, konta 158285824 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+
+X: zaraz po usunięciu (2): 5563 plików, 39 folderów, 71 ms; Windows 517828608 B (w trakcie 0 B, mapa zajętości 398827520 B), pliki 359542784 B, konta 158285824 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+
+X: zaraz po usunięciu (3): 5563 plików, 39 folderów, 59 ms; Windows 517828608 B (w trakcie 0 B, mapa zajętości 398827520 B), pliki 359542784 B, konta 158285824 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+
+  ok  5 tests\windows\scan.spec.ts:170:1 › what was deleted just before the scan is not counted: Windows writes its table down with a delay (50.6s)
+C: plik 512 MB usunięty w trakcie: 1193640 plików, 219430 folderów, 7543 ms; Windows 137153900544 B (w trakcie -536862720 B, mapa zajętości 137111023616 B), pliki 134889099264 B, konta 2264801280 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  drugi odczyt: 3698 ms
+  2027-01-01T22:22:15.628Z INFO skan: drugi odczyt pyta Windowsa o 466 plików, w tym zmienione niedawno 355; dziennik ma 34 MB.
+  2027-01-01T22:22:19.158Z INFO skan: drugi odczyt pyta Windowsa o 466 plików, w tym zmienione niedawno 355; dziennik ma 34 MB.
+  ok  6 tests\windows\scan.spec.ts:223:1 › a big file deleted while the disk is read does not spoil the sum: the disk is read once more (23.5s)
+C: plik 512 MB utworzony w trakcie: 1193663 plików, 219430 folderów, 8681 ms; Windows 137839267840 B (w trakcie 536940544 B, mapa zajętości 137796390912 B), pliki 135574462464 B, konta 2264805376 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  drugi odczyt: 3971 ms
+  2027-01-01T22:22:24.034Z INFO skan: drugi odczyt pyta Windowsa o 465 plików, w tym zmienione niedawno 354; dziennik ma 34 MB.
+  2027-01-01T22:22:27.867Z INFO skan: drugi odczyt pyta Windowsa o 487 plików, w tym zmienione niedawno 376; dziennik ma 34 MB.
+  ok  7 tests\windows\scan.spec.ts:238:1 › a big file made while the disk is read is in the result (8.7s)
+C: plik i folder przeniesione, inny plik usunięty: 1193665 plików, 219434 folderów, 8050 ms; Windows 138523807744 B (w trakcie -535556096 B, mapa zajętości 138480930816 B), pliki 136259002368 B, konta 2264805376 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  drugi odczyt: 3756 ms
+  2027-01-01T22:22:42.213Z INFO skan: drugi odczyt pyta Windowsa o 497 plików, w tym zmienione niedawno 386; dziennik ma 34 MB.
+  2027-01-01T22:22:45.686Z INFO skan: drugi odczyt pyta Windowsa o 500 plików, w tym zmienione niedawno 389; dziennik ma 34 MB.
+  ok  8 tests\windows\scan.spec.ts:249:1 › a file and a full folder moved while the disk is read are where they are now (18.1s)
+Y: exFAT: 5 plików, 3 folderów, 55 ms; Windows 3375104 B (w trakcie 0 B, mapa zajętości null B), pliki 3178496 B, konta 0 B, niewyjaśnione 196608 B (5.8252 %), pominięte 0
+  ok  9 tests\windows\scan.spec.ts:310:1 › an internal disk with exFAT is scanned through its folders (6.1s)
+Y: ReFS: 7 plików, 5 folderów, 14 ms; Windows 2835689472 B (w trakcie 0 B, mapa zajętości null B), pliki 2939158528 B, konta 0 B, niewyjaśnione -103469056 B (-3.6488 %), pominięte 1
+  pominięte: denied Y:\System Volume Information\ Access is denied
+  ok 10 tests\windows\scan.spec.ts:328:1 › a disk with ReFS: two names of one file count once, and copies may share their place (8.4s)
+N: sieć: 4 plików, 2 folderów, 27 ms; Windows 137612488704 B (w trakcie 0 B, mapa zajętości null B), pliki 3076112 B, konta 0 B, niewyjaśnione 137609412592 B (99.9978 %), pominięte 0
+  ok 11 tests\windows\scan.spec.ts:354:1 › a network disk is scanned with the rights of the account (2.2s)
+C: obok drugiego: 1193690 plików, 219434 folderów, 4383 ms; Windows 137480646656 B (w trakcie -131080192 B, mapa zajętości 137419657216 B), pliki 135221567488 B, konta 2264870912 B, niewyjaśnione -5791744 B (-0.0042 %), pominięte 0
+D: obok drugiego: 24592 plików, 174 folderów, 4405 ms; Windows 10956173312 B (w trakcie 0 B, mapa zajętości 10951979008 B), pliki 10820333568 B, konta 135839744 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+  ok 12 tests\windows\scan.spec.ts:373:1 › two disks are scanned side by side, and the disk of Windows still adds up (4.4s)
+  ok 13 tests\windows\scan.spec.ts:391:1 › a cancelled scan says so and leaves the way free for the next one (130ms)
+
+
+  1) tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 65536 B is the same for both scanners 
+
+    Error: konto „usn”
+        główny skaner: 2621440 B
+        drugi skaner:  3145728 B
+    zajęte według mapy
+        główny skaner: 408354816 B
+        drugi skaner:  408879104 B
+    Różnice: 2, błędy formatu: 0
+
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      158 |       writeFileSync(json, JSON.stringify(second))
+      159 |       const same = run('python', [resolve('tests/ntfs/drugi/porownaj.py'), result, json])
+    > 160 |       expect(same.code, same.out).toBe(0)
+          |                                   ^
+      161 |       say(same.out.trim())
+      162 |       // Not „≤ 0,1 %”: nothing writes to this disk, so not a byte may be left.
+      163 |       expect(view.summary().balance).toMatchObject({ unexplained: 0, complete: true })
+        at C:\rs\piec\tests\windows\scan.spec.ts:160:35
+
+    Error Context: test-results\windows\windows-scan-the-test-disk-ff549--the-same-for-both-scanners\error-context.md
+
+    Error Context: test-results\windows\windows-scan-the-test-disk-ff549--the-same-for-both-scanners\error-context.md
+
+  1 failed
+    tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 65536 B is the same for both scanners 
+  12 passed (3.5m)
+=== piec tests/windows/system-odczyt.spec.ts .
+
+Running 11 tests using 1 worker
+
+startup.list: 112 ms
+  ok  1 tests\windows\system-odczyt.spec.ts:32:1 › autostart has the entries and the switches of Task Manager (1.9s)
+tasks.list: 477 ms
+  ok  2 tests\windows\system-odczyt.spec.ts:66:1 › tasks are the ones the scheduler shows, hidden ones too (2.3s)
+services.list: 2053 ms
+  ok  3 tests\windows\system-odczyt.spec.ts:89:1 › services have the names, the start and the state Windows gives them (2.7s)

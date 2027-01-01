@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\skan-d.jsonl -TotalCount 4 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) } …  [1.0 s]
+{"t":"2027-01-01T07:04:52.022Z","round":0,"scen":"scan D","build":"base","ms":3604,"phases":{"mft":1794,"names":50,"write":140},"size":53082280}
+{"t":"2027-01-01T07:04:55.656Z","round":0,"scen":"scan D","build":"l2","ms":2975,"phases":{"mft":1489,"names":50,"write":87},"size":53082280}
+{"t":"2027-01-01T07:04:59.300Z","round":0,"scen":"scan D","build":"l4","ms":2990,"phases":{"mft":1495,"names":48,"write":85},"size":53082280}
+{"t":"2027-01-01T07:05:02.963Z","round":0,"scen":"scan D","build":"l8","ms":2998,"phases":{"mft":1497,"names":49,"write":90},"size":53082280}
+{"t":"2027-01-01T06:37:32.607Z","round":0,"scen":"scan C","build":"base","ms":6013,"phases":{"mft":4954,"names":94,"write":191},"size":152743488}
+{"t":"2027-01-01T06:37:38.554Z","round":0,"scen":"scan C","build":"l2","ms":5237,"phases":{"mft":4526,"names":94,"write":190},"size":152743528}
+{"t":"2027-01-01T06:37:44.582Z","round":0,"scen":"scan C","build":"l4","ms":5247,"phases":{"mft":4527,"names":94,"write":195},"size":152743528}
+{"t":"2027-01-01T06:37:50.531Z","round":0,"scen":"scan C","build":"l8","ms":5217,"phases":{"mft":4524,"names":97,"write":193},"size":152743528}
+
+FreePhysicalMemory
+------------------
+          10246856
+
+
+
+
+FriendlyName                  MediaType BusType         Size
+------------                  --------- -------         ----
+Microsoft NVMe Direct Disk v2 SSD       NVMe    236223201280
+Virtual_Disk NVME Premium     SSD       NVMe    161061273600

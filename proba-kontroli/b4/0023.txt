@@ -1,0 +1,10 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 8 | % { $_.Substring(0, [Math]::Min(1200, $_.Length)) }  [0.5 s]
+02:44:48.030 WYNIK {"op":"odniesienie","dane":"osobne","dysk":"C","zimno":false,"plikow":10000,"bajtow":66552696,"proba":1,"zmiana-zwykla-1":2438,"zmiana-zwykla-8":80426,"zmiana-grupa-8":83028,"zmiana-pewna-1":181273,"zmiana-pewna-8":178877,"zmiana-pewna-32":199020,"move":4360,"del":3232,"usun-8-watkow":1413}
+02:44:48.030 === temp:10000:1:ct
+02:44:57.647 cisza po 4020 ms
+02:45:06.356 Zaznaczone: 1 kategoria, 81,7 MB
+02:45:08.904 cisza po 2521 ms
+02:45:12.218 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":1858,"koniec":"1","etapy":[[2,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[58,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz: 0 z 10 000. ¦ okno: Wyczyścić 1 kategorię?"],[1857,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[1858,"okno: Wyczyścić 1 kategorię?"]],"pts":[[2,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[407,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz: 1 800 z 10 000. ¦ okno: Wyczyścić 1 kategorię?"],
+02:45:12.219 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.81,7 MBMiejsca, z których to zniknie:C:\Users\runneradmin\AppData\Local\Temp10 000 rzeczy w tym folderze81,7 MBDo kwarantanny trafi 10 000 plików, 81,7 MB. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem. Jedno pytanie wymienia wszystkie swoje foldery i obejmuje najwyżej 2 000 rzeczy, więc może być ich kilka.„Usuń trwale
+02:45:14.754 cisza po 2507 ms
+> bez-zrzutu   [0.0 s]

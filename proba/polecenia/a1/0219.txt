@@ -1,0 +1,6 @@
+klik 480 455 3
+klawisz delete
+czekaj 2
+kolko 600 500 10
+czekaj 2
+zrzut

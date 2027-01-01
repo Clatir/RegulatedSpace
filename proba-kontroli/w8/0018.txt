@@ -1,0 +1,64 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skan.mjs') | Out-Null …  [0.2 s]
+3852
+> ps C:\rs\zb.ps1 s2 a664d0c9 okno
+cd C:\rs; $env:SUMA='1'; node skan.mjs 5 C,D base=C:\rs\base s2=C:\rs\s2 2>&1 | Out-String -Width 400  [128.2 s]
+a664d0c9 Historia skanów w zstd: zapis i otwarcie kilka razy szybsze, plik o połowę mniejszy
+programow 4
+[32m✓ built in 1.34s[39m
+skan C         1 mft          base   mediana     3810  (3573..4227, 5)
+skan C         1 mft          s2     mediana     3627  (3495..4271, 5)
+skan C         1 names        base   mediana      122  (116..124, 5)
+skan C         1 names        s2     mediana      126  (113..128, 5)
+skan C         1 start        base   mediana      203  (169..425, 5)
+skan C         1 start        s2     mediana      181  (152..480, 5)
+skan C         1 write        base   mediana      220  (213..261, 5)
+skan C         1 write        s2     mediana     90.2  (89.5..95.8, 5)
+skan C         2 usluga       base   mediana     4355  (4148..4938, 5)
+skan C         2 usluga       s2     mediana     4123  (3865..4633, 5)
+skan C         3 take         base   mediana      538  (530..648, 5)
+skan C         3 take         s2     mediana      246  (242..250, 5)
+skan C         4 widok        base   mediana     26.7  (25.4..27.7, 5)
+skan C         4 widok        s2     mediana     25.9  (23.8..29.4, 5)
+skan C         5 do widoku    base   mediana     4912  (4749..5605, 5)
+skan C         5 do widoku    s2     mediana     4395  (4137..4904, 5)
+skan C         6 zapis        base   mediana      823  (820..848, 5)
+skan C         6 zapis        s2     mediana      325  (320..347, 5)
+skan C         7 rodzaje      base   mediana      379  (376..391, 5)
+skan C         7 rodzaje      s2     mediana     85.8  (84.8..94.2, 5)
+skan C         8 otwarcie     base   mediana      823  (818..857, 5)
+skan C         8 otwarcie     s2     mediana      411  (409..448, 5)
+skan C         9 MB historii  base   mediana     26.4  (26.3..26.4, 5)
+skan C         9 MB historii  s2     mediana     23.5  (23.4..23.5, 5)
+skan C         pliki          base   mediana  1190213  (1190212..1190213, 5)
+skan C         pliki          s2     mediana  1190213  (1190212..1190213, 5)
+skan D         1 mft          base   mediana     1498  (1495..1509, 5)
+skan D         1 mft          s2     mediana     1503  (1499..1511, 5)
+skan D         1 names        base   mediana     50.7  (50.0..51.9, 5)
+skan D         1 names        s2     mediana     51.4  (51.0..51.6, 5)
+skan D         1 start        base   mediana     1200  (1196..1287, 5)
+skan D         1 start        s2     mediana     1198  (1194..1214, 5)
+skan D         1 write        base   mediana      114  (111..115, 5)
+skan D         1 write        s2     mediana     45.4  (43.7..51.2, 5)
+skan D         2 usluga       base   mediana     2861  (2858..2958, 5)
+skan D         2 usluga       s2     mediana     2800  (2798..2814, 5)
+skan D         3 take         base   mediana      326  (309..330, 5)
+skan D         3 take         s2     mediana      116  (112..120, 5)
+skan D         4 widok        base   mediana      7.8  (7.3..8.2, 5)
+skan D         4 widok        s2     mediana     10.7  (7.3..13.3, 5)
+skan D         5 do widoku    base   mediana     3199  (3176..3282, 5)
+skan D         5 do widoku    s2     mediana     2929  (2917..2939, 5)
+skan D         6 zapis        base   mediana      371  (370..373, 5)
+skan D         6 zapis        s2     mediana      152  (151..156, 5)
+skan D         7 rodzaje      base   mediana      241  (238..249, 5)
+skan D         7 rodzaje      s2     mediana     51.8  (49.5..57.6, 5)
+skan D         8 otwarcie     base   mediana      458  (444..460, 5)
+skan D         8 otwarcie     s2     mediana      206  (202..208, 5)
+skan D         9 MB historii  base   mediana     12.0  (12.0..12.0, 5)
+skan D         9 MB historii  s2     mediana     11.7  (11.7..11.7, 5)
+skan D         pliki          base   mediana   802447  (802447..802447, 5)
+skan D         pliki          s2     mediana   802447  (802447..802447, 5)
+{"C":{"74f360fd7f6aa9ed":["base0"],"31291c57d62c3948":["s20"],"f7e86139090faeaf":["s21"],"457500139f83f9b9":["base1"],"063dcc516412f1fe":["base2"],"578474af3504415c":["s22"],"a6ad2d7f97b2120b":["s23"],"1653448626bfc6f4":["base3"],"f0112a4a172743ed":["base4"],"d33ed8a7f65cc795":["s24"]},"D":{"cf62518193dfed54":["base0","s20","s21","base1","base2","s22","s23","base3","base4","s24"]}}

@@ -1,0 +1,11 @@
+klik 1087 822
+czekaj 3
+zrzut
+klawisz esc
+czekaj 2
+klik 327 93
+czekaj 3
+zrzut
+klik 400 167
+czekaj 1
+zrzut

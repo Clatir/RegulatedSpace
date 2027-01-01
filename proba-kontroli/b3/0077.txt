@@ -1,0 +1,25 @@
+> bez-zrzutu   [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\b\Short.cs') | Out-Null …  [0.2 s]
+3199
+> ps cd C:\rs\b; & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:Short.exe Short.cs | Out-String …  [0.3 s]
+
+priv 0
+create create 0 short CF9C08~1 set 0 short cf9c0843f8f24dd3ad64c2aa11d115b8 after cf9c0843f8f24dd3ad64c2aa11d115b8
+reopen create 0 short ABA0C8~1 set 0 short aba0c865c4dd4104ac60352ef97bb589 after aba0c865c4dd4104ac60352ef97bb589
+create-child create 0 short 2FA6C3~1 set c0000022 short 2FA6C3~1 after 2FA6C3~1
+file create 0 short 8684D0~1.JSO set 0 short 8684d088dacc4714bc472b23ed1f3c89.json after 8684d088dacc4714bc472b23ed1f3c89.json
+create-noprivilege create 0 short 6D8A91~1 set 0 short 6d8a91ba59e9400aa7e5b98c91ecac5e after 6d8a91ba59e9400aa7e5b98c91ecac5e
+priv 0
+create create 0 short 533e3621d6a741619a277d3c771153f9 set 0 short 533e3621d6a741619a277d3c771153f9 after 533e3621d6a741619a277d3c771153f9
+reopen create 0 short 7f640a8cdd494026884088586c7eece2 set 0 short 7f640a8cdd494026884088586c7eece2 after 7f640a8cdd494026884088586c7eece2
+create-child create 0 short 42d2a6047fe648748306bb251c19f981 set c0000022 short 42d2a6047fe648748306bb251c19f981 after 42d2a6047fe648748306bb251c19f981
+file create 0 short 849b5e94de6645ea8435c848ae425478.json set 0 short 849b5e94de6645ea8435c848ae425478.json after 849b5e94de6645ea8435c848ae425478.json
+create-noprivilege create 0 short 3531f36233f746f095934a370bf16cba set 0 short 3531f36233f746f095934a370bf16cba after 3531f36233f746f095934a370bf16cba
+The volume state is: 0 (8dot3 name creation is ENABLED)
+The registry state is: 2 (Per volume setting - the default)
+
+Based on the above settings, 8dot3 name creation is ENABLED on "C:"
+The volume state is: 1 (8dot3 name creation is DISABLED)
+The registry state is: 2 (Per volume setting - the default)
+
+Based on the above settings, 8dot3 name creation is DISABLED on "D:"

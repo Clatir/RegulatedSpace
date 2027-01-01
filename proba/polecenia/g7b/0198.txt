@@ -1,0 +1,2 @@
+bez-zrzutu
+ps cmd /c rd /s /q "\\?\C:\rs-test\przenoszenie\Dużo naraz"; Test-Path "C:\rs-test\przenoszenie\Dużo naraz"

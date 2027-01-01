@@ -1,0 +1,63 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.2 s]
+Running 4 tests using 1 worker
+
+nic: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+atrybuty opisu: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+podmieniony bajt opisu: zmienione 0, ubyło 1, uporządkowane 1, odczytane 2
+opis jak był: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+rzecz zabrana z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+rzecz z powrotem w grupie: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+coś obcego w grupie: zmienione 0, ubyło 0, uporządkowane 1, odczytane 32
+bez obcego: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+druga kopia opisu grupy zepsuta: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+prawa wpisu dla wszystkich: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+prawa wpisu dla wszystkich jeszcze raz: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+prawa folderu z rzeczami grupy dla wszystkich: zmienione 0, ubyło 0, uporządkowane 1, odczytane 31
+obcy folder w składzie: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+obcy folder leży dalej: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+obcy folder znika: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+dużo obcych zmian obok: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+nowa rzecz: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+druga nowa rzecz: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+rzecz zabrana z wpisu: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+nowa grupa: zmienione 12, ubyło 0, uporządkowane 1, odczytane 1
+powrót jednej z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+powrót osobnych: zmienione 0, ubyło 2, uporządkowane 0, odczytane 1
+usunięcie na zawsze jednej z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+druga nazwa pliku znika: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+  x  1 tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to (5.6s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A1215%3A1 › lista z pamięci jest taka jak z pełnego odczytu%2C cokolwiek i ktokolwiek zmienił%2C a czytane jest tylko to,line=1263,col=56::  1) tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to %0A    Error: druga nazwa pliku znika%0A%0A    expect(received).toBe(expected) // Object.is equality%0A%0A    Expected: 1%0A    Received: 0%0A%0A      1261 |     expect(r.order, name).toBeLessThanOrEqual(order)%0A      1262 |     expect(r.list, name).toBeLessThanOrEqual(read)%0A    > 1263 |     if (changed !== undefined) expect(r.changed, name).toBe(changed)%0A           |                                                        ^%0A      1264 |     await mine.right(name)%0A      1265 |   }%0A      1266 |   await back([...v.group.slice(2), v.folder, v.named])%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:1263:56
+  ok 2 tests\windows\quarantine-group.spec.ts:1304:1 › opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem (2.7s)
+  ok 3 tests\windows\quarantine-group.spec.ts:1337:1 › prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają (13.3s)
+  ok 4 tests\windows\quarantine-group.spec.ts:1362:1 › dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założony na nowo nie udaje starego (1.5s)
+
+
+  1) tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to 
+
+    Error: druga nazwa pliku znika
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 1
+    Received: 0
+
+      1261 |     expect(r.order, name).toBeLessThanOrEqual(order)
+      1262 |     expect(r.list, name).toBeLessThanOrEqual(read)
+    > 1263 |     if (changed !== undefined) expect(r.changed, name).toBe(changed)
+           |                                                        ^
+      1264 |     await mine.right(name)
+      1265 |   }
+      1266 |   await back([...v.group.slice(2), v.folder, v.named])
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:1263:56
+
+    Error Context: test-results\windows\windows-quarantine-group-l-52e78-nił-a-czytane-jest-tylko-to\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-group-l-52e78-nił-a-czytane-jest-tylko-to\error-context.md
+
+  1 failed
+    tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to 
+  3 passed (1.7m)
+::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to %0A  3 passed (1.7m)
+KONIEC 1

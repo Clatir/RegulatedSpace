@@ -1,0 +1,38 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Date | Out-String; Get-Item C:\rs\m9-test.txt | Select LastWriteTime,Length | Out-String; schtasks /query /tn rs-testy-m9 /v /fo list | Select-Str …  [0.3 s]
+
+piątek, 1 stycznia 2027 04:56:26
+
+
+
+
+LastWriteTime      Length
+-------------      ------
+1.01.2027 04:56:20   1474
+
+
+
+
+Status:                               Running
+Last Run Time:                        1.01.2027 04:55:34
+Last Result:                          267009
+
+
+
+
+Name    Id      CPU StartTime         
+----    --      --- ---------         
+node  4580 2,640625 1.01.2027 04:55:35
+node 10668 0,453125 1.01.2027 04:55:35
+node 12204 0,515625 1.01.2027 04:56:20
+
+
+
+
+Running 97 tests using 1 worker
+
+  ok  1 tests\windows\quarantine.spec.ts:339:1 › folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy (2.0s)
+  ok  2 tests\windows\quarantine.spec.ts:383:1 › pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z drugą nazwą gdzie indziej (1.9s)
+  x   3 tests\windows\quarantine.spec.ts:406:1 › we wpisie kwarantanny nie ma krótkich nazw, a rzecz wraca ze swoją (1.4s)
+
+::error file=tests\windows\quarantine.spec.ts,title=tests\windows\quarantine.spec.ts%3A406%3A1 › we wpisie kwarantanny nie ma krótkich nazw%2C a rzecz wraca ze swoją,line=416,col=80::  1) tests\windows\quarantine.spec.ts:406:1 › we wpisie kwarantanny nie ma krótkich nazw, a rzecz wraca ze swoją %0A    Error: .%0A%0A    expect(received).toBe(expected) // Object.is equality%0A%0A    Expected: ""%0A    Received: "D898FB~1"%0A%0A      414 |   const entry = snap(`${HOLD}\\${a!.id}`)%0A      415 |   expect(entry.map((l) => l.split(' | ')[0]).sort()).toEqual(['.', '.\\content.bin', '.\\item', '.\\meta.json'])%0A    > 416 |   for (const name of ['.', '.\\meta.json']) expect(shortOf(entry, name), name).toBe('')%0A          |                                                                                ^%0A      417 |   await back(a!.id!)%0A      418 |   expect(shortOf(snap(path), '.')).toBe(before)%0A      419 | })%0A        at C:\rs\m9\tests\windows\quarantine.spec.ts:416:80

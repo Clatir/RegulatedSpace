@@ -1,0 +1,7 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -match '^::error' } | % { $_.Replace('%0A',"`n").Replace('%3A',':').Replace('%2C',',') } | Out-String -Width 2500
+XX
+ps <<XX
+Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500
+XX

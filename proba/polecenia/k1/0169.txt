@@ -1,0 +1,8 @@
+klik 726 481
+czekaj 4
+zrzut
+klawisz enter
+czekaj 3
+zrzut
+klawisz enter
+czekaj 15

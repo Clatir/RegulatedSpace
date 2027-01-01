@@ -1,0 +1,12 @@
+> klik 1253 216  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1008 275  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.2 s]
+> klik 618 611  [0.4 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.1 s]
+> host ls -A /proba/s415/zwykly  [0.0 s]
+Album
+Duży
+jeden plik.bin

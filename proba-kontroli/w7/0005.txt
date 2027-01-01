@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b095530.txt -Encoding utf8  [0.2 s]
+file:///C:/g/przen.mjs:31
+  const [, kind, n, from, to] = m
+                                ^
+
+TypeError: m is not iterable
+    at scenario (file:///C:/g/przen.mjs:31:33)
+    at file:///C:/g/przen.mjs:75:14
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.24.0
+KONIEC

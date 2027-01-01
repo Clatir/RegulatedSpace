@@ -19,7 +19,7 @@ interface Disk {
 
 interface Volume { letter: string; serial: string; kind: 'internal' | 'network'; share?: string; own?: boolean | null; ownFolder?: string | null }
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; waits?: string; breaks?: string; keeps?: string; volumes?: Volume[]; together?: Bin['together']; fails?: (cmd: string, args: Record<string, unknown>) => string | null; hangs?: (cmd: string) => Promise<unknown> | null } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; nowhere?: string[]; waits?: string; breaks?: string; keeps?: string; volumes?: Volume[]; together?: Bin['together']; fails?: (cmd: string, args: Record<string, unknown>) => string | null; hangs?: (cmd: string) => Promise<unknown> | null } = {}) {
   const erased: string[][] = []
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
@@ -71,7 +71,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
           if (o.breaks) return { ok: false, code: 'czesciowo', error: o.breaks, unsure: true }
           if (o.waits) return { ok: false, code: 'bez-odpowiedzi', error: o.waits, waiting: moved.map((m) => ({ id: m.id!, path: m.path, files: 1, bytes: 5 * MB })) }
           if (o.keeps) return { ok: true, value: { removed: { files: moved.length - 1, bytes: (moved.length - 1) * 5 * MB, places: moved.length - 1 }, refused: moved.filter((m) => m.path === o.keeps).map((m) => ({ ...m, code: 'zostalo', error: 'Plik jest używany.' })) } }
-          return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB, places: moved.length }, refused: [] } }
+          return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses, ...(o.nowhere && { nowhere: o.nowhere }) } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB, places: moved.length }, refused: [] } }
         }
       })),
     noErase: () => (o.damaged ? { ok: false, code: 'odmowa', error: 'Lista może być niepełna.' } : null),
@@ -462,6 +462,13 @@ describe('taking duplicates', () => {
     }
   })
 
+  it('what nobody knows the place of after a „Nie” is no longer said to have moved', async () => {
+    const w = world({ 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' }, 'C:\\c': { text: 'xyz' } }, { refuses: 'Nie.', nowhere: ['C:\\c'] })
+    const r = await find(w)
+    const ids = r.groups[0]!.files.filter((f) => f.path !== 'C:\\a').map((f) => f.id)
+    const got = await w.doubles.take(r.run, ids, true)
+    expect(got.ok && got.value.results.map((x) => [x.path, x.id, x.code])).toEqual([['C:\\b', 'q-C:\\b', undefined], ['C:\\c', undefined, 'nie-wiadomo']])
+  })
   it('an answer to an older search, an unknown number and „nie ruszać” are refused', async () => {
     const w = world({ ...three(), 'C:\\swiete': { text: 'xyz' } })
     const r = await find(w)

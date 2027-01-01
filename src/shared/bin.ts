@@ -90,6 +90,8 @@ export const STOPPED = 'przerwane'
 export const UNANSWERED = 'bez-odpowiedzi'
 /** The code of a thing whose part got no answer while the quarantine cannot be read: it has neither moved nor stayed, nobody knows (`error`). */
 export const UNKNOWN = 'nie-wiadomo'
+/** Each of `nowhere` as the answer about one thing, so that every screen lists them alike. */
+export const nowhereOf = (paths: readonly string[] = []): PutResult[] => paths.map((path) => ({ path, code: UNKNOWN, error: 'Sprawdź na ekranie „Kwarantanna”, czy to tam leży.' }))
 /** The code of a thing that a removal for good left in the quarantine, with the reason. */
 export const LEFT = 'zostalo'
 /** The code of a removal that has something to say before Windows asks (`error`): asked for again with it as the `note`, the removal goes on. */

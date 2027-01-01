@@ -1,0 +1,12 @@
+bez-zrzutu
+limit 260
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Pierwszy.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICMp6N2sCA1BpZXJ3c3p5LmNzAK1UUU/bQAx+76+w+pSILGQUTRtlkyZgGhKdEB1DGvBwJE5z4nqO7hxaqPjv8zVpxmBCmrT0wWd/F/vzZ6fb21BrdAv/cJ/iEmHfIDO6T7AHFS3AkJ0BVwildp7BoSqASlBQOvQVVMoWBkMk3Lkj08wRWN2iT0DNlLbyTkAsLhnIoh80XkvG6b1nnI/hqZceajWz5Fnn/hly1ljWc0yPrVCjeoruTufY35ro3JGnktMLbUc76VSV+HXNzI8HdXNjdA6elSSG3Cjv4bTrGFZweWjM8bwmx9HwFp1FIwkKY4YJTJFPlOcj58jBR2DXYAIHlXICiN+d0nOrcyowvt7UkF4lEQQWX7TpmMCBaMfrQOTZBdo2gUZbBpVAMCKZ9HfKDpZtoOjwsgc4Hv8j4ResbogMnMkY10yecaz6SjctBaFIDa+PM+Iepdd4vCjZvfRDO26U+WwM5VEXk9bPu6NvK3Jr6ng8APhzdiE+kZ3q9Lu8BhXLBDeMpeO/lEh/ysYksoCLTaVoN/vwLk4gW46yLEtgV5rpGhxDKcpFwdOSLhMA9mFXzNZWKDVlqheK8wq8wL2XTlk5/oaLKN6s5Atlw8L83oDhlTzp1dUQtkBdZtdihnvDwOl91j4JjDZydy2MArzTw0+wOHArSMSST1EK+fTIqNpjkX4nVmaijdEec7KFfDL97GXYMuUgRjvkJwNus443Ocv/mfOArCeD6YXTjCfaYtQLAMQL5XKNsMr2sjR7hP6/CajIH+4ZVm87oHDNTMNqp3XnXsQTjUp4E8wrZOVCKSwe5eeQG1nPbO0NfgEX9M2RCQUAAA==')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Pierwszy.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Pierwszy.cs').Length
+XX
+ps <<XX
+cd C:\rs; C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:C:\rs\pierwszy.exe C:\rs\Pierwszy.cs
+foreach($l in 'C','D'){ C:\rs\pierwszy.exe $l }
+"pula NTFS:"; foreach($c in '\Memory\Pool Nonpaged Bytes','\Memory\Pool Paged Bytes'){ (Get-Counter $c).CounterSamples | % { "$c {0:N0} MB" -f ($_.CookedValue/1MB) } }
+foreach($i in 1..3){ foreach($n in 's1','x2'){ foreach($l in 'D'){ "$n $l " + (& "C:\rs\pamiec-$n.exe" $l 1 | Select-Object -Last 1) } } }
+XX

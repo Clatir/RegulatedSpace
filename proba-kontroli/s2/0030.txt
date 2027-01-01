@@ -1,0 +1,49 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -match '^::error' } | % { $_.Replace('%0A',"`n").Replace('%3A',':').Replace('%2C',',') } | Out …  [0.2 s]
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 50 | Out-String -Width 1500  [0.2 s]
+Running 10 tests using 1 worker
+
+rs-samba-stara: Version 4.15.13, 4645 ms
+rs-samba-nowa: Version 4.23.15, 3387 ms
+sprawdzenie: 282 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 139 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione."]
+C:\rs-test\samba\dysk\Album → T:\Album: 1533 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 220 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 962 ms
+T:\jeden plik.bin → C:\rs-test\samba\z powrotem\jeden plik.bin: 120 ms
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  ok  1 tests\windows\samba.spec.ts:245:5 › samba: rs-samba-stara, udział zwykly: a folder and a file go there and back, and nothing else stays (4.6s)
+sprawdzenie: 263 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 138 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą."]
+C:\rs-test\samba\dysk\Album → T:\Album: 2112 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 245 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 973 ms
+T:\jeden plik.bin → C:\rs-test\samba\z powrotem\jeden plik.bin: 123 ms
+  ok  2 tests\windows\samba.spec.ts:245:5 › samba: rs-samba-stara, udział pelny: a folder and a file go there and back, and nothing else stays (5.3s)
+sprawdzenie: 251 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 134 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione."]
+C:\rs-test\samba\dysk\Album → T:\Album: 2215 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 189 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 932 ms
+T:\jeden plik.bin → C:\rs-test\samba\z powrotem\jeden plik.bin: 171 ms
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  ok  3 tests\windows\samba.spec.ts:245:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays (5.3s)
+sprawdzenie: 236 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 134 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą."]
+C:\rs-test\samba\dysk\Album → T:\Album: 2938 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 209 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 809 ms
+T:\jeden plik.bin → C:\rs-test\samba\z powrotem\jeden plik.bin: 142 ms
+  ok  4 tests\windows\samba.spec.ts:245:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays (5.8s)
+cisza w próbie: 12261 ms {"re":2,"ok":false,"code":"blad","error":"Dysk T: nie odpowiada. This operation returned because the timeout period expired."}
+zniknął po 12607 ms
+C:\rs-test\samba\dysk\do próby.txt → T:\do próby.txt: 300 ms
+sieć: czeka 3492 ms, wątek 3124: <First>b__0, limit 10000 ms, uchwyt 1236
+sieć: trwało 12270 ms, wątek 3124: <First>b__0, limit 10000 ms, uchwyt 1236
+  ok  5 tests\windows\samba.spec.ts:284:3 › samba: rs-samba-stara: a server that goes silent during the trial keeps no folder of it once it answers (15.2s)

@@ -1,0 +1,7 @@
+klik 962 443
+czekaj 8
+spokoj 30
+psu <<X
+& C:\Users\Test\.cargo\bin\rustc.exe --version 2>&1 | % { "$_" }; & C:\Users\Test\.cargo\bin\cargo.exe --version 2>&1 | % { "$_" }
+(gci C:\Users\Test\.cargo\bin).Count; (gci C:\Users\Test\Narzedzia).Name -join ', '
+X

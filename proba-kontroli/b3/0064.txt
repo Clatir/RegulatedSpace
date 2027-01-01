@@ -1,0 +1,482 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> ps '' | Set-Content C:\rs\prof.txt …  [23.3 s]
+{"round":0,"scen":"small","build":"p","n":1000,"measure":171,"put":6686,"putParts":[[40,451],[80,666],[160,1040],[200,1262],[200,1200],[200,1228],[120,837]],"list":201,"listFirst":200,"restore":2315,"restoreParts":[[40,104],[80,532],[160,306],[200,373],[200,397],[200,362],[120,241]],"ticket":123,"purge":467}
+
+
+polecenie 444 ms
+  seal.write                 888.8 ms  x40
+  seal.begin                 494.3 ms  x40
+  C uses                     199.9 ms  x1
+  before                      74.8 ms  x33
+  flush1                      69.7 ms  x40
+  count2                      23.3 ms  x40
+  entry                       19.2 ms  x40
+  rename                      18.3 ms  x40
+  journal                     10.8 ms  x40
+  C save                       4.5 ms  x1
+  logend                       4.0 ms  x40
+  C closed                     1.2 ms  x1
+  C tidy                       1.0 ms  x1
+  C stores                     1.0 ms  x1
+  C apart                      0.8 ms  x1
+  C lock                       0.6 ms  x1
+  C mend                       0.4 ms  x1
+  C inorder                    0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 663 ms
+  seal.write                2309.5 ms  x80
+  seal.begin                1143.9 ms  x80
+  C uses                     165.2 ms  x1
+  before                     128.1 ms  x73
+  flush1                     102.5 ms  x80
+  entry                       23.1 ms  x80
+  count2                      21.1 ms  x80
+  rename                      20.0 ms  x80
+  journal                      5.7 ms  x80
+  logend                       5.0 ms  x80
+  C save                       4.1 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.4 ms  x1
+  C apart                      0.4 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 1038 ms
+  seal.write                3707.5 ms  x160
+  seal.begin                2531.6 ms  x160
+  before                     278.9 ms  x153
+  flush1                     179.1 ms  x160
+  C uses                     157.9 ms  x1
+  count2                      45.2 ms  x160
+  rename                      43.4 ms  x160
+  entry                       38.3 ms  x160
+  journal                     17.2 ms  x160
+  logend                       7.6 ms  x160
+  C save                       3.5 ms  x1
+  C apart                      0.6 ms  x1
+  C tidy                       0.6 ms  x1
+  C closed                     0.4 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 1259 ms
+  seal.write                4798.9 ms  x200
+  seal.begin                3078.5 ms  x200
+  before                     362.8 ms  x193
+  flush1                     228.1 ms  x200
+  C uses                     155.9 ms  x1
+  entry                       54.0 ms  x200
+  count2                      52.1 ms  x200
+  rename                      47.0 ms  x200
+  journal                     18.7 ms  x200
+  logend                      10.4 ms  x200
+  C save                       3.6 ms  x1
+  C apart                      0.7 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.4 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 1198 ms
+  seal.write                4496.2 ms  x200
+  seal.begin                2837.2 ms  x200
+  before                     377.5 ms  x193
+  flush1                     232.5 ms  x200
+  C uses                     158.6 ms  x1
+  count2                      59.9 ms  x200
+  entry                       56.2 ms  x200
+  rename                      52.7 ms  x200
+  journal                     28.8 ms  x200
+  logend                      10.9 ms  x200
+  C save                       4.1 ms  x1
+  C apart                      0.7 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.5 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 1225 ms
+  seal.write                4509.2 ms  x200
+  seal.begin                3090.7 ms  x200
+  before                     364.3 ms  x193
+  flush1                     209.6 ms  x200
+  C uses                     157.9 ms  x1
+  count2                      56.7 ms  x200
+  rename                      51.2 ms  x200
+  entry                       48.1 ms  x200
+  journal                     19.0 ms  x200
+  logend                       8.7 ms  x200
+  C save                       3.8 ms  x1
+  C apart                      0.7 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.4 ms  x1
+  C stores                     0.4 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 835 ms
+  seal.write                2934.1 ms  x120
+  seal.begin                1907.6 ms  x120
+  before                     185.8 ms  x113
+  C uses                     160.3 ms  x1
+  flush1                     124.4 ms  x120
+  count2                      32.6 ms  x120
+  entry                       27.3 ms  x120
+  rename                      26.4 ms  x120
+  journal                      8.0 ms  x120
+  logend                       5.4 ms  x120
+  C save                       3.6 ms  x1
+  C apart                      0.5 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.4 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 100 ms
+  R journal                  248.8 ms  x40
+  R rename                   244.4 ms  x40
+  R leaving                   30.2 ms  x40
+  R free                      21.4 ms  x40
+  U seal                      10.6 ms  x40
+  R parent                     3.3 ms  x40
+  U del meta.json              3.2 ms  x40
+  U folder                     3.1 ms  x40
+  U del content.bin            3.1 ms  x40
+  U del purge.json             2.9 ms  x40
+  R mayput                     2.1 ms  x40
+  U del restore.json           2.1 ms  x40
+  R finish                     1.7 ms  x40
+  C mend                       1.7 ms  x1
+  R item                       1.0 ms  x40
+  C tidy                       0.5 ms  x1
+  C stores                     0.5 ms  x1
+  C lock                       0.2 ms  x1
+  C work                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  R clear                      0.0 ms  x40
+  C inorder                    0.0 ms  x1
+polecenie 530 ms
+  R journal                 3366.6 ms  x80
+  R rename                   478.7 ms  x80
+  R leaving                   28.2 ms  x80
+  U seal                      24.5 ms  x80
+  U folder                    23.0 ms  x80
+  R parent                    15.8 ms  x80
+  U del content.bin            8.9 ms  x80
+  U del meta.json              7.8 ms  x80
+  U del restore.json           6.4 ms  x80
+  R mayput                     4.4 ms  x80
+  R finish                     2.7 ms  x80
+  R item                       2.3 ms  x80
+  R free                       2.1 ms  x80
+  C mend                       1.9 ms  x1
+  U del purge.json             0.9 ms  x80
+  C tidy                       0.5 ms  x1
+  C stores                     0.4 ms  x1
+  C lock                       0.1 ms  x1
+  C work                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  R clear                      0.0 ms  x80
+  C inorder                    0.0 ms  x1
+polecenie 305 ms
+  R journal                  995.7 ms  x160
+  R rename                   763.2 ms  x160
+  R leaving                   69.5 ms  x160
+  U del purge.json            63.1 ms  x160
+  U seal                      39.5 ms  x160
+  R parent                    20.0 ms  x160
+  U folder                    15.7 ms  x160
+  U del content.bin           13.5 ms  x160
+  U del meta.json             12.4 ms  x160
+  U del restore.json          10.9 ms  x160
+  R finish                     9.2 ms  x160
+  R mayput                     8.2 ms  x160
+  C work                       6.8 ms  x1
+  R item                       4.2 ms  x160
+  R free                       3.8 ms  x160
+  C mend                       3.0 ms  x1
+  C tidy                       0.5 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  R clear                      0.0 ms  x160
+  C inorder                    0.0 ms  x1
+polecenie 371 ms
+  R journal                 1273.9 ms  x200
+  R rename                   932.8 ms  x200
+  R leaving                   82.4 ms  x200
+  U seal                      58.5 ms  x200
+  C work                      24.5 ms  x1
+  R parent                    24.5 ms  x200
+  U folder                    23.2 ms  x200
+  U del content.bin           18.3 ms  x200
+  U del meta.json             17.0 ms  x200
+  U del restore.json          14.3 ms  x200
+  R mayput                     8.7 ms  x200
+  R finish                     7.7 ms  x200
+  R free                       5.5 ms  x200
+  C mend                       3.6 ms  x1
+  R item                       3.0 ms  x200
+  U del purge.json             1.7 ms  x200
+  C tidy                       0.5 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  R clear                      0.0 ms  x200
+  C inorder                    0.0 ms  x1
+polecenie 395 ms
+  R journal                 1248.1 ms  x200
+  R rename                  1117.1 ms  x200
+  R leaving                   83.4 ms  x200
+  U seal                      53.7 ms  x200
+  R parent                    31.3 ms  x200
+  C work                      24.9 ms  x1
+  U folder                    20.2 ms  x200
+  U del content.bin           17.4 ms  x200
+  U del meta.json             16.4 ms  x200
+  U del restore.json          13.2 ms  x200
+  R mayput                    10.6 ms  x200
+  R finish                     8.2 ms  x200
+  R free                       4.9 ms  x200
+  C mend                       3.7 ms  x1
+  R item                       3.3 ms  x200
+  U del purge.json             1.8 ms  x200
+  C tidy                       0.5 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  R clear                      0.0 ms  x200
+  C inorder                    0.0 ms  x1
+polecenie 360 ms
+  R journal                 1242.4 ms  x200
+  R rename                   870.5 ms  x200
+  R leaving                  135.3 ms  x200
+  U seal                      50.5 ms  x200
+  U folder                    31.8 ms  x200
+  R parent                    25.2 ms  x200
+  U del content.bin           17.7 ms  x200
+  U del meta.json             17.1 ms  x200
+  U del restore.json          13.7 ms  x200
+  R mayput                     9.7 ms  x200
+  R finish                     7.9 ms  x200
+  R free                       6.8 ms  x200
+  R item                       3.7 ms  x200
+  C mend                       3.7 ms  x1
+  U del purge.json             1.8 ms  x200
+  C tidy                       0.5 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C work                       0.1 ms  x1
+  R clear                      0.0 ms  x200
+  C dispose                    0.0 ms  x1
+  C inorder                    0.0 ms  x1
+polecenie 239 ms
+  R journal                  763.7 ms  x120
+  R rename                   527.6 ms  x120
+  U seal                      57.9 ms  x120
+  R leaving                   40.7 ms  x120
+  U del content.bin           28.7 ms  x120
+  C work                      26.5 ms  x1
+  R parent                    16.0 ms  x120
+  U folder                    14.3 ms  x120
+  R finish                    10.6 ms  x120
+  U del meta.json             10.1 ms  x120
+  U del restore.json           8.3 ms  x120
+  R mayput                     6.0 ms  x120
+  R free                       5.3 ms  x120
+  C mend                       2.5 ms  x1
+  R item                       2.2 ms  x120
+  U del purge.json             1.3 ms  x120
+  C tidy                       0.6 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  R clear                      0.0 ms  x120
+  C inorder                    0.0 ms  x1
+polecenie 396 ms
+  seal.write                 837.8 ms  x40
+  seal.begin                 625.4 ms  x40
+  C uses                     173.7 ms  x1
+  before                      66.2 ms  x33
+  flush1                      50.3 ms  x40
+  count2                      12.9 ms  x40
+  rename                      11.5 ms  x40
+  entry                        9.0 ms  x40
+  C save                       4.1 ms  x1
+  journal                      4.0 ms  x40
+  logend                       2.9 ms  x40
+  C tidy                       0.5 ms  x1
+  C closed                     0.4 ms  x1
+  C stores                     0.4 ms  x1
+  C apart                      0.3 ms  x1
+  C lock                       0.2 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 591 ms
+  seal.write                1780.8 ms  x80
+  seal.begin                1177.7 ms  x80
+  C uses                     160.0 ms  x1
+  before                     127.2 ms  x73
+  flush1                      91.4 ms  x80
+  rename                      25.1 ms  x80
+  count2                      25.0 ms  x80
+  entry                       19.9 ms  x80
+  journal                     19.4 ms  x80
+  logend                       4.0 ms  x80
+  C save                       3.7 ms  x1
+  C closed                     0.5 ms  x1
+  C tidy                       0.5 ms  x1
+  C apart                      0.4 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 1039 ms
+  seal.write                3794.4 ms  x160
+  seal.begin                2455.2 ms  x160
+  before                     282.4 ms  x153
+  flush1                     173.4 ms  x160
+  C uses                     158.5 ms  x1
+  count2                      44.0 ms  x160
+  rename                      41.3 ms  x160
+  entry                       34.9 ms  x160
+  journal                      8.9 ms  x160
+  logend                       7.4 ms  x160
+  C save                       3.7 ms  x1
+  C apart                      0.6 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.5 ms  x1
+  C stores                     0.4 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 1238 ms
+  seal.write                4584.8 ms  x200
+  seal.begin                3053.2 ms  x200
+  before                     358.3 ms  x193
+  flush1                     228.6 ms  x200
+  C uses                     161.7 ms  x1
+  count2                      61.3 ms  x200
+  rename                      53.2 ms  x200
+  entry                       48.2 ms  x200
+  journal                     19.5 ms  x200
+  logend                      11.0 ms  x200
+  C save                       3.7 ms  x1
+  C apart                      0.7 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.5 ms  x1
+  C stores                     0.4 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 1637 ms
+  seal.write                6394.1 ms  x200
+  seal.begin                4462.8 ms  x200
+  before                     346.3 ms  x193
+  flush1                     231.3 ms  x200
+  C uses                     159.2 ms  x1
+  count2                      59.5 ms  x200
+  rename                      56.7 ms  x200
+  entry                       49.9 ms  x200
+  journal                     15.1 ms  x200
+  logend                       9.8 ms  x200
+  C save                       3.8 ms  x1
+  C stores                     0.9 ms  x1
+  C apart                      0.7 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.4 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 1305 ms
+  seal.write                4834.2 ms  x200
+  seal.begin                3295.1 ms  x200
+  before                     362.6 ms  x193
+  flush1                     229.3 ms  x200
+  C uses                     160.2 ms  x1
+  count2                      57.1 ms  x200
+  rename                      51.8 ms  x200
+  entry                       51.3 ms  x200
+  journal                     22.5 ms  x200
+  logend                      11.9 ms  x200
+  C save                       6.3 ms  x1
+  C apart                      0.7 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.4 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 808 ms
+  seal.write                2819.3 ms  x120
+  seal.begin                1726.3 ms  x120
+  before                     199.9 ms  x113
+  C uses                     157.6 ms  x1
+  flush1                     134.6 ms  x120
+  count2                      30.9 ms  x120
+  rename                      28.6 ms  x120
+  entry                       27.4 ms  x120
+  journal                      8.9 ms  x120
+  logend                       5.6 ms  x120
+  C save                       3.3 ms  x1
+  C apart                      0.5 ms  x1
+  C tidy                       0.5 ms  x1
+  C closed                     0.4 ms  x1
+  C stores                     0.3 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C mend                       0.0 ms  x1
+  C inorder                    0.0 ms  x1
+  C work                       0.0 ms  x1
+polecenie 104 ms
+  C work                      86.6 ms  x1
+  C mend                      16.6 ms  x1
+  C tidy                       0.6 ms  x1
+  C stores                     0.4 ms  x1
+  C lock                       0.1 ms  x1
+  C dispose                    0.0 ms  x1
+  C inorder                    0.0 ms  x1
+polecenie 395 ms purge count 84 removed 385
+  U mark                     495.5 ms  x1000
+  U folder                   357.3 ms  x1000
+  U open                     349.0 ms  x1000
+  U seal                     297.2 ms  x1000
+  U count                    219.3 ms  x1000
+  U remove                   217.8 ms  x1000
+  U del content.bin          201.0 ms  x1000
+  U del meta.json            131.1 ms  x1000
+  U del purge.json           120.3 ms  x1000
+  U journal                   75.9 ms  x1000
+  U contentof                 69.5 ms  x1000
+  U del restore.json          11.5 ms  x1000

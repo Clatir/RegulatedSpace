@@ -88,7 +88,7 @@ describe('moving to another disk', () => {
   })
 
   it('a scan does not take a folder on another server, which refuses this account, for the end of the disk', () => {
-    expect(net(['W 5 1326 2 32 53 64 1460 50 1392'])).toEqual(['5:denied 1326:denied 2:changed 32:busy 53:offline 64:offline 1460:offline 50:damaged 1392:damaged'])
+    expect(net(['Y 5 1326 2 32 53 64 1460 50 1392'])).toEqual(['5:denied 1326:denied 2:changed 32:busy 53:offline 64:offline 1460:offline 50:damaged 1392:damaged'])
   })
 
   it('takes two ways for one place only when what it wrote there is seen from both', () => {

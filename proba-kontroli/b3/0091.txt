@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','')  …  [0.2 s]
+ta sama usluga: True
+
+  ok  1 tests\windows\quarantine.spec.ts:339:1 › folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy (1.9s)
+  ok  2 tests\windows\quarantine.spec.ts:383:1 › pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z drugą nazwą gdzie indziej (1.6s)
+  ok  3 tests\windows\quarantine.spec.ts:406:1 › we wpisie kwarantanny nie ma krótkich nazw, a rzecz wraca ze swoją (1.3s)
+  ok  4 tests\windows\quarantine.spec.ts:421:1 › lista mówi, że miejsce nie wróci w całości, gdy plik ma drugą nazwę poza folderem (1.2s)
+  ok  5 tests\windows\quarantine.spec.ts:437:1 › przywrócenie niczego nie nadpisuje i odtwarza brakujące foldery z ich prawami (3.2s)
+  ok  6 tests\windows\quarantine.spec.ts:459:1 › plik otwarty w programie zostaje, a wynik mówi, w którym (4.0s)
+  ok  7 tests\windows\quarantine.spec.ts:481:1 › wiele plików otwartych naraz nie zatrzymuje przenoszenia na minuty, a wolne idą (2.5s)
+  ok  8 tests\windows\quarantine.spec.ts:504:1 › files.measure podaje te same liczby co skan: strumienie, twarde dowiązania, kompresja, WOF, dziury (3.9s)
+  ok  9 tests\windows\quarantine.spec.ts:556:1 › files.measure mówi, kiedy ostatnio coś tam powstało albo się zmieniło, także głęboko i przy starej dacie zmiany (2.5s)
+  ok 10 tests\windows\quarantine.spec.ts:574:1 › straż ścieżek odmawia tekstom, które mówią co innego, niż otwierają (2.8s)
+  ok 11 tests\windows\quarantine.spec.ts:602:1 › straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury (4.0s)
+  ok 12 tests\windows\quarantine.spec.ts:657:1 › program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a dowiązanie do sieci nikogo nie zatrzymuje (4.8s)
+  ok 13 tests\windows\quarantine.spec.ts:695:1 › dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa (4.5s)
+  ok 14 tests\windows\quarantine.spec.ts:713:1 › inny plik pod tą samą nazwą i inna zawartość folderu: „zmienione”, nic się nie dzieje (1.4s)
+  ok 15 tests\windows\quarantine.spec.ts:742:1 › rzecz podmieniona między sprawdzeniem a zajęciem: ani nowa rzecz, ani cel dowiązania nie znika (16.6s)

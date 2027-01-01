@@ -1,0 +1,2 @@
+bez-zrzutu
+psu! Get-Process czesto -EA 0 | select Id,CPU | Out-String; Stop-Process -Name czesto -Force; Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'bieg-sumy|skroty.mjs|bieg-czesto' } | % { "$($_.ProcessId) $($_.CommandLine)"; Stop-Process -Id $_.ProcessId -Force }; Get-Process rs-agent -EA 0 | Stop-Process -Force

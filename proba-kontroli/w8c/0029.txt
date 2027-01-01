@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skan.mjs') | Out-Null …  [0.3 s]
+3852
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-skan.ps1') | Out-Null …  [0.2 s]
+154
+> ps Remove-Item C:\rs\out-skan.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy Byp …  [0.3 s]
+ruszylo

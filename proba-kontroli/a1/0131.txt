@@ -1,0 +1,16 @@
+> klik 686 595  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1049 49  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 72 51  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> klik 72 153  [0.3 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> klik 72 221  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> ps Get-Date  [1.3 s]
+
+niedziela, 2 stycznia 2028 00:12:09

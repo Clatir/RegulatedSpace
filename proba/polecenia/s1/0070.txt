@@ -1,0 +1,2 @@
+host docker ps -a --format '{{.Names}} {{.Status}}'; docker logs --tail 5 s415; ss -tn 'sport = :4415'; ss -tln | grep 44
+zrzut

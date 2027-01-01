@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> limit 110  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [0.3 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zimne2.mjs') | Out-Null …  [0.2 s]
+880
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps Remove-Item C:\rs\s9 -Recurse -Force -ErrorAction Ignore; git -C C:\rs\base worktree prune …  [75.1 s]
+0a8484aa Start programu: skan dysku Windowsa otwiera się, gdy okno jeszcze się wczytuje
+programow 4
+ProgramList.cs True
+ServiceList.cs True
+4
+programs.list  zimno          s8     mediana     2316  (1694..6194, 7)
+programs.list  zimno          s9     mediana     1983  (1566..5932, 7)
+services.list  zimno          s8     mediana      856  (488..3880, 7)
+services.list  zimno          s9     mediana      760  (579..993, 7)
+programs.list139973 s8+s9 | services.list149310 s8+s9

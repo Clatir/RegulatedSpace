@@ -1,0 +1,23 @@
+klik 259 827
+czekaj 5
+klik 618 611
+czekaj 5
+zrzut
+klik 338 123
+czekaj 4
+klik 400 283
+czekaj 1
+klik 230 828
+czekaj 4
+klik 400 327
+czekaj 1
+klik 230 828
+czekaj 4
+zrzut
+klik 607 123
+czekaj 6
+spokoj 60
+zrzut
+kolko 800 600 8
+czekaj 2
+zrzut

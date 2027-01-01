@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\narz.ps1') | Out-Null …  [1.9 s]
+762
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\KoszP.cs') | Out-Null …  [1.9 s]
+1907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zad2.mjs') | Out-Null …  [1.9 s]
+975
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [2.0 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-rozne.ps1') | Out-Null …  [1.9 s]
+282
+> psu! Remove-Item C:\rs\out-rozne.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy By …  [8.9 s]
+ruszylo

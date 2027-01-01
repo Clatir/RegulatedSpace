@@ -1,0 +1,8 @@
+limit 900
+ps <<X
+Get-CimInstance Win32_OperatingSystem | select Caption,Version,BuildNumber | fl
+Get-MpComputerStatus | select AMProductVersion,AMEngineVersion,AntivirusSignatureVersion,RealTimeProtectionEnabled,IsTamperProtected | fl
+Update-MpSignature 2>&1 | out-string
+Get-MpComputerStatus | select AMProductVersion,AMEngineVersion,AntivirusSignatureVersion | fl
+$s=New-Object -ComObject Microsoft.Update.Session; $r=$s.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0"); $r.Updates | % { $_.Title }
+X

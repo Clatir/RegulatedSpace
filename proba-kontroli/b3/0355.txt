@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12159
+> ps $env:N='500' …  [19.0 s]
+{"round":0,"scen":"one","build":"base","put":[290,217,222,222,223,221],"back":[35,18,18,18,19,18]}
+{"round":0,"scen":"one","build":"n16","put":[239,189,183,189,185,185],"back":[34,15,16,14,15,15]}
+{"round":0,"scen":"one","build":"n19","put":[258,193,189,184,187,190],"back":[35,14,14,14,14,15]}
+{"round":1,"scen":"one","build":"n19","put":[244,185,186,186,187,188],"back":[34,16,18,15,14,14]}
+{"round":1,"scen":"one","build":"n16","put":[240,194,347,191,192,191],"back":[33,21,17,14,15,14]}
+{"round":1,"scen":"one","build":"base","put":[266,211,210,213,213,211],"back":[38,18,16,16,18,17]}
+{"round":2,"scen":"one","build":"base","put":[267,217,212,199,202,208],"back":[35,15,16,18,18,16]}
+{"round":2,"scen":"one","build":"n16","put":[244,191,196,196,189,188],"back":[35,17,15,16,14,16]}
+{"round":2,"scen":"one","build":"n19","put":[249,198,189,191,193,222],"back":[36,14,14,19,14,18]}

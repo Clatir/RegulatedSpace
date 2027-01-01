@@ -1,0 +1,16 @@
+klik 400 425
+czekaj 1
+klik 1315 822
+czekaj 3
+klik 770 271
+czekaj 6
+zrzut
+klik 618 611
+czekaj 2
+siec off
+zrzut
+host find $DYSKI/nas -name 'p*.bin' | wc -l
+czekaj 20
+zrzut
+czekaj 50
+zrzut

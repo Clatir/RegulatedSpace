@@ -1,0 +1,7 @@
+> ps $f='C:\pomiar\wyniki.jsonl'; $l=[IO.File]::ReadAllLines($f); $z=@($l | ? { $_ -match 'zamknęło się samo' }); "usuwam $($z.Count)"; [IO.File]::WriteAll …  [1.6 s]
+usuwam 1
+    at async Rs.scan (file:///C:/pomiar/rs.mjs:125:5)
+    at async Object.skan (file:///C:/pomiar/zad.mjs:65:67)
+    at async main (file:///C:/pomiar/zad.mjs:285:11)
+04:49:51.222 === przenies:pliczek:D:N:1
+> spokoj 3  [1.3 s]

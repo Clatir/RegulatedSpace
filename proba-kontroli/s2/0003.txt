@@ -1,0 +1,106 @@
+> limit 200  [0.0 s]
+> ps $ErrorActionPreference='Continue' …  [24.2 s]
+Added user nas.
+Load smb config files from /etc/samba/smb.conf
+Loaded services file OK.
+Weak crypto is allowed
+
+Server role: ROLE_STANDALONE
+Added user nas.
+Load smb config files from /etc/samba/smb.conf
+Loaded services file OK.
+Weak crypto is allowed by GnuTLS (e.g. NTLM as a compatibility fallback)
+
+Server role: ROLE_STANDALONE
+net use 2130 ms
+razem 2237 ms
+net use 3086 ms
+razem 3139 ms
+
+
+[błędy] net : System error 67 has occurred.
+At C:\ProgramData\proba-s.ps1:34 char:2
++  net use $v[3] "\\$($v[2])\rs-domyslne" nas12345 /user:nas /tcpport:$ ...
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (System error 67 has occurred.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The network name cannot be found.
+gci : Cannot find drive. A drive with the name 'S' does not exist.
+At C:\ProgramData\proba-s.ps1:36 char:2
++  gci "$($v[3])\"
++  ~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (S:String) [Get-ChildItem], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+out-file : Cannot find drive. A drive with the name 'S' does not exist.
+At C:\ProgramData\proba-s.ps1:37 char:11
++  'x' > "$($v[3])\a.txt"; Rename-Item "$($v[3])\a.txt" b.txt; gci "$($ ...
++           ~~~~~
+    + CategoryInfo          : ObjectNotFound: (S:String) [Out-File], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.OutFileCommand
+ 
+Rename-Item : Cannot find drive. A drive with the name 'S' does not exist.
+At C:\ProgramData\proba-s.ps1:37 char:26
++  'x' > "$($v[3])\a.txt"; Rename-Item "$($v[3])\a.txt" b.txt; gci "$($ ...
++                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (S:String) [Rename-Item], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.RenameItemCommand
+ 
+gci : Cannot find drive. A drive with the name 'S' does not exist.
+At C:\ProgramData\proba-s.ps1:37 char:62
++ ... )\a.txt"; Rename-Item "$($v[3])\a.txt" b.txt; gci "$($v[3])\" | % { " ...
++                                                   ~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (S:String) [Get-ChildItem], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+Remove-Item : Cannot find drive. A drive with the name 'S' does not exist.
+At C:\ProgramData\proba-s.ps1:37 char:109
++ ... ($v[3])\" | % { "$($v[3]) $($_.Name)" }; Remove-Item "$($v[3])\b.txt"
++                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (S:String) [Remove-Item], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand
+ 
+net : System error 67 has occurred.
+At C:\ProgramData\proba-s.ps1:34 char:2
++  net use $v[3] "\\$($v[2])\rs-domyslne" nas12345 /user:nas /tcpport:$ ...
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (System error 67 has occurred.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The network name cannot be found.
+gci : Cannot find drive. A drive with the name 'T' does not exist.
+At C:\ProgramData\proba-s.ps1:36 char:2
++  gci "$($v[3])\"
++  ~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (T:String) [Get-ChildItem], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+out-file : Cannot find drive. A drive with the name 'T' does not exist.
+At C:\ProgramData\proba-s.ps1:37 char:11
++  'x' > "$($v[3])\a.txt"; Rename-Item "$($v[3])\a.txt" b.txt; gci "$($ ...
++           ~~~~~
+    + CategoryInfo          : ObjectNotFound: (T:String) [Out-File], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.OutFileCommand
+ 
+Rename-Item : Cannot find drive. A drive with the name 'T' does not exist.
+At C:\ProgramData\proba-s.ps1:37 char:26
++  'x' > "$($v[3])\a.txt"; Rename-Item "$($v[3])\a.txt" b.txt; gci "$($ ...
++                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (T:String) [Rename-Item], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.RenameItemCommand
+ 
+gci : Cannot find drive. A drive with the name 'T' does not exist.
+At C:\ProgramData\proba-s.ps1:37 char:62
++ ... )\a.txt"; Rename-Item "$($v[3])\a.txt" b.txt; gci "$($v[3])\" | % { " ...
++                                                   ~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (T:String) [Get-ChildItem], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+Remove-Item : Cannot find drive. A drive with the name 'T' does not exist.
+At C:\ProgramData\proba-s.ps1:37 char:109
++ ... ($v[3])\" | % { "$($v[3]) $($_.Name)" }; Remove-Item "$($v[3])\b.txt"
++                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (T:String) [Remove-Item], DriveNotFoundException
+    + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand
+> bez-zrzutu   [0.0 s]

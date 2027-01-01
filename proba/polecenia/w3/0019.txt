@@ -1,0 +1,9 @@
+limit 400
+wroc stary
+psu! <<X
+1..3 | % { Start-Process 'C:\Program Files\Mozilla Firefox\uninstall\helper.exe'; Start-Sleep 6; Get-Process Un_A,helper,uninstaller -ea 0 | Stop-Process -Force; Start-Sleep 2 }
+X
+ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' }
+zrzut
+usun-migawke stary
+migawka stary

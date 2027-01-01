@@ -1,0 +1,29 @@
+> ps ls C:\pomiar\*.jsonl | % { "$($_.Name) $($_.Length)" } …  [9.7 s]
+wyniki.jsonl 9449
+
+powershell          0,17
+MsMpEng             0,05
+System              0,03
+steamwebhelper      0,03
+steam               0,02
+ShellExperienceHost 0,02
+Discord             0,02
+RegulatedSpace      0,02
+
+
+
+
+[błędy] Get-Counter : The specified object was not found on the computer.
+ At line:4 char:1
+ + Get-Counter '\PhysicalDisk(*)\Disk Writes/sec','\PhysicalDisk(*)\Disk ...
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : InvalidResult: (:) [Get-Counter], Exception
+     + FullyQualifiedErrorId : CounterApiError,Microsoft.PowerShell.Commands.GetCounterCommand
+  
+ Get-Counter : The specified object was not found on the computer.
+ At line:4 char:1
+ + Get-Counter '\PhysicalDisk(*)\Disk Writes/sec','\PhysicalDisk(*)\Disk ...
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : InvalidResult: (:) [Get-Counter], Exception
+     + FullyQualifiedErrorId : CounterApiError,Microsoft.PowerShell.Commands.GetCounterCommand
+> bez-zrzutu   [0.0 s]

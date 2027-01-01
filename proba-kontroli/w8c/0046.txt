@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-ChildItem D:\*.vhd*,C:\rs-test\*.vhd* -EA 0 | select FullName,Length | ft -auto | Out-String; Get-Disk | select Number,FriendlyName,BusType,Locati …  [2.4 s]
+FullName         Length
+--------         ------
+D:\rs-512.vhd 210071552
+
+
+
+
+Number FriendlyName                  BusType             Location                                                     
+------ ------------                  -------             --------                                                     
+     2 Msft Virtual Disk             File Backed Virtual D:\rs-512.vhd                                                
+     1 Microsoft NVMe Direct Disk v2 NVMe                Integrated : Bus 10000640 : Device 0 : Function 0 : Adapter 1
+     0 Virtual_Disk NVME Premium     NVMe                Integrated : Bus 12606208 : Device 0 : Function 0 : Adapter 0
+
+
+
+
+DriveLetter FileSystemLabel FileSystem         Size
+----------- --------------- ----------         ----
+          X RSTEST          NTFS         1571749376
+                            FAT32          99614720
+          C Windows         NTFS       160939618304
+          D Temp            NTFS       236205371392

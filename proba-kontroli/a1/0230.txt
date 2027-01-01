@@ -1,0 +1,7 @@
+> ciagnij 500 400 800 600  [1.1 s]
+> czekaj 1  [1.0 s]
+> klik 700 10  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 528 123  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]

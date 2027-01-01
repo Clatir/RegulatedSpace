@@ -1,0 +1,7 @@
+wroc czysta
+ps hostname
+prad
+czekaj-na-windows 150
+wroc czysta
+czekaj 3
+ps (Get-Date).ToString(); Get-Process explorer | % Name

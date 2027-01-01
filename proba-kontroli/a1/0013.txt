@@ -1,0 +1,20 @@
+> klik 1240 560  [0.3 s]
+> czekaj 3  [3.0 s]
+> ps gci C:\Users\Test\Downloads | select Name,Length,LastWriteTime | ft -auto; gc C:\Users\Test\Downloads\RegulatedSpace-Setup.exe -Stream Zone.Identifier -ea 0  [1.6 s]
+
+Name                         Length LastWriteTime      
+----                         ------ -------------      
+7z2409-x64.exe              1637343 3.11.2025 00:00:00 
+node-v22.12.0-win-x64.zip  34872043 20.04.2026 00:00:00
+node-v22.12.0-x64 (1).msi  30818304 12.12.2025 00:00:00
+node-v22.12.0-x64.msi      30818304 12.12.2025 00:00:00
+npp.8.7.Installer.x64.exe   6637056 20.12.2026 00:00:00
+RegulatedSpace-Setup.exe  114640560 1.01.2027 02:04:05 
+
+
+[ZoneTransfer]
+ZoneId=3
+ReferrerUrl=https://github.com/Clatir/RegulatedSpace/releases/tag/v1.1.2
+HostUrl=https://release-assets.githubusercontent.com/github-production-release-asset/1515341791/d5f3230c-3d40-4833-9f61-9301bedc0f7a?sp=r&sv=2018-11-09&sr=b&spr=https&se=2027-01-01T01%3A45%3A48Z&rscd=attachment%3B+filename%3DRegulatedSpace-Setup.exe&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2027-01-01T00%3A44%3A53Z&ske=2027-01-01T01%3A45%3A48Z&sks=b&skv=2018-11-09&sig=p4xYbkO9%2FLAqPSV4VCaU8YJ83rp3%2FaCcENLw2le5JSQ%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5ODc2OTAyNSwibmJmIjoxNzk4NzY1NDI1LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.Saad8PwiexrlEQ7oa7tu8wp3xsZU3bLnxzPRL16ScsY&response-content-disposition=attachment%3B%20filename%3DRegulatedSpace-Setup.exe&response-content-type=application%2Foctet-stream
+> psu Start-Process explorer C:\Users\Test\Downloads  [4.6 s]
+> czekaj 4  [4.0 s]

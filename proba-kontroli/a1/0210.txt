@@ -1,0 +1,8 @@
+> wroc zegar0  [16.8 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 12  [12.0 s]
+> klik 72 289  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 933 628 20  [3.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

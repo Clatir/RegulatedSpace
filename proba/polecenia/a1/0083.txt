@@ -1,0 +1,14 @@
+klik 1010 739
+czekaj 6
+klik 618 611
+czekaj 5
+klik 1010 567
+czekaj 4
+klik 1010 339
+czekaj 4
+klik 1010 184
+czekaj 5
+zrzut
+kolko 800 600 20
+czekaj 2
+zrzut

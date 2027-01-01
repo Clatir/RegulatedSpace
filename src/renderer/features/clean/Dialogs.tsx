@@ -11,7 +11,7 @@ import { cx, ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { askAgain } from '../quarantine/purge'
 import { listenToBin, restore, useBin } from '../quarantine/store'
-import { forGoodNote, goneWord, linksWords, progressWords, refusal, UNSURE } from '../quarantine/words'
+import { apartFromLost, forGoodNote, goneWord, linksWords, progressWords, refusal } from '../quarantine/words'
 import { askClean, closeApp, closeQuestion, hideQuestion, leftToAsk, ownChoice, runClean, showQuestion, stopQuestion, useClean, type Question } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
@@ -221,8 +221,7 @@ export function DoneDialog() {
   const removed = done.reduce((a, d) => a + d.removed.bytes, 0)
   const note = done.find((d) => d.removed.note)?.removed.note
   const [lying, rest] = apart(done.flatMap((d) => d.refused))
-  const refused = rest.filter((r) => r.code !== UNSURE)
-  const lost = rest.filter((r) => r.code === UNSURE)
+  const [refused, lost] = apartFromLost(rest)
   return (
     <Dialog
       title={unsure ? 'Sprawdź, co zostało usunięte' : moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `${goneWord(note)} ${formatSize(removed)}` : nothing && !lost.length ? 'Nic nie zostało usunięte' : 'Czyszczenie skończone'}

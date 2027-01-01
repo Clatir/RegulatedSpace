@@ -5,13 +5,13 @@
  */
 import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
-import { STOPPED, type BinContent, type BinProgress, type RemovedTotals } from '@shared/bin'
+import { STOPPED, UNKNOWN, type BinContent, type BinProgress, type RemovedTotals } from '@shared/bin'
 import { counted, formatSize } from '@shared/format'
 import { onNetwork } from '@shared/net'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
 import type { Order } from '../../lib/lists'
-import { BIN_ORDER, goneWord, UNSURE } from './words'
+import { BIN_ORDER, goneWord } from './words'
 import { useApp } from '../../store/app'
 import { toast, toastError, toastUndo, UNDO_LABEL } from '../../store/toasts'
 
@@ -163,7 +163,7 @@ async function bringBack(ids: string[], paths: ReadonlyMap<string, string>, seen
     const waiting = r.value.filter((x) => x.code === STOPPED).length
     if (waiting) toast(`Przerwano. W kwarantannie zostało: ${positions(waiting)}.`)
     // One list for all that stayed: a hundred messages one over another cannot be read.
-    const stayed = r.value.flatMap((x) => (x.error && x.code !== STOPPED ? [{ path: before.get(x.id) ?? x.path ?? 'Pozycja bez ścieżki', error: x.error, gone: x.code === 'brak', ...(x.code === UNSURE && { unsure: true as const }) }] : []))
+    const stayed = r.value.flatMap((x) => (x.error && x.code !== STOPPED ? [{ path: before.get(x.id) ?? x.path ?? 'Pozycja bez ścieżki', error: x.error, gone: x.code === 'brak', ...(x.code === UNKNOWN && { unsure: true as const }) }] : []))
     if (stayed.length === 1) toastError(`${stayed[0]!.unsure ? 'Nie wiadomo, czy wróciło:' : 'Nie przywrócono'} ${stayed[0]!.path}. ${stayed[0]!.error}`)
     else if (stayed.length) useBin.setState({ stayed })
   } catch (e) {

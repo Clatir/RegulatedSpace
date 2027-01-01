@@ -5,7 +5,8 @@ import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
 import { cx, ProgressBar } from '../../components/ui'
 import { BinProgress } from '../quarantine/BinProgress'
-import { forGoodNote, refusal } from '../quarantine/words'
+import { NotMoved } from '../quarantine/NotMoved'
+import { apartFromLost, forGoodNote, LOST_TITLE } from '../quarantine/words'
 import { closeDoubles, hideDoubles, showDoubles, takeDoubles, useDoubles, type Asked } from './store'
 
 /** Before anything moves, and again after it, the files that stay are looked at: it is a work of its own and has a number of its own. */
@@ -54,7 +55,7 @@ function Window({ asked }: { asked: Asked }) {
 
   return (
     <Dialog
-      title={step.at === 'left' ? (step.lost.length ? 'Sprawdź, czego brakuje' : step.unsure ? 'Sprawdź, co zostało usunięte' : 'Nie wszystko udało się usunąć') : step.at === 'move' ? 'Trwa usuwanie duplikatów' : `Usunąć ${counted(asked.files.length, 'duplikat', 'duplikaty', 'duplikatów')}?`}
+      title={step.at === 'left' ? (step.lost.length ? 'Sprawdź, czego brakuje' : step.unsure ? 'Sprawdź, co zostało usunięte' : apartFromLost(step.refused)[0].length ? 'Nie wszystko udało się usunąć' : LOST_TITLE) : step.at === 'move' ? 'Trwa usuwanie duplikatów' : `Usunąć ${counted(asked.files.length, 'duplikat', 'duplikaty', 'duplikatów')}?`}
       wide
       unasked={unasked}
       onClose={closeDoubles}
@@ -98,7 +99,7 @@ function Window({ asked }: { asked: Asked }) {
               <PathList label="Kopie do przywrócenia" testId="doubles-lost" rows={step.lost.map((l) => ({ path: l.path, note: l.why, bad: true }))} />
             </>
           )}
-          {step.refused.length > 0 && <PathList label="Czego nie udało się usunąć" testId="doubles-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
+          <NotMoved rows={step.refused} testId="doubles-refused" />
         </>
       ) : (
         <>

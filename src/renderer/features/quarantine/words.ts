@@ -1,5 +1,5 @@
 /** Words, order and sums of the page „Kwarantanna”. */
-import type { BinProgress, BinTotals, Waiting } from '@shared/bin'
+import { type BinProgress, type BinTotals, UNKNOWN as LOST, type Waiting } from '@shared/bin'
 import { counted, formatNumber, formatSize, plural, UNKNOWN } from '@shared/format'
 import { QUARANTINE_DAYS, type JournalEntry, type PutResult, type QuarantineItem } from '@shared/quarantine'
 import { matches, ordered, type By, type Order } from '../../lib/lists'
@@ -70,9 +70,11 @@ export const consentWords = (near: boolean, far: boolean): string =>
 export const forGoodNote = (near: boolean, far: boolean): string => `„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. ${consentWords(near, far)}`
 export const FOR_GOOD_NOTE = forGoodNote(true, false)
 
+/** No window says where a thing lies when nobody knows it, nor that it did not go: [the rest, those]. */
+export const apartFromLost = (all: readonly PutResult[]): [PutResult[], PutResult[]] => [all.filter((r) => r.code !== LOST), all.filter((r) => r.code === LOST)]
+/** The title of a window that has nothing else to tell. */
+export const LOST_TITLE = 'Sprawdź, gdzie to teraz leży'
 /** Why a thing stayed, with the program that holds it: the same on every screen that says it. */
-/** The helper fell silent and the quarantine cannot be read: the thing may be on either side, so no page says where it is. */
-export const UNSURE = 'nie-wiadomo'
 export const refusal = (r: PutResult, otherwise = 'Nie udało się przenieść.'): string => `${r.error ?? otherwise}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`
 
 const DOING: Record<BinProgress['what'], string> = {

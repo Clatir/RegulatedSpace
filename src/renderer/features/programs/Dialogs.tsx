@@ -13,9 +13,10 @@ import { errorText } from '../../lib/errors'
 import { keepFocus } from '../../lib/focus'
 import { useApp } from '../../store/app'
 import { BinProgress } from '../quarantine/BinProgress'
+import { NotMoved } from '../quarantine/NotMoved'
 import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { toastMoved, apartFromStopped, removedWords } from '../quarantine/store'
-import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
+import { apartFromLost, FOR_GOOD_NOTE } from '../quarantine/words'
 import { checkFolders, closeResult, forgetLeftovers, keepProgram, skipInQueue, stopChecking, stopQueue, stopWaiting, uninstall, uninstallMany, usePrograms } from './store'
 import { BROWSER_WORDS, ESSENTIAL_WORDS, libraryWindow, nothingFound, queueWords, SOURCE_LABEL, SURE_FOLDERS, totalWords } from './words'
 
@@ -402,7 +403,8 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
       const reason = (of.size > 1 ? `Pozostałość po programach: ${[...of].join(', ')}` : `Pozostałość po programie „${chosen[0]!.program}”`).slice(0, 200)
       const done = (stayed: PutResult[]) => {
         const failed = apartFromStopped(stayed)
-        const still = new Set(stayed.filter((x) => !x.id).map((x) => x.path))
+        // What nobody knows the place of is no longer offered with the size it had.
+        const still = new Set(apartFromLost(stayed)[0].filter((x) => !x.id).map((x) => x.path))
         forget([...still])
         if (!failed.length) return onClose()
         setRefused(failed)
@@ -519,7 +521,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           </ul>
         </>
       )}
-      {refused.length > 0 && <PathList label="Czego nie udało się usunąć" testId="leftovers-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
+      <NotMoved rows={refused} testId="leftovers-refused" />
       {gaps.length > 0 && (
         <ul className="text-[12px] leading-snug text-warn" data-testid="finished-gaps">
           {gaps.map((g) => (

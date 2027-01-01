@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.3 s]
+WYKRYTA bez prawa klienta
+     x  1 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (25.9s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt p
+     Error: expect(received).toMatchObject(expected)
+WYKRYTA bez prawa klienta przed zajeciem
+     x  1 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (18.1s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt p
+     Error: expect(received).toEqual(expected) // deep equality
+0 KONIEC

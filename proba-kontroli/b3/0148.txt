@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\b\TaskLag.cs') | Out-Null …  [0.2 s]
+3316
+> ps cd C:\rs\b; & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:Microsoft.CSharp.dll /out:TaskLag.exe TaskLag.cs | Out-String …  [33.0 s]
+
+zmian 1000, bez zgloszenia 0, pierwsza lista stara 402, opoznienie ms: mediana 0,0, 99% 15,6, najdluzsze 29,6 (rodzaj 3)

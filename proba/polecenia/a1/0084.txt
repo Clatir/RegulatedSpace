@@ -1,0 +1,9 @@
+kolko 800 600 -20
+czekaj 1
+klik 1010 740
+czekaj 4
+klik 1010 585
+czekaj 4
+kolko 800 600 20
+czekaj 2
+zrzut

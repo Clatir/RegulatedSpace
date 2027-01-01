@@ -1,0 +1,5 @@
+ps (gi C:\Users\Test\Downloads\RegulatedSpace-Setup.exe).VersionInfo.ProductVersion; gci C:\Users\Test\AppData\Local\RegulatedSpace -Recurse | % FullName | select -first 10; (gi 'C:\Program Files\RegulatedSpace\rs-service.exe').VersionInfo.FileVersion
+klik 1048 49
+psu Start-Process explorer.exe C:\Users\Test\Downloads
+czekaj 6
+zrzut

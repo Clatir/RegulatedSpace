@@ -1,0 +1,202 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 200 | Out-String -Width 1500  [0.3 s]
+compared: {"type":"move.failed","moveId":"33b3d41511274c45a057828d25fbecb5","code":"blad","error":"Dysk z oryginałem przestał odpowiadać. The network name cannot be found. Nie udało się sprawdzić, czy oryginał jest na swoim miejscu, więc kopia została: „S:\\lokalne\\~RegulatedSpace 33b3d41511274c45a057828d25fbecb5.tmp”."}
+ready: {"type":"move.done","moveId":"1f8e298ebb29476aaf2d0d0bb8eac83c","path":"N:\\Mały","to":"S:\\lokalne\\Zerwane","record":0,"seq":0,"bytes":15650816,"files":339,"shared":false}
+przenoszenie: źródło, etap copy, błąd 67: The network name cannot be found.    at RegulatedSpace.Files.DiskSource.Open(IMoveItem folder, Listed name, Use use)
+   at RegulatedSpace.Files.Mover.Original(Entry e, Step up)
+   at RegulatedSpace.Files.Mover.CopyOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+przenoszenie: źródło, etap compare, błąd 67: The network name cannot be found.    at RegulatedSpace.Files.DiskSource.Open(IMoveItem folder, Listed name, Use use)
+   at RegulatedSpace.Files.Mover.Original(Entry e, Step up)
+   at RegulatedSpace.Files.Mover.Compared(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+przenoszenie: źródło, etap compare, błąd 67: The network name cannot be found.    at RegulatedSpace.Files.DiskSource.Open(IMoveItem folder, Listed name, Use use)
+   at RegulatedSpace.Files.Mover.Take(List`1 found, Dictionary`2 firsts, Dictionary`2 rights, IMoveItem folder, Listed listed, Int32 parent, Use use, Stack`1 way, Stack`1 names)
+   at RegulatedSpace.Files.Mover.Tree(Use use)
+   at RegulatedSpace.Files.Mover.Unchanged(Boolean may)
+   at RegulatedSpace.Files.Mover.Run()
+  ok 47 tests\windows\system-przenoszenie-siec.spec.ts:717:1 › network: when the original goes away with its share, the copy that may be the only one stays (15.9s)
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+ziarno 372235, całe przenoszenie 8373 ms
+zabicia: {"przed kopią":6,"copy, została kopia tymczasowa":5,"folder próby":3,"compare, nazwa docelowa":1}
+  ok 48 tests\windows\system-przenoszenie-siec.spec.ts:743:1 › network: the program ended at any moment leaves the original whole and nothing it does not know of (52.8s)
+  ok 49 tests\windows\system-przenoszenie-siec.spec.ts:792:1 › network: the ordinary build moves a file to a server and back (633ms)
+
+
+  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+
+    Error: N:\Mały → \\127.0.0.1\rs-near\Mały\Pusty\x
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "odmowa",
+    +   "code": "blad",
+        "ok": false,
+      }
+
+      557 |     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+    > 559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+          |                                         ^
+      560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+      561 |     }
+      562 |   }
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:559:41
+
+    Error: N:\Mały → \\127.0.0.1\rs-near\Mały\Pusty\x
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "trafiłaby do samej siebie"
+    Received string:    "Dysk \\\\127.0.0.1\\rs-near nie odpowiada. The network path was not found."
+
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+      559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+    > 560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+          |                                                       ^
+      561 |     }
+      562 |   }
+      563 |   expect(readdirSync(`${near}\\Pusty`)).toEqual(['W środku'])
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:560:55
+
+    Error: N:\Mały → \\127.0.0.1\rs-near\Mały\Pusty\x
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "odmowa",
+    +   "code": "blad",
+        "ok": false,
+      }
+
+      557 |     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+    > 559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+          |                                         ^
+      560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+      561 |     }
+      562 |   }
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:559:41
+
+    Error: N:\Mały → \\127.0.0.1\rs-near\Mały\Pusty\x
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "trafiłaby do samej siebie"
+    Received string:    "Dysk \\\\127.0.0.1\\rs-near nie odpowiada. The network path was not found."
+
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+      559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+    > 560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+          |                                                       ^
+      561 |     }
+      562 |   }
+      563 |   expect(readdirSync(`${near}\\Pusty`)).toEqual(['W środku'])
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:560:55
+
+    Error: N:\Mały → \\127.0.0.1\rs-near\x
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "odmowa",
+    +   "code": "blad",
+        "ok": false,
+      }
+
+      557 |     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+    > 559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+          |                                         ^
+      560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+      561 |     }
+      562 |   }
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:559:41
+
+    Error: N:\Mały → \\127.0.0.1\rs-near\x
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ten sam dysk"
+    Received string:    "Dysk \\\\127.0.0.1\\rs-near nie odpowiada. The network path was not found."
+
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+      559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+    > 560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+          |                                                       ^
+      561 |     }
+      562 |   }
+      563 |   expect(readdirSync(`${near}\\Pusty`)).toEqual(['W środku'])
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:560:55
+
+    Error: N:\Mały → \\127.0.0.1\rs-near\x
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "odmowa",
+    +   "code": "blad",
+        "ok": false,
+      }
+
+      557 |     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+    > 559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+          |                                         ^
+      560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+      561 |     }
+      562 |   }
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:559:41
+
+    Error: N:\Mały → \\127.0.0.1\rs-near\x
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ten sam dysk"
+    Received string:    "Dysk \\\\127.0.0.1\\rs-near nie odpowiada. The network path was not found."
+
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+      559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+    > 560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+          |                                                       ^
+      561 |     }
+      562 |   }
+      563 |   expect(readdirSync(`${near}\\Pusty`)).toEqual(['W środku'])
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:560:55
+
+    Error Context: test-results\windows\windows-system-przenoszeni-37c33-nder-two-names-is-one-place\error-context.md
+
+  Slow test file: tests\windows\siec.spec.ts (7.1m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 failed
+    tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+  48 passed (17.8m)
+KONIEC 1

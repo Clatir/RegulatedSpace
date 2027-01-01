@@ -1,0 +1,15 @@
+> ps $l = gc C:\pomiar\bieg.log -Encoding UTF8; $i = ($l | sls 'folder:male:E:2:5000' | select -Last 1).LineNumber; $l[($i-3)..($i+9)] | % { $_.Substring(0 …  [0.3 s]
+07:09:24.848 cisza po 10102 ms
+07:09:29.739 cisza po 4031 ms
+07:10:00.004 BŁĄD folder:male:E:2:5000 Error: nie da się kliknąć: q('detail-remove')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async usunZDysku (file:///C:/pomiar/zad.mjs:29:23)
+    at async Object.folder (file:///C:/pomiar/zad.mjs:77:7)
+    at async main (file:///C:/pomiar/zad.mjs:315:11)
+07:10:01.007 === przenies:nazwy:C:D:1
+07:10:11.391 cisza po 3522 ms
+07:10:27.068 cel: D:\Cel\pomiar-nazwy | 
+07:10:29.603 cisza po 2506 ms
+07:10:43.217 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"nazwy","dysk":"C→D","plikow":3000,"bajtow":0,"proba":1,"zimno":false,"ms":12165,"koniec":"Przeniesiono „pomiar-nazwy”D:\\Cel\\pomiar-nazwyKopia jest zgodna z oryginałem: 3 000 plików, 47,9 MB. Oryginał leży w kwarantannie. Miejsce na starym dysku wróci dopiero po opróżnieniu kwarantanny.Zamk","etapy":[[1,"move-progress: Zaczynam… ¦ okno
+07:10:47.417 === przenies:gleboki:C:D:1
+> bez-zrzutu   [0.0 s]

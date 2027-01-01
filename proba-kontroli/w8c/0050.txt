@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-ChildItem C:\rs\piec\test-results\windows -Recurse -Filter error-context.md | % { $_.FullName; Get-Content $_.FullName -TotalCount 60 }  [0.5 s]

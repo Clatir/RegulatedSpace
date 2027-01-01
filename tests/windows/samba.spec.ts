@@ -6,10 +6,11 @@
 import { expect, test } from '@playwright/test'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import type { NetPurged, NetWeighed } from '../../src/shared/net'
 import type { PutItem, PutResult, QuarantineItem } from '../../src/shared/quarantine'
-import { Agent, prepare, PROGRAMS, ROOT, run, sleep, type Line } from './tools'
+import { Agent, exe, holdService, PLACE as LOCAL, prepare, PROGRAMS, ps, ROOT, run, service, sleep, stopService, TEST, type Line, type Pipe } from './tools'
 
 interface Server {
   name: string
@@ -31,7 +32,7 @@ const SERVERS: readonly Server[] = [
 /** `zwykly`: as Samba comes. `pelny`: as the makers of these servers set it, with room for all a file can have. */
 const SHARES = ['zwykly', 'pelny'] as const
 const LETTER = 'T:'
-/** The third share, on a disk of this size. The program leaves a hundred MB of it free. */
+/** Another share, on a disk of this size. The program leaves a hundred MB of it free. */
 const MB = 1024 * 1024
 const SMALL = 200 * MB
 
@@ -77,6 +78,12 @@ const settings = (s: Server): string => `[global]
   path = /dane/maly
   read only = no
   valid users = nas
+[rs-prawa]
+  path = /dane/prawa
+  read only = no
+  valid users = nas
+  vfs objects = acl_xattr
+  acl_xattr:ignore system acls = yes
 `
 
 const running = new Map<string, ChildProcess>()
@@ -108,7 +115,7 @@ async function install(s: Server): Promise<void> {
   const version = linux(s, 'smbd --version')
   console.log(`${s.name}: ${version}, ${Date.now() - from} ms`)
   expect(version).toContain(`Version ${s.version}`)
-  linux(s, `mkdir -p /dane/zwykly /dane/pelny /dane/maly /var/lib/samba/private /run/samba
+  linux(s, `mkdir -p /dane/zwykly /dane/pelny /dane/maly /dane/prawa /var/lib/samba/private /run/samba
 mount -t tmpfs -o size=${SMALL},nr_inodes=200 tmpfs /dane/maly
 adduser -D -H nas
 chown -R nas /dane
@@ -131,10 +138,16 @@ function connect(s: Server, share: string): void {
   if (r.code !== 0) throw new Error(`net use ${s.name} ${share}: ${r.out}`)
 }
 
+let pipe: Pipe | null = null
 test.describe.configure({ timeout: 4 * MINUTE })
 test.beforeAll(async () => {
   test.setTimeout(8 * MINUTE)
   prepare()
+  // Only it can ask for the consent of Windows, without which nothing goes for good.
+  const me = ps('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value')
+  const set = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', LOCAL, '--test-owner', me])
+  if (set.code !== 0) throw new Error(`instalacja: ${set.code} ${set.out}`)
+  pipe = await holdService(TEST)
   if (!existsSync(PROBA)) {
     const csc = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', `/out:${PROBA}`, resolve('helper/tests/move-windows/Proba.cs')])
     if (csc.code !== 0) throw new Error(csc.out)
@@ -142,12 +155,15 @@ test.beforeAll(async () => {
   for (const d of [HERE, BACK]) mkdirSync(d, { recursive: true })
   for (const s of SERVERS) await install(s)
 })
-test.afterAll(() => {
+test.afterAll(async () => {
   away()
   for (const s of SERVERS) {
     running.get(s.name)?.stdin?.end()
     spawnSync('wsl.exe', ['--unregister', s.name], { windowsHide: true })
   }
+  pipe?.close()
+  await stopService(TEST)
+  if (service(TEST).exists) run(exe('helper-test', 'rs-setup'), ['remove'])
 })
 
 // ------------------------------------------------------------------ the agent
@@ -166,6 +182,18 @@ test.afterEach(async () => {
 const rootOf = (path: string): string => (path.startsWith('C:') ? BASE : path.slice(0, 3))
 const limits = (path: string, to: string, pause?: string): object => ({ from: rootOf(path), to: rootOf(to), pause, patience: PATIENCE })
 const ended = (l: Line): boolean => ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type))
+async function good(cmd: string, args: Record<string, unknown>): Promise<Line> {
+  const r = await agent.ask(cmd, args, MINUTE)
+  expect(r, `${cmd}: ${JSON.stringify(r)}`).toMatchObject({ ok: true })
+  return r
+}
+/** Into the quarantine on the server; the id of each. */
+async function put(paths: string[]): Promise<string[]> {
+  const items = ((await good('files.measure', { paths })).items as PutItem[]).map(({ path, bytes, files, stamp }) => ({ path, record: 0, seq: 0, bytes, files, stamp }))
+  const results = (await good('net.put', { items, reason: 'Test', keep: [] })).results as PutResult[]
+  expect(results, JSON.stringify(results)).toEqual(paths.map((path) => ({ path, id: expect.any(String) })))
+  return results.map((r) => r.id!)
+}
 const check = (path: string, to: string): Promise<Line> => agent.ask('move.check', { path, to, test: limits(path, to) })
 async function move(path: string, to: string, at?: string, then?: (moveId: string) => unknown): Promise<Line> {
   const started = await agent.ask('move.start', { path, to, test: limits(path, to, at) }, 3 * MINUTE)
@@ -283,20 +311,12 @@ for (const s of SERVERS)
       })
       // The same pattern elsewhere: the server changes a name inside folders that the program holds open.
       await test.step('kwarantanna na serwerze i z powrotem', async () => {
-        const ask = async (cmd: string, args: Record<string, unknown>): Promise<Line> => {
-          const r = await agent.ask(cmd, args, MINUTE)
-          expect(r, `${cmd}: ${JSON.stringify(r)}`).toMatchObject({ ok: true })
-          return r
-        }
         const paths = [`${LETTER}\\Album`, `${LETTER}\\jeden plik.bin`]
-        const items = ((await ask('files.measure', { paths })).items as PutItem[]).map(({ path, bytes, files, stamp }) => ({ path, record: 0, seq: 0, bytes, files, stamp }))
-        const put = (await ask('net.put', { items, reason: 'Test', keep: [] })).results as PutResult[]
-        expect(put, JSON.stringify(put)).toEqual(paths.map((path) => ({ path, id: expect.any(String) })))
-        const ids = put.map((i) => i.id!)
+        const ids = await put(paths)
         expect(linux(s, `cd /dane/${share}; ls -A`)).toBe(KEPT)
         expect(behind(s, share, `\\${KEPT}/${ids[0]!.slice(5)}/item`)).toEqual(listed)
-        expect(((await ask('net.list', { offset: 0 })).items as QuarantineItem[]).map((i) => i.path).sort()).toEqual(paths)
-        expect((await ask('net.restore', { ids })).results).toEqual(ids.map((id, i) => ({ id, path: paths[i] })))
+        expect(((await good('net.list', { offset: 0 })).items as QuarantineItem[]).map((i) => i.path).sort()).toEqual(paths)
+        expect((await good('net.restore', { ids })).results).toEqual(ids.map((id, i) => ({ id, path: paths[i] })))
         expect(linux(s, `cd /dane/${share}; ls -A`).split('\n')).toEqual(['Album', 'jeden plik.bin'])
         expect(behind(s, share, 'Album')).toEqual(listed)
       })
@@ -321,12 +341,111 @@ for (const s of SERVERS) {
     expect(r).toMatchObject({ ok: false, code: 'blad', error: expect.stringContaining('nie odpowiada') })
     // src/main/helper/client.ts gives move.check 30 seconds.
     expect(Date.now() - from).toBeLessThan(30_000)
-    expect(leftovers(s, 'pelny'), 'test niczego nie złapał').toHaveLength(1)
+    const [stayed] = leftovers(s, 'pelny')
+    expect(stayed, 'test niczego nie złapał').toBeTruthy()
+    // Where it lies, for whoever wonders what it is.
+    await agent.until((l) => l.type === 'log' && String(l.message).includes(`${LETTER}\\${stayed!.slice(2)}`), 5000)
     speak(s)
     await expect.poll(() => leftovers(s, 'pelny'), { timeout: 2 * MINUTE, intervals: [1000] }).toEqual([])
     console.log(`zniknął po ${Date.now() - from} ms`)
     await done(file, `${LETTER}\\do próby.txt`)
     linux(s, `rm '/dane/pelny/do próby.txt'`)
+  })
+
+  test(`samba: ${s.name}: of a trial whose server was killed nothing stays once it is back`, async () => {
+    connect(s, 'pelny')
+    const [file, to] = [`${HERE}\\do próby.txt`, `${LETTER}\\do próby.txt`]
+    writeFileSync(file, 'x')
+    for (const who of ['ten sam program', 'następna próba'])
+      await test.step(who, async () => {
+        // Killed while the things of the trial lie in its folder: no server is left to take them away.
+        const caught = spawn('wsl.exe', ['-d', s.name, '-u', 'root', '--exec', 'sh', '-c', 'while :; do for f in /dane/pelny/~*/a; do [ -e "$f" ] && killall -KILL smbd && exit 0; done; done'], { stdio: 'ignore', windowsHide: true })
+        await sleep(2000)
+        const r = await check(file, to)
+        caught.kill()
+        expect(r, JSON.stringify(r)).toMatchObject({ ok: false, code: 'blad' })
+        console.log(`zabity w próbie (${who}): ${String(r.error)}\n${linux(s, 'cd /dane/pelny; find . -mindepth 2')}`)
+        expect(leftovers(s, 'pelny'), 'test niczego nie złapał').toHaveLength(1)
+        if (who === 'następna próba') {
+          agent.child.kill('SIGKILL')
+          await agent.gone()
+          agent = Agent.open('helper-test')
+          expect(await agent.ask('init')).toMatchObject({ ok: true })
+        }
+        running.get(s.name)!.stdin!.end()
+        await start(s)
+        if (who === 'następna próba') await expect.poll(async () => (await check(file, to)).ok, { timeout: 1.5 * MINUTE, intervals: [2000] }).toBe(true)
+        await expect.poll(() => leftovers(s, 'pelny'), { timeout: 2 * MINUTE, intervals: [1000] }).toEqual([])
+      })
+  })
+
+  test(`samba: ${s.name}: the folder of the trial goes with the connection and with the program`, async () => {
+    connect(s, 'pelny')
+    const [file, to] = [`${HERE}\\do próby.txt`, `${LETTER}\\do próby.txt`]
+    writeFileSync(file, 'x')
+    const looked = async (): Promise<Line> => {
+      const started = await good('move.start', { path: file, to, test: limits(file, to, 'looked') })
+      await agent.until((l) => l.moveId === started.moveId && l.type === 'move.test')
+      expect(leftovers(s, 'pelny')).toHaveLength(1)
+      return started
+    }
+    const started = await looked()
+    away()
+    // By itself: the program is still waiting for the test.
+    await expect.poll(() => leftovers(s, 'pelny'), { timeout: 10_000 }).toEqual([])
+    await agent.ask('move.test.go')
+    const r = await agent.until((l) => l.moveId === started.moveId && ended(l), MINUTE)
+    console.log(JSON.stringify(r))
+    // Whole or not at all, and the original is still here.
+    expect(linux(s, 'ls -A /dane/pelny')).toBe(r.type === 'move.done' ? 'do próby.txt' : '')
+    expect(existsSync(file)).toBe(true)
+    linux(s, "rm -f '/dane/pelny/do próby.txt'")
+    connect(s, 'pelny')
+    await looked()
+    agent.child.kill('SIGKILL')
+    await agent.gone()
+    await expect.poll(() => leftovers(s, 'pelny'), { timeout: 10_000 }).toEqual([])
+    expect(linux(s, 'ls -A /dane/pelny')).toBe('')
+  })
+
+  test(`samba: ${s.name}: a folder where one may add and not remove is refused, and keeps nothing of the trial`, async () => {
+    connect(s, 'prawa')
+    const [file, shut] = [`${HERE}\\do próby.txt`, `${LETTER}\\Tylko dodawanie`]
+    writeFileSync(file, 'x')
+    mkdirSync(shut)
+    // Reading, writing and adding for everybody, and nothing else: icacls would leave the owner the full right Samba gave.
+    ps(`$s = New-Object Security.AccessControl.DirectorySecurity; $s.SetSecurityDescriptorSddlForm('D:P(A;OICI;0x1201bf;;;WD)', 'Access'); [IO.Directory]::SetAccessControl('${shut}', $s)`)
+    mkdirSync(`${shut}\\nie zniknie`)
+    expect(() => rmdirSync(`${shut}\\nie zniknie`), 'prawa nie działają').toThrow()
+    const r = await check(file, `${shut}\\do próby.txt`)
+    const since = Date.now()
+    const rest = (): string[] => linux(s, 'ls -AR "/dane/prawa/Tylko dodawanie"').split('\n').filter((l) => l && !l.endsWith(':'))
+    console.log(JSON.stringify(r), rest().join(' | '), linux(s, 'smbstatus -L 2>&1 | tail -n +4 || true'))
+    await expect.poll(rest, { timeout: MINUTE, intervals: [500] }).toEqual(['nie zniknie'])
+    console.log(`po ${Date.now() - since} ms`)
+    expect(r).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('nie pozwala Twojemu kontu tworzyć i usuwać plików') })
+    linux(s, 'rm -r /dane/prawa/*')
+  })
+
+  test(`samba: ${s.name}: what leaves the quarantine for good is gone from the server, and the rest stays`, async () => {
+    connect(s, 'pelny')
+    const listed = here(album('Album'))
+    for (const n of ['Album', 'Drugi']) cpSync(album('Album'), `${LETTER}\\${n}`, { recursive: true, preserveTimestamps: true })
+    const [gone, stays] = (await put([`${LETTER}\\Album`, `${LETTER}\\Drugi`])) as [string, string]
+    const w = (await good('net.weigh', { ids: [gone] })) as unknown as NetWeighed
+    expect(w).toMatchObject({ files: 47, paths: [`${LETTER}\\Album`] })
+    const t = await agent.service('net.ticket', { count: 1, files: w.files, bytes: w.bytes, paths: w.paths, proof: w.proof })
+    expect(t, JSON.stringify(t)).toMatchObject({ ok: true })
+    const purge = (): Promise<Line> => agent.ask('net.purge', { ticketId: t.ticketId, ids: [gone] }, MINUTE)
+    expect(await purge()).toMatchObject({ ok: false, code: 'zgoda' })
+    // The account of CI is an administrator, so nobody has to click.
+    expect(run(`${TEST.programs}\\rs-admin.exe`, ['run', '--ticket', String(t.ticketId), '--summary', String(t.summary)])).toMatchObject({ code: 0 })
+    const r = (await purge()) as Line & NetPurged
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: 47, bytes: w.bytes, results: [{ id: gone }] })
+    expect(linux(s, `ls -A '/dane/pelny/${KEPT}'`)).toBe(stays.slice(5))
+    expect((await good('net.restore', { ids: [stays] })).results).toEqual([{ id: stays, path: `${LETTER}\\Drugi` }])
+    expect(behind(s, 'pelny', 'Drugi').filter((l) => !l.includes(' | folder | '))).toEqual(listed.filter((l) => !l.includes(' | folder | ')))
+    linux(s, 'rm -r /dane/pelny/*')
   })
 
   test(`samba: ${s.name}: a move that was called off, or whose server went away, leaves the original and nothing half done`, async () => {
@@ -391,3 +510,31 @@ for (const s of SERVERS) {
     linux(s, 'rm -r /dane/maly/cud*')
   })
 }
+
+test('samba: a file that grows past 4 GB on its way is tried in a folder of a new name', async () => {
+  const s = SERVERS[1]!
+  connect(s, 'pelny')
+  // In a folder: a file that moves alone and has changed is not copied again.
+  const folder = `${HERE}\\Rosnący`
+  const file = `${folder}\\rosnie.bin`
+  mkdirSync(folder)
+  writeFileSync(file, 'x')
+  // Without it the whole length would be written on both sides.
+  expect(run('fsutil.exe', ['sparse', 'setflag', file])).toMatchObject({ code: 0 })
+  linux(s, 'rm -f /tmp/koniec; : > /tmp/proby')
+  const watch = spawn('wsl.exe', ['-d', s.name, '-u', 'root', '--exec', 'sh', '-c', 'while [ ! -e /tmp/koniec ]; do for f in /dane/pelny/~*proba*; do [ -e "$f" ] || continue; grep -qxF "$f" /tmp/proby || echo "$f" >> /tmp/proby; done; done'], { stdio: 'ignore', windowsHide: true })
+  await sleep(2000)
+  const from = Date.now()
+  const r = await move(folder, `${LETTER}\\Rosnący`, 'copied', () => truncateSync(file, 4 * 1024 * MB + 5))
+  console.log(`ponad 4 GB: ${Date.now() - from} ms`, JSON.stringify(r))
+  linux(s, 'touch /tmp/koniec')
+  watch.kill()
+  expect(r).toMatchObject({ type: 'move.done' })
+  expect(linux(s, "stat -c %s '/dane/pelny/Rosnący/rosnie.bin'")).toBe(String(4 * 1024 * MB + 5))
+  // The first one may still be on its way out when the second one is made.
+  const names = linux(s, 'cat /tmp/proby').split('\n')
+  expect(names, names.join('\n')).toHaveLength(2)
+  expect(leftovers(s, 'pelny')).toEqual([])
+  linux(s, "rm -r '/dane/pelny/Rosnący'")
+  rmSync(folder, { recursive: true })
+})

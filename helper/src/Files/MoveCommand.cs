@@ -263,8 +263,8 @@ namespace RegulatedSpace.Files
         static Refusal No(string why) { return new Refusal(Codes.Refused, why); }
 
         /// <summary>
-        /// move.check: the same refusals as move.start, and what to know before it starts. Nothing stays written: only what a
-        /// server keeps of a file is tried, in a folder that goes at once.
+        /// move.check: the same refusals as move.start, and what to know before it starts. What a server keeps of a file is tried
+        /// there in a folder that goes when it is closed; one that went off itself may keep it for a while (NetTry.Dispose).
         /// </summary>
         public static void Check(JObj r, Dictionary<string, object> m)
         {
@@ -556,6 +556,7 @@ namespace RegulatedSpace.Files
             try
             {
                 if (v.From.Directory) v.Mover.Look();
+                v.Mover.At("looked");
                 // What was tried there is known now, and the folder of the attempt would be in the way.
                 if (v.Tried != null) v.Tried.Dispose();
                 // Written before the copy exists: a copy nobody knows about would stay forever.

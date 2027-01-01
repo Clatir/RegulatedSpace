@@ -1,0 +1,20 @@
+> limit 300  [0.0 s]
+> wroc stary  [21.1 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> klik 1256 697  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1014 377  [0.3 s]
+> czekaj 9  [9.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.2 s]
+> ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' }  [2.8 s]
+11:18:25.242 start helper.exe pid=0x358 rodzic=rs-agent.exe
+11:18:34.470 start helper.exe pid=0x2170 rodzic=helper.exe
+11:18:43.098 start uninstaller.exe pid=0xf58 rodzic=helper.exe
+11:18:44.097 start Un_A.exe pid=0x2314 rodzic=uninstaller.exe
+11:18:44.120 koniec uninstaller.exe pid=0xf58 rodzic=
+11:18:44.128 koniec helper.exe pid=0x2170 rodzic=
+11:18:44.256 koniec helper.exe pid=0x358 rodzic=
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,23 @@
+> czekaj-na-windows 60  [11.6 s]
+pulpit jest
+> ps Get-CimInstance Win32_LogicalDisk | select DeviceID,VolumeName,Size,FreeSpace | ft -a; (Get-CimInstance Win32_OperatingSystem).LastBootUpTime  [5.2 s]
+
+DeviceID VolumeName         Size    FreeSpace
+-------- ----------         ----    ---------
+C:       Windows    170766888960 113620647936
+D:       Dane        85881516032  80593457152
+
+
+
+piątek, 1 stycznia 2027 01:59:24
+> host df -h /; ls -la $DYSKI  [0.0 s]
+Filesystem            Size  Used Avail Use% Mounted on
+/dev/mapper/cow-root  145G   67G   78G  47% /
+total 38723216
+drwxr-xr-x  3 runner root          4096 Jan  1 00:59 .
+drwxr-xr-x 21 root   root          4096 Jan  1 00:24 ..
+-rw-r--r--  1 runner runner 29058203648 Jan  1 00:59 c.qcow2
+-rw-r--r--  1 runner runner  5134417920 Jan  1 00:59 d.qcow2
+drwxr-xr-x  6 nas    root          4096 Dec 31 23:22 nas
+-rw-r--r--  1 runner runner  5459855360 Jan  1 00:59 nas.tar
+-rw-r--r--  1 runner runner      458752 Jan  1 00:59 vars.qcow2

@@ -1,0 +1,43 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe3-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 50 | Out-String -Width 1500  [0.2 s]
+Running 1 test using 1 worker
+
+lista z milczącym dyskiem: 8022 ms
+przenoszenie na milczącym dysku: 30011 ms
+zerwij w net.put.meta, 1511 ms: {"re":12,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.back.folders, 1508 ms: {"re":16,"ok":true,"results":[{"id":"siec-5b693a44d84f4c89af6eed8cabdbf86d","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+cisza w net.put.meta, 31533 ms: {"re":20,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"blad","error":"Dysk sieciowy przestał odpowiadać w trakcie przenoszenia. Nie wiadomo, czy ta rzecz jest już w kwarantannie. Nic nie zginęło: gdy dysk wróci, będzie tam albo na swoim miejscu."}]}
+  x  1 tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno (1.3m)
+
+
+
+  1) tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "nie-wiadomo",
+    +   "code": "blad",
+        "error": StringContaining "Nie wiadomo, czy ta rzecz jest już w kwarantannie.",
+        "path": "F:\\drugi.txt",
+      }
+
+      991 |   if (!b!.path) expect(await restore(id)).toMatchObject([{ id, path: one }])
+      992 |   const [u] = (await breaks('net.put.meta', 'net.put', { items: [wish((await measure(one))[0]!)], reason: 'Test', keep: [] }, 'cisza').finally(back)).results as PutResult[]
+    > 993 |   expect(u).toEqual({ path: one, code: 'nie-wiadomo', error: expect.stringContaining('Nie wiadomo, czy ta rzecz jest już w kwarantannie.') })
+          |             ^
+      994 |   const taken = (await where(one, 'drugi.txt')) === 'kwarantanna' ? (await list()).find((i) => i.path === one)!.id : (await put(one))[0]!
+      995 |   const [v] = (await breaks('net.back.folders', 'net.restore', { ids: [taken] }, 'cisza').finally(back)).results as RestoreResult[]
+      996 |   expect(v).toEqual({ id: taken, code: 'nie-wiadomo', error: expect.stringContaining('Nie wiadomo, czy ta rzecz wróciła na swoje miejsce.') })
+        at C:\rs\nowe3\tests\windows\siec.spec.ts:993:13
+
+    Error Context: test-results\windows\windows-siec-sieć-dysk-któ-7f429-danie-a-nie-zawieszone-okno\error-context.md
+
+    Error Context: test-results\windows\windows-siec-sieć-dysk-któ-7f429-danie-a-nie-zawieszone-okno\error-context.md
+
+  1 failed
+    tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno 
+KONIEC 1

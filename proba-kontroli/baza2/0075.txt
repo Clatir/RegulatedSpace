@@ -1,0 +1,17 @@
+> host df -h /; du -sh $DYSKI/*; qemu-img info -U $DYSKI/c.qcow2 | head -6  [0.0 s]
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   87G   58G  60% /
+43G	/proba/c.qcow2
+5.0G	/proba/d.qcow2
+1.8M	/proba/iso
+5.1G	/proba/nas
+4.0K	/proba/pliki.log
+4.0K	/proba/pliki.sh
+836K	/proba/vars.qcow2
+5.1G	/proba/win.iso
+image: /proba/c.qcow2
+file format: qcow2
+virtual size: 160 GiB (171798691840 bytes)
+disk size: 42.9 GiB
+cluster_size: 65536
+Format specific information:

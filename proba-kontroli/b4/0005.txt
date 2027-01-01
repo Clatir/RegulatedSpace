@@ -1,0 +1,11 @@
+> limit 170  [0.0 s]
+> ps mkdir C:\pomiar -Force | Out-Null …  [0.2 s]
+bieg.log 887
+Narz.cs 25262
+narz.exe 26112
+RegulatedSpace-Setup.exe 114677035
+rs.mjs 13392
+SHA256SUMS.txt 91
+wyjscie.txt 887
+zad.mjs 16825
+> bez-zrzutu   [0.0 s]

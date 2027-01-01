@@ -1,0 +1,15 @@
+bez-zrzutu
+limit 500
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICGZ4N2sCA3piLnBzMQCdklFv0zAQx9/zKY4oJa3Ai8ojVZFQN4SmsU0qDzxUmhz7krhJfMFxKN3gu3NJVpENwQMvF8e++9/v/nYjnaznkX0dOcwWQXThHLn3yhuyt7yDDq3Cdbwh643tMA4ivQ43b3eu3UU2DHLjQWxg3Ehli5ChVwWIr0DO5MbCm3cvl/ADbjovrruqCkw2fzH/jK0Xt9IXEOnF4gH+lDmQK71DBKk1CKHRS9VnQ8/5XHQFqtaQKKjLytgSkksII72zpPGuJt1V2IYQ/lZ/djIVcpSSouY4Ydmlnan0oDisQkguIPlyDgVWDbrHj/A8E1C6h+T6wxWH8z5cfuzDdtICfp5M42FUgaqkzvd+iWwyJw+5gklehdJyhuY0hCl9/z/y8YKVAsUW6bG2ohzEklUzcrX063hWwKyNV4MAtMqZxrfJUC3GIc7qfXsyd4sVKi+23hmbw33aaTpIe+STTyjbzqG4SfecwRszeICwcZTzW6IDhPAKoruzDXXW87h845F0OaMqfkXS2Bbi3qyYL/7fJGI09T+B+lo6HNnOp0B/QaLS0oDUfIehkyMrvhl/8vcpxWMrcSUZcMmSvwCWU5ReSQMAAA==')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\zb.ps1'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\zb.ps1').Length
+XX
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Pliki.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICGZ4N2sCA1BsaWtpLmNzAF1TbW8TMQz+3l9hVULKreVotQFCBx9gA6loLRNF4kNXoXBx29BcUiUuvTLtv+MktzKmqnL8+PWxffug7Rrmx0DYVLB/pJWTL0+AbxuPUjHwFMeWnkBXWq6tC6TrUPUCSX5AbWQIcAN30AG/nVYwldqKQJ6DF0uQRTJHDbxzBO9ALkbLCrQlsKyxLG+kDyjkYrwshrBDz/B4NKrg55GQcyhJkiGLh4xcjN684gxR/yqtco04L8oZ9/yBrUFE96IrwCBHPh9XMCe3O0iqNxAYOWnlnKSnGR4Eh+R5cEXqynXAOJY7Uco576BfKmP6Q5bYYpLUUpK/QhI7u+5UZ9PDuAzU2d5Iq1cYckyz19kmk96H+6oHsHIeRGSy5ZI8kS28BSqv0a5pw9pgEMdLi+3yv4aFQoNrSSiiOYarCg4bbRCEUOw6sYTeuHqLqpzY2mODloTHVZpYUXAVCy/iKh6tT+m4mLTEAfRvb/9w6/IAfdYUO/PGRtmw9vudPOEvO3TljEL/I8EVXGmPNTl/LC+5Y8KTLrgMr+JEXGfimlvidviROUdTyyYFZ+liBqAfLlZ8YqJz4rQNrLq5/INi/tzQzugt35Y98k3Erlr+M/tFC8+i7Ka8HKbgqVPYtZqB93WNIZTfvX5A5hvpsZw5y/qYZ7jKxnSPQxgNucAZnL/m7Bd5VGPmeR9/LOMO8y2KhDJ/lNyYyBvlWG2BCmjLz46/L/a5dDY4g7nItbYobOQFkZY7QF5MKD8auQuoptoYHbB2VoXk1oR+Lt/7C+SXVu8yBAAA')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Pliki.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Pliki.cs').Length
+XX
+ps <<XX
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:C:\rs\pliki.exe C:\rs\Pliki.cs
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\zb.ps1 s1 origin/claude/w-szybko-skan okno 2>&1 | Out-String -Width 300
+C:\rs\pliki.exe D:\dane 800000
+XX

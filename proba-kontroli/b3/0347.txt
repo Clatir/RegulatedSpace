@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\zly-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expecte …  [0.2 s]
+
+  x  1 tests\windows\quarantine.spec.ts:3343:1 › dysk czytany kilkoma odczytami naraz i z wyprzedzeniem oddaje to samo, co czytany zwyczajnie, i nic starego (21.2s)
+    expect(received).toBe(expected) // Object.is equality
+    Expected: 0
+    Received: 3762504530
+    > 3351 |     expect(r.code, r.out).toBe(0)
+  1 failed
+KONIEC 1

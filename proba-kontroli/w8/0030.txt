@@ -1,0 +1,36 @@
+> bez-zrzutu   [0.0 s]
+> limit 400  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [1.4 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\okno.mjs') | Out-Null …  [0.2 s]
+2657
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.3 s]
+2432
+> ps foreach($f in 'exfat','refs','ntfs'){ "select vdisk file=D:\d-$f.vhdx","detach vdisk" | Set-Content C:\rs\dp.txt; diskpart /s C:\rs\dp.txt | Out-Null; …  [31.7 s]
+99ce5f23 Merge pull request #14 from Clatir/claude/inspiring-clarke-acyd98
+programow 4
+[32m✓ built in 1.00s[39m
+cc2e4f21 Opróżnienie Kosza: powłoka Windowsa woła się z wątku, na którym pracuje
+programow 4
+[32m✓ built in 375ms[39m
+
+[błędy] node:events:497
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: spawn C:\rs\s5\node_modules\electron\dist\electron.exe ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:285:19)
+    at onErrorNT (node:internal/child_process:483:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21)
+Emitted 'error' event on ChildProcess instance at:
+    at ChildProcess._handle.onexit (node:internal/child_process:291:12)
+    at onErrorNT (node:internal/child_process:483:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'spawn C:\\rs\\s5\\node_modules\\electron\\dist\\electron.exe',
+  path: 'C:\\rs\\s5\\node_modules\\electron\\dist\\electron.exe',
+  spawnargs: [ 'C:\\rs\\s5', '--remote-debugging-port=9334' ]
+}
+
+Node.js v22.24.0

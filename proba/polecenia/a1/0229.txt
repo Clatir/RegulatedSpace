@@ -1,0 +1,8 @@
+klik 265 167
+czekaj 2
+ps gc C:\ProgramData\dowod\obc.txt; schtasks /delete /tn ProbaObc /f
+psu Start-Process 'C:\Program Files\VideoLAN\VLC\vlc.exe'
+czekaj 5
+psu Start-Process mspaint
+czekaj 6
+zrzut

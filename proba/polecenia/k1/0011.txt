@@ -1,0 +1,8 @@
+czekaj 3
+klawisz win-r
+czekaj 1
+tekst C:\Users\Test\Downloads\RegulatedSpace-Setup.exe
+klawisz enter
+czekaj 6
+zrzut
+spokoj 30

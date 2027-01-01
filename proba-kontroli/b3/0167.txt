@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n3-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expected …  [0.2 s]
+
+  x  1 tests\windows\quarantine.spec.ts:3262:1 › znak powrotu ma własne miejsce na dysku, na który czeka się wtedy krócej, ale tylko gdy miejsca jest z zapasem (11.3s)
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: 1
+    Received: 0
+    > 3277 |     expect(await places(ids[0]!)).toBe(1)
+  1 failed
+KONIEC 1

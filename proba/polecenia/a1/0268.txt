@@ -1,0 +1,13 @@
+klik 225 830
+czekaj 5
+klik 400 345
+czekaj 1
+klik 225 830
+czekaj 5
+zrzut
+ps Get-ScheduledTask | ? TaskPath -match Regul | % TaskName; 'zad'
+klik 72 289
+czekaj 2
+klik 253 446
+czekaj 25
+zrzut

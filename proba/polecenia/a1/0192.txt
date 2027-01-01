@@ -1,0 +1,6 @@
+ps <<XKONIECX
+mkdir C:\ProgramData\dowod -Force | Out-Null
+[IO.File]::WriteAllText('C:\ProgramData\dowod\porcel.ps1',[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('JiBDOlxQcm9ncmFtRGF0YVxkb3dvZFxkb2RjaXNrLnBzMSAnXFw/XEM6XFVzZXJzXFRlc3RcQ2VsXER6aXduZScgfCBzYyBDOlxQcm9ncmFtRGF0YVxkb3dvZFxkejUudHh0CiRmPXsgJHA9JF8gLXNwbGl0ICcgJzsgaWYoJHBbMF0gLWVxICdGJyl7IiQoJHBbMV0pICQoJHBbMy4uOV0gLWpvaW4gJyAnKSJ9ZWxzZXskX30gfQokYT1nYyBDOlxQcm9ncmFtRGF0YVxkb3dvZFxkejIudHh0fCV7JiAkZn07ICRiPWdjIEM6XFByb2dyYW1EYXRhXGRvd29kXGR6NS50eHR8JXsmICRmfQoiYSAkKCRhLkNvdW50KSBiICQoJGIuQ291bnQpIHJvem5pY2U6IjsgY29tcGFyZSAkYSAkYiB8IGZsCiJEOiAkKFtJTy5EaXJlY3RvcnldOjpFeGlzdHMoJ1xcP1xEOlxEeml3bmUnKSkiOyBmc3V0aWwgZmlsZSBxdWVyeUNhc2VTZW5zaXRpdmVJbmZvIEM6XFVzZXJzXFRlc3RcQ2VsXER6aXduZVxXaWVsa29zYwo=')),(New-Object Text.UTF8Encoding $true))
+gci C:\ProgramData\dowod\*.ps1 | % { "$($_.Name) $($_.Length)" }
+XKONIECX
+bez-zrzutu

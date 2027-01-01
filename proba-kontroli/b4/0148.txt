@@ -1,0 +1,32 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 30 | % { $_.Substring(0, [Math]::Min(230, $_.Length)) }  [0.7 s]
+06:52:09.378 cisza po 2509 ms
+06:52:19.675 cisza po 3530 ms
+06:52:23.523 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":1,"drugi":true,"zimno":false,"ms":784,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróc
+06:52:27.580 cisza po 2515 ms
+06:52:29.874 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":794,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[1,"bin-progress: Liczę, 
+06:52:34.713 cisza po 4539 ms
+06:52:44.743 cisza po 3533 ms
+06:52:48.611 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":798,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróci dopiero po 
+06:52:52.565 cisza po 2515 ms
+06:52:54.619 WYNIK {"op":"przywroc","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":549,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[3,"bin-progress: Przywracam na miejsce…"],[549,"bin
+06:52:57.158 cisza po 2510 ms
+06:53:06.722 cisza po 3021 ms
+06:53:10.576 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"drugi":true,"zimno":false,"ms":797,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróc
+06:53:14.617 cisza po 2517 ms
+06:53:16.919 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":673,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[1,"bin-progress: Liczę, 
+06:53:19.722 cisza po 2521 ms
+06:53:29.837 cisza po 3512 ms
+06:53:33.715 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":833,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróci dopiero po 
+06:53:37.649 cisza po 2522 ms
+06:53:39.701 WYNIK {"op":"przywroc","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":545,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[3,"bin-progress: Przywracam na miejsce…"],[545,"bin
+06:53:42.249 cisza po 2520 ms
+06:53:51.782 cisza po 3024 ms
+06:53:55.622 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"drugi":true,"zimno":false,"ms":784,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróc
+06:53:59.645 cisza po 2515 ms
+06:54:01.954 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek@pelna2000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":667,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[1,"bin-progress: Liczę, 
+06:54:05.920 cisza po 2508 ms
+06:54:16.216 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"C","plikow":2000,"bajtow":13310000,"proba":1,"zimno":false,"ms":8767,"koniec":"Usunięto trwale: 2 000 plików, 16,3 MB.×","etapy":[[3,"bin-progress: Liczę, co 
+06:54:16.216 === pelna:10000:3
+06:54:24.391 cisza po 2507 ms
+06:54:33.275 Zaznaczone: 1 kategoria, 81,7 MB
+> bez-zrzutu   [0.0 s]

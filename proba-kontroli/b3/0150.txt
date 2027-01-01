@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n-c.jsonl -EA 0 | Measure-Object -Line | Out-String  [0.2 s]
+
+Lines Words Characters Property
+----- ----- ---------- --------
+   40

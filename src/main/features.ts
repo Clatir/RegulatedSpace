@@ -128,7 +128,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     awake,
     log: deps.log
   })
-  const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
+  const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, stopPut: bin.stop, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
   const looking = createDoubles({ link: helper.link, engine, programs: folders, together, noErase, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
   // Whole files of many gigabytes may be read through the night.
   const doubles = { ...looking, find: (o: Parameters<typeof looking.find>[0]) => awake(() => looking.find(o)) }

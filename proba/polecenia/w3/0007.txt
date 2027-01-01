@@ -1,0 +1,12 @@
+klik 618 611
+czekaj 12
+psu <<X
+foreach($n in '7z2409-x64.exe','npp.8.7.Installer.x64.exe'){ try { Start-Process "$HOME\Downloads\$n" -ErrorAction Stop } catch { $_.Exception.Message } }
+X
+czekaj 4
+zrzut
+ps <<X
+Get-Process consent,7z2409*,npp* -ea 0 | select Name,Id | ft -auto
+gci C:\Users\Test\Downloads -file | % { "$($_.Name) :: $((fsutil file queryEA $_.FullName | ? { $_ -match 'Ea Name' } | % { $_.Trim() }) -join ', ')" }
+Get-Service RegulatedSpace* | select Name,Status | ft -auto
+X

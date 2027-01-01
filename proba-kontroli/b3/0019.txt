@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+11337
+> ps $env:N='1000'
+$env:STAT='1'
+node C:\rs\bench.mjs 2 'small' base=C:\rs\base\build\helper mine=C:\rs\m2\build\helper 2>&1 | Out-String -Width 2000  [121.7 s]
+IO put/szt base small {"UserFileWrites":4.04,"UserDiskWrites":1.91,"MetaDataWrites":2.01,"MetaDataDiskWrites":2.13,"MftWrites":1.99,"UserIndexWrites":0.04,"LogFileWrites":6.48}
+IO restore/szt base small {"UserFileWrites":1.66,"UserDiskWrites":0.69,"MetaDataWrites":1.15,"MetaDataDiskWrites":1.55,"MftWrites":1.06,"BitmapWrites":0.08,"UserIndexWrites":0.22,"LogFileWrites":2.02}
+IO purge/szt base small {"UserFileWrites":0.8,"MetaDataWrites":0.18,"MetaDataDiskWrites":0.89,"MftWrites":0.13,"BitmapWrites":0.04,"UserIndexWrites":0.66,"LogFileWrites":0.03}
+{"round":0,"scen":"small","build":"base","n":1000,"measure":165,"put":13751,"putParts":[[40,816],[80,1174],[136,1785],[152,2037],[149,2002],[149,1948],[153,2110],[141,1878]],"list":202,"listFirst":202,"restore":4562,"restoreParts":[[40,205],[80,359],[160,720],[200,898],[200,870],[200,896],[120,614]],"ticket":124,"purge":2133}
+IO put/szt mine small {"UserFileWrites":4.13,"UserDiskWrites":4,"MetaDataWrites":0.16,"MetaDataDiskWrites":0.29,"MftWrites":0.08,"BitmapWrites":0.07,"UserIndexWrites":0.05,"LogFileWrites":0.94}
+IO restore/szt mine small {"UserFileWrites":1.21,"UserDiskWrites":1.23,"MetaDataWrites":0.15,"MetaDataDiskWrites":0.36,"MftWrites":0.03,"BitmapWrites":0.11,"UserIndexWrites":0.07,"LogFileWrites":0.6}
+IO purge/szt mine small {"UserFileWrites":1.01,"UserDiskWrites":1.01,"MetaDataWrites":0.29,"MetaDataDiskWrites":1.39,"MftWrites":0.21,"BitmapWrites":0.08,"UserIndexWrites":1.03,"LogFileWrites":0.03}
+{"round":0,"scen":"small","build":"mine","n":1000,"measure":172,"put":8044,"putParts":[[40,534],[80,714],[160,1242],[200,1502],[200,1509],[200,1513],[120,1028]],"list":215,"listFirst":215,"restore":4669,"restoreParts":[[40,225],[80,390],[160,691],[200,889],[200,889],[200,942],[120,643]],"ticket":128,"purge":2826}
+IO put/szt mine small {"UserFileWrites":4.11,"UserDiskWrites":3.98,"MetaDataWrites":0.11,"MetaDataDiskWrites":0.22,"MftWrites":0.04,"BitmapWrites":0.06,"UserIndexWrites":0.04,"LogFileWrites":0.93}
+IO restore/szt mine small {"UserFileWrites":1.22,"UserDiskWrites":1.25,"MetaDataWrites":0.17,"MetaDataDiskWrites":0.37,"MftWrites":0.06,"BitmapWrites":0.1,"UserIndexWrites":0.08,"LogFileWrites":0.61}
+IO purge/szt mine small {"UserFileWrites":0.73,"UserDiskWrites":0.73,"MetaDataWrites":0.32,"MetaDataDiskWrites":1.12,"MftWrites":0.21,"BitmapWrites":0.11,"UserIndexWrites":0.74,"LogFileWrites":0.03}
+{"round":1,"scen":"small","build":"mine","n":1000,"measure":177,"put":8450,"putParts":[[40,531],[80,773],[160,1281],[200,1738],[200,1537],[200,1556],[120,1033]],"list":223,"listFirst":222,"restore":4575,"restoreParts":[[40,223],[80,356],[160,719],[200,872],[200,912],[200,919],[120,573]],"ticket":172,"purge":2573}
+IO put/szt base small {"UserFileWrites":4.04,"UserDiskWrites":1.91,"MetaDataWrites":2.02,"MetaDataDiskWrites":2.14,"MftWrites":2,"UserIndexWrites":0.04,"LogFileWrites":6.43}
+IO restore/szt base small {"UserFileWrites":1.69,"UserDiskWrites":0.71,"MetaDataWrites":1.13,"MetaDataDiskWrites":1.36,"MftWrites":1.01,"BitmapWrites":0.11,"UserIndexWrites":0.09,"LogFileWrites":2.17}
+IO purge/szt base small {"UserFileWrites":0.78,"MetaDataWrites":0.17,"MetaDataDiskWrites":0.98,"MftWrites":0.11,"BitmapWrites":0.05,"UserIndexWrites":0.74,"LogFileWrites":0.03}
+{"round":1,"scen":"small","build":"base","n":1000,"measure":163,"put":13649,"putParts":[[40,797],[80,1143],[140,1883],[149,1941],[154,2086],[148,1982],[149,1951],[140,1865]],"list":226,"listFirst":226,"restore":4902,"restoreParts":[[40,208],[80,386],[160,817],[200,930],[200,956],[200,1006],[120,599]],"ticket":128,"purge":2185}

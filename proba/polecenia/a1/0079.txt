@@ -1,0 +1,10 @@
+klik 893 273
+czekaj 5
+zrzut
+klik 957 656
+czekaj 4
+zrzut
+klik 928 123
+czekaj 4
+zrzut
+ps & C:\ProgramData\dowod\stan.ps1 pozm1; & C:\ProgramData\dowod\porownaj.ps1 przed1 pozm1; test-path C:\hiberfil.sys

@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps schtasks /end /tn rs-testy-m9 | Out-Null …  [0.3 s]
+konczy 11580 cmd.exe
+konczy 4580 node.exe
+  ok 42 tests\windows\quarantine.spec.ts:1857:1 › opis podmieniony między ustaleniem drogi powrotnej a sprawdzeniem pieczęci: zgoda nie pokazuje innej ścieżki niż ta, którą rzecz wraca (29.0s)
+  ok 43 tests\windows\quarantine.spec.ts:1884:1 › gdy rzeczy nie da się policzyć po powrocie, program próbuje jeszcze raz, a potem nie mówi, że ktoś miał do niej dostęp (17.9s)
+  ok 44 tests\windows\quarantine.spec.ts:1907:1 › rzecz cofnięta zaraz po przeniesieniu wraca na swoje miejsce, choćby ktoś zmienił jej opis na dysku (9.6s)

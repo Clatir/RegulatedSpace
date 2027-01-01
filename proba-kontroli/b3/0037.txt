@@ -1,0 +1,55 @@
+> bez-zrzutu   [0.0 s]
+> limit 500  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Mark2.cs') | Out-Null …  [0.2 s]
+3648
+> ps cd C:\rs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:Mark2.exe Mark2.cs
+.\Mark2.exe C:\rs\mm  [51.6 s]
+czwarty plik purge.json alias rzecz przeniesiona 1,563 ms/szt  MetaDataReads 0,06
+   usuniecie rzeczy                          0,034 ms/szt 
+   usuniecie reszty i folderu                0,286 ms/szt  MetaDataReads 0,10
+czwarty plik purge.json alias                1,671 ms/szt  UserFileWrites 0,44 MetaDataReads 0,06
+   usuniecie rzeczy                          0,035 ms/szt 
+   usuniecie reszty i folderu                0,300 ms/szt  MetaDataReads 0,09
+czwarty plik purge.json bez aliasu rzecz przeniesiona 0,102 ms/szt  MetaDataReads 0,06
+   usuniecie rzeczy                          0,035 ms/szt 
+   usuniecie reszty i folderu                0,270 ms/szt  MetaDataReads 0,10
+czwarty plik purge.json bez aliasu           0,102 ms/szt  MetaDataReads 0,06
+   usuniecie rzeczy                          0,036 ms/szt 
+   usuniecie reszty i folderu                0,258 ms/szt  MetaDataReads 0,10
+czwarty plik restore.json alias rzecz przeniesiona 1,567 ms/szt  MetaDataReads 0,07
+   usuniecie rzeczy                          0,035 ms/szt 
+   usuniecie reszty i folderu                0,288 ms/szt  MetaDataReads 0,09
+czwarty plik restore.json alias              1,649 ms/szt  MetaDataReads 0,07
+   usuniecie rzeczy                          0,033 ms/szt 
+   usuniecie reszty i folderu                0,276 ms/szt  MetaDataReads 0,09
+czwarty plik restore.json bez aliasu rzecz przeniesiona 1,593 ms/szt  MetaDataReads 0,07
+   usuniecie rzeczy                          0,036 ms/szt 
+   usuniecie reszty i folderu                0,278 ms/szt  MetaDataReads 0,10
+czwarty plik restore.json bez aliasu         1,715 ms/szt  UserFileWrites 0,25 MetaDataReads 0,07
+   usuniecie rzeczy                          0,037 ms/szt 
+   usuniecie reszty i folderu                0,285 ms/szt  MetaDataReads 0,10
+czwarty plik purge.json alias rzecz przeniesiona 1,659 ms/szt  MetaDataReads 0,06
+   usuniecie rzeczy                          0,036 ms/szt 
+   usuniecie reszty i folderu                0,268 ms/szt  MetaDataReads 0,09
+czwarty plik purge.json alias                1,612 ms/szt  MetaDataReads 0,06
+   usuniecie rzeczy                          0,035 ms/szt 
+   usuniecie reszty i folderu                0,275 ms/szt  MetaDataReads 0,09
+czwarty plik purge.json bez aliasu rzecz przeniesiona 0,101 ms/szt  MetaDataReads 0,06
+   usuniecie rzeczy                          0,035 ms/szt 
+   usuniecie reszty i folderu                0,285 ms/szt  MetaDataReads 0,09
+czwarty plik purge.json bez aliasu           0,103 ms/szt  MetaDataReads 0,06
+   usuniecie rzeczy                          0,037 ms/szt 
+   usuniecie reszty i folderu                0,255 ms/szt  MetaDataReads 0,09
+czwarty plik restore.json alias rzecz przeniesiona 1,642 ms/szt  MetaDataReads 0,07
+   usuniecie rzeczy                          0,036 ms/szt 
+   usuniecie reszty i folderu                0,261 ms/szt  MetaDataReads 0,10
+czwarty plik restore.json alias              1,638 ms/szt  MetaDataReads 0,07
+   usuniecie rzeczy                          0,036 ms/szt 
+   usuniecie reszty i folderu                0,453 ms/szt  UserFileWrites 0,18 MetaDataReads 0,10 MetaDataWrites 0,13 MetaDataDiskWrites 0,38 BitmapWrites 0,11 UserIndexWrites 0,20
+czwarty plik restore.json bez aliasu rzecz przeniesiona 1,611 ms/szt  UserFileWrites 0,09 MetaDataReads 0,07
+   usuniecie rzeczy                          0,037 ms/szt 
+   usuniecie reszty i folderu                0,266 ms/szt  MetaDataReads 0,09
+czwarty plik restore.json bez aliasu         1,582 ms/szt  MetaDataReads 0,07
+   usuniecie rzeczy                          0,038 ms/szt 
+   usuniecie reszty i folderu                0,275 ms/szt  MetaDataReads 0,10

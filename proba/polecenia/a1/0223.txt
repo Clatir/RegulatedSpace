@@ -1,0 +1,10 @@
+klik 312 617
+czekaj 6
+zrzut
+klawisz ctrl-0
+czekaj 1
+klik 963 41
+czekaj 2
+klik 72 289
+czekaj 3
+zrzut

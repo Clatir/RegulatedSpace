@@ -1,0 +1,26 @@
+> wroc zainstalowany  [18.3 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> ps mkdir C:\ProgramData\kier -Force | Out-Null …  [2.8 s]
+1577831607 D:\Filmy\Wesele-2023.mp4
+1051813076 D:\Filmy\Wakacje-2022.mkv
+451856867 D:\$RECYCLE.BIN\S-1-5-21-1157679980-3468891741-4040961370-1000\$RLQ7YRK.mp4
+12953263 D:\Archiwum\DSC_0050.jpg
+12953226 D:\Archiwum\DSC_0003.jpg
+12953213 D:\Archiwum\DSC_0027.jpg
+Total free bytes                :              0 ( 0,0 KB)
+Total bytes                     : 85 881 516 032 (80,0 GB)
+Total quota free bytes          :              0 ( 0,0 KB)
+Unavailable pool bytes          :              0 ( 0,0 KB)
+Quota unavailable pool bytes    :              0 ( 0,0 KB)
+Used bytes                      : 85 877 321 728 (80,0 GB)
+Total Reserved bytes            :      4 194 304 ( 4,0 MB)
+Volume storage reserved bytes   :              0 ( 0,0 KB)
+Available committed bytes       :              0 ( 0,0 KB)
+Pool available bytes            :              0 ( 0,0 KB)
+1 $RECYCLE.BIN
+1 Archiwum
+1 Filmy
+1 Kopia zdjęć
+1 System Volume Information
+80593457152 zapas0.bin

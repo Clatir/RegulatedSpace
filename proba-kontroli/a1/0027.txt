@@ -1,0 +1,25 @@
+> migawka zainst  [63.5 s]
+zapisana
+> klik 400 256  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1224 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 1010 241  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.2 s]
+> klik 560 530  [0.4 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> klik 825 611  [0.4 s]
+> czekaj 4  [4.0 s]
+> ps test-path D:\Archiwum; gci 'D:\$RegulatedSpace.Quarantine' -recurse -force -depth 2 -ea 0 | select -first 5 FullName  [1.6 s]
+False
+
+FullName                                                                        
+--------                                                                        
+D:\$RegulatedSpace.Quarantine\18f2c1a440814afeb6366f853e00cfeb                  
+D:\$RegulatedSpace.Quarantine\18f2c1a440814afeb6366f853e00cfeb\item             
+D:\$RegulatedSpace.Quarantine\18f2c1a440814afeb6366f853e00cfeb\content.bin      
+D:\$RegulatedSpace.Quarantine\18f2c1a440814afeb6366f853e00cfeb\meta.json        
+D:\$RegulatedSpace.Quarantine\18f2c1a440814afeb6366f853e00cfeb\item\DSC_0001.jpg

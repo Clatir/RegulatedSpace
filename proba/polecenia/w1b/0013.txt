@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cleanmgr|node|dismhost' } | Select-Object ProcessId,Name,CreationDate,CommandLine | Format-List | Out-String -Width 200; Get-ChildItem D:\rs-* -EA 0 | Select-Object Name; Test-Path 'C:\Windows.old'

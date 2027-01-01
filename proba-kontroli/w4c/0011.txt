@@ -1,0 +1,19 @@
+> kolko 714 480 30  [1.0 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> ps $q='C:\'+[char]36+'RegulatedSpace.Quarantine' …  [0.4 s]
+wpisow: 426; z item: 426; z purge.json: 7
+0d63e48690984aa1a1021cbc327adc57 item=True len=4096 {"at":1798820269351,"files":1,"bytes":4096}
+
+11227cf558674c6fad1d42b48343853d item=True len=4096 {"at":1798820269351,"files":1,"bytes":4096}
+
+591f84ab566c47da85d0bd682d56730c item=True len=4096 {"at":1798820269351,"files":1,"bytes":4096}
+
+686647adfdaf422fa70bbaac3fc3010b item=True len=4096 {"at":1798820269351,"files":1,"bytes":4096}
+
+7aa5e3c26e89461eac6c5fd337fbd062 item=True len=4096 {"at":1798820269351,"files":1,"bytes":4096}
+
+e6d6a06761214a4da0806d9bb1f14f6d item=True len=4096 {"at":1798820269351,"files":1,"bytes":4096}
+
+fdec4a99c33940989283dd00d9950a56 item=True len=4096 {"at":1798820269351,"files":1,"bytes":4096}
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,7 @@
+klik 1018 510
+czekaj 12
+zrzut
+host date +%T; ls -A /proba/nas/Kopie;  ss -tno 'sport = :445'
+czekaj 50
+zrzut
+host date +%T; ls -A /proba/nas/Kopie

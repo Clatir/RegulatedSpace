@@ -1,5 +1,24 @@
 # Zmiany
 
+## 1.1.5
+
+Poprawki po kontroli programu na prawdziwych komputerach z Windows 11: program mówi, co się naprawdę stało, także wtedy, gdy coś poszło nie tak.
+
+- Pliki, które Windows 11 oznacza u siebie tak jak pliki z chmury (na przykład raz uruchomione programy), nie są już brane za „tylko w chmurze”. Da się je
+  przenieść, usunąć i porównać w „Duplikatach”. Prawdziwe pliki „tylko online” są chronione jak dotąd.
+- „Odinstaluj” w kolejce: Firefox i programy, których deinstalator kopiuje się na czas pracy, nie dostają już wyniku „nadal zainstalowany”, a następny
+  deinstalator czeka na swoją kolej.
+- Autostart pokazuje zwykłe nazwy aplikacji ze Sklepu zamiast „ms-resource:…”.
+- „Duplikaty”: programy i rozszerzenia z ukrytych folderów profilu (na przykład `.vscode`) można zaznaczyć tylko pojedynczo.
+- Pomocnik przerwał pracę w trakcie czyszczenia albo przywracania: program sprawdza, co naprawdę trafiło do kwarantanny, podaje prawdziwą liczbę, a „Cofnij”
+  przywraca wszystko. Gdy nie da się tego sprawdzić, pisze „nie wiadomo” i pokazuje, o które rzeczy chodzi.
+- Dziennik mówi, ile plików naprawdę zniknęło, a ile zostało, gdy trwałe usuwanie zostało przerwane. Pokazuje też opróżnienie Kosza i sprzątanie Windowsa.
+- Rzecz na odłączonym dysku i całkiem pełny dysk: zwykłe zdanie, co się stało i co zrobić, zamiast „nie ma tej rzeczy” albo numeru błędu.
+- „Programy”: po odinstalowaniu przeglądarki program pokazuje jej profil. Nic nie jest zaznaczone, a okno ostrzega o hasłach, zakładkach i historii.
+  Folder, z którego korzysta inny zainstalowany program tego samego wydawcy, nie jest proponowany.
+- „Czyszczenie” podaje daty skanów, z których są liczby, także gdy dyski były skanowane w różnych dniach.
+- Sprostowanie do 1.1.4: „prawie od razu” dotyczy rzeczy odkładanych jedna po drugiej, a 10 000 plików zeszło z 3 minut do 1 minuty i 43 sekund.
+
 ## 1.1.4
 
 Szybsza kwarantanna i trwałe usuwanie, z tymi samymi zabezpieczeniami.

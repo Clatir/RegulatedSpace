@@ -73,7 +73,8 @@ describe('rozmowa z rs-agent', () => {
     make(join(dir, 'nie-ma.exe')).start()
     expect(client.status.state).toBe('missing')
     // `lost`: nobody answered, which is not the same as an answer that something failed.
-    expect(await client.request('volumes')).toMatchObject({ ok: false, code: 'blad', lost: true })
+    // `sent`: with no agent there was nobody to send it to, so certainly nothing was done.
+    expect(await client.request('volumes')).toMatchObject({ ok: false, code: 'blad', lost: true, sent: false })
   })
 
   it('program, którego nie da się uruchomić, to awaria: okno działa dalej', async () => {
@@ -122,7 +123,9 @@ describe('rozmowa z rs-agent', () => {
     make(script(`if (m.cmd === 'init') out({ re: m.id, ok: true }); else process.exit(3)`))
     client.onGone(() => gone++)
     client.start()
-    expect(await client.request('walk.start')).toMatchObject({ ok: false, code: 'blad', lost: true })
+    const cut = await client.request('walk.start')
+    expect(cut).toMatchObject({ ok: false, code: 'blad', lost: true })
+    expect(cut).not.toHaveProperty('sent')
     expect(gone).toBe(1)
     expect(client.status.state).toBe('starting')
   })

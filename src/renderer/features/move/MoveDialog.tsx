@@ -3,7 +3,7 @@ import { formatPercent, formatSize, shownName } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
 import { cx, ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
-import { pickFolder, startMove, stopMove, useMove } from './store'
+import { pickFolder, startMove, stopMove, useLooking, useMove } from './store'
 import { movedTitle, movedWords, percentOf, phaseWords } from './words'
 
 const close = (): void => useMove.setState({ asked: null, done: null, error: null })
@@ -47,6 +47,7 @@ function Done() {
 
 export function MoveDialog() {
   const { asked, folder, notes, error, going, progress, stopping, hidden, done } = useMove()
+  const looking = useLooking()
   if (done) return <Done />
   if (!asked || (going && hidden)) return null
   const { row } = asked
@@ -61,7 +62,7 @@ export function MoveDialog() {
       actions={
         going ? (
           <>
-            <button type="button" className="btn mr-auto" disabled={stopping || progress?.phase === 'quarantine'} onClick={stopMove} data-testid="move-stop">
+            <button type="button" className="btn mr-auto" disabled={stopping || (progress?.phase === 'quarantine' && !looking)} onClick={stopMove} data-testid="move-stop">
               {stopping ? 'Przerywam…' : 'Przerwij'}
             </button>
             <button type="button" className="btn" onClick={hide} data-autofocus="" data-testid="move-hide">
@@ -102,6 +103,11 @@ export function MoveDialog() {
             {phaseWords(progress)}
             {progress && progress.total > 0 ? `: ${formatPercent(progress.done, progress.total)}. Każdy plik jest kopiowany i porównywany, więc to potrwa.` : '…'}
           </p>
+          {looking && (
+            <p className="mt-1 text-[12px]" data-testid="move-looking">
+              {looking}
+            </p>
+          )}
         </div>
       ) : (
         <>

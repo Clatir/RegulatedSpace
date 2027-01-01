@@ -86,7 +86,8 @@ namespace RegulatedSpace
                 {
                     // Also of the log. The next installation starts the service anew, and that one begins a log of its own.
                     Log.Init(null);
-                    throw new Refusal(Codes.Failed, ExitCode.Text(ExitCode.ServiceFolder));
+                    client.Send(Lines.No(id, Codes.Failed, ExitCode.Text(ExitCode.ServiceFolder)).Set("sent", false));
+                    return;
                 }
                 Func<Client, Dictionary<string, object>, Action<JObj>> question;
                 if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, Changing.Contains(cmd) ? Changes.SidOf(client) : null, delegate() { return question(client, m); }); return; }

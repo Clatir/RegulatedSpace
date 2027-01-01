@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps & C:\rs\n18\build\helper\rs-setup.exe remove 2>&1 | Out-String; "kod $LASTEXITCODE"
+Test-Path 'C:\Program Files\RegulatedSpace\rs-service.exe'  [0.4 s]
+{"code":0,"text":"Gotowe.","version":"1.1.4"}
+
+kod 0
+False

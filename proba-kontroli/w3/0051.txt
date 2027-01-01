@@ -1,0 +1,25 @@
+> psu gci 'C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper' | select Name,Length | ft | Out-String; gc 'C:\ProgramData\RegulatedSpace\ …  [9.8 s]
+
+Name          Length
+----          ------
+rs-agent.exe  720384
+rs-setup.exe 2954752
+
+
+
+gc : Odmowa dostępu
+At C:\ProgramData\proba\u16922.ps1:3 char:117
++ ... gth | ft | Out-String; gc 'C:\ProgramData\RegulatedSpace\config.json'
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : PermissionDenied: (C:\ProgramData\...ace\config.json:String) [Get-Content], Unauthorized    AccessException
+    + FullyQualifiedErrorId : ItemExistsUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetContentCommand
+ 
+gc : Cannot find path 'C:\ProgramData\RegulatedSpace\config.json' because it does not exist.
+At C:\ProgramData\proba\u16922.ps1:3 char:117
++ ... gth | ft | Out-String; gc 'C:\ProgramData\RegulatedSpace\config.json'
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\ProgramData\...ace\config.json:String) [Get-Content], ItemNotFoundEx    ception
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+> psu! Start-Process 'C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-setup.exe' -ArgumentList install -Verb RunAs  [8.2 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.2 s]

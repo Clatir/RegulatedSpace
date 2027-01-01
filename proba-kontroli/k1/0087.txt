@@ -1,0 +1,11 @@
+> ps Get-CimInstance Win32_Process -Filter "Name='msiexec.exe' or Name='rs-agent.exe'" | % { "$($_.ProcessId) rodzic $($_.ParentProcessId) $($_.CommandLine …  [2.5 s]
+5048 rodzic 3420 C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe
+2992 rodzic 920 C:\WINDOWS\system32\msiexec.exe /V
+services
+> klik 917 596  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc.ps1 15 | sls 'Un_A|consent|msiexec'  [4.0 s]
+
+02:27:57.397 KONIEC  7020                C:\Users\Test\AppData\Local\Temp\~nsuA.tmp\Un_A.exe
+02:28:00.197 START  11248 rodzic   5048 C:\Windows\System32\msiexec.exe

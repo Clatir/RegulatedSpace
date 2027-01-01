@@ -1,0 +1,14 @@
+> klik 391 202  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 75 119  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> psu $r='HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel' …  [4.6 s]
+Microsoft.GamingApp_8wekyb3d8bbwe | DisplayName=XBOX | State=0
+Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe | DisplayName=Copilot | State=2
+Microsoft.StartExperiencesApp_8wekyb3d8bbwe | DisplayName=ms-resource:PackageDisplayName | State=2
+Microsoft.WindowsTerminal_8wekyb3d8bbwe | DisplayName=ms-resource:AppStoreName | State=0
+MSTeams_8wekyb3d8bbwe | DisplayName=Microsoft Teams | State=2
+> klik 58 85  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]

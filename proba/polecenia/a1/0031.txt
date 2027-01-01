@@ -1,0 +1,7 @@
+ps $m=gci 'D:\$RegulatedSpace.Quarantine' -recurse -force -file -ea 0| measure -sum Length; "$($m.Count) $($m.Sum)"
+dwuklik 275 340
+czekaj 8
+spokoj 20
+zrzut
+klik 72 255
+czekaj 3

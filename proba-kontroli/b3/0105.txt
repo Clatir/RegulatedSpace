@@ -1,0 +1,52 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\z4-test.txt -Encoding utf8 | Where-Object { $_ -notmatch "^::" } | Select-Object -Skip 3 -First 90 | Out-String -Width 260  [0.2 s]
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":23}
+  ok 1 tests\windows\quarantine.spec.ts:3117:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (14.2s)
+  ok 2 tests\windows\quarantine.spec.ts:3158:1 › wspólne czekanie na dysk: błąd jednego pliku jest tylko jego, a dwa dyski dynamiczne to nie jeden (1.2s)
+  x  3 tests\windows\quarantine.spec.ts:3186:1 › dysk zapełniony do ostatniego bajtu: przywracanie i trwałe usuwanie działają, plik i folder (7.3s)
+
+  ok 4 tests\windows\quarantine.spec.ts:3211:1 › zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik (30.6s)
+  ok 5 tests\windows\quarantine.spec.ts:3238:1 › liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis (2.1s)
+q.put, punkt 200: w kwarantannie 14, na miejscu 66, w połowie 4
+q.put, punkt 330: w kwarantannie 29, na miejscu 51, w połowie 3
+q.restore, punkt 150: w kwarantannie 52, na miejscu 28, w połowie 1
+q.restore, punkt 260: w kwarantannie 36, na miejscu 44, w połowie 3
+  ok 6 tests\windows\quarantine.spec.ts:3248:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała (5.2s)
+
+
+  1) tests\windows\quarantine.spec.ts:3186:1 › dysk zapełniony do ostatniego bajtu: przywracanie i trwałe usuwanie działają, plik i folder 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 7
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "code": "blad",
+    +     "error": "Nie udało się: restore.json: 0xC000007F",
+    +     "id": "09a17cf8950b4e06a598d889f2c05f35",
+    +   },
+    + ]
+
+      221 | /** Everything has to come back. */
+      222 | async function back(...ids: string[]): Promise<void> {
+    > 223 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+          |                                                          ^
+      224 | }
+      225 | interface Page {
+      226 |   items: QuarantineItem[]
+        at back (C:\rs\z4\tests\windows\quarantine.spec.ts:223:58)
+        at C:\rs\z4\tests\windows\quarantine.spec.ts:3202:5
+        at smallDisk (C:\rs\z4\tests\windows\quarantine.spec.ts:3178:5)
+        at C:\rs\z4\tests\windows\quarantine.spec.ts:3188:3
+
+    Error Context: test-results\windows\windows-quarantine-dysk-za-71b6a-anie-działają-plik-i-folder\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-dysk-za-71b6a-anie-działają-plik-i-folder\error-context.md
+
+  1 failed
+    tests\windows\quarantine.spec.ts:3186:1 › dysk zapełniony do ostatniego bajtu: przywracanie i trwałe usuwanie działają, plik i folder 
+  5 passed (1.8m)
+KONIEC 1

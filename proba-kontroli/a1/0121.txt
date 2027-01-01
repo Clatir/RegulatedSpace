@@ -1,0 +1,38 @@
+> ps net accounts /maxpwage:unlimited; Set-LocalUser Test -PasswordNeverExpires $true; Get-Date  [2.8 s]
+Polecenie zosta�o wykonane pomy�lnie.
+
+
+piątek, 1 stycznia 2027 04:19:26
+> klik 700 510  [0.4 s]
+> tekst test1234  [0.4 s]
+> klawisz enter  [0.1 s]
+> czekaj 75  [75.0 s]
+> klawisz win-d  [0.1 s]
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [123.8 s]
+(nadal pracuje)
+> czekaj 20  [20.0 s]
+> klawisz win-d  [0.1 s]
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [122.8 s]
+(nadal pracuje)
+> czekaj 5  [5.0 s]
+> klik 72 51  [0.4 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.2 s]
+> klik 72 85  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 451 106  [0.4 s]
+> czekaj 20  [20.0 s]
+> spokoj 120  [1.2 s]
+> klik 657 293  [0.4 s]
+> czekaj 3  [3.0 s]
+> klik 412 472  [0.4 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> klik 72 187  [0.4 s]
+> czekaj 8  [8.0 s]
+> kolko 800 600 30  [3.1 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> klik 72 153  [0.4 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.2 s]

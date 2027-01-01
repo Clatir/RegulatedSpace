@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Date; Get-Process TiWorker -ea 0

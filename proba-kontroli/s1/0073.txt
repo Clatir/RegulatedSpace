@@ -1,0 +1,7 @@
+> klik 1018 367  [0.3 s]
+> czekaj 60  [60.0 s]
+> zrzut   [0.1 s]
+> host ls -A /proba/s415/zwykly  [0.0 s]
+Album
+jeden plik.bin
+~RegulatedSpace 297f8f7d64d04337a4f69f7379e84b69.tmp

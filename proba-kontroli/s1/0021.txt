@@ -1,0 +1,26 @@
+> klik 1018 463  [0.4 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rsz\link.ps1') | Out-Null …  [1.9 s]
+1183
+> host cd /proba/s415/zwykly; echo abc > l1; ln l1 l2; cd /proba/nas; echo abc > l1; ln l1 l2; chown nas l1 ../s415/zwykly/l1  [0.0 s]
+> psu powershell -NoProfile -ExecutionPolicy Bypass -File C:\rsz\link.ps1 S:\l1 S:\l2 N:\l1 N:\l2  [11.3 s]
+S:\l1 nazw 1 numer de0a73 standard True nazw 1 usuwany 0
+S:\l2 nazw 1 numer de0a73 standard True nazw 1 usuwany 0
+N:\l1 nazw 1 numer de0a74 standard True nazw 1 usuwany 0
+N:\l2 nazw 1 numer de0a74 standard True nazw 1 usuwany 0
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> host rm /proba/nas/l[12] /proba/s415/zwykly/l[12]; find /proba/nas/Kopie -not -path '*drobne/*' -printf '%p|%s|%t\n'; cd /proba/nas/Kopie/Projekt; find . - …  [0.0 s]
+/proba/nas/Kopie|4096|Fri Jan  1 10:22:40.6941267450 2027
+/proba/nas/Kopie/Projekt|4096|Fri Jan 13 23:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/pobrany.pdf|7|Sun Jan  1 02:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/.ustawienia|11|Fri Jan 13 22:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/drobne|12288|Fri Jan 13 15:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/2019|4096|Fri Jan 13 21:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/2019/Wakacje nad morzem|4096|Fri Jan 13 17:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/2019/Wakacje nad morzem/raport [kopia] & reszta (1).docx|70000|Fri Jan 13 16:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/2019/całkiem pusty|4096|Fri Jan 13 20:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/2019/PUSTY i nie|4096|Fri Jan 13 19:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/2019/PUSTY i nie/x.bin|65536|Fri Jan 13 18:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/pusty.txt|0|Sun Jan  1 01:00:00.0000000000 2017
+/proba/nas/Kopie/Projekt/zdjęcie ąęśżźćńół.jpg|3000001|Sun Jan  1 00:00:00.0000000000 2017
+c374aac20e84f40f82cbda9231daa0d7081a0a708f5bad67de5a9c55924a0ba1  -

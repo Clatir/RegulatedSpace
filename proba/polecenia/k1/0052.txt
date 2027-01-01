@@ -1,0 +1,4 @@
+klik 748 271
+czekaj 7
+zrzut
+ps fsutil volume diskfree D: | select -first 1; gci D:\ -Force | % { "$($_.Length) $($_.Name)" }; Test-Path D:\Filmy\Wakacje-2022.mkv

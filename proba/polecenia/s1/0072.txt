@@ -1,0 +1,11 @@
+host docker exec s415 sh -c 'rm -f /run/*.pid; smbd -D; sleep 1; ps | grep -c smbd'; ss -tln | grep 4415
+czekaj 3
+klik 1018 349
+czekaj 8
+zrzut
+host docker exec s415 pkill -9 smbd; date +%T
+czekaj 12
+zrzut
+czekaj 15
+zrzut
+host docker exec s415 sh -c 'rm -f /run/*.pid; smbd -D'; date +%T; ls -A /proba/s415/zwykly

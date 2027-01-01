@@ -1,0 +1,112 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps Get-CimInstance Win32_Process | ? { $_.Name -match 'node|rs-|narz|powershell' } | % { "$($_.ProcessId) $($_.Name) $($_.CreationDate) $($_.CommandLine) …  [5.6 s]
+2548 powershell.exe 01/01/2027 11:25:18 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\proba\u991154.ps1
+7316 node.exe 01/01/2027 11:28:06 "C:\Program Files\nodejs\node.exe" skroty.mjs 4 D:\pary cieplo base=C:\rs\base s3=C:\rs\s3 s3_4=C:\rs\s3
+1776 rs-agent.exe 01/01/2027 11:30:24 C:\rs\base\build\helper\rs-agent.exe
+12212 powershell.exe 01/01/2027 11:44:29 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5A
+
+piątek, 1 stycznia 2027 11:44:32
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::D:\Archiwum
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::D:\
+PSChildName       : Archiwum
+PSDrive           : D
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Archiwum
+FullName          : D:\Archiwum
+Parent            : 
+Exists            : True
+Root              : D:\
+Extension         : 
+CreationTime      : 1.01.2027 00:43:48
+CreationTimeUtc   : 31.12.2026 23:43:48
+LastAccessTime    : 1.01.2027 01:05:41
+LastAccessTimeUtc : 1.01.2027 00:05:41
+LastWriteTime     : 1.01.2027 01:05:33
+LastWriteTimeUtc  : 1.01.2027 00:05:33
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Archiwum
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::D:\Filmy
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::D:\
+PSChildName       : Filmy
+PSDrive           : D
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Filmy
+FullName          : D:\Filmy
+Parent            : 
+Exists            : True
+Root              : D:\
+Extension         : 
+CreationTime      : 1.01.2027 00:43:19
+CreationTimeUtc   : 31.12.2026 23:43:19
+LastAccessTime    : 1.01.2027 00:43:47
+LastAccessTimeUtc : 31.12.2026 23:43:47
+LastWriteTime     : 1.01.2027 00:26:49
+LastWriteTimeUtc  : 31.12.2026 23:26:49
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Filmy
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::D:\Kopia zdjęć
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::D:\
+PSChildName       : Kopia zdjęć
+PSDrive           : D
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Kopia zdjęć
+FullName          : D:\Kopia zdjęć
+Parent            : 
+Exists            : True
+Root              : D:\
+Extension         : 
+CreationTime      : 1.01.2027 00:42:28
+CreationTimeUtc   : 31.12.2026 23:42:28
+LastAccessTime    : 1.01.2027 00:42:28
+LastAccessTimeUtc : 31.12.2026 23:42:28
+LastWriteTime     : 1.01.2027 00:42:28
+LastWriteTimeUtc  : 31.12.2026 23:42:28
+Attributes        : Directory
+Mode              : d-----
+BaseName          : Kopia zdjęć
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::D:\pary
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::D:\
+PSChildName       : pary
+PSDrive           : D
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : pary
+FullName          : D:\pary
+Parent            : 
+Exists            : True
+Root              : D:\
+Extension         : 
+CreationTime      : 1.01.2027 11:28:06
+CreationTimeUtc   : 1.01.2027 10:28:06
+LastAccessTime    : 1.01.2027 11:29:18
+LastAccessTimeUtc : 1.01.2027 10:29:18
+LastWriteTime     : 1.01.2027 11:28:32
+LastWriteTimeUtc  : 1.01.2027 10:28:32
+Attributes        : Directory
+Mode              : d-----
+BaseName          : pary
+Target            : {}
+LinkType          : 
+
+20407 10722410496
+C 93.5083122253418
+D 65.0108222961426

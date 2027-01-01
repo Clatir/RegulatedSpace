@@ -1,0 +1,5 @@
+ps <<X
+gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 9
+Get-CimInstance Win32_Service | ? { $_.PathName -match 'rs-service' } | % { "$($_.Name) $($_.State) $($_.PathName) pid $($_.ProcessId)"; $f = ($_.PathName -replace '"(.*?)".*','$1'); "plik: " + (gi $f).VersionInfo.FileVersion + ' ' + (gi $f).VersionInfo.ProductVersion }
+X
+bez-zrzutu

@@ -1,0 +1,2 @@
+bez-zrzutu
+ps gc C:\rs\fol2.txt,C:\rs\fol2.err -Encoding UTF8 | select -last 40

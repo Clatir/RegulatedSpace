@@ -1,0 +1,25 @@
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 4
+ps mkdir D:\Nowe | out-null; fsutil file createnew D:\Nowe\a.bin 300000000; (gci D:\Filmy).FullName
+klik 72 85
+czekaj 2
+klik 759 106
+czekaj 8
+spokoj 30
+klik 657 293
+czekaj 2
+klik 312 360
+czekaj 3
+zrzut
+klik 451 106
+czekaj 20
+spokoj 120
+klik 657 293
+czekaj 2
+klik 312 360
+czekaj 4
+zrzut
+klik 72 51
+czekaj 6
+zrzut

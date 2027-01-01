@@ -1,0 +1,18 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','')  …  [0.3 s]
+ta sama usluga: False
+
+  ok  1 tests\windows\scan.spec.ts:96:1 › the system disk adds up with Windows, and a file kept only in the cloud stays there (11.4s)
+  ok  2 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 4096 B is the same for both scanners (16.0s)
+  ok  3 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 65536 B is the same for both scanners (14.0s)
+
+
+
+
+[błędy] Exception calling "ReadAllBytes" with "1" argument(s): "Could not find a part of the path 'C:\Program Files\RegulatedSp
+ace Test\rs-service.exe'."
+At C:\ProgramData\proba-s.ps1:2 char:65
++ ... n Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAl ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException

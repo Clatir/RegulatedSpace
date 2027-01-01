@@ -1,0 +1,32 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 30 | % { $_.Substring(0, [Math]::Min(700, $_.Length)) }  [13.6 s]
+03:56:32.746 cisza po 2508 ms
+03:56:41.343 WYNIK {"op":"skan","dysk":"C","zimno":false,"ms":5746,"fail":null,"zapisany":5753,"stan":"✓ Skan pełny","liczby":"1 172 522 pliki w 215 392 folderach","etapy":[[1,"scan-phase: Zaczynam skan ¦ dymek: Skan dysku C: jest gotowy.×"],[179,"scan-phase: Czytam spis plików ¦ scan-amount: 0% ¦ dymek: Skan dysku C: jest got"],[536,"scan-phase: Czytam spis plików ¦ scan-amount: 13%"],[3796,"scan-phase: Układam foldery ¦ scan-amount: 0%"],[3892,"scan-phase: Zapisuję wynik ¦ scan-amount: 0%"],[4115,"scan-phase: Zapisuję wynik"],[5746,""]],"zasoby":{"s":6.01,"cpu":18,"C":{"odczyty":1906,"MBodcz":1494.1,"zapisy":157,"MBzap":85.4,"zajety":60,"msOdcz":1.61,"msZap":6.51,"kolejka":0.7},"D":{"odczy
+03:56:41.343 === tempOdniesienie:10000:2:C:grupa-1,zwykla-1
+03:57:04.600 cisza po 2524 ms
+03:57:29.532 cisza po 2526 ms
+03:57:43.608 cisza po 2507 ms
+03:57:57.148 cisza po 2512 ms
+03:58:07.997 cisza po 2506 ms
+03:58:09.471 WYNIK {"op":"odniesienie","dane":"osobne","dysk":"C","zimno":false,"plikow":10000,"bajtow":66552696,"proba":1,"zmiana-grupa-1":11677,"zmiana-zwykla-1":2566,"move":3462,"del":2213,"usun-8-watkow":1383}
+03:58:27.587 cisza po 2512 ms
+03:58:48.810 cisza po 2507 ms
+03:59:03.519 cisza po 2509 ms
+03:59:19.288 cisza po 2513 ms
+03:59:30.457 cisza po 2508 ms
+03:59:31.500 WYNIK {"op":"odniesienie","dane":"osobne","dysk":"C","zimno":false,"plikow":10000,"bajtow":66552696,"proba":2,"zmiana-grupa-1":8958,"zmiana-zwykla-1":3470,"move":4057,"del":2280,"usun-8-watkow":952}
+03:59:31.500 === przenies:male:C:D:3
+03:59:57.107 cisza po 2512 ms
+04:00:12.090 cel: D:\Cel\pomiar-male | 
+04:00:14.643 cisza po 2526 ms
+04:01:18.750 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"male","dysk":"C→D","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":62669,"koniec":"Przeniesiono „pomiar-male”D:\\Cel\\pomiar-maleKopia jest zgodna z oryginałem: 30 000 plików, 245 MB. Oryginał leży w kwarantannie. Miejsce na starym dysku wróci dopiero po opróżnieniu kwarantanny.Zamkni","etapy":[[1,"move-progress: Zaczynam… ¦ okno: Przenieść „pomiar-male” na inny dysk?"],[845,"move-progress: Sprawdzam pliki… ¦ okno: Przenieść „pomiar-male” na inny dysk?"],[3225,"move-progress: Kopiuję: poniżej 0,1%. Każdy plik jest kopiowany i porównywany, więc to potrwa. ¦ okno: Przenieść „pomiar-male” na inny dysk?"],[3426,"move-pr
+04:02:16.338 cisza po 2508 ms
+04:02:29.672 cel: D:\Cel\pomiar-male | 
+04:02:32.228 cisza po 2526 ms
+04:03:47.215 BŁĄD przenies:male:C:D:3 Error: nie da się kliknąć: q('move-go')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async op (file:///C:/pomiar/zad.mjs:23:14)
+    at async Object.przenies (file:///C:/pomiar/zad.mjs:219:7)
+    at async main (file:///C:/pomiar/zad.mjs:285:11)
+04:03:48.218 === odnPrzenies:male:C:D:2
+04:04:11.948 cisza po 2534 ms
+> spokoj 2  [1.2 s]

@@ -1,0 +1,32 @@
+ps net accounts /maxpwage:unlimited; Set-LocalUser Test -PasswordNeverExpires $true; Get-Date
+klik 700 510
+tekst test1234
+klawisz enter
+czekaj 75
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 20
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 5
+klik 72 51
+czekaj 6
+zrzut
+klik 72 85
+czekaj 2
+klik 451 106
+czekaj 20
+spokoj 120
+klik 657 293
+czekaj 3
+klik 412 472
+czekaj 3
+zrzut
+klik 72 187
+czekaj 8
+kolko 800 600 30
+czekaj 2
+zrzut
+klik 72 153
+czekaj 8
+zrzut

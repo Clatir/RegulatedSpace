@@ -1,0 +1,10 @@
+> ps move C:\pomiar\wyniki.jsonl C:\pomiar\wyniki-proba.jsonl -Force; gci D:\ -Name; gci $env:LOCALAPPDATA\Temp -Name | select -First 20  [0.2 s]
+a
+odn-cel
+pomiar-pliczek
+2
+kanal4zz79phm
+remoteIpMoProxy_ServerCore_1.0.0.0_localhost_60f42129-2941-4be7-b538-aed3b6f67d40
+51eefebb-0930-4b78-95c6-a57a8cbf93b2.tmp
+provjobd.exe2870692657
+> bez-zrzutu   [0.0 s]

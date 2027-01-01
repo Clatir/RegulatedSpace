@@ -1,0 +1,8 @@
+> ps sc.exe config RegulatedSpaceHelper start= disabled; Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C: …  [3.2 s]
+[SC] ChangeServiceConfig SUCCESS
+czekam: do 600, rs-service 6704
+> klik 1286 790  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 1014 475  [0.2 s]
+> czekaj 14  [14.0 s]
+> zrzut   [0.2 s]

@@ -1,0 +1,21 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 40 | Out-String -Width 1500  [0.2 s]
+Running 49 tests using 1 worker
+
+  ok  1 tests\windows\siec.spec.ts:196:1 › sieć: rzecz idzie do kwarantanny na tym samym dysku i wraca, a nic nie jest kopiowane (2.6s)
+  ok  2 tests\windows\siec.spec.ts:239:1 › sieć: zajęta nazwa dostaje dopisek, brakujący folder powstaje na nowo (2.3s)
+  ok  3 tests\windows\siec.spec.ts:257:1 › sieć: rzecz wraca tylko tam, dokąd miała wrócić według pytania, i nigdy przez dowiązanie (1.1s)
+  ok  4 tests\windows\siec.spec.ts:282:1 › sieć: długie ścieżki, nazwy z kropką i spacją na końcu, tylko do odczytu i dowiązania w środku (2.2s)
+  ok  5 tests\windows\siec.spec.ts:305:1 › sieć: litera i adres, dwie litery jednego udziału, litera do folderu w udziale (4.9s)
+  ok  6 tests\windows\siec.spec.ts:328:1 › sieć: pomiar plików z sieci i z tego komputera w jednym pytaniu, w kolejności pytania (363ms)
+  ok  7 tests\windows\siec.spec.ts:340:1 › sieć: czego nie wolno ruszać, zostaje, a pomiar przed zabraniem odmawia tak samo (3.0s)
+  ok  8 tests\windows\siec.spec.ts:365:1 › sieć: udostępniony dysk z Windowsem ma nietykalne te same foldery co dysk tego komputera (4.4s)
+  ok  9 tests\windows\siec.spec.ts:380:1 › sieć: rzecz inna niż w skanie zostaje na miejscu (942ms)
+  ok 10 tests\windows\siec.spec.ts:400:1 › sieć: otwarte pliki nie dają się zabrać, a po zamknięciu tak (5.5s)
+  ok 11 tests\windows\siec.spec.ts:427:1 › sieć: dysk tylko do odczytu odmawia zdaniem o serwerze, a nie zgodą Windowsa (3.6s)
+  ok 12 tests\windows\siec.spec.ts:441:1 › sieć: plik z drugą nazwą poza folderem jest policzony jak w skanie (752ms)
+przerwane przenoszenie: 12 punktów, przywracanie: 6
+  ok 13 tests\windows\siec.spec.ts:471:1 › sieć: przerwane w każdym punkcie przenoszenie i przywracanie nie gubi niczego (9.1s)
+przerwane usuwanie: 21 punktów
+  ok 14 tests\windows\siec.spec.ts:511:1 › sieć: przerwane w każdym punkcie trwałe usuwanie da się dokończyć, a reszta jest cała (21.0s)
+  ok 15 tests\windows\siec.spec.ts:557:1 › sieć: trwałe usunięcie tylko po zgodzie Windowsa, raz i tylko tego, o co pytał (1.8s)

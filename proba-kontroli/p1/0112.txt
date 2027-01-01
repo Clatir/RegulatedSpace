@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Tail 2 -Encoding UTF8 | % { $_.Substring(0,[Math]::Min(200,$_.Length)) }  [1.6 s]
+07:33:39.695 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"pliczek","dysk":"D→C","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":1197,"koniec":"Przeniesiono „pomiar-pliczek”C:\\Cel\\pomiar-p
+07:33:46.093 cisza po 2551 ms
+> bez-zrzutu   [0.0 s]

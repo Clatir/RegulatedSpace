@@ -1,0 +1,9 @@
+klik 767 872
+czekaj 3
+klawisz ctrl-a
+czekaj 1
+klawisz shift-f10
+czekaj 5
+zrzut
+ps Get-Process explorer | % { "$($_.Id) 7-zip.dll: " + [bool]($_.Modules | ? ModuleName -like '7-zip*') }
+klawisz esc

@@ -1,0 +1,8 @@
+klik 1018 463
+czekaj 6
+zrzut
+host ls -la /proba/nas/Kopie; du -sh /proba/nas/Kopie
+klik 392 280
+czekaj 3
+zrzut
+host ls -la /proba/nas/Kopie

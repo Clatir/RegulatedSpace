@@ -1,0 +1,11 @@
+bez-zrzutu
+limit 120
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 60 <<'XPS'
+Get-Content C:\ProgramData\proba\uzyj1.log | select -last 4
+Get-ChildItem C:\Users\Test\AppData\Local, C:\Users\Test\AppData\Roaming -Directory | % Name | Out-String -Width 200 | % { $_ -replace "`r`n", ', ' }
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run, HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run | fl * | Out-String
+Get-ChildItem 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup','C:\Users\Test\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup' | % Name
+
+XPS
+XHOST

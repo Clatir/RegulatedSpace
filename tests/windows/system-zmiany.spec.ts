@@ -294,9 +294,10 @@ test('aplikacja ze Sklepu, której nazwa leży w jej zasobach, nigdzie nie nazyw
   const again = await done('startup.set', { target: id, state: 'off' })
   expect(again.name).toBe('RS z zasobów')
   await done('change.undo', { changeId: again.id })
-  raw('remove', 'HKCU', `${packages}\\Rs.Test_1.0.0.0_x86_split.scale-100_abcdefghjkmnp`)
   // Every app of this computer has one a person can read.
   for (const e of await list<StartupEntry>('startup.list')) expect(e.name, e.id).not.toMatch(/ms-resource|@\{/)
+  // Left switched on it would be a program that the later tests take for one of this computer.
+  for (const k of [`${packages}\\Rs.Test_1.0.0.0_x86_split.scale-100_abcdefghjkmnp`, `${packages}\\Rs.Test_1.0.0.0_x64__abcdefghjkmnp`, `${MODEL}\\SystemAppData\\${family}`]) raw('remove', 'HKCU', k)
 })
 
 test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia program, „Cofnij” nie zostawia śladu', async () => {

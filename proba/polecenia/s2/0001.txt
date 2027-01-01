@@ -1,0 +1,11 @@
+limit 180
+ps <<X
+(Get-CimInstance Win32_OperatingSystem | % { "$($_.Caption) $($_.BuildNumber)" })
+wsl.exe --version 2>&1 | Out-String
+wsl.exe --status 2>&1 | Out-String
+wsl.exe -l -v 2>&1 | Out-String
+Get-WindowsOptionalFeature -Online | ? { $_.FeatureName -match 'Subsystem|VirtualMachine|Hyper' } | % { "$($_.FeatureName) $($_.State)" }
+(Get-CimInstance Win32_ComputerSystem).HypervisorPresent
+Get-Location
+X
+bez-zrzutu

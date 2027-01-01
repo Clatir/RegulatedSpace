@@ -1,0 +1,11 @@
+limit 180
+ps <<X
+$ProgressPreference='SilentlyContinue'
+icacls C:\pomiar /grant "*S-1-5-32-545:(OI)(CI)M" | Out-Null
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.3/RegulatedSpace-Setup.exe -OutFile C:\pomiar\RegulatedSpace-Setup.exe
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.3/SHA256SUMS.txt -OutFile C:\pomiar\SHA256SUMS.txt
+$h=(certutil -hashfile C:\pomiar\RegulatedSpace-Setup.exe SHA256)[1]; "suma zgodna: " + [bool]((gc C:\pomiar\SHA256SUMS.txt) -match $h)
+X
+psu <<X
+$t=[Diagnostics.Stopwatch]::StartNew(); $p=Start-Process C:\pomiar\RegulatedSpace-Setup.exe -ArgumentList '/S' -PassThru -Wait; "instalacja kod $($p.ExitCode) $([int]$t.Elapsed.TotalSeconds) s"; node --version
+X

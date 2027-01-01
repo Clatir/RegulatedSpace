@@ -1,0 +1,6 @@
+klik 1021 157
+czekaj 4
+tekst C:\Users\Test\Videos
+klawisz enter
+czekaj 3
+zrzut

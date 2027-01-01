@@ -1,0 +1,5 @@
+ps (gcim Win32_Service -filter "Name='RegulatedSpaceHelper'") | fl State,PathName; gci 'C:\Program Files\RegulatedSpace*' -Recurse -Filter rs-service.exe | % { $_.VersionInfo.FileVersion }
+klik 170 221
+czekaj 6
+spokoj 30
+zrzut

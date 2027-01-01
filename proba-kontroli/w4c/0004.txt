@@ -1,0 +1,5 @@
+> limit 100  [0.0 s]
+> ps cd C:\rs\base; git log --oneline -1 …  [30.4 s]
+67729ef5 „Usuń trwale” mówi, gdzie co jest, tylko z dowodem
+procesow: 4
+> spokoj 20  [1.2 s]

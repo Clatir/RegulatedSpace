@@ -1,0 +1,30 @@
+> klik 400 526  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> klik 330 336 3  [0.6 s]
+> klawisz ctrl-a  [0.1 s]
+> tekst Mozilla\Firefox  [0.8 s]
+> czekaj 4  [4.0 s]
+> klik 400 436  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> ps foreach($f in 'C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files\Google\Chrome\Application\159.0.8154.113\chrome.dll','C:\Progr …  [2.2 s]
+C:\Program Files\Google\Chrome\Application\chrome.exe 0x20 4819096
+Error 4390: Plik lub katalog nie jest punktem ponownej analizy.
+VCN: 0x0        Clusters: 0x499      LCN: 0x77399d
+C:\Program Files\Google\Chrome\Application\159.0.8154.113\chrome.dll 0x20 319271064
+Error 4390: Plik lub katalog nie jest punktem ponownej analizy.
+VCN: 0x0        Clusters: 0x1307c    LCN: 0x7740c8
+C:\Program Files\Google\Chrome\Application\159.0.8154.113\chrome_elf.dll 0x20 2896024
+Error 4390: Plik lub katalog nie jest punktem ponownej analizy.
+VCN: 0x0        Clusters: 0x2c4      LCN: 0x7871bd
+C:\Program Files\Google\Chrome\Application\159.0.8154.113\chrome_pwa_launcher.exe 0x20 3276440
+Error 4390: Plik lub katalog nie jest punktem ponownej analizy.
+VCN: 0x0        Clusters: 0x320      LCN: 0x787481
+C:\Program Files\Mozilla Firefox\firefox.exe 0x20 1086040
+Error 4390: Plik lub katalog nie jest punktem ponownej analizy.
+VCN: 0x0        Clusters: 0x10a      LCN: 0x6c4999
+C:\Program Files\VideoLAN\VLC\vlc.exe 0x20 1050048
+Error 4390: Plik lub katalog nie jest punktem ponownej analizy.
+VCN: 0x0        Clusters: 0x4        LCN: 0x35a6c8
+DisableLastAccess = 2  (System Managed, Last Access Time Updates ENABLED)

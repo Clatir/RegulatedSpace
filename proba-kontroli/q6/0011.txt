@@ -1,0 +1,42 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [1.6 s]
+64024
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [1.6 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [1.6 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [1.6 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [1.6 s]
+13258
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [1.6 s]
+1770
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.mjs') | Out-Null …  [1.6 s]
+10686
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.ps1') | Out-Null …  [1.6 s]
+624
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [1.6 s]
+11348
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [3.4 s]
+
+piątek, 1 stycznia 2027 12:15:15
+> psu! $env:INDEKS='1'; $env:N=300; $env:OUT='C:\rs\wyniki.jsonl'; $env:PLACE='C:\rs-b'; cmd /c "node C:\rs\pelna.mjs C:\rs\base\build\helper 2>&1"  [25.1 s]
+pusta {"put":432,"lista":159,"strona1":159,"dziennik":43,"powrot":17,"lista_po":2,"ile":1,"KB":0,"kopia_ms":0}
+pelna 300 {"put":61,"lista":250,"strona1":250,"dziennik":49,"powrot":17,"lista_po":246,"ile":301,"KB":49,"kopia_ms":0}
+  pe´┐Żny odczyt: 300 rzeczy, 54 ms
+  nic: 0,7 ms, 3 zmian dysku, wpis´┐Żw do odczytu 0
+  atrybuty opisu: 0,4 ms, 4 zmian dysku, wpis´┐Żw do odczytu 1
+  podmieniony bajt opisu: 18,5 ms, 3 zmian dysku, wpis´┐Żw do odczytu 1 zmienione: Held > Unknown
+  opis jak by´┐Ż: 8,1 ms, 3 zmian dysku, wpis´┐Żw do odczytu 1 zmienione: Unknown > Held
+  rzecz zabrana z wpisu: 0,5 ms, 3 zmian dysku, wpis´┐Żw do odczytu 1 zmienione: Held > NotMoved
+  rzecz z powrotem: 0,4 ms, 3 zmian dysku, wpis´┐Żw do odczytu 1 zmienione: NotMoved > Held
+  prawa wpisu dla wszystkich: 0,7 ms, 8 zmian dysku, wpis´┐Żw do odczytu 1 zmienione: Held > nie
+  prawa naprawione: 0,5 ms, 6 zmian dysku, wpis´┐Żw do odczytu 1 zmienione: nie > Held
+  obcy folder w sk´┐Żadzie: 0,5 ms, 2 zmian dysku, wpis´┐Żw do odczytu 1 zmienione: - > nie
+  obcy folder znika: 0,7 ms, 1 zmian dysku, wpis´┐Żw do odczytu 0
+  5000 obcych plik´┐Żw: 1,5 ms, 20000 zmian dysku, wpis´┐Żw do odczytu 0
+  sprawdzenie pe´┐Żnym odczytem: 39 ms, r´┐Ż´┐Żnic 0
+
+
+oproznienie 107 + 738

@@ -1,0 +1,10 @@
+czekaj 3
+klik 832 596
+czekaj 3
+zrzut
+klik 832 596
+czekaj 15
+zrzut
+klik 832 596
+czekaj 5
+zrzut

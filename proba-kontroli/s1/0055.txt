@@ -1,0 +1,33 @@
+> host for p in 57828 57812 57840 57818; do ss -K "sport = :445" "dport = :$p" >/dev/null 2>&1; done; ss -K "sport = :445" "dport = :56982" >/dev/null 2>&1;  …  [0.1 s]
+State Recv-Q Send-Q Local Address:Port Peer Address:Port 
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:41238
+> klik 880 349  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 400 490  [0.3 s]
+> prawy 400 490  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 485 650  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1021 191  [0.3 s]
+> czekaj 4  [4.0 s]
+> tekst D:\Z serwera  [0.6 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 614 499  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> klik 1020 379  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> host ls -A /proba/nas/Kopie /proba/nas; cd /proba/nas/*siec/*/item && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum  [0.0 s]
+/proba/nas:
+$RegulatedSpace.Quarantine.siec
+Dokumenty
+Filmy
+Kopie
+Zdjecia
+
+/proba/nas/Kopie:
+Duży
+c374aac20e84f40f82cbda9231daa0d7081a0a708f5bad67de5a9c55924a0ba1  -

@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b112508.txt -Encoding utf8  [1.9 s]
+file:///C:/g/przen.mjs:10
+const narz = (...a) => { const r = spawnSync(NARZ, a.map(String), { encoding: 'utf8', maxBuffer: 1 << 26 }); if (r.status !== 0) throw new Error('narz ' + a.join(' ') + ': ' + r.stderr); return r.stdout.trim() }
+                                                                                                                                       ^
+
+Error: narz gen male \\nas\dane\g\male-1000 1000 0: folder \\nas\dane\g\male-1000\g0: 123
+   w Narz.Dir(String p)
+
+   w Narz.Gen(String kind, String d, Int32 n, Int64 size, Int32 dni)
+
+   w Narz.Main(String[] a)
+
+
+    at narz (file:///C:/g/przen.mjs:10:136)
+    at scenario (file:///C:/g/przen.mjs:34:39)
+    at file:///C:/g/przen.mjs:75:14
+    at ModuleJobSync.run (node:internal/modules/esm/module_job:679:46)
+    at node:internal/modules/run_main:199:19
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.15.1
+KONIEC

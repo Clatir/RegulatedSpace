@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+11493
+> ps $env:N='1000'
+$env:STAT='1'
+node C:\rs\bench.mjs 1 'small' m3=C:\rs\m3\build\helper 2>&1 | Out-String -Width 2000  [30.6 s]
+IO put/szt m3 small {"UserFileWrites":3.15,"UserDiskWrites":3.17,"MetaDataReads":0.45,"MetaDataWrites":0.06,"MetaDataDiskWrites":0.15,"BitmapWrites":0.04,"UserIndexWrites":0.03,"LogFileWrites":0.92}
+IO restore/szt m3 small {"UserFileWrites":1.13,"UserDiskWrites":1.15,"MetaDataReads":0.3,"MetaDataWrites":0.2,"MetaDataDiskWrites":0.35,"MftWrites":0.05,"BitmapWrites":0.14,"UserIndexWrites":0.05,"LogFileWrites":0.44}
+IO purge/szt m3 small {"UserFileWrites":0.89,"UserDiskWrites":0.9,"MetaDataReads":0.21,"MetaDataWrites":0.29,"MetaDataDiskWrites":1.2,"MftWrites":0.16,"BitmapWrites":0.12,"UserIndexWrites":0.89,"LogFileWrites":0.03}
+{"round":0,"scen":"small","build":"m3","n":1000,"measure":185,"put":8471,"putParts":[[40,694],[80,709],[160,1274],[200,1560],[200,1609],[200,1583],[120,1040]],"list":250,"listFirst":249,"restore":3378,"restoreParts":[[40,166],[80,276],[160,539],[200,656],[200,676],[200,645],[120,418]],"ticket":139,"purge":2726}

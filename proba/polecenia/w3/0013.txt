@@ -1,0 +1,5 @@
+klik 282 662
+klik 380 127
+tekst Node.js
+czekaj 2
+zrzut

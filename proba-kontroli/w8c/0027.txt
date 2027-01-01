@@ -1,0 +1,137 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-robota2.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.2 s]
+bez :  35 files changed, 1016 insertions(+), 294 deletions(-)
+programow 4
+testowych 4
+=== bez tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+  x  1 tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo (1.5s)
+
+
+
+  1) tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "z0.exe z1.exe z2.exe z3.exe z4.exe z5.exe z6.exe z7.exe wszystkie; z0.exe z1.exe z2.exe z3.exe z4.exe z6.exe z7.exe nie wszystkie"
+    Received: "z0.exe z1.exe z3.exe z4.exe z5.exe z6.exe z7.exe nie wszystkie; z0.exe z1.exe z3.exe z4.exe z6.exe z7.exe nie wszystkie"
+
+      2334 |   const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks-again'])
+      2335 |   const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `z${i}.exe`)
+    > 2336 |   expect(r.out.trim()).toBe(`${all.join(' ')} wszystkie; ${all.filter((z) => z !== 'z5.exe').join(' ')} nie wszystkie`)
+           |                        ^
+      2337 | })
+      2338 |
+      2339 | test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
+        at C:\rs\bez\tests\windows\quarantine.spec.ts:2336:24
+
+    Error Context: test-results\windows\windows-quarantine-zadanie-f4b22-est-pytane-jeszcze-raz-samo\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-zadanie-f4b22-est-pytane-jeszcze-raz-samo\error-context.md
+
+  1 failed
+    tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo 
+=== raz tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+  x  1 tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo (1.2s)
+
+
+
+  1) tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "z0.exe z1.exe z2.exe z3.exe z4.exe z5.exe z6.exe z7.exe wszystkie; z0.exe z1.exe z2.exe z3.exe z4.exe z6.exe z7.exe nie wszystkie"
+    Received: "z0.exe z1.exe z3.exe z4.exe z5.exe z6.exe z7.exe nie wszystkie; z0.exe z1.exe z3.exe z4.exe z6.exe z7.exe nie wszystkie"
+
+      2334 |   const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks-again'])
+      2335 |   const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `z${i}.exe`)
+    > 2336 |   expect(r.out.trim()).toBe(`${all.join(' ')} wszystkie; ${all.filter((z) => z !== 'z5.exe').join(' ')} nie wszystkie`)
+           |                        ^
+      2337 | })
+      2338 |
+      2339 | test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
+        at C:\rs\raz\tests\windows\quarantine.spec.ts:2336:24
+
+    Error Context: test-results\windows\windows-quarantine-zadanie-f4b22-est-pytane-jeszcze-raz-samo\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-zadanie-f4b22-est-pytane-jeszcze-raz-samo\error-context.md
+
+  1 failed
+    tests\windows\quarantine.spec.ts:2333:1 › zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo 
+=== czesto
+spokoj, naraz 1: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 294 ms na liste
+spokoj, naraz 4: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 158 ms na liste
+spokoj, naraz 8: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 149 ms na liste
+procesor, naraz 1: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 566 ms na liste
+procesor, naraz 4: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 774 ms na liste
+procesor, naraz 8: pytan 6300, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 1313 ms na liste
+=== zadania
+tasks.list     a pierwszy     bez    mediana      205  (188..383, 6)
+tasks.list     a pierwszy     raz    mediana      193  (184..203, 6)
+tasks.list     b drugi        bez    mediana      167  (158..185, 6)
+tasks.list     b drugi        raz    mediana      176  (157..196, 6)
+tasks.list     c trzeci       bez    mediana      170  (159..179, 6)
+tasks.list     c trzeci       raz    mediana      177  (159..195, 6)
+roznych odpowiedzi 1: bez+raz
+=== sumy
+cale 400x8MB   MB/s           niz_4  mediana     4428  (4090..5027, 7)
+cale 400x8MB   MB/s           raz_4  mediana     4674  (4069..4945, 7)
+cale 400x8MB   ms             niz_4  mediana      758  (668..820, 7)
+cale 400x8MB   ms             raz_4  mediana      718  (679..825, 7)
+cale 4x1GB     MB/s           niz_4  mediana     4418  (4186..4467, 7)
+cale 4x1GB     MB/s           raz_4  mediana     4708  (4479..4950, 7)
+cale 4x1GB     ms             niz_4  mediana      972  (962..1026, 7)
+cale 4x1GB     ms             raz_4  mediana      912  (868..959, 7)
+konce 20000    MB/s           niz_4  mediana     1555  (1359..1590, 7)
+konce 20000    MB/s           raz_4  mediana     1575  (1446..1635, 7)
+konce 20000    ms             niz_4  mediana     1686  (1649..1929, 7)
+konce 20000    ms             raz_4  mediana     1664  (1603..1813, 7)
+plikow z bledem 0 0 0
+cale 400x8MB   MB/s           niz_4  mediana      558  (554..558, 5)
+cale 400x8MB   MB/s           raz_4  mediana      559  (558..559, 5)
+cale 400x8MB   ms             niz_4  mediana     6015  (6010..6054, 5)
+cale 400x8MB   ms             raz_4  mediana     6007  (6005..6010, 5)
+cale 4x1GB     MB/s           niz_4  mediana      559  (558..559, 5)
+cale 4x1GB     MB/s           raz_4  mediana      559  (558..559, 5)
+cale 4x1GB     ms             niz_4  mediana     7683  (7679..7691, 5)
+cale 4x1GB     ms             raz_4  mediana     7681  (7679..7703, 5)
+konce 20000    MB/s           niz_4  mediana      493  (474..500, 5)
+konce 20000    MB/s           raz_4  mediana      496  (352..499, 5)
+konce 20000    ms             niz_4  mediana     5312  (5244..5527, 5)
+konce 20000    ms             raz_4  mediana     5283  (5251..7455, 5)
+plikow z bledem 0 0 0
+=== dwa procesory
+przod          GB/s           base_1 mediana      1.3  (1.3..1.4, 5)
+przod          GB/s           niz_4  mediana      1.7  (1.7..1.8, 5)
+przod          GB/s           raz_4  mediana      2.1  (2.0..2.1, 5)
+przod          max            base_1 mediana     48.3  (37.5..52.8, 5)
+przod          max            nic    mediana     20.6  (20.6..20.6, 1)
+przod          max            niz_4  mediana     38.7  (26.1..55.4, 5)
+przod          max            raz_4  mediana     46.6  (32.6..59.7, 5)
+przod          obrazow        base_1 mediana      374  (373..374, 5)
+przod          obrazow        nic    mediana      375  (375..375, 1)
+przod          obrazow        niz_4  mediana      375  (373..375, 5)
+przod          obrazow        raz_4  mediana      374  (372..375, 5)
+przod          p95            base_1 mediana     19.8  (19.5..20.4, 5)
+przod          p95            nic    mediana     19.1  (19.1..19.1, 1)
+przod          p95            niz_4  mediana     19.6  (18.8..20.0, 5)
+przod          p95            raz_4  mediana     23.3  (21.4..24.8, 5)
+przod          p99            base_1 mediana     29.8  (21.0..35.5, 5)
+przod          p99            nic    mediana     20.3  (20.3..20.3, 1)
+przod          p99            niz_4  mediana     20.9  (20.7..21.6, 5)
+przod          p99            raz_4  mediana     31.3  (27.8..34.5, 5)
+przod          ponad33ms      base_1 mediana      2.0  (1.0..4.0, 5)
+przod          ponad33ms      nic    mediana      0.0  (0.0..0.0, 1)
+przod          ponad33ms      niz_4  mediana      1.0  (0.0..1.0, 5)
+przod          ponad33ms      raz_4  mediana      2.0  (0.0..5.0, 5)
+przod          srodek         base_1 mediana     10.3  (9.4..10.8, 5)
+przod          srodek         nic    mediana     10.7  (10.7..10.7, 1)
+przod          srodek         niz_4  mediana      9.8  (9.6..10.4, 5)
+przod          srodek         raz_4  mediana     11.5  (10.6..12.5, 5)
+KONIEC

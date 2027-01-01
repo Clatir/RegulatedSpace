@@ -1,0 +1,12 @@
+klik 327 93
+czekaj 3
+zrzut
+psu mkdir C:\Users\Test\Videos\Cel | out-null
+klik 72 85
+czekaj 2
+klik 759 106
+czekaj 6
+klik 650 150
+czekaj 2
+prawy 400 360
+czekaj 2

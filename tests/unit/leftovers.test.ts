@@ -132,6 +132,18 @@ describe('a maker whose name many programs share (D59)', () => {
       expect(leftoversOf(gone, [], roaming, [{ name: stays.name, publisher: stays.publisher, folder: null }]), stays.name).toEqual([])
     }
   })
+  it('only from where a word begins: a name inside somebody else’s word is no sign of anything', () => {
+    const of = (name: string, publisher: string | null = null) => program({ id: name, name, publisher, folder: null })
+    const named = (gone: string, other: ReturnType<typeof of>) => paths(of(gone), [other], [at(`${ROAMING}\\${gone}`)]).length
+    for (const [gone, other] of [['Plex', 'Perplexity'], ['Unity', 'Visual Studio Community 2022'], ['Rust', 'Trust Manager']] as const) {
+      expect(named(gone, of(other)), other).toBe(1)
+      expect(named(gone, of('Kalkulator', other)), `wydawca ${other}`).toBe(1)
+    }
+    for (const [gone, other] of [['Acrobat', 'Adobe Acrobat Reader DC'], ['Signal', 'SignalRgb'], ['Edytor Pro', 'Nowy Edytor-Pro 2'], ['Unity', 'MyUnityTools']] as const) expect(named(gone, of(other)), other).toBe(0)
+    expect(named('Signal', of('Kalkulator', 'The Signal Company'))).toBe(0)
+    // The folder of an installation is a name as well.
+    expect(named('Unity', { ...of('Kalkulator'), folder: 'D:\\Gry\\Nowa Unity\\' })).toBe(0)
+  })
   it('the same holds for the other ways a folder is found by its name', () => {
     const gone = program({ folder: null })
     const other = (name: string, publisher: string | null) => program({ id: 'q', name, publisher, folder: null })

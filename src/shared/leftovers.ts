@@ -33,16 +33,20 @@ export const last = (path: string): string => path.slice(path.lastIndexOf('\\') 
  * „Edytor Pro 3.1 (x64)” → „edytorpro”: what differs between the name on the list and the name of a folder. A bare number
  * stays: „Gra 3” and „Gra 4” are two games, and the folder of one may hold its saves.
  */
-export function simple(name: string): string {
-  return name
-    .toLowerCase()
+export const simple = (name: string): string => bare(name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+const bare = (name: string): string =>
+  name
     .replace(/[(\[].*?[)\]]/g, ' ')
     .replace(/[™®©]/g, ' ')
-    .replace(/\b(x64|x86|64-bit|32-bit|wersja|version)\b/g, ' ')
-    .replace(/(?:^|\s)(?:v\d+(?:\.\d+)*|\d+(?:\.\d+)+)(?=\s|$)/g, ' ')
-    .replace(/[^\p{L}\p{N}]+/gu, '')
+    .replace(/\b(x64|x86|64-bit|32-bit|wersja|version)\b/gi, ' ')
+    .replace(/(?:^|\s)(?:v\d+(?:\.\d+)*|\d+(?:\.\d+)+)(?=\s|$)/gi, ' ')
+/** The name from each of its words on, in the words of `simple`; „MyUnity” has two of them. */
+const fromWords = (name: string): string[] => {
+  const words = bare(name).replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 ').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  return words.map((_, i) => words.slice(i).join(''))
 }
-export const makerName = (name: string): string => simple(name.replace(/\b(inc|llc|ltd|gmbh|corp|corporation|s\.?a|sp\. z o\.?o|co|limited|software|foundation|technologies)\b\.?/gi, ' ').replace(/,/g, ' '))
+const withoutForm = (name: string): string => name.replace(/\b(inc|llc|ltd|gmbh|corp|corporation|s\.?a|sp\. z o\.?o|co|limited|software|foundation|technologies)\b\.?/gi, ' ').replace(/,/g, ' ')
+export const makerName = (name: string): string => simple(withoutForm(name))
 
 /** Names many programs share: a folder called so says nothing of its owner. */
 const COMMON = new Set(['microsoft', 'windows', 'google', 'apple', 'adobe', 'intel', 'nvidia', 'amd', 'packages', 'programs', 'temp', 'cache', 'common', 'commonfiles', 'data', 'games', 'gry', 'update', 'updater', 'launcher', 'setup', 'installer', 'local', 'roaming', 'default', 'user', 'users', 'public', 'steam', 'epic', 'java', 'python', 'node', 'npm', 'programy', 'aplikacje', 'apps', 'tools', 'narzedzia', 'narzędzia', 'software', 'files', 'userdata', 'mozilla', 'jetbrains', 'autodesk', 'valve', 'electronicarts', 'eagames', 'ubisoft', 'epicgames', 'gog', 'riotgames'])
@@ -111,15 +115,18 @@ export function leftoversOf(gone: ProgramEntry, left: readonly ProgramEntry[], f
   const mine = new Set([...namesOf({ ...gone, folder: at })].filter(usable))
   const maker = gone.publisher ? makerName(gone.publisher) : ''
   const others: (Named & { executables?: string[] })[] = [...left, ...hidden]
-  const theirs = others.flatMap((p) => [...namesOf(p)])
+  const theirs = others.flatMap((p) => [...namesOf(p), ...fromWords(p.name), ...(p.folder ? fromWords(last(p.folder.replace(/\//g, '\\').replace(/\\+$/, ''))) : [])])
   const makers = others.map((p) => (p.publisher ? makerName(p.publisher) : '')).filter(Boolean)
+  const makerWords = others.flatMap((p) => (p.publisher ? fromWords(withoutForm(p.publisher)) : []))
+  /** The maker of something installed has the name, in full or from one of its words on. */
+  const ofMaker = (name: string): boolean => makers.concat(makerWords).some((m) => m.startsWith(name))
   /**
    * „Acrobat” is the folder of „Adobe Acrobat Reader DC” too, whatever its entry says of its maker: one company signs itself in
-   * several ways, and some entries name nobody. In doubt the folder is not shown.
+   * several ways, and some entries name nobody. In doubt the folder is not shown, but „Plex” has nothing to do with „Perplexity”.
    */
-  const taken = (name: string): boolean => theirs.some((n) => n.includes(name))
+  const taken = (name: string): boolean => theirs.some((n) => n.startsWith(name))
   /** The folder of a maker may be another program's as well when that one has the name of the maker, longer or shorter, or in its own. */
-  const makerStays = (name: string): boolean => taken(name) || makers.some((m) => m.includes(name) || (m.length >= 4 && name.startsWith(m)))
+  const makerStays = (name: string): boolean => taken(name) || ofMaker(name) || makers.some((m) => m.length >= 4 && name.startsWith(m))
   const used = others.flatMap((p) => [p.folder, ...(p.executables ?? [])]).filter((x): x is string => !!x && x.includes('\\')).map(fold)
   /** Something installed lives in it, or it lies inside something installed. */
   const inUse = (path: string): boolean => {
@@ -144,7 +151,7 @@ export function leftoversOf(gone: ProgramEntry, left: readonly ProgramEntry[], f
       continue
     }
     const name = simple(last(f.path))
-    if (mine.has(name) && !taken(name) && !makers.some((m) => m.includes(name))) add(f.path, 'Nazywa się tak samo jak program.', f.root)
+    if (mine.has(name) && !taken(name) && !ofMaker(name)) add(f.path, 'Nazywa się tak samo jak program.', f.root)
     // While anything of the same maker is installed, or many programs share the name, what lies there may be somebody else's.
     else if (maker && usable(maker) && name === maker && !makerStays(name)) {
       for (const inside of f.inside) {

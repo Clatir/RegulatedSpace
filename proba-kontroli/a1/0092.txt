@@ -1,0 +1,23 @@
+> siec on  [0.0 s]
+kabel sieciowy: on
+> czekaj 15  [15.0 s]
+> klik 72 85  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 72 255  [0.3 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]
+> klik 400 256  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1098 822  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> host cd $DYSKI/nas; ls -A; find . -type f -exec md5sum {} + | sort -k2 | diff /root/nas1.txt - && echo SUMY-OK; find . -printf '%p %y %s %T@ %m\n' | sort | …  [10.5 s]
+Dokumenty
+Filmy
+Kopie
+Zdjecia
+SUMY-OK
+1c1
+< . d 4096 1798759345.5425448530 755
+---
+> . d 4096 1798769557.7295793050 755

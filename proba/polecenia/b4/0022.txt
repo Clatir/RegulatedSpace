@@ -1,0 +1,7 @@
+ps <<X
+gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 4 | % { $_.Substring(0, [Math]::Min(900, $_.Length)) }
+fltmc; gps | sort CPU -desc | select -First 8 Name,Id,CPU | ft | Out-String
+fsutil 8dot3name query C:
+"pliki w odn: " + (cmd /c "dir /b $env:LOCALAPPDATA\Temp\odn 2>nul | find /c /v """"")
+X
+bez-zrzutu

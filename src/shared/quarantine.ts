@@ -103,6 +103,8 @@ export interface JournalEntry {
   bytes: number
   ok: boolean
   undo: { kind: 'kwarantanna' | 'zmiana'; id: string } | null
+  /** Which thing of the quarantine it is about; not said of another account's. An older helper does not say it. */
+  item?: string
   /** Of a thing removed for good: when it had come to the quarantine. */
   movedAt?: number
   /** Of a thing of a network disk that left the quarantine: which one it was, when it had come there, and its path under the letter of the list, when that is not `path`. */

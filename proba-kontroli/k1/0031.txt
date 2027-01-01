@@ -1,0 +1,9 @@
+> wroc zainstalowany  [18.4 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 3  [3.0 s]
+> psu Get-Date …  [16.1 s]
+
+piątek, 1 stycznia 2027 02:23:08
+C:\Program Files\7-Zip\7z.exe 576000
+zrodlo 8594928
+12873728

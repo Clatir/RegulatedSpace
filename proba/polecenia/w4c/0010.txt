@@ -1,0 +1,4 @@
+klik 864 562
+czekaj 15
+spokoj 50
+ps gc C:\ProgramData\kier\zabij.txt

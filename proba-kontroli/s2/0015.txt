@@ -1,0 +1,92 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -match '^::error' } | % { $_.Replace('%0A',"`n").Replace('%3A',':').Replace('%2C',',') } | Out …  [0.3 s]
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays,line=182,col=54::  1) tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays › na serwer 
+    Error: C:\rs-test\samba\dysk\Album → T:\Album: {"type":"move.failed","moveId":"1435d820a4b242828534d7768857df9a","code":"blad","error":"Kopia różni się od oryginału: nie udało się przenieść: atrybuty. (Album\\.ukryty jak w Linuksie) Oryginał leży tam, gdzie leżał."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 3
+    + Received  + 1
+
+      Object {
+    -   "path": "C:\\rs-test\\samba\\dysk\\Album",
+    -   "to": "T:\\Album",
+    -   "type": "move.done",
+    +   "type": "move.failed",
+      }
+
+      180 |   const r = await move(path, to)
+      181 |   console.log(`${path} → ${to}: ${Date.now() - from} ms`)
+    > 182 |   expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', path, to })
+          |                                                      ^
+      183 | }
+      184 |
+      185 | // ------------------------------------------------------------------ what lies there
+        at done (C:\rs\nowe\tests\windows\samba.spec.ts:182:54)
+        at C:\rs\nowe\tests\windows\samba.spec.ts:261:9
+        at C:\rs\nowe\tests\windows\samba.spec.ts:260:7
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays,line=182,col=54::  2) tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays › na serwer 
+    Error: C:\rs-test\samba\dysk\Album → T:\Album: {"type":"move.failed","moveId":"05462c1748624cca819b26ab7e3c7724","code":"blad","error":"Kopia różni się od oryginału: nie udało się przenieść: atrybuty. (Album\\.ukryty jak w Linuksie) Oryginał leży tam, gdzie leżał."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 3
+    + Received  + 1
+
+      Object {
+    -   "path": "C:\\rs-test\\samba\\dysk\\Album",
+    -   "to": "T:\\Album",
+    -   "type": "move.done",
+    +   "type": "move.failed",
+      }
+
+      180 |   const r = await move(path, to)
+      181 |   console.log(`${path} → ${to}: ${Date.now() - from} ms`)
+    > 182 |   expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', path, to })
+          |                                                      ^
+      183 | }
+      184 |
+      185 | // ------------------------------------------------------------------ what lies there
+        at done (C:\rs\nowe\tests\windows\samba.spec.ts:182:54)
+        at C:\rs\nowe\tests\windows\samba.spec.ts:261:9
+        at C:\rs\nowe\tests\windows\samba.spec.ts:260:7
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500  [0.3 s]
+Running 10 tests using 1 worker
+
+rs-samba-stara: Version 4.15.13, 6386 ms
+rs-samba-nowa: Version 4.23.15, 5074 ms
+sprawdzenie: 293 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 137 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione."]
+C:\rs-test\samba\dysk\Album → T:\Album: 2202 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 463 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 1579 ms
+T:\jeden plik.bin → C:\rs-test\samba\z powrotem\jeden plik.bin: 139 ms
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  ok  1 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-stara, udział zwykly: a folder and a file go there and back, and nothing else stays (6.2s)
+sprawdzenie: 253 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 138 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą."]
+C:\rs-test\samba\dysk\Album → T:\Album: 1574 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 305 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 772 ms
+T:\jeden plik.bin → C:\rs-test\samba\z powrotem\jeden plik.bin: 259 ms
+  ok  2 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-stara, udział pelny: a folder and a file go there and back, and nothing else stays (4.7s)
+sprawdzenie: 259 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 145 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione."]
+C:\rs-test\samba\dysk\Album → T:\Album: 1538 ms
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  x   3 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays (2.5s)
+
+rs-samba-stara: Version 4.15.13, 3061 ms
+rs-samba-nowa: Version 4.23.15, 5830 ms
+sprawdzenie: 302 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 147 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą."]
+C:\rs-test\samba\dysk\Album → T:\Album: 1691 ms
+  x   4 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays (2.7s)
+
+rs-samba-stara: Version 4.15.13, 3674 ms
+rs-samba-nowa: Version 4.23.15, 3278 ms

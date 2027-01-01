@@ -1,0 +1,5 @@
+klawisz esc
+klik 80 51
+czekaj 3
+klik 58 85
+czekaj 4

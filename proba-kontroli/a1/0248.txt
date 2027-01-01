@@ -1,0 +1,12 @@
+> klik 230 830  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> klik 500 399  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 330 830  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> ps schtasks /query /fo csv | Select-String -Pattern Regulated,Steam; Get-ScheduledTask | ? { $_.TaskPath -match 'Regul' -or $_.TaskName -match 'Regul' }  …  [3.7 s]
+
+"\RegulatedSpace\Steam (41bac0d7)","N/A","Ready"
+\RegulatedSpace\Steam (41bac0d7) | C:\Program Files (x86)\Steam\steam.exe -silent

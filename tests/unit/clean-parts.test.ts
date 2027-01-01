@@ -319,15 +319,19 @@ describe('the list', () => {
     expect((await setup({ volumes: null }).row('temp'))).toMatchObject({ bytes: null, why: 'Nie udało się sprawdzić, które dyski są teraz w komputerze.' })
   })
 
-  it('says when those disks were scanned that something on the list is from', async () => {
+  it('says when every disk was scanned that a row with a number names, also one it found nothing on', async () => {
     const volumes = ['C', 'D', 'E'].map((letter) => ({ letter }))
     const thrown: TestDir = { '$Recycle.Bin': { [SID]: { $RAAAAAA: file(1) } } }
     const other = (letter: string, tree: TestDir, days: number): Disk => ({ letter, tree, at: NOW - days * DAY * 1000 })
     const dates = async (...disks: Disk[]) => (await setup({ disks, volumes }).list()).scannedAt.map((at) => Math.round((NOW - at) / (DAY * 1000))).sort((a, b) => a - b)
-    expect(await dates(usual, other('D', { Filmy: { a: file(9) } }, 40))).toEqual([0])
-    expect(await dates(usual, other('D', thrown, 40), other('E', { Filmy: {} }, 90))).toEqual([0, 40])
+    // The bin of D: was empty forty days ago, and the row of the bin says „dyski C:, D:”.
+    expect(await dates(usual, other('D', { Filmy: { a: file(9) } }, 40))).toEqual([0, 40])
+    expect(await dates(usual, other('D', thrown, 40), other('E', { Filmy: {} }, 90))).toEqual([0, 40, 90])
     // The zeros are from somewhere too.
-    expect(await dates(other('C', { Filmy: {} }, 7), other('D', { Filmy: {} }, 40))).toEqual([7, 40])
+    const empty = [other('C', { Filmy: {} }, 7), other('D', { Filmy: {} }, 40)]
+    expect(await dates(...empty, other('E', { Filmy: {} }, 90))).toEqual([7, 40, 90])
+    // Without a scan of E: the row of the bin has no number, and no other row names D:.
+    expect(await dates(...empty)).toEqual([7])
   })
 
   it('an open program holds only its own places', async () => {

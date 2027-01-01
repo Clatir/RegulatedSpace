@@ -190,8 +190,9 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
         running: ofCategory(category, apps)
       }
     })
-    // An old scan of a disk with nothing for this page says nothing about the numbers.
-    const giving = found.filter((x) => x.found.some((f) => f.count > 0))
+    // A zero is from somewhere too: only a disk that no row with a number names says nothing about the numbers.
+    const named = new Set(rows.flatMap((r) => (r.bytes === null ? [] : r.disks)))
+    const giving = found.filter((x) => named.has(`${x.letter}:`))
     return { ok: true, value: { rows, scannedAt: (giving.length ? giving : found).map((x) => x.at), gaps } }
   }
 

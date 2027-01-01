@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps Add-Type -TypeDefinition @' …  [11.3 s]
+D: otwarcie 0,4 ms, pierwszy odczyt 1294,8, drugi 0,1, potem 400 MB w 736 ms = 543 MB/s, kawalki 1024 KB
+D: otwarcie 0,1 ms, pierwszy odczyt 1303,9, drugi 0,1, potem 400 MB w 738 ms = 542 MB/s, kawalki 1024 KB
+D: otwarcie 0,1 ms, pierwszy odczyt 1290,1, drugi 0,1, potem 400 MB w 732 ms = 547 MB/s, kawalki 4096 KB
+C: otwarcie 0,0 ms, pierwszy odczyt 141,9, drugi 0,3, potem 400 MB w 2170 ms = 184 MB/s, kawalki 1024 KB
+C: otwarcie 0,1 ms, pierwszy odczyt 104,2, drugi 0,3, potem 400 MB w 1211 ms = 330 MB/s, kawalki 1024 KB
+C: otwarcie 0,1 ms, pierwszy odczyt 67,7, drugi 0,3, potem 400 MB w 1231 ms = 325 MB/s, kawalki 4096 KB

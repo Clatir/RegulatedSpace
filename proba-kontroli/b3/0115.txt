@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','')  …  [0.3 s]
+ta sama usluga: False
+
+  x  1 tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy false: przywracanie i trwałe usuwanie działają, plik i folder (7.1s)
+  x  2 tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy true: przywracanie i trwałe usuwanie działają, plik i folder (7.2s)
+    - Expected  - 1
+    - Array []
+  2 failed
+::notice title=🎭 Playwright Run Summary::  2 failed%0A    tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy false: przywracanie i trwałe usuwanie
+ działają, plik i folder %0A    tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy true: przywracanie i trwałe usuwanie działają, plik i folder 
+KONIEC 1 
+
+
+
+
+[błędy] Exception calling "ReadAllBytes" with "1" argument(s): "Could not find a part of the path 'C:\Program Files\RegulatedSp
+ace Test\rs-service.exe'."
+At C:\ProgramData\proba-s.ps1:2 char:65
++ ... n Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAl ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException

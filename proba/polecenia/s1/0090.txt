@@ -1,0 +1,7 @@
+host iptables -F INPUT; ss -tno 'sport = :445'
+klik 170 289
+czekaj 2
+klik 145 119
+czekaj 6
+zrzut
+host ls -A /proba/nas/Kopie

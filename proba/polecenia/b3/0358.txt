@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\ProgramData\RegulatedSpace\log\service.log -Tail 6 -Encoding utf8

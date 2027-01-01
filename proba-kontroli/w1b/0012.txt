@@ -1,0 +1,36 @@
+> bez-zrzutu   [0.0 s]
+> limit 1160  [0.0 s]
+> ps '@echo off …  [63.5 s]
+stare ustawienia: False, stara kopia: False
+
+  ok  1 tests\windows\system-czyszczenie.spec.ts:49:1 › a program is seen once, with the title of its window, and closes when asked (2.1s)
+  ok  2 tests\windows\system-czyszczenie.spec.ts:74:1 › ending a program ends the ones below it (1.4s)
+  ok  3 tests\windows\system-czyszczenie.spec.ts:82:1 › only the owners of the catalog can be asked about, and only what was shown can be closed (1.9s)
+recycle-bin: 0 s, {"re":38,"ok":false,"code":"odmowa","error":"Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz."}, zwolnione undefined
+  ok  4 tests\windows\system-czyszczenie.spec.ts:119:1 › the bin is emptied only when nothing was thrown away after the scan (6.2s)
+  ok  5 tests\windows\system-czyszczenie.spec.ts:182:1 › the previous Windows is refused when it is not the one from the screen (104ms)
+  x   6 tests\windows\system-czyszczenie.spec.ts:224:1 › a Disk Cleanup that needs too long is left to work, and it is said so; the next try waits for it and is not blocked (432ms)
+windows-old: 10 s, {"re":3,"ok":false,"code":"zajete","error":"Oczyszczanie dysku już działa, a Windows nie uruchomi drugiego. Poczekaj, aż skończy, albo zamknij jego okno i spróbuj jeszcze raz."}, zwolnione undefined
+  x   7 tests\windows\system-czyszczenie.spec.ts:260:1 › the previous Windows goes through the tool of Windows, which closes by itself (11.2s)
+windows-old: 10 s, {"re":3,"ok":false,"code":"zajete","error":"Oczyszczanie dysku już działa, a Windows nie uruchomi drugiego. Poczekaj, aż skończy, albo zamknij jego okno i spróbuj jeszcze raz."}, zwolnione undefined
+  x   8 tests\windows\system-czyszczenie.spec.ts:281:1 › a tool that Windows could not even start has done nothing, so the journal says nothing (11.6s)
+  ok  9 tests\windows\system-czyszczenie.spec.ts:299:1 › things from the places of the catalog in the Windows folder go to the quarantine and come back (642ms)
+  ok 10 tests\windows\system-czyszczenie.spec.ts:324:1 › a database is measured with the files beside it, and what is not there is missing, not refused (41ms)
+  ok 11 tests\windows\system-czyszczenie.spec.ts:342:1 › the store of components is cleaned by DISM (14.2s)
+  ok 12 tests\windows\system-czyszczenie.spec.ts:348:1 › a result nobody asked about does not stay (463ms)
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: ""
+    Received: "7580"
+    > 226 |   expect(cleaners()).toBe('')
+    Error: expect(received).toEqual(expected) // deep equality
+    Expected: {"at": Any<Number>, "bytes": 0, "files": 0, "id": Any<String>, "ok": false, "path": null, "summary": "Usunięto poprzedniego Windowsa z dysku C:", "undo": null, "unsized": true, "what": "czyszczenie"}
+    Received: undefined
+    > 113 |     expect(after[0]).toEqual({ id: expect.any(String), at: expect.any(Number), what: 'czyszczenie', summary, path: null, files: 0, bytes: won.freed ?? 0, ok: done.ok || done.code === 'trwa', undo: null, ...(won.freed === undefined && { unsized: tru
+e }) })
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: "0"
+    Received: "2"
+    > 291 |     expect(selected()).toBe('0')
+  3 failed
+  9 passed (1.0m)
+KONIEC 1

@@ -1,0 +1,19 @@
+> host docker exec s415 sh -c 'rm -f /run/*.pid; smbd -D; sleep 1; ps | grep -c smbd'; ss -tln | grep 4415  [1.1 s]
+5
+LISTEN 0      50           0.0.0.0:4415      0.0.0.0:*   
+LISTEN 0      50              [::]:4415         [::]:*
+> czekaj 3  [3.0 s]
+> klik 1018 349  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> host docker exec s415 pkill -9 smbd; date +%T  [0.1 s]
+11:04:01
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]
+> host docker exec s415 sh -c 'rm -f /run/*.pid; smbd -D'; date +%T; ls -A /proba/s415/zwykly  [0.1 s]
+11:04:28
+Album
+jeden plik.bin
+~RegulatedSpace 297f8f7d64d04337a4f69f7379e84b69.tmp

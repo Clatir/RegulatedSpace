@@ -1,0 +1,51 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.2 s]
+Running 7 tests using 1 worker
+
+  ok 1 tests\windows\quarantine-group.spec.ts:350:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (26.1s)
+  ok 2 tests\windows\quarantine-group.spec.ts:399:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (18.3s)
+  ok 3 tests\windows\quarantine-group.spec.ts:513:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.4s)
+  ok 4 tests\windows\quarantine-group.spec.ts:570:1 › ktoś dostaje prawa do jednej z rzeczy administratora w trakcie ich przenoszenia: ona jedna zostaje i nie wraca za zgodą (16.3s)
+  x  5 tests\windows\quarantine-group.spec.ts:588:1 › gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód (1.2s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A588%3A1 › gdy pieczęci grupy nie da się zapisać%2C rzeczy wracają na miejsce i jest powód,line=83,col=47::  1) tests\windows\quarantine-group.spec.ts:588:1 › gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód %0A    Error: {"re":18,"ok":false,"code":"blad","error":"Pomocnik nie wykonał polecenia: Safe handle has been closed"}%0A%0A    expect(received).toMatchObject(expected)%0A%0A    - Expected  - 1%0A    + Received  + 1%0A%0A      Object {%0A    -   "ok": true,%0A    +   "ok": false,%0A      }%0A%0A      81 | async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {%0A      82 |   const r = await pipe.ask(cmd, args, LONG)%0A    > 83 |   expect(r, JSON.stringify(r).slice(0, 2000)).toMatchObject({ ok: true })%0A         |                                               ^%0A      84 |   return r%0A      85 | }%0A      86 | /** As many at once as one question may have. */%0A        at good (C:\rs\kg\tests\windows\quarantine-group.spec.ts:83:47)%0A        at putAs (C:\rs\kg\tests\windows\quarantine-group.spec.ts:98:84)%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:595:105
+q.put: przerwania w punktach: 22
+  ok 6 tests\windows\quarantine-group.spec.ts:792:3 › usługa przerwana w każdym punkcie, gdy wiele plików idzie do kwarantanny: każdy jest dokładnie raz (29.3s)
+q.restore: przerwania w punktach: 13
+  ok 7 tests\windows\quarantine-group.spec.ts:792:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (19.8s)
+
+
+  1) tests\windows\quarantine-group.spec.ts:588:1 › gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód 
+
+    Error: {"re":18,"ok":false,"code":"blad","error":"Pomocnik nie wykonał polecenia: Safe handle has been closed"}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "ok": true,
+    +   "ok": false,
+      }
+
+      81 | async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
+      82 |   const r = await pipe.ask(cmd, args, LONG)
+    > 83 |   expect(r, JSON.stringify(r).slice(0, 2000)).toMatchObject({ ok: true })
+         |                                               ^
+      84 |   return r
+      85 | }
+      86 | /** As many at once as one question may have. */
+        at good (C:\rs\kg\tests\windows\quarantine-group.spec.ts:83:47)
+        at putAs (C:\rs\kg\tests\windows\quarantine-group.spec.ts:98:84)
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:595:105
+
+    Error Context: test-results\windows\windows-quarantine-group-g-1d02f-ają-na-miejsce-i-jest-powód\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-group-g-1d02f-ają-na-miejsce-i-jest-powód\error-context.md
+
+  1 failed
+    tests\windows\quarantine-group.spec.ts:588:1 › gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód 
+  6 passed (3.3m)
+::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:588:1 › gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód %0A  6 passed (3.3m)
+KONIEC 1

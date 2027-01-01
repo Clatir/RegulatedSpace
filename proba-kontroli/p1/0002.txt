@@ -1,0 +1,8 @@
+> limit 170  [0.0 s]
+> ps mkdir C:\pomiar -Force | Out-Null …  [2.9 s]
+
+Narz.cs 26261
+narz.exe 27136
+rs.mjs 13392
+zad.mjs 27305
+> bez-zrzutu   [0.0 s]

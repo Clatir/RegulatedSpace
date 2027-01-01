@@ -1,0 +1,26 @@
+> klik 1407 720  [0.2 s]
+> czekaj 2  [2.0 s]
+> ps gci G:\ -force | select Name,Length,CreationTime,LastWriteTime | fl; gci D:\Filmy -force | select Name,Length …  [7.5 s]
+
+
+Name          : System Volume Information
+Length        : 
+CreationTime  : 1.01.2027 00:56:56
+LastWriteTime : 1.01.2027 00:56:56
+
+Name          : duzy film.mkv
+Length        : 6291456000
+CreationTime  : 1.01.2020 10:00:00
+LastWriteTime : 2.02.2020 11:11:11
+
+
+
+
+Name       Length   
+----       ------   
+Trudne              
+film 1.mkv 629145600
+film.mkv   400424960
+fca071c1190c5271df29eaa2a6e1d058506e1cc4bd0198a7dfdd7def7ae56c22
+> klik 1067 106  [0.2 s]
+> czekaj 5  [5.0 s]

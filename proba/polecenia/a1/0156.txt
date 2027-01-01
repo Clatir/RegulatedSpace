@@ -1,0 +1,7 @@
+wroc zegar0
+czekaj 12
+klik 72 153
+czekaj 12
+klik 858 93
+czekaj 3
+zrzut

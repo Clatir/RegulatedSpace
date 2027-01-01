@@ -1,0 +1,32 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 30 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [1.1 s]
+06:12:40.275 === folder:male:C:3
+06:13:08.664 cisza po 2520 ms
+06:13:18.825 cisza po 3024 ms
+06:13:23.823 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":1841,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[1,"bin-progress: Przenoszę do kwara
+06:13:27.546 cisza po 2522 ms
+06:13:29.345 WYNIK {"op":"przywroc","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":174,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[2,"bin-progress: Przywracam na miejsce…"],[172,""],[174,"dymek: Przywrócono: 1 pozycja.×"]],"pts":[[2,"bin-progress: Przywraca
+06:13:31.934 cisza po 2516 ms
+06:13:43.344 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":1,"drugi":true,"zimno":false,"ms":1527,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[1,"bin-progress: Przen
+06:13:47.239 cisza po 2532 ms
+06:14:26.036 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":37269,"koniec":"Usunięto trwale: 30 000 plików, 245 MB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[520,"bin-progress: Czekam na
+06:14:46.749 cisza po 3028 ms
+06:14:56.810 cisza po 3525 ms
+06:15:23.035 WYNIK {"op":"usun-trwale-z-dysku","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":23203,"koniec":"Usunięto trwale: 30 000 plików, 245 MB.×","etapy":[[0,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[1351,"bin
+06:15:44.548 cisza po 2518 ms
+06:15:55.260 cisza po 3520 ms
+06:15:59.546 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":2,"zimno":false,"ms":1450,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[0,"bin-progress: Przenoszę do kwara
+06:16:04.839 cisza po 4053 ms
+06:16:06.657 WYNIK {"op":"przywroc","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":2,"zimno":false,"ms":161,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Przywracam na miejsce…"],[158,""],[161,"dymek: Przywrócono: 1 pozycja.×"]],"pts":[[1,"bin-progress: Przywraca
+06:16:09.247 cisza po 2520 ms
+06:16:20.139 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":2,"drugi":true,"zimno":false,"ms":1472,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[0,"bin-progress: Przen
+06:16:23.952 cisza po 2522 ms
+06:16:48.498 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":2,"zimno":false,"ms":23091,"koniec":"Usunięto trwale: 30 000 plików, 245 MB.×","etapy":[[1,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[447,"bin-progress: Czekam na
+06:17:08.871 cisza po 2511 ms
+06:17:19.446 cisza po 4026 ms
+06:17:44.916 WYNIK {"op":"usun-trwale-z-dysku","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":2,"zimno":false,"ms":22583,"koniec":"Usunięto trwale: 30 000 plików, 245 MB.×","etapy":[[0,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[1414,"bin
+06:18:05.263 cisza po 2509 ms
+06:18:15.791 cisza po 3538 ms
+06:18:20.097 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":3,"zimno":false,"ms":1421,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[1,"bin-progress: Przenoszę do kwara
+06:18:23.787 cisza po 2521 ms
+06:18:25.609 WYNIK {"op":"przywroc","dane":"male","dysk":"C","plikow":30000,"bajtow":199660904,"proba":3,"zimno":false,"ms":167,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Przywracam na miejsce…"],[164,""],[167,"dymek: Przywrócono: 1 pozycja.×"]],"pts":[[1,"bin-progress: Przywraca
+> bez-zrzutu   [0.0 s]

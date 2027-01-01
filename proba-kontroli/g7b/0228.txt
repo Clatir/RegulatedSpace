@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b172821.txt -Encoding utf8  [0.2 s]
+{"scen":"nazwy-3000@CD","build":"n1","round":0,"ms":4341,"f.start":101,"f.check":585,"f.copy":1866,"f.compare":1790,"cpu":34,"C":{"odcz":13202,"zap":67,"MBo":79,"MBz":1},"D":{"odcz":6020,"zap":6409,"MBo":36,"MBz":91},"p.rs-agent":4469,"p.System":469,"pliki":3000}
+{"scen":"nazwy-3000@CD","build":"n2","round":0,"ms":3655,"f.start":104,"f.check":325,"f.copy":1706,"f.compare":1519,"cpu":37,"C":{"odcz":12001,"zap":19,"MBo":72,"MBz":0},"D":{"odcz":6021,"zap":6426,"MBo":36,"MBz":96},"p.rs-agent":4188,"p.System":515,"pliki":3000}

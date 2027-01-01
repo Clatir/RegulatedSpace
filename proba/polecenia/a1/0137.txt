@@ -1,0 +1,12 @@
+klik 219 128
+klik 219 201
+klik 219 329
+klik 219 491
+klik 219 563
+klik 219 635
+klik 219 707
+czekaj 1
+zrzut
+kolko 800 600 5
+czekaj 2
+zrzut

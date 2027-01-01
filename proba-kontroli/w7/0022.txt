@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> limit 95  [0.0 s]
+> psu if(!(Test-Path 'D:\g-dane\duzy-1')){ C:\g\narz.exe gen duzy D:\g-dane\duzy-1 1 3221225472 } …  [76.9 s]
+{"rodzaj":"duzy","plikow":1,"bajtow":3221225472,"ms":4114}
+big 1024K qd1: 6039 ms, 533 MB/s
+big 1024K qd2: 5750 ms, 560 MB/s
+big 1024K qd4: 5751 ms, 560 MB/s
+big 1024K qd8: 5751 ms, 560 MB/s
+big 4096K qd1: 5753 ms, 560 MB/s
+big 4096K qd2: 5751 ms, 560 MB/s
+big 4096K qd4: 5752 ms, 560 MB/s
+big 4096K qd8: 5752 ms, 560 MB/s
+
+
+Count    : 41
+Average  : 
+Sum      : 
+Maximum  : 
+Minimum  : 
+Property : 
+
+20,8520851135254

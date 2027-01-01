@@ -1,0 +1,13 @@
+> klik 1015 415  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.3 s]
+> host find /proba/s415/zwykly -printf '%p %s %t\n'  [0.0 s]
+/proba/s415/zwykly 4096 Fri Jan  1 10:19:36.7248955780 2027
+/proba/s415/zwykly/jeden plik.bin 50000003 Sat Jan 14 00:00:00.0000000000 2017
+> ps gci 'D:\Do przeniesienia' | select Name | Out-String  [3.5 s]
+
+Name   
+----   
+Album  
+Duży   
+Projekt

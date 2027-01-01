@@ -1,0 +1,5 @@
+bez-zrzutu
+limit 900
+ps <<XX
+foreach($o in '1000 1 flat 64','1000 1 flat 8','1000 1 flat 64','1000 1 flat 8'){ & C:\rs\sys.ps1 "C:\rs\proto\grupa.exe cykl C:\gt 10000 $o" }
+XX

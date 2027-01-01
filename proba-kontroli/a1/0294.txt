@@ -1,0 +1,6 @@
+> limit 300  [0.0 s]
+> klik 346 335  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 532 335  [0.3 s]
+> czekaj 20  [20.0 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,32 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 30 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.3 s]
+07:10:01.007 === przenies:nazwy:C:D:1
+07:10:11.391 cisza po 3522 ms
+07:10:27.068 cel: D:\Cel\pomiar-nazwy | 
+07:10:29.603 cisza po 2506 ms
+07:10:43.217 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"nazwy","dysk":"C→D","plikow":3000,"bajtow":0,"proba":1,"zimno":false,"ms":12165,"koniec":"Przeniesiono „pomiar-nazwy”D:\\Cel\\pomiar-nazwy
+07:10:47.417 === przenies:gleboki:C:D:1
+07:10:52.077 cisza po 2518 ms
+07:11:07.190 cel: D:\Cel\pomiar-gleboki | 
+07:11:09.725 cisza po 2506 ms
+07:11:13.826 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"gleboki","dysk":"C→D","plikow":60,"bajtow":7996840,"proba":1,"zimno":false,"ms":2803,"koniec":"Przeniesiono „pomiar-gleboki”D:\\Cel\\pomia
+07:11:15.856 === folder:nazwy:C:1
+07:11:22.911 cisza po 2505 ms
+07:11:32.323 cisza po 3019 ms
+07:11:36.031 WYNIK {"op":"do-kwarantanny","dane":"nazwy","dysk":"C","plikow":3000,"bajtow":0,"proba":1,"zimno":false,"ms":778,"koniec":"Przeniesiono do kwarantanny: „pomiar-nazwy”, 47,9 MB. Miejsce wr
+07:11:39.706 cisza po 2513 ms
+07:11:41.497 WYNIK {"op":"przywroc","dane":"nazwy","dysk":"C","plikow":3000,"bajtow":0,"proba":1,"zimno":false,"ms":150,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Przywracam na mie
+07:11:44.078 cisza po 2521 ms
+07:11:54.265 WYNIK {"op":"do-kwarantanny","dane":"nazwy","dysk":"C","plikow":3000,"bajtow":0,"proba":1,"drugi":true,"zimno":false,"ms":705,"koniec":"Przeniesiono do kwarantanny: „pomiar-nazwy”, 47,9 M
+07:11:58.036 cisza po 2512 ms
+07:12:02.094 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"nazwy","dysk":"C","plikow":3000,"bajtow":0,"proba":1,"zimno":false,"ms":2520,"koniec":"Usunięto trwale: 3 000 plików, 47,9 MB.×","etapy":[[
+07:12:09.602 cisza po 2529 ms
+07:12:19.557 cisza po 3527 ms
+07:12:25.264 WYNIK {"op":"usun-trwale-z-dysku","dane":"nazwy","dysk":"C","plikow":3000,"bajtow":0,"proba":1,"zimno":false,"ms":2847,"koniec":"Usunięto trwale: 3 000 plików, 47,9 MB.×","etapy":[[1,"bin
+07:12:25.265 === folder:srednie:C:2
+07:12:43.588 cisza po 2508 ms
+07:12:54.147 cisza po 4036 ms
+07:12:57.512 WYNIK {"op":"do-kwarantanny","dane":"srednie","dysk":"C","plikow":1000,"bajtow":2000000000,"proba":1,"zimno":false,"ms":651,"koniec":"Przeniesiono do kwarantanny: „pomiar-srednie”, 1,9 GB
+07:13:01.172 cisza po 2522 ms
+07:13:02.968 WYNIK {"op":"przywroc","dane":"srednie","dysk":"C","plikow":1000,"bajtow":2000000000,"proba":1,"zimno":false,"ms":165,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Przywr
+07:13:05.534 cisza po 2507 ms
+> bez-zrzutu   [0.0 s]

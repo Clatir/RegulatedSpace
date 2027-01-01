@@ -1,0 +1,5 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 3 | % { $_.Substring(0, [Math]::Min(250, $_.Length)) }  [0.2 s]
+03:20:40.811 cisza po 56538 ms
+03:20:41.215 WYNIK {"op":"odniesienie","dane":"srednie","dysk":"D","zimno":false,"plikow":1000,"bajtow":2000000000,"proba":3,"move":9.5,"zmiana-pewna":8,"rmdir":181,"usun-8-watkow":119,"robocopy-mir":395}
+03:20:41.229 === folder:duzy:D:3
+> bez-zrzutu   [0.0 s]

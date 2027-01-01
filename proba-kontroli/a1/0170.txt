@@ -1,0 +1,18 @@
+> klik 832 596  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> ps foreach($p in 'C:\Program Files\VideoLAN','C:\Program Files\Audacity','C:\Program Files\nodejs','C:\Users\Test\AppData\Roaming\Telegram Desktop','C:\P …  [19.3 s]
+C:\Program Files\VideoLAN True 583
+C:\Program Files\Audacity False 0
+C:\Program Files\nodejs True 1937
+C:\Users\Test\AppData\Roaming\Telegram Desktop False 0
+C:\Program Files\Mozilla Firefox False 0
+C:\Users\Test\AppData\Roaming\vlc True 1
+C:\Users\Test\AppData\Roaming\audacity True 3
+C:\Users\Test\AppData\Roaming\Mozilla True 229
+C:\Users\Test\AppData\Local\Mozilla True 2066
+C:\Users\Test\AppData\Local\Audacity
+C:\Users\Test\AppData\Local\Mozilla
+C:\Users\Test\AppData\Roaming\Audacity
+C:\Users\Test\AppData\Roaming\Mozilla
+C:\ProgramData\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38

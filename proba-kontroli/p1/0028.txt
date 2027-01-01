@@ -1,0 +1,12 @@
+> czekaj 40  [40.0 s]
+> zrzut   [0.1 s]
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 8 | % { $_.Substring(0, [Math]::Min(500, $_.Length)) }  [1.6 s]
+04:41:46.646 cisza po 2542 ms
+04:41:50.493 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":2253,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[3,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[9,"bin-progress: Czekam na odpowiedź w oknie zgody Windowsa… ¦ okno: Trwałe usuwanie"],[2253,"dymek: Usunięto trwale: 1 plik, 20,0 KB.×"]],"pts":[[60,"bin-progress: Czekam na odpowiedź w oknie zgody Windowsa… ¦ okno: Trwałe usuwanie"],[555,
+04:41:53.268 cisza po 2545 ms
+04:41:57.424 cisza po 3126 ms
+04:44:03.376 WYNIK {"op":"usun-trwale-z-dysku","dane":"pliczek","dysk":"D","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":123140,"koniec":"Nikt nie odpowiedział w oknie zgody Windowsa, więc zamknęło się samo. Nic nie zostało usunięte. Pliki leżą teraz w kwarantannie.","etapy":[[1,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-pliczek”?"],[894,"bin-progress: Krok 2 z 2. Liczę, co zniknie… ¦ okno: Usunąć „pomiar-pliczek”?"],[906,"bin-progress: Krok 2 z 2. Czeka
+04:44:03.378 === KONIEC
+04:48:50.462 === skan:N:1
+04:49:19.550 cisza po 28973 ms
+> bez-zrzutu   [0.0 s]

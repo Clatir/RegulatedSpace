@@ -1,0 +1,6 @@
+> klik 618 606  [0.4 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]
+> ps foreach($p in 'C:\Program Files\Google','C:\Users\Test\AppData\Local\Google\Chrome'){$m=gci $p -Recurse -Force -File -ea 0|measure Length -Sum; "$p $( …  [13.0 s]
+C:\Program Files\Google 0 0 MB
+C:\Users\Test\AppData\Local\Google\Chrome 1110 205.3 MB

@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps mkdir C:\g -Force | Out-Null; [IO.File]::WriteAllBytes('C:\g\Krzywa.cs',[Convert]::FromBase64String('Ly8gQ3VydmVzOiBob3cgZmFzdCBhIGRpc2sgcmVhZHMgd2l0a …  [1.9 s]

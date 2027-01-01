@@ -1,0 +1,6 @@
+limit 300
+usun-migawke stary
+migawka stary
+klik 1256 697
+czekaj 2
+zrzut

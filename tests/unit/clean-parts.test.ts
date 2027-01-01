@@ -220,7 +220,7 @@ describe('the list', () => {
 
   it('says „nie wiadomo” and which scan is missing, never zero', async () => {
     const none = await setup({ disks: [], volumes: [{ letter: 'C' }] }).list()
-    expect(none.scannedAt).toBeNull()
+    expect(none.scannedAt).toEqual([])
     expect(none.rows.every((r) => r.bytes === null && r.why === 'Potrzebny jest skan dysku C:.')).toBe(true)
     // Only the other disk was scanned: nothing is known about the places of Windows and of the user.
     const t = setup({ disks: [{ letter: 'D', tree: { Gry: { a: file(1) } } }], volumes: [{ letter: 'C' }, { letter: 'D' }] })
@@ -312,11 +312,22 @@ describe('the list', () => {
     const t = setup({ disks, volumes: [{ letter: 'C' }, { letter: 'F', serial: 'inny' }], silent: [{ path: 'G:\\', detail: 'Jest zablokowany.' }] })
     const list = await t.list()
     expect(list.gaps).toEqual(expect.arrayContaining(['Dysku E: nie ma teraz w komputerze, więc jego skan nie jest tu liczony.', 'Pod literą F: jest teraz inny dysk niż podczas skanu, więc tamten skan nie jest tu liczony.', 'Dysk G: teraz nie odpowiada, więc jego skan nie jest tu liczony. Jest zablokowany.']))
-    expect(list.scannedAt).toBe(NOW - 59_000)
+    expect(list.scannedAt).toEqual([NOW - 59_000])
     expect(await t.row('recycle-bin')).toMatchObject({ bytes: MB, disks: ['C:'], partial: 'Bez dysku F:, bo nie ma jego skanu.' })
     await t.go('recycle-bin')
     expect(t.calls.find((c) => c.startsWith('clean.ticket'))).toBe(`clean.ticket {"what":"recycle-bin","bins":[{"letter":"C","seenAt":${NOW - 60_000}}]}`)
     expect((await setup({ volumes: null }).row('temp'))).toMatchObject({ bytes: null, why: 'Nie udało się sprawdzić, które dyski są teraz w komputerze.' })
+  })
+
+  it('says when those disks were scanned that something on the list is from', async () => {
+    const volumes = ['C', 'D', 'E'].map((letter) => ({ letter }))
+    const thrown: TestDir = { '$Recycle.Bin': { [SID]: { $RAAAAAA: file(1) } } }
+    const other = (letter: string, tree: TestDir, days: number): Disk => ({ letter, tree, at: NOW - days * DAY * 1000 })
+    const dates = async (...disks: Disk[]) => (await setup({ disks, volumes }).list()).scannedAt.map((at) => Math.round((NOW - at) / (DAY * 1000))).sort((a, b) => a - b)
+    expect(await dates(usual, other('D', { Filmy: { a: file(9) } }, 40))).toEqual([0])
+    expect(await dates(usual, other('D', thrown, 40), other('E', { Filmy: {} }, 90))).toEqual([0, 40])
+    // The zeros are from somewhere too.
+    expect(await dates(other('C', { Filmy: {} }, 7), other('D', { Filmy: {} }, 40))).toEqual([7, 40])
   })
 
   it('an open program holds only its own places', async () => {

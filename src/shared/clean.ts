@@ -59,8 +59,8 @@ export interface CleanRow {
 
 export interface CleanList {
   rows: CleanRow[]
-  /** The oldest of the scans the numbers come from; null = no disk that is here now has one. */
-  scannedAt: number | null
+  /** When the scans ended that something on the list is from, one for each disk; empty = no disk that is here now has one. */
+  scannedAt: number[]
   gaps: string[]
 }
 

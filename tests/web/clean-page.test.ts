@@ -14,7 +14,7 @@ import { useBin } from '../../src/renderer/features/quarantine/store'
 
 const WHY = 'Ile się zwolni, wiadomo dopiero po sprzątaniu.'
 const row = (id: string, o: Partial<CleanRow> = {}): CleanRow => ({ category: categoryOf(id)!, bytes: 0, files: 0, places: 0, held: { bytes: 0, files: 0, places: 0 }, disks: ['C:'], partial: null, tooNew: 0, date: 'zmiana', special: 0, left: [], leftCount: 0, why: null, running: [], ...o })
-const list: CleanList = { rows: CATALOG.map((c) => (c.id === 'component-store' ? row(c.id, { bytes: null, why: WHY }) : row(c.id))), scannedAt: 1, gaps: [] }
+const list: CleanList = { rows: CATALOG.map((c) => (c.id === 'component-store' ? row(c.id, { bytes: null, why: WHY }) : row(c.id))), scannedAt: [1], gaps: [] }
 const ready: CleanReady = { id: 'temp', bytes: 5, files: 1, places: 1, disks: ['C:'], where: [{ path: 'C:\\Users\\Test\\AppData\\Local\\Temp\\a', places: 1, bytes: 5 }], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null }
 
 let root: Root
@@ -47,6 +47,22 @@ describe('wiersz kategorii', () => {
   })
 })
 
+describe('data skanów (Z3)', () => {
+  const day = (d: number, h = 2, m = 21) => new Date(2026, 11, d, h, m).getTime()
+  const says = async (...scannedAt: number[]) => {
+    await render(null)
+    useClean.setState({ data: { ...list, scannedAt } })
+    await render(h(CleanPage))
+    return text('clean-scans').replace(/\u00a0/g, ' ')
+  }
+  it('przy jednym skanie jest jego data, przy kilku od której do której, a nie sama najstarsza', async () => {
+    Object.assign(window.rs.clean, { list: () => new Promise(() => undefined) })
+    expect(await says(day(28))).toContain('Liczby są ze skanu z 28.12.2026, 02:21.')
+    expect(await says(day(28, 2, 28), day(28))).toContain('Liczby są ze skanów od 28.12.2026, 02:21 do 28.12.2026, 02:28.')
+    expect(await says(day(28), day(20), day(25))).toContain('Liczby są ze skanów od 20.12.2026, 02:21 do 28.12.2026, 02:21.')
+  })
+})
+
 describe('gdzie to leży', () => {
   const place = (path: string, bytes: number) => ({ scanId: 's', node: 1, path, dir: false, bytes, files: 1, used: null })
   const PLACES: Record<string, unknown> = {
@@ -67,7 +83,7 @@ describe('gdzie to leży', () => {
       }
     })
     const rows = Object.keys(PLACES).map((id, i) => row(id, { bytes: 10 + i, places: id === 'temp' ? 3 : 1 }))
-    const data = { rows: [...rows, row('recycle-bin')], scannedAt: 2, gaps: [] }
+    const data = { rows: [...rows, row('recycle-bin')], scannedAt: [2], gaps: [] }
     Object.assign(window.rs.clean, { list: async () => ({ ok: true, value: data }) })
     useClean.setState({ data })
     await render(h(CleanPage))

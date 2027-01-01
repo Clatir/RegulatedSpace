@@ -1,0 +1,4 @@
+klik 618 611
+czekaj 6
+zrzut
+host ls -A /proba/nas /proba/nas/*siec; df -h / | tail -1

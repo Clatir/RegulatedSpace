@@ -1,0 +1,34 @@
+> klik 1019 315  [0.3 s]
+> czekaj 60  [60.0 s]
+> zrzut   [0.1 s]
+> host ls -la --time-style=full-iso $DYSKI/nas/Kopie  [0.0 s]
+total 16
+drwxr-xr-x  3 nas root 4096 2027-01-01 02:17:43.434489090 +0000 .
+drwxr-xr-x  6 nas root 4096 2027-01-01 02:12:37.729579305 +0000 ..
+drwxrwxr-x+ 2 nas nas  4096 2027-01-01 02:17:53.630077635 +0000 ~RegulatedSpace proba e6d1db4bcf154c8684792ddd59d63c9a.tmp
+> limit 300  [0.0 s]
+> restart-windows   [35.9 s]
+pulpit jest
+> czekaj-na-windows   [2.4 s]
+pulpit jest
+> czekaj 50  [50.0 s]
+> klawisz win-d  [0.1 s]
+> host smbstatus 2>/dev/null | head -12  [0.0 s]
+
+Samba version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8
+PID     Username     Group        Machine                                   Protocol Version  Encryption           Signing              
+----------------------------------------------------------------------------------------------------------------------------------------
+14962   nas          nas          127.0.0.1 (ipv4:127.0.0.1:59952)          SMB3_11           -                    partial(AES-128-CMAC)
+16280   nas          nas          127.0.0.1 (ipv4:127.0.0.1:50830)          SMB3_11           -                    AES-128-CMAC         
+
+Service      pid     Machine       Connected at                     Encryption   Signing     
+---------------------------------------------------------------------------------------------
+dane         16280   127.0.0.1     Fri Jan  1 02:19:09 2027 UTC     -            -           
+dane         14962   127.0.0.1     Fri Jan  1 02:16:19 2027 UTC     -            AES-128-CMAC
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [7.1 s]
+> czekaj 10  [10.0 s]
+> klik 72 85  [0.4 s]
+> czekaj 3  [3.0 s]
+> klik 700 150  [0.4 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]

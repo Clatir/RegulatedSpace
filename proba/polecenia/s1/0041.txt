@@ -1,0 +1,2 @@
+zrzut
+host ls -A /proba/nas/Kopie; iptables -F INPUT; stat -c '%n %s %y' /proba/nas/Kopie/Du*/* | head -3; cd /proba/nas/Kopie/Du*/ && ls | wc -l

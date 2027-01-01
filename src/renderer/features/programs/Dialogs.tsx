@@ -383,8 +383,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
   const [busy, setBusy] = useState(false)
   const [erasing, setErasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  /** The question about the profile of a browser, before either way out of it. */
-  const [asking, setAsking] = useState<{ forGood: boolean } | null>(null)
+  const [asking, setAsking] = useState(false)
   const chosen = left.filter((l) => ticked.includes(l.path))
   const sum = chosen.reduce((a, l) => a + l.bytes, 0)
   const close = () => {
@@ -393,7 +392,6 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
 
   const forget = (stayed: readonly string[]) => forgetLeftovers(chosen.map((l) => l.path).filter((p) => !stayed.includes(p)))
   const profiles = chosen.filter((l) => l.personal)
-  const press = (forGood: boolean) => (profiles.length ? setAsking({ forGood }) : void remove(forGood))
   const remove = async (forGood: boolean) => {
     setBusy(true)
     setErasing(forGood)
@@ -451,10 +449,10 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           </button>
           {left.length > 0 && (
             <>
-              <button type="button" className="btn" onClick={() => press(true)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-erase">
+              <button type="button" className="btn" onClick={() => (profiles.length ? setAsking(true) : void remove(true))} disabled={busy || measuring || !chosen.length} data-testid="leftovers-erase">
                 {chosen.length ? `Usuń trwale: ${formatSize(sum)}` : 'Usuń trwale'}
               </button>
-              <button type="button" className="btn btn-accent" onClick={() => press(false)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-move">
+              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-move">
                 {chosen.length ? `Przenieś do kwarantanny: ${formatSize(sum)}` : 'Przenieś do kwarantanny'}
               </button>
             </>
@@ -566,14 +564,13 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
       )}
       {asking && (
         <BrowserQuestion
-          forGood={asking.forGood}
           folders={profiles}
           sum={sum}
           others={chosen.length - profiles.length}
-          onClose={() => setAsking(null)}
+          onClose={() => setAsking(false)}
           onYes={() => {
-            setAsking(null)
-            void remove(asking.forGood)
+            setAsking(false)
+            void remove(true)
           }}
         />
       )}
@@ -587,11 +584,11 @@ const BrowserNote = () => (
   </span>
 )
 
-/** Passwords and history go with these folders, so a tick beside them and one click are not enough (D59). */
-function BrowserQuestion({ forGood, folders, sum, others, onClose, onYes }: { forGood: boolean; folders: readonly Leftover[]; sum: number; others: number; onClose: () => void; onYes: () => void }) {
+/** Passwords and history go with these folders, so before „Usuń trwale” a tick beside them is not enough (D59). */
+function BrowserQuestion({ folders, sum, others, onClose, onYes }: { folders: readonly Leftover[]; sum: number; others: number; onClose: () => void; onYes: () => void }) {
   return (
     <Dialog
-      title={forGood ? 'Usunąć trwale dane przeglądarki?' : 'Przenieść dane przeglądarki do kwarantanny?'}
+      title="Usunąć trwale dane przeglądarki?"
       onClose={onClose}
       data-testid="browser-dialog"
       actions={
@@ -600,7 +597,7 @@ function BrowserQuestion({ forGood, folders, sum, others, onClose, onYes }: { fo
             Anuluj
           </button>
           <button type="button" className="btn btn-accent" onClick={onYes} data-testid="browser-confirm">
-            {forGood ? 'Usuń trwale' : 'Przenieś do kwarantanny'}: {formatSize(sum)}
+            Usuń trwale: {formatSize(sum)}
           </button>
         </>
       }
@@ -608,9 +605,7 @@ function BrowserQuestion({ forGood, folders, sum, others, onClose, onYes }: { fo
       <p className="leading-snug font-medium">W tych folderach mogą być zapisane hasła, historia i zakładki:</p>
       <PathList label="Foldery przeglądarki" testId="browser-folders" rows={folders.map((l) => ({ path: l.path, amount: formatSize(l.bytes) }))} />
       {others > 0 && <p className="leading-snug">Razem z nimi: {counted(others, 'inny zaznaczony folder', 'inne zaznaczone foldery', 'innych zaznaczonych folderów')}.</p>}
-      <p className="leading-snug">
-        {forGood ? 'Tego nie da się cofnąć. Haseł, których nie masz zapisanych gdzie indziej, nie odzyskasz. Windows zapyta o zgodę.' : 'Dopóki leżą w kwarantannie, możesz je przywrócić. Po jej opróżnieniu haseł, których nie masz zapisanych gdzie indziej, nie odzyskasz.'}
-      </p>
+      <p className="leading-snug">Tego nie da się cofnąć. Haseł, których nie masz zapisanych gdzie indziej, nie odzyskasz. Windows zapyta o zgodę.</p>
     </Dialog>
   )
 }

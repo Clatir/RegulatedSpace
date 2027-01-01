@@ -165,7 +165,7 @@ test('odinstalowanie: pytanie bez cofnięcia, czekanie, a resztki tylko po zazna
   await app.close()
 })
 
-test('przeglądarka: jej profil jest na liście niezaznaczony, z ostrzeżeniem o hasłach, a przed usunięciem jest pytanie', async () => {
+test('przeglądarka: jej profil jest na liście niezaznaczony, z ostrzeżeniem o hasłach, a pytanie jest tylko przed „Usuń trwale”', async () => {
   const env = computer({ RS_FAKE_BROWSER: '1' })
   // Paths are joined with a backslash, which on Linux is a letter of the name like any other.
   const local = `${env.LOCALAPPDATA}\\AppData\\Local`
@@ -183,13 +183,16 @@ test('przeglądarka: jej profil jest na liście niezaznaczony, z ostrzeżeniem o
   await shot(page, 'programy-przegladarka')
   await shotBig(app, page, 'programy-przegladarka')
   await done.getByRole('checkbox').check()
-  await done.getByTestId('leftovers-move').click()
+  await done.getByTestId('leftovers-erase').click()
   const ask = page.getByTestId('browser-dialog')
+  await expect(ask).toContainText('hasła, historia i zakładki')
   await expect(ask.getByTestId('browser-folders')).toContainText('Chrome')
   await expect(ask.getByRole('button', { name: 'Anuluj' })).toBeFocused()
   await shot(page, 'programy-przegladarka-pytanie')
   await shotBig(app, page, 'programy-przegladarka-pytanie')
-  await ask.getByTestId('browser-confirm').click()
+  await ask.getByRole('button', { name: 'Anuluj' }).click()
+  await done.getByTestId('leftovers-move').click()
+  await expect(ask).toHaveCount(0)
   await expect(toasts(page)).toContainText('Przeniesiono do kwarantanny: „Chrome”')
   expect(errors).toEqual([])
   await app.close()

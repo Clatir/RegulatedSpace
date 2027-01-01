@@ -258,7 +258,7 @@ describe('wynik', () => {
     expect(queueWords(queued('a', 'biblioteka')).note).toContain('o których wiadomo, że zostały po niej.')
   })
 
-  it('profil przeglądarki: nic nie jest zaznaczone, hasła są nazwane przy wierszu i w pytaniu przed każdym z przycisków (D59)', async () => {
+  it('profil przeglądarki: nic nie jest zaznaczone, hasła są nazwane przy wierszu i w pytaniu przed „Usuń trwale”, a do kwarantanny idzie od razu (D59)', async () => {
     const putMeasured = vi.fn(async (items: { path: string }[]) => ({ ok: true, value: items.map((i) => ({ path: i.path, id: 'q1' })) }))
     const eraseMeasured = vi.fn(async () => ({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' }))
     ;(window.rs as unknown as { bin: unknown }).bin = { putMeasured, eraseMeasured }
@@ -278,17 +278,16 @@ describe('wynik', () => {
     expect(at('browser-dialog')!.textContent).toContain(words)
     expect(at('browser-dialog')!.textContent).toContain('Tego nie da się cofnąć.')
     expect(document.activeElement!.textContent).toBe('Anuluj')
+    await press([...at('browser-dialog')!.querySelectorAll('button')].find((b) => b.textContent === 'Anuluj'))
+    expect(eraseMeasured).not.toHaveBeenCalled()
+    await press(at('leftovers-erase'))
     await press(at('browser-confirm'))
     expect(eraseMeasured).toHaveBeenCalledOnce()
     expect(at('browser-dialog')).toBeNull()
 
     await press(at('leftovers-move'))
-    expect(putMeasured).not.toHaveBeenCalled()
-    expect(at('browser-dialog')!.textContent).toContain(words)
-    await press([...at('browser-dialog')!.querySelectorAll('button')].find((b) => b.textContent === 'Anuluj'))
-    expect(putMeasured).not.toHaveBeenCalled()
-    await press(at('leftovers-move'))
-    await press(at('browser-confirm'))
+    expect(at('browser-dialog')).toBeNull()
+    expect(putMeasured).toHaveBeenCalledOnce()
     expect(putMeasured.mock.calls[0]![0].map((i) => i.path)).toEqual([profile.path])
     // The other folder goes as it always did.
     await press(at('queue-last'))

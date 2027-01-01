@@ -1,0 +1,62 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-x65.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f); …  [0.2 s]
+--- 44f054eb
+=== piec tests/windows/scan.spec.ts 65536
+
+Running 5 tests using 1 worker
+
+pliki i konta: 408354816 B, mapa zajetosci: 408354816 B, r�znica: 0 klastr�w
+Windows: zajete 413073408 B, zarezerwowane 72 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 142 ms; Windows 413073408 B (w trakcie 0 B, mapa zajętości 408354816 B), pliki 368246784 B, konta 44826624 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 39 folderów, 10 kont, 6000 nazw plików
+  ok 1 tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 65536 B is the same for both scanners (17.6s)
+pliki i konta: 409927680 B, mapa zajetosci: 409927680 B, r�znica: 0 klastr�w
+Windows: zajete 414646272 B, zarezerwowane 72 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 145 ms; Windows 414646272 B (w trakcie 0 B, mapa zajętości 409927680 B), pliki 368246784 B, konta 46399488 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 39 folderów, 10 kont, 6000 nazw plików
+  ok 2 tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 65536 B is the same for both scanners (16.8s)
+pliki i konta: 408354816 B, mapa zajetosci: 408354816 B, r�znica: 0 klastr�w
+Windows: zajete 413073408 B, zarezerwowane 72 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 145 ms; Windows 413073408 B (w trakcie 0 B, mapa zajętości 408354816 B), pliki 368246784 B, konta 44826624 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 39 folderów, 10 kont, 6000 nazw plików
+  ok 3 tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 65536 B is the same for both scanners (17.4s)
+pliki i konta: 408879104 B, mapa zajetosci: 408879104 B, r�znica: 0 klastr�w
+Windows: zajete 413073408 B, zarezerwowane 64 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 144 ms; Windows 413073408 B (w trakcie 0 B, mapa zajętości 408879104 B), pliki 368246784 B, konta 44826624 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 39 folderów, 10 kont, 6000 nazw plików
+  ok 4 tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 65536 B is the same for both scanners (18.2s)
+pliki i konta: 408354816 B, mapa zajetosci: 408354816 B, r�znica: 0 klastr�w
+Windows: zajete 413073408 B, zarezerwowane 72 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 135 ms; Windows 413073408 B (w trakcie 0 B, mapa zajętości 408354816 B), pliki 368246784 B, konta 44826624 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 39 folderów, 10 kont, 6000 nazw plików
+  ok 5 tests\windows\scan.spec.ts:148:3 › the test disk with clusters of 65536 B is the same for both scanners (17.4s)
+
+  5 passed (1.6m)
+--- 99ce5f23
+=== base tests/windows/scan.spec.ts 65536
+
+Running 5 tests using 1 worker
+
+pliki i konta: 408354816 B, mapa zajetosci: 408354816 B, r�znica: 0 klastr�w
+Windows: zajete 413073408 B, zarezerwowane 72 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 150 ms; Windows 413073408 B (w trakcie 0 B, mapa zajętości 408354816 B), pliki 368246784 B, konta 44826624 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Zgodne: 39 folderów, 10 kont, 6000 nazw plików
+  ok 1 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 65536 B is the same for both scanners (17.6s)
+pliki i konta: 408879104 B, mapa zajetosci: 408879104 B, r�znica: 0 klastr�w
+Windows: zajete 413073408 B, zarezerwowane 64 klastr�w
+Zgodne co do klastra.
+
+X: 65536: 5559 plików, 38 folderów, 148 ms; Windows 413073408 B (w trakcie 0 B, mapa zajętości 408354816 B), pliki 368246784 B, konta 44826624 B, niewyjaśnione 0 B (0.0000 %), pominięte 0

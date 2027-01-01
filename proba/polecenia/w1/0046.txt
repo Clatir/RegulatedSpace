@@ -1,0 +1,2 @@
+bez-zrzutu
+ps $a=Get-Content C:\rs\koniec1-test.txt -Encoding utf8; $i=($a | Select-String "^::error" | Select-Object -First 1); $i.Line -replace "%0A","`n"; "ok: " + ($a | Select-String "^ +ok ").Count; $a[-1]

@@ -1,0 +1,5 @@
+bez-zrzutu
+limit 60
+ps <<XX
+1..2 | % { Get-CimInstance Win32_Process -Filter "Name='rs-agent.exe' or Name='MsMpEng.exe' or Name='node.exe'" | % { "$($_.Name) $($_.ProcessId) $($_.CreationDate.ToString('HH:mm:ss')) cpu $([int](($_.KernelModeTime+$_.UserModeTime)/1e4)) ms, czyt $([int]($_.ReadTransferCount/1MB)) MB, op $($_.ReadOperationCount)" }; Start-Sleep 5 }; Get-Date
+XX

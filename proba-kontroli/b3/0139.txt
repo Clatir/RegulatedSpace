@@ -1,0 +1,59 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\stare4-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expe …  [0.2 s]
+
+  x  1 tests\windows\quarantine.spec.ts:3158:1 › wspólne czekanie na dysk: błąd jednego pliku jest tylko jego, a dwa dyski dynamiczne to nie jeden (1.2s)
+  x  2 tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy false: przywracanie i trwałe usuwanie działają, plik i folder (7.0s)
+  x  3 tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy true: przywracanie i trwałe usuwanie działają, plik i folder (7.0s)
+  x  4 tests\windows\quarantine.spec.ts:3215:1 › zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik (30.5s)
+  x  5 tests\windows\quarantine.spec.ts:3242:1 › liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis (1.2s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 4
+    + Received  + 4
+    -     0,
+    -     0,
+    +     5,
+    +     5,
+    -     "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1",
+    -     "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2",
+    +     null,
+    +     null,
+    > 3163 |   expect(JSON.parse(r.out)).toEqual({
+      3164 |     errors: [0, 0, refused],
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 7
+    - Array []
+    + Array [
+    +   Object {
+    +     "code": "blad",
+    +     "error": "Nie udało się: restore.json: 0xC000007F",
+    +     "id": "72eae096aaa84f02a5348177f96c3588",
+    +   },
+    + ]
+    > 223 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 7
+    - Array []
+    + Array [
+    +   Object {
+    +     "code": "blad",
+    +     "error": "Nie udało się: restore.json: 0xC000007F",
+    +     "id": "32828fd70e6e4993b41b0e1adb65db8d",
+    +   },
+    + ]
+    > 223 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 2
+    + Received  + 2
+    -   "held": false,
+    -   "there": true,
+    +   "held": true,
+    +   "there": false,
+    > 3236 |     expect({ there: existsSync(path), held: existsSync(`V:\\$RegulatedSpace.Quarantine Test\\${id}\\item`) }).toEqual({ there: true, held: false })
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: "8"
+    Received: "32"
+    > 3247 |   expect(said().at(-1)).toBe('8')
+  5 failed
+KONIEC 1

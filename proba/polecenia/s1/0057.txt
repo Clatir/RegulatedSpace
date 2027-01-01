@@ -1,0 +1,13 @@
+klik 282 385
+klik 282 337
+klik 282 433
+czekaj 1
+klik 1085 216
+czekaj 5
+zrzut
+host ls -A /proba/nas/Kopie /proba/nas; cd /proba/nas/Kopie/Projekt && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum
+klik 145 119
+czekaj 1
+klik 675 200
+czekaj 2
+zrzut

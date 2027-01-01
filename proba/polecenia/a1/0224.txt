@@ -1,0 +1,14 @@
+klik 371 814
+czekaj 1
+klawisz ctrl-a
+czekaj 1
+zrzut
+klawisz f5
+czekaj 1
+zrzut
+klawisz alt-f4
+czekaj 2
+zrzut
+klawisz ctrl-shift-esc
+czekaj 3
+zrzut

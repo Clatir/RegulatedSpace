@@ -1,0 +1,25 @@
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rsz\dane.ps1') | Out-Null …  [1.4 s]
+1143
+> limit 200  [0.0 s]
+> psu powershell -NoProfile -ExecutionPolicy Bypass -File C:\rsz\dane.ps1  [6.4 s]
+powershell : At C:\rsz\dane.ps1:16 char:36
+At C:\ProgramData\proba\u984008.ps1:3 char:1
++ powershell -NoProfile -ExecutionPolicy Bypass -File C:\rsz\dane.ps1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (At C:\rsz\dane.ps1:16 char:36:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
++ 1..12 | % { F "$t\DuĹĽy\film $_.mkv" 200000000 }
++                                    ~~~~~~~~~~~~~
+The string is missing the terminator: ".
+At C:\rsz\dane.ps1:4 char:33
++ foreach($s in 'Album','Projekt'){
++                                 ~
+Missing closing '}' in statement block or type definition.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : TerminatorExpectedAtEndOfString
+> psu Start-Process 'C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe'  [3.7 s]
+> czekaj 12  [12.0 s]
+> klik 145 119  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

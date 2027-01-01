@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-t-s10.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f …  [0.2 s]
+Running 21 tests using 1 worker
+
+  ok  1 tests\windows\scan-duplikaty.spec.ts:49:1 › the digest is of the content; the ends alone do not see the middle (123ms)
+volumes: 306 ms
+całość: 20 ms
+znaki: ["134432772383507763 134432772382477055 134432772382477055 1048576","134432772383507763 134432772382477055 134432772382477055 1048576","134432772383507763 134432772382477055 134432772382477055 1048576","134432772383507763 134432772382477055 134432772382477055 1048576","134432772383507763 134432772382477055 134432772382477055 1048576","134432772383507763 134432772382477055 134432772382477055 1048576","134432772382477055 134432772383491387 134432772382477055 1048576","134432772382477055 134432772383491387 134432772382477055 1048576","134432772382477055 134432772383491387 134432772382477055 1048576","134432772382477055 134432772383491387 134432772382477055 1048576"]
+końcówki: 11 ms
+  ok  2 tests\windows\scan-duplikaty.spec.ts:62:1 › the digest says which file it is: the same through a share of this computer and through shares that overlap, another one for a copy (1.3m)
+  ok  3 tests\windows\scan-duplikaty.spec.ts:118:1 › a compressed file has the content of the ordinary one (119ms)
+  ok  4 tests\windows\scan-duplikaty.spec.ts:126:1 › the date of the last opening stays (1.6m)
+chmura: {"path":"C:\\rs-test\\chmura\\tylko w chmurze.bin","code":"odmowa","error":"Treść tego pliku jest tylko w chmurze."}
+  ok  5 tests\windows\scan-duplikaty.spec.ts:140:1 › a file only in the cloud is not fetched (43.7s)

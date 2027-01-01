@@ -53,6 +53,14 @@ namespace RegulatedSpace.QuarantineCli
                     }
                     a.Set("meta", seal.Meta).Set("log", seal.Log).Set("stamps", stamps).Set("doubt", doubt);
                     return true;
+                case "group.ticket":
+                    QuarantineGroupTicket t2 = QuarantineGroupTicket.Parse(Json.Obj(q, "ticket"));
+                    a.Set("ticket", t2.ToJson()).Set("things", new List<int>(t2.Things.Keys).ConvertAll<object>(delegate(int k)
+                    {
+                        QuarantineGroupCount c = t2.Things[k];
+                        return new JObj().Set("n", k).Set("files", c.Files).Set("bytes", c.Bytes).Set("kept", c.Kept).Set("same", c.Same(t2.Things[(int)Json.Long(q, "as", 0)]));
+                    }));
+                    return true;
                 default: return false;
             }
         }

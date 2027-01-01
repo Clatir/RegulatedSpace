@@ -314,3 +314,30 @@ describe.skipIf(!able)('lines of the seal of a group', () => {
     expect(seal({ id: group, from: 0, stamps: stamp(1) }, begin)).toMatchObject({ meta, stamps: [null, null, null, null] })
   })
 })
+
+describe.skipIf(!able)('the things of a group in the ticket of a removal', () => {
+  const kept = (n: number): string => n.toString(16).padStart(16, '0')
+  const good = { id: group, letter: 'C', serial: '1234abcd', meta: 'a'.repeat(64), n: '0-1,7', kept: kept(1) + kept(2) + kept(3), files: [1, 0, 1], bytes: [4096, 0, 2 ** 40] }
+  const ask = (ticket: unknown, as = 0): Answer => tool.ask({ of: 'group.ticket', ticket, as })[0]!
+
+  it('says of each what it was, and comes back as it was written', () => {
+    expect(ask(good)).toEqual({
+      ticket: good,
+      things: [{ n: 0, files: 1, bytes: 4096, kept: kept(1), same: true }, { n: 1, files: 0, bytes: 0, kept: kept(2), same: false }, { n: 7, files: 1, bytes: 2 ** 40, kept: kept(3), same: false }]
+    })
+  })
+
+  it('one that changed in any of the three is another thing', () => {
+    const two = (b: object): unknown => (ask({ ...good, n: '0-1', kept: kept(1) + kept(1), files: [1, 1], bytes: [5, 5], ...b }).things as { same: boolean }[])[1]!.same
+    expect(two({})).toBe(true)
+    for (const b of [{ kept: kept(1) + kept(2) }, { files: [1, 0] }, { bytes: [5, 6] }]) expect(two(b), JSON.stringify(b)).toBe(false)
+  })
+
+  it('is refused when the service would not have written it so', () => {
+    const bad = [
+      { id: thing(3) }, { id: group.slice(1) }, { id: group.toUpperCase().replace(/^./, 'X') }, { id: null }, { letter: null }, { serial: 5 }, { meta: null }, { n: '1,0,7' }, { n: '' }, { n: '0-2000' }, { n: '0-1' },
+      { kept: kept(1) }, { kept: 'x'.repeat(48) }, { kept: null }, { files: [1, 1] }, { files: [1, 1, -1] }, { files: [1, 1, 0.5] }, { files: [1, 1, '1'] }, { files: 3 }, { bytes: [1, 2, 3, 4] }, { bytes: [1, 2, null] }, { bytes: undefined }
+    ]
+    for (const b of bad) expect(ask({ ...good, ...b }).error, JSON.stringify(b)).toBeTruthy()
+  })
+})

@@ -1,8 +1,9 @@
 /**
  * What the tests of the quarantine need of the machine: a disk of their own and a program that says everything Windows knows about a file.
  */
+import { spawn } from 'node:child_process'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
-import { ROOT, run } from './tools'
+import { ROOT, TEST, run } from './tools'
 
 /** `stamp <file>`, `snap <file or folder>`, `half <folder>`; made by `buildTool`. */
 export const TOOL = `${ROOT}\\migawka.exe`
@@ -96,4 +97,33 @@ export function snap(path: string): string[] {
   // Two equal errors would look like two equal files.
   if (/\| B.{1,2}D \d+/.test(out)) throw new Error(out)
   return out.trim().split(/\r?\n/)
+}
+
+// ------------------------------------------------------------------ the removal for good
+
+export interface TicketLine {
+  ticketId: string
+  files: number
+  bytes: number
+  paths: string[]
+  summary: string
+}
+export interface Purging {
+  state: string
+  things: number
+  ofThings: number
+  files: number
+  ofFiles: number
+  gone: number
+  bytes: number
+  left: { id: string; path?: string; error: string }[]
+}
+export const ADMIN = `${TEST.programs}\\rs-admin.exe`
+type Agreed = Pick<TicketLine, 'ticketId' | 'files' | 'bytes'>
+export const purgeArgs = (t: Agreed): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
+export const purge = (t: Agreed): number | null => run(ADMIN, purgeArgs(t)).code
+/** rs-admin beside the test, so that the service can be asked meanwhile. */
+export function purgeBeside(t: TicketLine): Promise<number | null> {
+  const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
+  return new Promise((go) => child.once('exit', go))
 }

@@ -481,6 +481,16 @@ namespace RegulatedSpace
             return stayed;
         }
 
+        /// <summary>One of many files of the same folder: what each of them waits for one in use counts together. null = it is gone.</summary>
+        public string One(SafeFileHandle parent, string name, long reference)
+        {
+            stayed = null;
+            Folder f = Enter(null, parent, name, reference, false);
+            if (f == null) return stayed;
+            f.Handle.Dispose();
+            return "to już folder, a nie plik";
+        }
+
         public void Dispose() { foreach (Folder f in open) f.Handle.Dispose(); }
 
         void Stay(string path, string why)

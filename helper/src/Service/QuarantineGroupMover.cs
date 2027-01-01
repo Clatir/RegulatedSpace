@@ -282,11 +282,6 @@ namespace RegulatedSpace
             }
         }
 
-        static bool Plain(RecordFacts f)
-        {
-            return f != null && !f.Directory && f.Names.Count == 1 && !((f.Attributes & Native.ATTR_REPARSE) != 0 && QuarantineRules.Link(f.Tag));
-        }
-
         /// <summary>
         /// Moves those of the wishes that can go together, each disk apart. What is not in the answer has not been touched and goes by `Put`:
         /// folders, files with more names, those in use, too few of them, and whatever else is not as it was expected.
@@ -318,7 +313,7 @@ namespace RegulatedSpace
                 if (w.Files != 1 || w.Path.Length < 4 || w.Path.Length > longPath || w.Path[1] != ':' || !seen.Add(w.Path) || Inside(w.Path, paths)) continue;
                 string letter = w.Path.Substring(0, 1).ToUpperInvariant();
                 bool plain = false;
-                Went(delegate() { plain = Plain(VolumeOf(Disk(letter)).Facts(w.Reference)); }, out why);
+                Went(delegate() { plain = QuarantineGroupCounter.Plain(VolumeOf(Disk(letter)).Facts(w.Reference)); }, out why);
                 if (!plain) continue;
                 List<int> here;
                 if (!all.TryGetValue(letter, out here)) all[letter] = here = new List<int>();
@@ -347,7 +342,7 @@ namespace RegulatedSpace
             string[] names = PathGuard.Parts(w.Path, true);
             Level from = levels.Of(names);
             RecordFacts f = from == null ? null : volume.Facts(w.Reference);
-            if (!Plain(f) || f.Names[0].Parent != from.Number || !string.Equals(f.Names[0].Name, names[names.Length - 1], StringComparison.OrdinalIgnoreCase)) return null;
+            if (!QuarantineGroupCounter.Plain(f) || f.Names[0].Parent != from.Number || !string.Equals(f.Names[0].Name, names[names.Length - 1], StringComparison.OrdinalIgnoreCase)) return null;
             string name = f.Names[0].Name, path = v.Letter + ":" + from.Path + "\\" + name;
 #if RS_TEST
             if (!Protected.Within(path, config.TestRoot)) return null;
@@ -395,7 +390,7 @@ namespace RegulatedSpace
                 t.ShortName = NtFile.ShortName(a.Handle);
                 // Once more: until now somebody could still change it.
                 f = volume.Facts(w.Reference);
-                if (!Plain(f) || f.Names[0].Parent != from.Number || f.Names[0].Name != name) return null;
+                if (!QuarantineGroupCounter.Plain(f) || f.Names[0].Parent != from.Number || f.Names[0].Name != name) return null;
                 stays = QuarantineRules.InsideReason(name, false, f.Attributes, f.Tag);
                 if (stays != null)
                 {
@@ -628,7 +623,7 @@ namespace RegulatedSpace
             catch (BadRecord e) { a.Failed = a.Failed ?? Unread(e.Message); }
             a.Now = a.Kept;
             if (a.Failed != null) return;
-            bool here = Plain(f) && f.Names[0].Parent == items;
+            bool here = QuarantineGroupCounter.Plain(f) && f.Names[0].Parent == items;
             if (here) a.Now = marks.Kept(f, a.Thing.Reference);
             a.Reached = !here || (log != null && (touched || f.Usn != a.Last));
             a.Differs = !here || (a.Same && (a.Reached || a.Now != a.Kept));

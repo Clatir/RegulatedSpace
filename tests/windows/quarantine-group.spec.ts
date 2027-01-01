@@ -7,8 +7,8 @@ import { appendFileSync, closeSync, copyFileSync, existsSync, fsyncSync, linkSyn
 import { dirname, join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
-import { attach, buildTool, detach, diskpart, snap } from './quarantine-tools'
-import { Pipe, REAL, TEST, agentAs, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
+import { ADMIN, attach, buildTool, detach, diskpart, purge, purgeBeside, snap, type Purging, type TicketLine } from './quarantine-tools'
+import { PLACE, Pipe, REAL, TEST, agentAs, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -17,7 +17,6 @@ const DISK = 'D:\\rs-grupa.vhdx'
 const STORE = '$RegulatedSpace.Quarantine Test'
 const HOLD = `${DRIVE}${STORE}`
 const POINT = `${TEST.data}\\test-point.json`
-const ADMIN = `${TEST.programs}\\rs-admin.exe`
 const LONG = 5 * 60_000
 
 let owner: Account
@@ -139,6 +138,13 @@ const told = (ids: string[]): string[][] => {
 
 const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
 type Ticket = Line & { ticketId: string; summary: string; paths: string[]; ids: string[] }
+/** For a removal for good; every one of these may go. */
+async function ticket(ids: string[]): Promise<TicketLine> {
+  const t = await good('q.ticket', { ids })
+  expect(t.left).toEqual([])
+  return t as unknown as TicketLine
+}
+const purging = async (t: TicketLine): Promise<Purging> => (await good('q.purging', { ticketId: t.ticketId })) as unknown as Purging
 /** The consent of Windows itself, as the window has it asked for. */
 function consented(t: Ticket): Ticket {
   expect(t, JSON.stringify(t).slice(0, 2000)).toMatchObject({ ok: true })
@@ -208,6 +214,8 @@ async function meanwhile(point: object, what: string, work: () => PutResult[]): 
 const rightsOf = (path: string): string => sddl(path).replace(/D:P?/, 'D:').replace(/\(A;\w*;/g, '(A;;')
 /** Without the mark of the service that holds the folder. */
 const seals = (): string[] => readdirSync(`${TEST.data}\\seals`).filter((n) => !n.startsWith('uzywany-'))
+/** An operation about nothing: what the last one left behind is put in order first. */
+const tidied = async (): Promise<void> => void (await restore(['0'.repeat(32)]))
 const nothing = async (): Promise<void> => {
   expect(held()).toEqual([])
   expect((await list()).total).toBe(0)
@@ -765,6 +773,218 @@ test('pełny dziennik traci starszą połowę raz: rzeczy, które dalej leżą w
   rmSync(JOURNAL)
 })
 
+// ------------------------------------------------------------------ gone for good
+
+for (const [place, where] of [[DRIVE, 'na innym dysku niż dziennik'], [PLACE, 'na dysku z dziennikiem']] as const)
+  test(`trwałe usunięcie części grupy razem z folderem, a potem reszty, ${where}: liczby jak na liście, a dziennik zna każdą rzecz`, async () => {
+    await ready(place)
+    const hold = `${place.slice(0, 3)}${STORE}`, dir = `${place.replace(/\\$/, '')}\\Na zawsze`, folder = `${dir}\\osobny`
+    const paths = files(dir, 60, 'razem', 3)
+    mkdirSync(folder)
+    writeFileSync(`${folder}\\w.txt`, 'osobny')
+    writeFileSync(paths[0]!, Buffer.alloc(50_000))
+    const ids = await put([...paths, folder])
+    expect(groups(hold)).toHaveLength(1)
+    const bytesOf = new Map((await list()).items.map((i) => [i.id, i.bytes]))
+    const sum = (some: string[]): number => some.reduce((n, id) => n + bytesOf.get(id)!, 0)
+    const goes = [...ids.slice(0, 40).filter((_, i) => i % 2 === 0), ids[60]!], stays = ids.filter((id) => !goes.includes(id))
+    const t = await ticket(goes)
+    expect(t).toMatchObject({ files: 21, bytes: sum(goes), paths: goes.map((id) => [...paths, folder][ids.indexOf(id)]) })
+    expect(purge(t)).toBe(0)
+    expect(await purging(t)).toMatchObject({ state: 'koniec', gone: 21, files: 21, bytes: t.bytes, left: [] })
+    expect((await list()).items.map((i) => i.id).sort()).toEqual([...stays].sort())
+    expect(told(goes)).toEqual(goes.map(() => ['przeniesienie', 'usuniecie']))
+    expect(told(stays)).toEqual(stays.map(() => ['przeniesienie']))
+    expect(await pipe.ask('q.ticket', { ids: goes.slice(0, 1) })).toMatchObject({ ok: false, code: 'brak' })
+    await back(stays.slice(0, 5))
+    const rest = stays.slice(5), last = await ticket(rest)
+    expect(last).toMatchObject({ files: 35, bytes: sum(rest) })
+    expect(purge(last)).toBe(0)
+    expect(textsBelow(dir)).toHaveLength(5)
+    expect(held(hold)).toEqual([])
+    expect((await list()).total).toBe(0)
+    expect(seals()).toEqual([])
+    const gone = (await journal()).filter((e) => e.what === 'usuniecie' && ids.includes(e.item!))
+    expect(gone.map((e) => [e.item, e.path, e.files, e.bytes, e.ok]).sort()).toEqual([...goes, ...rest].map((id) => [id, [...paths, folder][ids.indexOf(id)], 1, bytesOf.get(id), true]).sort())
+    rmSync(dir, { recursive: true })
+  })
+
+test('rzecz zmieniona po pytaniu o zgodę zostaje z powodem, a reszta tej samej grupy znika', async () => {
+  const dir = fresh('Zmienione'), other = `${DRIVE}druga nazwa.txt`
+  const ids = await put(files(dir, 30))
+  const t = await ticket(ids)
+  const changes: [string, (at: string) => void, string][] = [
+    // As long as the text before: only its dates tell.
+    ['treść', (at) => writeFileSync(at, 'inna 0'), 'zawartość zmieniła się od pytania o zgodę'],
+    ['rozmiar', (at) => writeFileSync(at, Buffer.alloc(20_000)), 'zawartość zmieniła się od pytania o zgodę'],
+    ['druga nazwa', (at) => linkSync(at, other), 'zawartość zmieniła się od pytania o zgodę'],
+    ['atrybut', (at) => void ps(`attrib +H '${at}'`), 'zawartość zmieniła się od pytania o zgodę'],
+    ['prawa', (at) => void ps(`icacls '${at}' /grant '*${owner.sid}:F' | Out-Null`), 'zawartość zmieniła się od pytania o zgodę'],
+    ['zniknęła', (at) => rmSync(at), 'nie ma tego w kwarantannie'],
+    ['inny plik', (at) => { rmSync(at); writeFileSync(at, 'cudzy') }, 'nie ma tego w kwarantannie']
+  ]
+  changes.forEach(([, change], i) => change(itemOf(ids[i]!)))
+  expect(purge(t)).toBe(51)
+  const end = await purging(t)
+  expect(end).toMatchObject({ state: 'koniec', gone: 23 })
+  expect(end.left.map((l) => [changes[ids.indexOf(l.id)]?.[0], l.error])).toEqual(changes.map(([what, , why]) => [what, why]))
+  expect(readdirSync(dirname(itemOf(ids[0]!)))).toHaveLength(6)
+  expect(readFileSync(itemOf(ids[6]!), 'utf8')).toBe('cudzy')
+  expect(told(ids.slice(0, 7))).toEqual(changes.map(() => ['przeniesienie']))
+  expect(told(ids.slice(7))).toEqual(ids.slice(7).map(() => ['przeniesienie', 'usuniecie']))
+  // Asked anew, those go as they are now.
+  rmSync(itemOf(ids[6]!))
+  expect(purge(await ticket(ids.slice(0, 5)))).toBe(0)
+  expect(statSync(other).nlink).toBe(1)
+  rmSync(other)
+  await nothing()
+})
+
+test('inny opis grupy niż przy pytaniu o zgodę zatrzymuje całą grupę, a jedna zepsuta kopia niczego', async () => {
+  const dir = fresh('Opis')
+  const ids = await put([...files(dir, 20), ...files(`${dir}\\osobny`, 1)])
+  const folder = `${HOLD}\\${groups()[0]!}`, both = [`${folder}\\meta.json`, `${folder}\\meta.kopia.json`]
+  const text = readFileSync(both[0]!, 'utf8'), other = text.replace('"reason":"Test"', '"reason":"Inny"')
+  expect(other).not.toBe(text)
+  const stayed = async (t: TicketLine, why: string): Promise<void> => {
+    expect(purge(t)).toBe(50)
+    const end = await purging(t)
+    expect(end).toMatchObject({ state: 'koniec', gone: 0 })
+    expect(end.left.map((l) => l.id).sort()).toEqual([...ids].sort())
+    expect(new Set(end.left.map((l) => l.error))).toEqual(new Set([why]))
+    expect(readdirSync(`${folder}\\item`)).toHaveLength(21)
+    expect(told(ids)).toEqual(ids.map(() => ['przeniesienie']))
+  }
+  let t = await ticket(ids)
+  for (const f of both) writeFileSync(f, other)
+  await stayed(t, 'opis rzeczy przeniesionych razem zmienił się od pytania o zgodę')
+  for (const f of both) writeFileSync(f, text)
+  // The list of somebody else says nothing, and only the service can make another.
+  t = await ticket(ids)
+  ps(`icacls '${folder}\\stan.jsonl' /setowner '*${owner.sid}' | Out-Null`)
+  await stayed(t, 'spis rzeczy przeniesionych razem jest nieczytelny')
+  t = await ticket(ids)
+  writeFileSync(both[0]!, 'zepsute')
+  expect(purge(t)).toBe(0)
+  await nothing()
+})
+
+test('rzecz otwarta w programie zostaje sama i potem wraca, a gdy nie da się zapisać, że usuwanie trwa, nie znika nic', async () => {
+  const dir = fresh('Otwarta')
+  const paths = files(dir, 20), ids = await put(paths)
+  let t = await ticket(ids)
+  writeFileSync(POINT, JSON.stringify({ fail: 'purge.mark', passes: 0, full: true }))
+  try { expect(purge(t)).toBe(51) } finally { rmSync(POINT) }
+  const none = await purging(t)
+  expect(none).toMatchObject({ gone: 0, files: 0 })
+  expect(none.left).toHaveLength(20)
+  expect(none.left.every((l) => /^Dysk T: jest całkiem pełny/.test(l.error))).toBe(true)
+  expect(told(ids)).toEqual(ids.map(() => ['przeniesienie']))
+
+  t = await ticket(ids)
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${itemOf(ids[5]!)}', 'Open', 'Read', 'Read'); 'trzymam'; Start-Sleep 60`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((go) => hold.stdout.once('data', go))
+  expect(purge(t)).toBe(51)
+  hold.kill()
+  await new Promise((go) => hold.once('exit', go))
+  const end = await purging(t)
+  expect(end).toMatchObject({ gone: 19, files: 19, left: [{ id: ids[5], path: paths[5] }] })
+  expect((await journal()).find((e) => e.item === ids[5] && e.what === 'usuniecie')).toMatchObject({ ok: false, files: 0, summary: 'Nie usunięto żadnego pliku, rzecz została w kwarantannie: plik 5.txt' })
+  const { items } = await list()
+  expect(items).toMatchObject([{ id: ids[5], path: paths[5] }])
+  expect(items[0]!.partial).toBeUndefined()
+  await back([ids[5]!])
+  expect(textsBelow(dir)).toEqual(['plik 5'])
+  await nothing()
+})
+
+test('wiersz dziennika o usuniętej rzeczy, którego nie dało się zapisać, dochodzi z grupy, więc ona nie znika przed nim', async () => {
+  const ids = await put(files(fresh('Bez wiersza'), 12))
+  const t = await ticket(ids)
+  writeFileSync(POINT, JSON.stringify({ fail: 'purge.journal.line', passes: 4 }))
+  try { expect(purge(t)).toBe(0) } finally { rmSync(POINT) }
+  expect(told(ids).filter((w) => !w.includes('usuniecie'))).toHaveLength(1)
+  expect(groups()).toHaveLength(1)
+  await tidied()
+  expect(told(ids)).toEqual(ids.map(() => ['przeniesienie', 'usuniecie']))
+  await nothing()
+})
+
+test('„Przerwij” działa między rzeczami grupy: reszta leży cała, bez śladu usuwania, i wraca', async () => {
+  const dir = fresh('Przerwane')
+  const paths = files(dir, 40), ids = await put(paths)
+  const t = await ticket(ids)
+  writeFileSync(POINT, JSON.stringify({ pause: 'purge.gone', after: 9, ms: 4000 }))
+  const end = purgeBeside(t)
+  await waitHere()
+  await sleep(700)
+  expect(await purging(t)).toMatchObject({ state: 'usuwanie', things: 9, ofThings: 40, files: 10, ofFiles: 40 })
+  expect(await good('q.purgeStop', { ticketId: t.ticketId })).toMatchObject({ stopping: true })
+  expect(await end).toBe(54)
+  rmSync(POINT)
+  const result = await purging(t)
+  expect(result).toMatchObject({ state: 'koniec', gone: 10, files: 10 })
+  expect(result.left.map((l) => [l.id, l.error])).toEqual(ids.slice(10).map((id) => [id, 'usuwanie zostało przerwane']))
+  const { items } = await list()
+  expect(items.map((i) => i.id).sort()).toEqual(ids.slice(10).sort())
+  expect(items.filter((i) => i.partial)).toEqual([])
+  expect(told(ids)).toEqual(ids.map((_, i) => (i < 10 ? ['przeniesienie', 'usuniecie'] : ['przeniesienie'])))
+  // One that goes now by other hands was not removed by the program, whatever had been said of it.
+  await tidied()
+  rmSync(itemOf(ids[39]!))
+  await stopService(TEST)
+  await ready()
+  await tidied()
+  expect(told([ids[39]!])).toEqual([['przeniesienie']])
+  await back(ids.slice(10, 39))
+  expect(paths.filter((p) => existsSync(p))).toEqual(paths.slice(10, 39))
+  await nothing()
+})
+
+test('rs-admin przerwany w każdym punkcie usuwania dwóch grup i osobnego pliku: nic nie wraca do życia i nic nie ginie bez śladu', async () => {
+  test.setTimeout(20 * 60_000)
+  const drops = ['item', 'meta.json', 'meta.kopia.json', 'stan.jsonl'].map((n) => `group.drop.${n}`)
+  const lying = (): string[] => held().flatMap((n) => textsBelow(`${HOLD}\\${n}\\item`)).sort()
+  const ended: unknown[] = []
+  let n = 0
+  for (let round = 0; ; round++) {
+    const point = drops[round] ?? (n += n < 8 ? 1 : 6)
+    const dir = fresh('Punkty na zawsze')
+    const ids = [...(await put(files(dir, 12, `znika ${round}`, 2))), ...(await put(files(`${dir}\\inne`, 10, `też ${round}`))), ...(await put(files(`${dir}\\sam`, 1, `sam ${round}`)))]
+    expect(groups()).toHaveLength(2)
+    const t = await ticket(ids)
+    writeFileSync(POINT, JSON.stringify({ crash: point }))
+    const code = purge(t), why = `punkt ${point}`
+    rmSync(POINT)
+    const before = lying()
+    await tidied()
+    const { items, gaps } = await list()
+    expect(lying(), why).toEqual(before)
+    expect(gaps, why).toEqual([])
+    const left = items.map((i) => i.id)
+    expect(left, why).toHaveLength(before.length)
+    // What is gone the journal knows, once; of what is there it says nothing.
+    expect(told(ids), why).toEqual(ids.map((id) => (left.includes(id) ? ['przeniesienie'] : ['przeniesienie', 'usuniecie'])))
+    const now = [journalLines().length, held().join()]
+    await stopService(TEST)
+    await ready()
+    await tidied()
+    expect([journalLines().length, held().join()], `${why}: drugi porządek`).toEqual(now)
+    if (round % 2) await back(left)
+    else if (left.length) expect(purge(await ticket(left)), why).toBe(0)
+    await nothing()
+    if (code === 0) break
+    expect(code, why).toBe(99)
+    ended.push([point, before.length])
+  }
+  console.log(`rs-admin przerwany (punkt, ile zostało z 23): ${JSON.stringify(ended)}`)
+  // With nothing gone, with a part and with all of it.
+  const counts = ended.map((e) => (e as [unknown, number])[1])
+  expect(counts).toContain(23)
+  expect(counts).toContain(0)
+  expect(new Set(counts.filter((c) => c > 0 && c < 23)).size).toBeGreaterThan(5)
+})
+
 // ------------------------------------------------------------------ cut off
 
 /** What holds after the service was ended at any moment, and then everything goes back. */
@@ -929,6 +1149,65 @@ for (const [point, what] of [['group.meta', 'opis jest na dysku, zanim coś się
     }
   })
 
+for (const [point, what] of [['purge.deleted', 'zanim zniknie pierwsza rzecz, na dysku jest zapis, że usuwanie trwa'], ['purge.journal', 'rzeczy, o których mówi dziennik, naprawdę nie ma']] as const)
+  test(`zanik prądu w chwili „${point}” na innym dysku niż dziennik: ${what}`, async () => {
+    test.setTimeout(3 * 60_000)
+    const image = 'D:\\rs-grupa-obraz.vhd'
+    let group = ''
+    detach(image)
+    try {
+      diskpart([`create vdisk file=${image} maximum=80 type=fixed`])
+      await smallDisk('D:\\rs-grupa-dysk.vhd', 'V', async () => {
+        const ids = await put(files('V:\\Razem', 40))
+        group = groups(`V:\\${STORE}`)[0]!
+        const number = ps('(Get-Partition -DriveLetter V).DiskNumber')
+        const t = await ticket(ids)
+        ps('Write-VolumeCache V')
+        writeFileSync(POINT, JSON.stringify({ pause: point, ms: 15_000 }))
+        const end = purgeBeside(t)
+        await waitHere()
+        const r = run(exe('helper-test', 'rs-service'), ['selftest-image', `\\\\.\\PhysicalDrive${number}`, image])
+        expect(r.code, r.out).toBe(0)
+        expect(await end).toBe(0)
+      })
+      diskpart([`select vdisk file=${image}`, 'attach vdisk', 'select partition 1', 'assign letter=V'])
+      const entry = `V:\\${STORE}\\${group}`
+      expect(readFileSync(`${entry}\\stan.jsonl`, 'utf8')).toMatch(/"usuwanie".*"0-39"/)
+      // The first file may or may not have been on its way out of the log of NTFS by then.
+      if (point === 'purge.deleted') expect(readdirSync(`${entry}\\item`).length).toBeGreaterThanOrEqual(39)
+      else expect(readdirSync(`${entry}\\item`)).toEqual([])
+    } finally {
+      detach(image)
+    }
+  })
+
+/** Not one byte is left on it. */
+function fill(letter: string): void {
+  const h = openSync(`${letter}:\\zapychacz.bin`, 'a')
+  for (let size = 16 << 20; size >= 512; ) try { writeSync(h, Buffer.alloc(size)) } catch { size /= 2 }
+  fsyncSync(h)
+  closeSync(h)
+  expect(statfsSync(`${letter}:\\`).bfree).toBe(0)
+}
+
+test('dysk pełny do ostatniego bajtu: z grupy da się usuwać na zawsze, także wiele razy po jednej rzeczy', async () => {
+  test.setTimeout(6 * 60_000)
+  await smallDisk('D:\\rs-grupa-pelny.vhd', 'V', async () => {
+    const ids = await put(files('V:\\Pelny', 200))
+    expect(groups(`V:\\${STORE}`)).toHaveLength(1)
+    // Files this small take no place of their own, so each leaves the disk as full as it was; and each says something in the list.
+    for (let i = 0; i < 40; i++) {
+      fill('V')
+      const t = await ticket([ids[i]!])
+      expect(purge(t), `rzecz ${i}: ${JSON.stringify(await purging(t))}`).toBe(0)
+    }
+    fill('V')
+    expect(purge(await ticket(ids.slice(40)))).toBe(0)
+    expect(held(`V:\\${STORE}`)).toEqual([])
+    expect((await list()).total).toBe(0)
+  })
+})
+
 test('dysk pełny do ostatniego bajtu: nic się nie rusza i jest zdanie dlaczego, a to, co już leży w grupie, wraca', async () => {
   test.setTimeout(4 * 60_000)
   await smallDisk('D:\\rs-grupa-pelny.vhd', 'V', async () => {
@@ -942,21 +1221,14 @@ test('dysk pełny do ostatniego bajtu: nic się nie rusza i jest zdanie dlaczego
     const inside = make('w środku'), beside = make('obok')
     const ids = await put(inside)
     expect(groups(hold)).toHaveLength(1)
-    const fill = (): void => {
-      const h = openSync('V:\\zapychacz.bin', 'a')
-      for (let size = 16 << 20; size >= 512; ) try { writeSync(h, Buffer.alloc(size)) } catch { size /= 2 }
-      fsyncSync(h)
-      closeSync(h)
-      expect(statfsSync('V:\\').bfree).toBe(0)
-    }
     const items = await wishes(beside)
-    fill()
+    fill('V')
     const refused = await putAs(items)
     expect(new Set(refused.map((r) => r.code))).toEqual(new Set(['pelny']))
     expect(refused.every((r) => !r.id && /Kosz/.test(r.error!))).toBe(true)
     expect(beside.filter((p) => !existsSync(p))).toEqual([])
     expect(groups(hold)).toHaveLength(1)
-    fill()
+    fill('V')
     // A hundred times: each of them says something in the list of the group, which has to have room for it.
     for (let i = 0; i < 100; i++) await back([ids[i]!])
     await back(ids.slice(100))

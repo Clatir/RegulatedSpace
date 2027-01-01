@@ -612,7 +612,7 @@ namespace RegulatedSpace
 
         public static JObj Doubt(string id, int n) { return new JObj().Set("id", id).Set("n", n).Set("doubt", true); }
 
-        static bool Hex(string s)
+        internal static bool Hex(string s)
         {
             foreach (char c in s) if ((c < '0' || c > '9') && (c < 'a' || c > 'f')) return false;
             return true;
@@ -647,6 +647,69 @@ namespace RegulatedSpace
                 all.Add(one == None ? null : one);
             }
             for (int i = 0; i < all.Count; i++) if (all[i] != null) stamps[(int)from + i] = all[i];
+        }
+    }
+
+    /// <summary>A thing of a group as it is now.</summary>
+    public sealed class QuarantineGroupCount
+    {
+        public long Files, Bytes, Names;
+        /// <summary>QuarantineMarks.Kept, the part of it that says something: another one = somebody has written to it.</summary>
+        public string Kept;
+
+        public bool Same(QuarantineGroupCount other) { return Files == other.Files && Bytes == other.Bytes && Kept == other.Kept; }
+    }
+
+    /// <summary>
+    /// What the ticket of a removal says of the things of one group: each as it was when Windows asked for the consent (T619), and the
+    /// description that says which is which.
+    /// </summary>
+    public sealed class QuarantineGroupTicket
+    {
+        public string Id, Letter, Serial, Meta;
+        public readonly SortedDictionary<int, QuarantineGroupCount> Things = new SortedDictionary<int, QuarantineGroupCount>();
+
+        public JObj ToJson()
+        {
+            StringBuilder kept = new StringBuilder();
+            List<object> files = new List<object>(), bytes = new List<object>();
+            foreach (QuarantineGroupCount c in Things.Values)
+            {
+                kept.Append(c.Kept);
+                files.Add(c.Files);
+                bytes.Add(c.Bytes);
+            }
+            return new JObj().Set("id", Id).Set("letter", Letter).Set("serial", Serial).Set("meta", Meta).Set("n", QuarantineRanges.Write(Things.Keys)).Set("kept", kept.ToString()).Set("files", files).Set("bytes", bytes);
+        }
+
+        static FormatException Bad(string what) { return new FormatException("grupa w bilecie: " + what); }
+
+        static long Count(object v)
+        {
+            double d = v is double ? (double)v : -1;
+            if (!(d >= 0 && d <= 1L << 53) || d != Math.Floor(d)) throw Bad("liczba");
+            return (long)d;
+        }
+
+        /// <summary>Throws FormatException for anything the service would not have written.</summary>
+        public static QuarantineGroupTicket Parse(Dictionary<string, object> o)
+        {
+            const int mark = QuarantineGroupSeal.Mark;
+            QuarantineGroupTicket t = new QuarantineGroupTicket();
+            t.Id = Json.Str(o, "id");
+            t.Letter = Json.Str(o, "letter");
+            t.Serial = Json.Str(o, "serial");
+            t.Meta = Json.Str(o, "meta");
+            if (t.Id == null || t.Id.Length != 32 || !QuarantineGroupSeal.Hex(t.Id) || !QuarantineGroupId.IsGroup(t.Id) || t.Letter == null || t.Serial == null || t.Meta == null) throw Bad("numer");
+            List<int> n = QuarantineRanges.Read(Json.Str(o, "n"), QuarantineGroupId.Most);
+            string kept = Json.Str(o, "kept");
+            object files, bytes;
+            o.TryGetValue("files", out files);
+            o.TryGetValue("bytes", out bytes);
+            List<object> f = files as List<object>, b = bytes as List<object>;
+            if (kept == null || kept.Length != n.Count * mark || !QuarantineGroupSeal.Hex(kept) || f == null || f.Count != n.Count || b == null || b.Count != n.Count) throw Bad("rzeczy");
+            for (int i = 0; i < n.Count; i++) t.Things[n[i]] = new QuarantineGroupCount { Files = Count(f[i]), Bytes = Count(b[i]), Kept = kept.Substring(i * mark, mark) };
+            return t;
         }
     }
 }

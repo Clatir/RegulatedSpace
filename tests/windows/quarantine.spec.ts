@@ -12,7 +12,7 @@ import { F } from '../../src/shared/scanFormat'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
-import { attach, buildTool, detach, diskpart, snap, TOOL } from './quarantine-tools'
+import { ADMIN, attach, buildTool, detach, diskpart, purge, purgeArgs, purgeBeside, snap, TOOL, type Purging, type TicketLine } from './quarantine-tools'
 import { PLACE, PROGRAMS, Pipe, agentAs, REAL, ROOT, SHARED, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
@@ -141,17 +141,7 @@ const page = async (offset = 0): Promise<Page> => (await good('q.list', { offset
 const list = async (): Promise<QuarantineItem[]> => (await page()).items
 const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
 
-interface TicketLine {
-  ticketId: string
-  files: number
-  bytes: number
-  paths: string[]
-  summary: string
-}
 const ticket = async (...ids: string[]): Promise<TicketLine> => (await good('q.ticket', { ids })) as unknown as TicketLine
-const ADMIN = `${TEST.programs}\\rs-admin.exe`
-const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
-const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
 
 /** One command of the service, sent by the agent on the ordinary account the helper works for. */
 const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
@@ -2697,22 +2687,7 @@ test('plik, którego nie da się usunąć, zostaje w kwarantannie i można go pr
   expect(await list()).toEqual([])
 })
 
-interface Purging {
-  state: string
-  things: number
-  ofThings: number
-  files: number
-  ofFiles: number
-  gone: number
-  bytes: number
-  left: { id: string; path?: string; error: string }[]
-}
 const purging = async (t: { ticketId: string }): Promise<Purging> => (await good('q.purging', { ticketId: t.ticketId })) as unknown as Purging
-/** rs-admin beside the test, so that the service can be asked meanwhile. */
-function purgeBeside(t: TicketLine): Promise<number | null> {
-  const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
-  return new Promise((go) => child.once('exit', go))
-}
 
 test('jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zostało i dlaczego', async () => {
   const dir = fresh('Reszta')

@@ -305,6 +305,30 @@ namespace RegulatedSpace
             DiskFlush.Lasting(Writing().SafeFileHandle);
         }
 
+        /// <summary>
+        /// For a removal: there is a list to say it in, with room for it also on a disk that is full. rs-admin may not make one, because
+        /// Windows would not be its owner, and then the service would not believe it.
+        /// </summary>
+        public void NeedList()
+        {
+            if (log == null) Anew();
+            else Tidily(Tighten);
+        }
+        public bool Lists { get { return log != null; } }
+
+        /// <summary>What was said in all of these, on one disk, is there for good when this returns, with one wait.</summary>
+        public static void Settle(List<QuarantineGroup> all) { DiskFlush.Lasting(all.ConvertAll<SafeFileHandle>(delegate(QuarantineGroup g) { return g.Writing().SafeFileHandle; }).ToArray()); }
+
+        /// <summary>Apart from these there is nothing that has left and of which the journal does not know how it ended.</summary>
+        public bool Known(HashSet<int> over)
+        {
+            if (log != null) foreach (int n in log.Told) if (!lying.ContainsKey(n) && !over.Contains(n) && log.Of(n).What != QuarantineGroupLog.Closed) return false;
+            return true;
+        }
+
+        /// <summary>As `Over`, for rs-admin: the service makes the list shorter when it has grown long.</summary>
+        public void Closed(IEnumerable<int> things) { Tidily(delegate() { Say(QuarantineGroupLog.Closed, things, null, false); }); }
+
         /// <summary>The journal knows how it ended with these. Without this line the next look into the journal would only find the same once more.</summary>
         public void Over(IEnumerable<int> things)
         {

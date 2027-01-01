@@ -1,0 +1,201 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 200 | Out-String -Width 1500  [0.3 s]
+Wolumin (ntfs): NTFS 0xc700fe, statystyki: 1280 B, rodzaj 1, wpis dziennika: 72 B, rodzaj 72, dowiązanie: błąd 4390
+Numery folderów (exfat): korzeń|0-0|0-0 nie mówi|0-2162912|0-0 w środku|0-2260992|0-2162912 = nie mówi, w środku
+Wolumin (exfat): exFAT 0x20006, statystyki: 512 B, rodzaj 3, wpis dziennika: błąd 1, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale exfat: jest
+Numery folderów (fat32): korzeń|0-0|0-0 nie mówi|0-12583008|0-0 w środku|0-12595264|0-12583008 = nie mówi, w środku
+Wolumin (fat32): FAT32 0x20006, statystyki: 512 B, rodzaj 2, wpis dziennika: błąd 1, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale fat32: jest
+Numery folderów (refs): korzeń|1536-0|0-0 nie mówi|1794-0|0-0 nie mówi|1795-0|0-0 = nie mówi, nie mówi
+Wolumin (refs): ReFS 0x1cc610ce, statystyki: 256 B, rodzaj 4, wpis dziennika: 64 B, rodzaj 64, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale refs: jest
+  ok 26 tests\windows\siec.spec.ts:837:1 › sieć: serwer Windows mówi, w którym folderze leży każdy folder (37.7s)
+  ok 27 tests\windows\siec.spec.ts:890:1 › sieć: usługa nie dotyka sieci (181ms)
+lista z milczącym dyskiem: 8026 ms
+przenoszenie na milczącym dysku: 30014 ms
+zerwij w net.put.meta, 1491 ms: {"re":12,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.back.folders, 1490 ms: {"re":16,"ok":true,"results":[{"id":"siec-c76700586d254f94931b2f2af65d3213","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.purge.deleted, 1547 ms: {"re":22,"ok":true,"files":4,"bytes":32,"results":[{"id":"siec-d1e3df51b49849dc96e82391cc43b216","code":"czesciowo","error":"Dysk sieciowy przestał odpowiadać w trakcie usuwania. Część tej rzeczy mogła już zniknąć, a reszta nadal leży w kwarantannie."},{"id":"siec-8e7d92f9e0f743eb919a58331203cf60"}]}
+cisza w net.purge.deleted, 31496 ms: {"re":32,"ok":true,"files":1,"bytes":8,"results":[{"id":"siec-734bfea5e5cd415aa6531615564203eb","code":"czesciowo","error":"Dysk sieciowy przestał odpowiadać w trakcie usuwania. Część tej rzeczy mogła już zniknąć, a reszta nadal leży w kwarantannie."},{"id":"siec-a3ba4261145b43589b4ce75a35a697ba","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+  ok 28 tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno (1.3m)
+  ok 29 tests\windows\siec.spec.ts:1020:1 › sieć: udział zdjęty w trakcie i druga operacja naraz (7.9s)
+przeniesienie 1000 rzeczy: 30978 ms
+przeniesienie 1000 rzeczy: 42178 ms
+przeniesienie 1000 rzeczy: 51060 ms
+lista 3000 rzeczy: 5315 ms
+ważenie 3000 rzeczy: 2117 ms
+usunięcie 3000 rzeczy: 38069 ms
+  ok 30 tests\windows\siec.spec.ts:1039:1 › sieć: tysiące rzeczy naraz mieszczą się w odpowiedziach i w czasie (3.0m)
+okno: usunięto trwale: 2 plików, 53248 B 
+okno: usuwanie z dysku sieciowego nie skończyło się Z dysku sieciowego usunięto trwale: 1 plik, 12,0 KB. Z reszty mogła zniknąć część: sprawdź to na ekranie „Kwarantanna”. To jest teraz otwarte w jakimś programie, na tym komputerze albo na innym. Zamknij go i spróbuj jeszcze raz. („2.bin”)
+okno: usunięto trwale: 1 plików, 12288 B 
+  ok 31 tests\windows\siec.spec.ts:1093:1 › sieć: okno i agent mówią jednym językiem: skan, kwarantanna, powrót, usunięcie i dziennik (3.7s)
+Downloading Electron binary...
+  ok 32 tests\windows\siec.spec.ts:1167:1 › sieć: pełna droga w prawdziwym oknie: skan, kwarantanna, powrót i trwałe usunięcie za zgodą (15.0s)
+  ok 33 tests\windows\siec.spec.ts:1239:1 › sieć: udział całego dysku tego komputera: kwarantanna usługi i ta z sieci leżą obok siebie (8.6s)
+DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+This operation takes effect immediately (no reboot required)
+
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+cisza (checked): 17149 ms {"type":"move.failed","moveId":"423b1e75c10b4b02992608d89abf3928","code":"blad","error":"Dysk X: przestał odpowiadać. This operation returned because the timeout period expired. Oryginał leży tam, gdzie leżał. Nie wiadomo, czy na dysku docelowym powstał już początek kopii. Jeśli tak, leży tutaj: „X:\\~RegulatedSpace 423b1e75c10b4b02992608d89abf3928.tmp”."}
+cisza (copied): 17087 ms {"type":"move.failed","moveId":"e74ae5d9e3c64e259fc85bf6f763b79a","code":"blad","error":"Dysk X: przestał odpowiadać. This operation returned because the timeout period expired. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „X:\\~RegulatedSpace e74ae5d9e3c64e259fc85bf6f763b79a.tmp”."}
+cisza (ready): 55343 ms {"type":"move.failed","moveId":"34d5dff51bd34a389e351a55b4caeaee","code":"blad","error":"Dysk X: przestał odpowiadać. This operation returned because the timeout period expired. Oryginał leży tam, gdzie leżał. Kopia jest cała i sprawdzona, ale nie wiadomo, czy dostała już swoją nazwę. Leży tutaj: „X:\\Cisza” albo tutaj: „X:\\~RegulatedSpace 34d5dff51bd34a389e351a55b4caeaee.tmp”."}
+cisza (copied, z przerwaniem): 5030 ms {"type":"move.cancelled","moveId":"4b921ca1005342e4aed402073ea7c5ed","error":"Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „X:\\~RegulatedSpace 4b921ca1005342e4aed402073ea7c5ed.tmp”."}
+cisza (ready, z przerwaniem): 22132 ms {"type":"move.cancelled","moveId":"a4c8eff6be7f4b70a6c0e2c77d6eb930","error":"Przerwano. Oryginał leży tam, gdzie leżał. Kopia jest cała i sprawdzona, ale nie wiadomo, czy dostała już swoją nazwę. Leży tutaj: „X:\\Cisza” albo tutaj: „X:\\~RegulatedSpace a4c8eff6be7f4b70a6c0e2c77d6eb930.tmp”."}
+przenoszenie obok: 591 ms, odpowiedzi: 591 ms {"re":22,"ok":false,"code":"blad","error":"Dysk X: nie odpowiada. The network path was not found."}
+sieć: czeka 3181 ms, wątek 6488: <Open>b__3, limit 15000 ms
+przenoszenie: cel, etap copy, błąd 1460: This operation returned because the timeout period expired.    at RegulatedSpace.Files.MoveAsk.Call[T](Func`1 what)
+   at RegulatedSpace.Files.DiskAsk.Open(SafeFileHandle& h, Opening open, Int32[] passing)
+   at RegulatedSpace.Files.NetTarget.Create(IMoveItem folder, String name, Boolean isFolder, Byte[] rights, Int64& reference)
+   at RegulatedSpace.Files.Mover.CopyOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+sieć: czeka 60809 ms, wątek 6488: <Open>b__3, limit 15000 ms
+sieć: trwało 60809 ms, wątek 6488: <Open>b__3, limit 15000 ms
+sieć: czeka 3102 ms, wątek 1752: <Open>b__3, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 1460: This operation returned because the timeout period expired.    at RegulatedSpace.Files.MoveAsk.Call[T](Func`1 what)
+   at RegulatedSpace.Files.DiskAsk.Open(SafeFileHandle& h, Opening open, Int32[] passing)
+   at RegulatedSpace.Files.NetTarget.Open(IMoveItem folder, Listed name, Use use, Int64 reference)
+   at RegulatedSpace.Files.Mover.Copied(IMoveItem folder, Listed listed, Int64 reference)
+   at RegulatedSpace.Files.Mover.Compared(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.
+sieć: trwało 17827 ms, wątek 1752: <Open>b__3, limit 15000 ms
+sieć: czeka 3305 ms, wątek 5060: <Rename>b__16, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 1460: This operation returned because the timeout period expired.    at RegulatedSpace.Files.MoveAsk.Call[T](Func`1 what)
+   at RegulatedSpace.Files.DiskAsk.Open(Func`1 open, Int32[] passing)
+   at RegulatedSpace.Files.NetTarget.Rename(IMoveItem item, String name)
+   at RegulatedSpace.Files.Mover.Name()
+   at RegulatedSpace.Files.Mover.Run()
+sieć: trwało 38909 ms, wątek 6100: OpenRoot, limit 10000 ms
+sieć: trwało 25812 ms, wątek 5492: OpenRoot, limit 10000 ms
+sieć: trwało 12712 ms, wątek 4564: OpenRoot, limit 10000 ms
+sieć: czeka 55987 ms, wątek 5060: <Rename>b__16, limit 15000 ms
+sieć: trwało 55988 ms, wątek 5060: <Rename>b__16, limit 15000 ms
+sieć: czeka 6204 ms, wątek 5592: <Open>b__3, limit 15000 ms
+sieć: trwało 6205 ms, wątek 5592: <Open>b__3, limit 15000 ms
+sieć: trwało 18289 ms, wątek 4960: OpenRoot, limit 10000 ms
+sieć: trwało 12247 ms, wątek 8520: OpenRoot, limit 10000 ms
+sieć: trwało 6209 ms, wątek 5144: OpenRoot, limit 10000 ms
+sieć: czeka 23325 ms, wątek 1956: <Rename>b__16, limit 15000 ms
+sieć: trwało 23325 ms, wątek 1956: <Rename>b__16, limit 15000 ms
+sieć: czeka 3047 ms, wątek 1884: <Open>b__3, limit 15000 ms
+sieć: trwało 6029 ms, wątek 1884: <Open>b__3, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 53: The network path was not found.    at RegulatedSpace.Files.NetTarget.Open(IMoveItem folder, Listed name, Use use, Int64 reference)
+   at RegulatedSpace.Files.Mover.Copied(IMoveItem folder, Listed listed, Int64 reference)
+   at RegulatedSpace.Files.Mover.Compared(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+  ok 34 tests\windows\system-przenoszenie-siec.spec.ts:231:1 › network: a server that stops answering does not hang anything (4.0m)
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+na dysk sieciowy: 8451 ms {"type":"move.done","moveId":"3e5bd14946cd44e4b5af8ffc3867158c","path":"C:\\rs-test\\przenoszenie-siec\\dysk\\Wszystko","to":"O:\\Na dysk","record":1429823,"seq":2,"bytes":49221632,"files":343,"shared":false}
+na adres: 7901 ms {"type":"move.done","moveId":"0295314f3d00475c8248bbbb17ece6b1","path":"C:\\rs-test\\przenoszenie-siec\\dysk\\Wszystko","to":"\\\\localhost\\rs-far\\Na adres","record":1429823,"seq":2,"bytes":49221632,"files":343,"shared":false}
+z dysku sieciowego: 3342 ms {"type":"move.done","moveId":"764b4dee5b0240c9a10c91378eab7a60","path":"N:\\Wszystko","to":"S:\\lokalne\\Z sieci","record":0,"seq":0,"bytes":49221632,"files":343,"shared":false}
+data otwarcia samego folderu w kopii jak w oryginale: false
+między serwerami: 7687 ms {"type":"move.done","moveId":"0c8dc0125fe94dc9a16ed9d6fda479b2","path":"N:\\Wszystko","to":"O:\\Między","record":0,"seq":0,"bytes":49221632,"files":343,"shared":false}
+data otwarcia samego folderu w kopii jak w oryginale: false
+  ok 35 tests\windows\system-przenoszenie-siec.spec.ts:333:1 › network: to a server, from it and between two the copy is the same, and the original is as it was (44.6s)
+  ok 36 tests\windows\system-przenoszenie-siec.spec.ts:364:1 › network: one file, and a file whose other name stays behind (1.0s)
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+200 ms [
+  'O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.',
+  'Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie.'
+]
+  ok 37 tests\windows\system-przenoszenie-siec.spec.ts:378:1 › network: before the start the window hears what the server decides, and the trial leaves nothing (1.3s)
+  ok 38 tests\windows\system-przenoszenie-siec.spec.ts:404:1 › network: of what an ended trial left on the server only a folder of exactly that name goes, with nothing of anybody in it (461ms)
+przenoszenie: źródło, etap check, błąd 32:     at RegulatedSpace.Files.DiskSource.Open(IMoveItem folder, Listed name, Use use)
+   at RegulatedSpace.Files.Mover.Take(List`1 found, Dictionary`2 firsts, Dictionary`2 rights, IMoveItem folder, Listed listed, Int32 parent, Use use, Stack`1 way, Stack`1 names)
+   at RegulatedSpace.Files.Mover.Tree(Use use)
+   at RegulatedSpace.Files.Mover.Look()
+  ok 39 tests\windows\system-przenoszenie-siec.spec.ts:445:1 › network: what must not move is refused before anything is written (5.6s)
+  ok 40 tests\windows\system-przenoszenie-siec.spec.ts:481:1 › network: an original that could not be taken away afterwards is not copied (1.8s)
+  ok 41 tests\windows\system-przenoszenie-siec.spec.ts:507:1 › network: files from before 1980 and after 2038 keep their dates on both ways (5.0s)
+  x  42 tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place (3.0s)
+
+DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+This operation takes effect immediately (no reboot required)
+
+[
+  'O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.',
+  'Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione.',
+  'Serwer nie zachowa daty ostatniego otwarcia. W tych miejscach wpisze własną.',
+  'Serwer zaokrągla daty plików, więc daty kopii mogą się różnić od dat oryginału o 1–2 sekundy.',
+  'Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.',
+  'Serwer nie umie pomijać pustych miejsc w plikach, więc pliki, które tutaj oszczędzają na nich miejsce, zajmą tam pełny rozmiar.',
+  'Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie.',
+  'Dysk serwera nie przyjmuje plików od 4 GB. Jeśli taki jest w środku, nic nie zostanie przeniesione.'
+]
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+  ok 43 tests\windows\system-przenoszenie-siec.spec.ts:570:1 › network: a server that keeps less says so, and nothing it would lose is moved (5.6s)
+  ok 44 tests\windows\system-przenoszenie-siec.spec.ts:632:1 › network: called off in every phase leaves nothing of the copy (1.7m)
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu

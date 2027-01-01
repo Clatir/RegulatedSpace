@@ -1,0 +1,3 @@
+klawisz ctrl-plus 8
+czekaj 3
+zrzut

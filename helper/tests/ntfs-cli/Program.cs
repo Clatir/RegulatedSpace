@@ -10,7 +10,7 @@ namespace RegulatedSpace.NtfsCli
     {
         private const string Usage =
             "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N] [--before N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@|CZASms@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--live OBRAZ [--then OBRAZ] [--answers N]] [--room BAJTY]\n" +
-            "ntfs-cli bench [<obraz>] [--records N] [--chain 1]\n" +
+            "ntfs-cli bench [<obraz>] [--records N] [--chain 1] [--out <wynik.rss>]\n" +
             "ntfs-cli fuzz <obraz> [--seed N] [--rounds N] [--only RUNDA]";
 
         private static int Main(string[] args)

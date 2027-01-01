@@ -1,9 +1,10 @@
 /** The file table itself: in many pieces, unreadable in places, changing while it is read. */
-import { appendFileSync, copyFileSync, linkSync, mkdirSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, linkSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { view, type Scan } from './czytnik'
+import { readScan, view, type Scan } from './czytnik'
 import { randomWork, seeded } from './losowe'
 import { ATTR, buildCli, cli, compare, Disk, Image, makeHoles, MIB, type ImageOptions } from './parser-obrazy'
 
@@ -641,6 +642,35 @@ it('brak miejsca na wynik jest znany, zanim cokolwiek zostanie zapisane', () => 
   expect(cli('scan', disk.file, result, '--room', String(size)).status).toBe(0)
   expect(cli('scan', disk.file, result, '--room', String(size - 1))).toMatchObject({ status: 1, err: `IOException: Brakuje miejsca na wynik: ${size}\n` })
   expect(statSync(result).size).toBe(0)
+})
+
+// The columns are put together in parts of 65 536 rows by a few threads, and no image of a test is as big as two parts.
+it('wynik z wielu części: każda nazwa i liczba na swoim miejscu', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'rs-ntfs-'))
+  try {
+    const result = join(folder, 'wynik.rss')
+    const run = cli('bench', '--records', '230000', '--out', result)
+    expect(run).toMatchObject({ status: 0, err: '' })
+    const scan = readScan(result)
+    expect(scan.n).toBeGreaterThan(3 * 65536)
+    const wrong: string[] = []
+    for (let i = 1; i < scan.n; i++) {
+      const record = scan.record[i]!
+      if (record < 32) continue
+      const dir = record % 8 === 0
+      const plain = dir ? `Folder numer ${record}` : `plik z nazwą ${(record * 7919) % 1000003}.dll`
+      if (scan.names[i] !== plain && (dir || record % 10 !== 3 || scan.names[i] !== `druga nazwa pliku ${record}`)) wrong.push(`${i}: ${record} ${scan.names[i]}`)
+      const second = scan.primary[i]! !== -1 && scan.primary[i] !== i
+      const clusters = dir || second || record % 3 === 0 ? 0 : 2 * (1 + (record % 4))
+      // A hundredth of the files go on in the next record with 3 more pieces.
+      const more = !dir && !second && record % 100 === 0 ? 6 : 0
+      if (!dir && scan.alloc[i] !== (clusters + more) * 4096) wrong.push(`${i}: ${record} ma ${scan.alloc[i]}`)
+      if (scan.seq[i] !== 1) wrong.push(`${i}: ${record} sekwencja ${scan.seq[i]}`)
+    }
+    expect(wrong.slice(0, 20)).toEqual([])
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
 })
 
 it('przerwanie w dowolnym momencie', () => {

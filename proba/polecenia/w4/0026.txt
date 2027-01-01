@@ -1,0 +1,4 @@
+klik 392 484
+czekaj 3
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pliki.ps1; gc C:\ProgramData\kier\zabij.txt; (Get-Service RegulatedSpaceHelper).Status

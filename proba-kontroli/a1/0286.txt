@@ -1,0 +1,18 @@
+> limit 500  [0.0 s]
+> ps Get-Process dism,DismHost,TiWorker,rs-admin -ea 0 | % { "$($_.Name) $([int]$_.CPU)s" }
+"wolne C: $([math]::Round((Get-PSDrive C).Free/1GB,2)) GB"  [2.8 s]
+Dism 0s
+DismHost 0s
+rs-admin 0s
+TiWorker 42s
+wolne C: 95.51 GB
+> klik 1028 317  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 72 51  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> czekaj 200  [200.0 s]
+> zrzut   [0.1 s]
+> ps Get-Process dism,DismHost,TiWorker,rs-admin -ea 0 | % { "$($_.Name) $([int]$_.CPU)s" }
+"wolne C: $([math]::Round((Get-PSDrive C).Free/1GB,2)) GB"  [1.9 s]
+wolne C: 95.61 GB

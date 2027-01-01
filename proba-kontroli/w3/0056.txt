@@ -1,0 +1,10 @@
+> limit 300  [0.0 s]
+> psu $d='C:\Users\Test\Downloads'; copy "$d\7z2409-x64.exe" "$d\7z-kopia.exe"; $v='C:\Users\Test\.vscode\extensions'; foreach($n in 'proba-0.4.1','proba-0. …  [4.0 s]
+BDD1A33DE78618D16EE4CE148B849932C05D0015491C34887846D431D29F308E
+> klik 495 139  [0.3 s]
+> czekaj 20  [20.0 s]
+> klik 911 348  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 496 390  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]

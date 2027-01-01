@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b110432.txt -Encoding utf8  [1.6 s]
+node:events:505
+    throw er; // Unhandled 'error' event
+    ^
+
+Error: spawn p1\rs-agent.exe ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+Emitted 'error' event on ChildProcess instance at:
+    at ChildProcess._handle.onexit (node:internal/child_process:322:12)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'spawn p1\\rs-agent.exe',
+  path: 'p1\\rs-agent.exe',
+  spawnargs: []
+}
+
+Node.js v26.15.1
+KONIEC

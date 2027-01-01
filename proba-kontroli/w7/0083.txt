@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b105622.txt -Encoding utf8  [0.2 s]
+{"scen":"duzy-1@CD","build":"base","round":0,"ms":23642,"f.start":150,"f.check":63,"f.copy":10171,"f.compare":13258,"cpu":11,"C":{"odcz":2328,"zap":408,"MBo":6446,"MBz":5},"D":{"odcz":766,"zap":428,"MBo":3213,"MBz":3217},"p.rs-agent":2297,"p.System":407,"pliki":1}
+{"scen":"duzy-1@CD","build":"r1","round":0,"ms":22773,"f.start":124,"f.check":67,"f.copy":10098,"f.compare":12484,"cpu":10,"C":{"odcz":2053,"zap":217,"MBo":6429,"MBz":5},"D":{"odcz":761,"zap":429,"MBo":3192,"MBz":3209},"p.rs-agent":2281,"p.System":359,"pliki":1}
+{"scen":"duzy-1@CD","build":"r1n1","round":0,"ms":23478,"f.start":115,"f.check":67,"f.copy":10488,"f.compare":12809,"cpu":10,"C":{"odcz":2058,"zap":358,"MBo":6443,"MBz":6},"D":{"odcz":768,"zap":432,"MBo":3221,"MBz":3221},"p.rs-agent":2157,"p.System":406,"pliki":1}
+{"scen":"duzy-1@CD","build":"r3","round":0,"ms":24646,"f.start":150,"f.check":69,"f.copy":14283,"f.compare":10145,"cpu":10,"C":{"odcz":2035,"zap":431,"MBo":6426,"MBz":5},"D":{"odcz":766,"zap":267,"MBo":3213,"MBz":3221},"p.rs-agent":2219,"p.System":563,"pliki":1}
+{"scen":"duzy-1@CD","build":"r1","round":1,"ms":22889,"f.start":116,"f.check":67,"f.copy":10122,"f.compare":12584,"cpu":10,"C":{"odcz":2041,"zap":247,"MBo":6443,"MBz":3},"D":{"odcz":768,"zap":418,"MBo":3221,"MBz":3221},"p.rs-agent":2609,"p.System":437,"pliki":1}
+{"scen":"duzy-1@CD","build":"r1n1","round":1,"ms":22150,"f.start":127,"f.check":66,"f.copy":10380,"f.compare":11577,"cpu":10,"C":{"odcz":2056,"zap":275,"MBo":6417,"MBz":3},"D":{"odcz":765,"zap":421,"MBo":3209,"MBz":3221},"p.rs-agent":2125,"p.System":297,"pliki":1}
+{"scen":"duzy-1@CD","build":"r3","round":1,"ms":24272,"f.start":119,"f.check":65,"f.copy":14230,"f.compare":9858,"cpu":11,"C":{"odcz":2030,"zap":335,"MBo":6413,"MBz":5},"D":{"odcz":763,"zap":275,"MBo":3200,"MBz":3221},"p.rs-agent":2344,"p.System":734,"pliki":1}
+{"scen":"duzy-1@CD","build":"base","round":1,"ms":24438,"f.start":129,"f.check":57,"f.copy":10029,"f.compare":14223,"cpu":9,"C":{"odcz":2036,"zap":220,"MBo":6434,"MBz":3},"D":{"odcz":766,"zap":429,"MBo":3213,"MBz":3213},"p.rs-agent":2579,"p.System":375,"pliki":1}
+== duzy-1@CD base: 24438 (23642–24438) ms, n=2; check 63 (57–63), copy 10171 (10029–10171), compare 14223 (13258–14223), start 150 (129–150), cpu 11 (9–11)%
+== duzy-1@CD r1: 22889 (22773–22889) ms, n=2; check 67 (67–67), copy 10122 (10098–10122), compare 12584 (12484–12584), start 124 (116–124), cpu 10 (10–10)%
+== duzy-1@CD r1n1: 23478 (22150–23478) ms, n=2; check 67 (66–67), copy 10488 (10380–10488), compare 12809 (11577–12809), start 127 (115–127), cpu 10 (10–10)%
+== duzy-1@CD r3: 24646 (24272–24646) ms, n=2; check 69 (65–69), copy 14283 (14230–14283), compare 10145 (9858–10145), start 150 (119–150), cpu 11 (10–11)%
+KONIEC

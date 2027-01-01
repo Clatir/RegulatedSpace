@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.2 s]
+Running 3 tests using 1 worker
+
+  ok 1 tests\windows\quarantine-group.spec.ts:562:1 › jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno (9.0s)
+  ok 2 tests\windows\quarantine-group.spec.ts:633:1 › pełny dziennik traci starszą połowę raz: rzeczy, które dalej leżą w kwarantannie, nie zapełniają go od nowa (5.7s)
+  ok 3 tests\windows\quarantine-group.spec.ts:854:1 › dysk pełny do ostatniego bajtu: nic się nie rusza i jest zdanie dlaczego, a to, co już leży w grupie, wraca (9.5s)
+
+  3 passed (1.1m)
+::notice title=🎭 Playwright Run Summary::  3 passed (1.1m)
+KONIEC 0

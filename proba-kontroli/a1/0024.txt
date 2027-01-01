@@ -1,0 +1,4 @@
+> klik 254 446  [0.3 s]
+> czekaj 25  [25.0 s]
+> spokoj 60  [1.3 s]
+> czekaj 5  [5.0 s]

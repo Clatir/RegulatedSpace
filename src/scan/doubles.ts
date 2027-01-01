@@ -16,6 +16,8 @@ const NOT_THESE = F.DIR | F.LINK | F.SYSTEM | F.RECALL | F.SURROGATE | F.ORPHAN 
 
 /** Parts of programs, wherever they lie: one missing stops its program. */
 const PARTS = new Set(['dll', 'sys', 'ocx'])
+/** Programs, and libraries under the names that Node and Python give them. */
+const WORKS = new Set(['exe', 'node', 'pyd'])
 
 export interface SameLength {
   sizes: Float64Array
@@ -92,7 +94,7 @@ export function candidates(v: ScanView, nodes: readonly number[]): DoubleCandida
   const users = childNamed(s, t, 0, 'Users')
   /** `.vscode`, `.cargo`, `.dotnet`: an editor and its like keep programs of their own right in the profile, in a folder with such a name. */
   const keptInProfile = (i: number): boolean => {
-    if (users <= 0 || !(extOf(s, i) === 'exe' || PARTS.has(extOf(s, i)))) return false
+    if (users <= 0 || !WORKS.has(extOf(s, i))) return false
     let top = s.parent[i]!
     while (top > 0 && s.parent[s.parent[top]!] !== users) top = s.parent[top]!
     return top > 0 && nameOf(s, top).startsWith('.')

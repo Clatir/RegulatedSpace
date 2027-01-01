@@ -91,11 +91,11 @@ describe('files that may have a double', () => {
     expect(Object.fromEntries(candidates(v, nodes).map((c) => [c.row.name, c.byHand]))).toEqual({ 'gra.exe': 'obok-programu', 'poziom.pak': 'obok-programu', 'a.jpg': 'wlasne', 'umowa.pdf': 'wlasne', 'film.mp4': null })
   })
 
-  it('a program in a folder of the profile that begins with a dot belongs to the program that keeps it there, an installer in the downloads does not', () => {
+  it('a program or a library in a folder of the profile that begins with a dot belongs to the program that keeps it there, an installer in the downloads does not', () => {
     const exe = 40 * MB
-    const two = { '0.4.1': { server: { 'serwer.exe': exe }, 'opis.json': 9 * MB }, '0.4.2': { server: { 'serwer.exe': exe } } }
+    const two = { '0.4.1': { server: { 'serwer.exe': exe, 'parser.node': exe, '_ssl.PYD': exe }, 'opis.json': 9 * MB }, '0.4.2': { server: { 'serwer.exe': exe } } }
     const v = open({
-      Users: { Test: { '.edytor': { rozszerzenia: two }, '.narzedzie.exe': exe, Downloads: { 'instalator.exe': exe, '.ukryty': { 'drugi.exe': exe } } } },
+      Users: { Test: { '.edytor': { rozszerzenia: two }, '.narzedzie.exe': exe, Downloads: { 'instalator.exe': exe, 'parser.node': exe, '.ukryty': { 'drugi.exe': exe } } } },
       '.poza profilem': { 'trzeci.exe': exe },
       Kopia: { Users: { Test: { '.edytor': { 'czwarty.exe': exe } } } }
     })
@@ -103,6 +103,10 @@ describe('files that may have a double', () => {
     expect(Object.fromEntries(found)).toEqual({
       'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\server\\serwer.exe': 'obok-programu',
       'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.2\\server\\serwer.exe': 'obok-programu',
+      // Libraries under other names.
+      'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\server\\parser.node': 'obok-programu',
+      'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\server\\_ssl.PYD': 'obok-programu',
+      'C:\\Users\\Test\\Downloads\\parser.node': null,
       'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\opis.json': null,
       'C:\\Users\\Test\\.narzedzie.exe': null,
       'C:\\Users\\Test\\Downloads\\instalator.exe': null,

@@ -1,0 +1,68 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zimnedyski.ps1') | Out-Null …  [0.2 s]
+927
+> ps powershell -ExecutionPolicy Bypass -File C:\rs\zimnedyski.ps1 3 C:\rs\chodz-s5.exe …  [405.8 s]
+121054 wezlow, 9736664 B, pominietych 0, bajtow 13107331072
+121053 wezlow, 9736704 B, pominietych 1, bajtow 212045592
+121053 wezlow, 9736704 B, pominietych 1, bajtow 333269200
+exfat  1 watkow: 3979 4272 4419
+exfat  4 watkow: 2749 3037 3145
+exfat  8 watkow: 2388 2791 2927
+exfat 16 watkow: 2791 2833 3091
+exfat 32 watkow: 2461 2609 3247
+ntfs  1 watkow: 3313 3326 3380
+ntfs  4 watkow: 2004 2071 2093
+ntfs  8 watkow: 2062 2076 2153
+ntfs 16 watkow: 2037 2037 2081
+ntfs 32 watkow: 2048 2146 2253
+refs  1 watkow: 5429 5444 5529
+refs  4 watkow: 3215 3247 3511
+refs  8 watkow: 3160 3198 3212
+refs 16 watkow: 3139 3209 3326
+refs 32 watkow: 3110 3244 3638
+R:\ exFAT znaki True
+rozgrzewka watkow  4: 2438 ms listy, 37 ms wynik, procesor 2172
+watkow  4: 681 ms listy, 32 ms wynik, procesor 1734
+watkow  8: 706 ms listy, 32 ms wynik, procesor 2016
+watkow  1: 947 ms listy, 29 ms wynik, procesor 953
+watkow 16: 600 ms listy, 32 ms wynik, procesor 2156
+watkow  4: 658 ms listy, 38 ms wynik, procesor 2078
+watkow  8: 724 ms listy, 32 ms wynik, procesor 2172
+watkow  1: 967 ms listy, 30 ms wynik, procesor 1016
+watkow 16: 598 ms listy, 34 ms wynik, procesor 2078
+watkow  4: 665 ms listy, 31 ms wynik, procesor 1875
+watkow  8: 736 ms listy, 32 ms wynik, procesor 2203
+watkow  1: 970 ms listy, 29 ms wynik, procesor 1000
+watkow 16: 608 ms listy, 33 ms wynik, procesor 2000
+121054 wezlow, 9736664 B, pominietych 0, bajtow 13107331072
+S:\ ReFS znaki True
+rozgrzewka watkow  4: 1396 ms listy, 37 ms wynik, procesor 2375
+watkow  4: 286 ms listy, 31 ms wynik, procesor 906
+watkow  8: 271 ms listy, 31 ms wynik, procesor 953
+watkow  1: 612 ms listy, 30 ms wynik, procesor 625
+watkow 16: 270 ms listy, 33 ms wynik, procesor 1047
+watkow  4: 294 ms listy, 31 ms wynik, procesor 1000
+watkow  8: 268 ms listy, 31 ms wynik, procesor 1078
+watkow  1: 606 ms listy, 29 ms wynik, procesor 625
+watkow 16: 275 ms listy, 29 ms wynik, procesor 1000
+watkow  4: 277 ms listy, 34 ms wynik, procesor 1000
+watkow  8: 273 ms listy, 29 ms wynik, procesor 1000
+watkow  1: 615 ms listy, 29 ms wynik, procesor 656
+watkow 16: 286 ms listy, 29 ms wynik, procesor 984
+121053 wezlow, 9736704 B, pominietych 1, bajtow 212045592
+T:\ NTFS znaki True
+rozgrzewka watkow  4: 288 ms listy, 38 ms wynik, procesor 891
+watkow  4: 293 ms listy, 31 ms wynik, procesor 953
+watkow  8: 290 ms listy, 32 ms wynik, procesor 1031
+watkow  1: 589 ms listy, 30 ms wynik, procesor 594
+watkow 16: 334 ms listy, 34 ms wynik, procesor 1094
+watkow  4: 317 ms listy, 31 ms wynik, procesor 938
+watkow  8: 257 ms listy, 31 ms wynik, procesor 922
+watkow  1: 566 ms listy, 29 ms wynik, procesor 594
+watkow 16: 286 ms listy, 30 ms wynik, procesor 984
+watkow  4: 298 ms listy, 34 ms wynik, procesor 984
+watkow  8: 273 ms listy, 30 ms wynik, procesor 984
+watkow  1: 556 ms listy, 29 ms wynik, procesor 578
+watkow 16: 270 ms listy, 29 ms wynik, procesor 1063
+121053 wezlow, 9736704 B, pominietych 1, bajtow 333269200

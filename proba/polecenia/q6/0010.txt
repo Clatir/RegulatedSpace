@@ -1,0 +1,5 @@
+bez-zrzutu
+limit 900
+psu! <<XX
+$env:INDEKS='1'; $env:N=10000; $env:OUT='C:\rs\wyniki.jsonl'; $env:PLACE='C:\rs-b'; cmd /c "node C:\rs\pelna.mjs C:\rs\base\build\helper 2>&1"
+XX

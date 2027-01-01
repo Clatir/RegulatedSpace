@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> psu C:\g\obrot.exe C D
+Get-PhysicalDisk | ft FriendlyName,MediaType,BusType,Size | Out-String  [12.8 s]
+C właściwość 7: ok 12 bajt8=0
+C właściwość 8: ok 12 bajt8=1
+D właściwość 7: ok 12 bajt8=0
+D właściwość 8: ok 12 bajt8=1
+
+FriendlyName  MediaType BusType         Size
+------------  --------- -------         ----
+QEMU HARDDISK SSD       SATA     85899345920
+QEMU HARDDISK SSD       SATA    171798691840

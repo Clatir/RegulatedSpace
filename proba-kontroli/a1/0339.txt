@@ -1,0 +1,18 @@
+> klik 75 153  [0.3 s]
+> czekaj 7  [7.0 s]
+> klik 295 93  [0.3 s]
+> tekst Firefox  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 400 246  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 242 832  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 920 267  [0.3 s]
+> czekaj 9  [9.0 s]
+> klik 618 608  [0.4 s]
+> czekaj 9  [9.0 s]
+> psu Add-Type -TypeDefinition 'using System;using System.Text;using System.Runtime.InteropServices;public static class Q{[DllImport("kernel32.dll",SetLastE …  [4.6 s]
+Un_A pid 11180, rodzic 10376, sierota: True
+odczyt sciezki Un_A bez uprawnien administratora: C:\Users\Test\AppData\Local\Temp\~nsuA.tmp\Un_A.exe
+czas jednego spisu procesow: 2.85 ms
+> zrzut   [0.1 s]

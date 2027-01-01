@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\stare9-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expe …  [0.2 s]
+
+  x  1 tests\windows\quarantine.spec.ts:2261:1 › lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło, a po nieudanym czytaniu jeszcze raz (34.3s)
+  x  2 tests\windows\quarantine.spec.ts:3303:1 › dysk zapełnia się w trakcie przywracania: znak powrotu pyta o miejsce teraz, a nie na początku polecenia (19.0s)
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: 0
+    Received: 3
+    > 2264 |   expect(r.code, r.out).toBe(0)
+    Error: expect(received).toMatchObject(expected)
+    - Expected  - 1
+    + Received  + 0
+    -       "path": "V:\\Ostatni\\wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+wwwwwwwwwwwwww",
+    > 3320 |     expect(await asked).toMatchObject({ ok: true, results: [{ id, path }] })
+  2 failed
+KONIEC 1

@@ -1,0 +1,25 @@
+klik 145 119
+czekaj 2
+klik 759 254
+czekaj 5
+ps New-Item -ItemType Directory 'D:\Z serwera\drugi' | Out-Null
+klik 400 509
+prawy 400 509
+czekaj 2
+klik 485 669
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst D:\Z serwera\drugi
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+czekaj 2
+zrzut
+klik 1017 379
+czekaj 10
+zrzut
+host ls -A /proba/s420/pelny; cd /proba/s420/pelny/*/*/item && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum
+ps gci 'D:\Z serwera\drugi\Projekt' -Force -Recurse -Exclude 'plik*' | select Name,Length,CreationTime,LastWriteTime,Attributes | ft -Auto | Out-String -Width 200; gci 'D:\Z serwera\drugi\Projekt' -Recurse -File -Force | measure | % Count; Get-Content 'D:\Z serwera\drugi\Projekt\pobrany.pdf' -Stream Zone.Identifier

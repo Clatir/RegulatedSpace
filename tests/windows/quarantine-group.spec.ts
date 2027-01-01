@@ -103,6 +103,7 @@ async function put(paths: string[]): Promise<string[]> {
 }
 const restore = async (ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
 async function back(ids: string[]): Promise<void> {
+  if (!ids.length) return
   expect((await restore(ids)).filter((r) => r.error)).toEqual([])
 }
 interface Page {
@@ -126,7 +127,9 @@ interface JournalLine {
   item?: string
   ok: boolean
 }
-const journalLines = (): JournalLine[] => readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as JournalLine)
+const JOURNAL = `${TEST.data}\\journal\\operations.jsonl`
+/** None yet, when nothing was ever moved. */
+const journalLines = (): JournalLine[] => (existsSync(JOURNAL) ? readFileSync(JOURNAL, 'utf8') : '').split('\n').filter(Boolean).map((l) => JSON.parse(l) as JournalLine)
 /** What was written down about these, in order. */
 const told = (ids: string[]): string[][] => {
   const lines = journalLines()

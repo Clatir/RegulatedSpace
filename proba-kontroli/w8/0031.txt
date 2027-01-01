@@ -1,0 +1,39 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\okno.mjs') | Out-Null …  [0.3 s]
+2657
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps Get-ChildItem C:\rs\base\node_modules\electron | % Name …  [60.4 s]
+node_modules
+abi_version
+checksums.json
+cli.js
+electron.d.ts
+index.js
+install.js
+LICENSE
+package.json
+README.md
+True
+"Do zrobienia\nDysk\nCo zamula\nProgramy\nCzyszczenie\nStare pliki\nKwarantanna\nUstawienia\nDo zrobienia\n\nJeszcze czytam: programy, kwarantannę, czyszczenie, pomiary szybkości…\n\nMiejsce\nZeskanuj dysk C:\nZajęte jest 127 GB. Skan pokaże, co to jest. Odblokuje też „Czyszczenie” i „Stare pliki”.\n127 GB\nzajmuje "
+"Do zrobienia\nDysk\nCo zamula\nProgramy\nCzyszczenie\nStare pliki\nKwarantanna\nUstawienia\nDo zrobienia\n\nJeszcze czytam: programy, kwarantannę, czyszczenie, pomiary szybkości…\n\nMiejsce\nZeskanuj dysk C:\nZajęte jest 127 GB. Skan pokaże, co to jest. Odblokuje też „Czyszczenie” i „Stare pliki”.\n127 GB\nzajmuje "
+               1 strona rusza base   mediana      177  (173..184, 8)
+               1 strona rusza s5     mediana      186  (173..208, 8)
+               2 obraz        base   mediana      317  (311..329, 8)
+               2 obraz        s5     mediana      352  (305..484, 8)
+               3 menu         base   mediana      324  (317..328, 8)
+               3 menu         s5     mediana      337  (310..492, 8)
+               4 tresc        base   mediana      418  (403..426, 8)
+               4 tresc        s5     mediana      429  (396..591, 8)
+2027-01-01T11:09:46.577Z INFO rs-agent działa (wersja 1.1.4, proces 6948)
+2027-01-01T11:09:55.658Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:09:55.759Z INFO rs-agent działa (wersja 1.1.4, proces 3872)
+2027-01-01T11:09:58.539Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:09:58.640Z INFO rs-agent działa (wersja 1.1.4, proces 4448)
+2027-01-01T11:10:08.614Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:10:08.697Z INFO rs-agent działa (wersja 1.1.4, proces 9364)
+2027-01-01T11:10:11.605Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:10:11.694Z INFO rs-agent działa (wersja 1.1.4, proces 5220)
+2027-01-01T11:10:20.330Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:10:20.425Z INFO rs-agent działa (wersja 1.1.4, proces 992)

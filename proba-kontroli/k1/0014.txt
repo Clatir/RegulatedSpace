@@ -1,0 +1,4 @@
+> klik 1048 162  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.3 s]
+> spokoj 20  [1.2 s]

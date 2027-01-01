@@ -1,0 +1,50 @@
+klik 385 779
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst N:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 4
+zrzut
+host smbstatus -L 2>/dev/null | tail -n +5 | head -12
+czekaj 9
+zrzut
+klik 1021 157
+czekaj 4
+tekst P:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 4
+zrzut
+host smbstatus -L 2>/dev/null | tail -n +5 | head -12
+czekaj 9
+zrzut
+klik 1021 157
+czekaj 4
+tekst S:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 4
+zrzut
+host smbstatus -L 2>/dev/null | tail -n +5 | head -12
+czekaj 9
+zrzut
+klik 1021 157
+czekaj 4
+tekst N:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 4
+zrzut
+host smbstatus -L 2>/dev/null | tail -n +5 | head -12
+czekaj 9
+zrzut

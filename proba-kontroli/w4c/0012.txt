@@ -1,0 +1,15 @@
+> klik 385 612  [0.2 s]
+> czekaj 6  [6.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.2 s]
+> ps $q='C:\'+[char]36+'RegulatedSpace.Quarantine' …  [0.3 s]
+wpisow: ; w Temp: 415
+
+[błędy] Exception calling "GetDirectories" with "1" argument(s): "Could not find a part of the path 'C:\$RegulatedSpace.Quarant
+ine'."
+At C:\ProgramData\proba-s.ps1:3 char:12
++ "wpisow: $(@([IO.Directory]::GetDirectories($q)).Count); w Temp: $(@( ...
++            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException
+> bez-zrzutu   [0.0 s]

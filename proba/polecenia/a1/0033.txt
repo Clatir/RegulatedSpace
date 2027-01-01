@@ -1,0 +1,8 @@
+ps del C:\ProgramData\dowod\okno.ps1 -ea 0; (New-Object -ComObject WScript.Shell).CreateShortcut('C:\Users\Test\Desktop\RegulatedSpace.lnk').TargetPath
+klawisz win-d
+czekaj 2
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 6
+zrzut
+klik 72 255
+czekaj 3

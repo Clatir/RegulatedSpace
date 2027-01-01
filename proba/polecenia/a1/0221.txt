@@ -1,0 +1,3 @@
+kolko 500 590 10
+czekaj 1
+zrzut

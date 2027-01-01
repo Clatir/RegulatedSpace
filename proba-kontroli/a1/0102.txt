@@ -1,0 +1,42 @@
+> host sed -n '7305,7345p' /var/log/samba/log.smbd | cut -c1-400; grep -n "rename" /var/log/samba/log.smbd | head -20 | cut -c1-300  [0.0 s]
+  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+[2027/01/01 02:23:07.194353,  5] source3/smbd/files.c:78(fsp_new)
+  fsp_new: allocated files structure (9 used)
+[2027/01/01 02:23:07.194363,  5] source3/smbd/files.c:78(fsp_new)
+  fsp_new: allocated files structure (10 used)
+[2027/01/01 02:23:07.194375,  5] source3/smbd/files.c:78(fsp_new)
+  fsp_new: allocated files structure (11 used)
+[2027/01/01 02:23:07.194377,  5] source3/smbd/files.c:181(file_new)
+  file_new: new file fnum [invalid value]
+[2027/01/01 02:23:07.194405,  5] source3/smbd/files.c:2445(file_free)
+  file_free: freed files structure 0 (10 used)
+[2027/01/01 02:23:07.194408,  5] source3/smbd/files.c:2445(file_free)
+  file_free: freed files structure 0 (9 used)
+[2027/01/01 02:23:07.194412,  5] source3/smbd/files.c:78(fsp_new)
+  fsp_new: allocated files structure (10 used)
+[2027/01/01 02:23:07.194416,  5] source3/smbd/files.c:78(fsp_new)
+  fsp_new: allocated files structure (11 used)
+[2027/01/01 02:23:07.194419,  5] source3/smbd/files.c:78(fsp_new)
+  fsp_new: allocated files structure (12 used)
+[2027/01/01 02:23:07.194421,  5] source3/smbd/files.c:181(file_new)
+  file_new: new file fnum [invalid value]
+[2027/01/01 02:23:07.194427,  5] source3/smbd/files.c:2445(file_free)
+  file_free: freed files structure 0 (11 used)
+[2027/01/01 02:23:07.194429,  5] source3/smbd/files.c:2445(file_free)
+  file_free: freed files structure 0 (10 used)
+[2027/01/01 02:23:07.194436,  5] lib/dbwrap/dbwrap.c:172(dbwrap_lock_order_lock)
+  dbwrap_lock_order_lock: check lock order 1 for /run/samba/locking.tdb
+[2027/01/01 02:23:07.194451,  5] lib/dbwrap/dbwrap.c:204(dbwrap_lock_order_unlock)
+  dbwrap_lock_order_unlock: release lock order 1 for /run/samba/locking.tdb
+[2027/01/01 02:23:07.194456,  5] source3/smbd/files.c:2445(file_free)
+  file_free: freed files structure 0 (9 used)
+[2027/01/01 02:23:07.194458,  5] source3/smbd/files.c:2445(file_free)
+  file_free: freed files structure 0 (8 used)
+[2027/01/01 02:23:07.194459,  3] source3/smbd/smb2_server.c:4151(smbd_smb2_request_error_ex)
+  smbd_smb2_request_error_ex: idx[1] status[NT_STATUS_SHARING_VIOLATION] || at source3/smbd/smb2_setinfo.c:142
+[2027/01/01 02:23:07.194463,  5] libcli/smb/smb2_signing.c:494(smb2_signing_sign_pdu)
+  signed SMB2 message (sign_algo_id=1)
+[2027/01/01 02:23:07.194911,  5] source3/smbd/uid.c:493(change_to_user_impersonate)
+  change_to_user_impersonate: Skipping user change - already user
+[2027/01/01 02:23:07.194938,  5] source3/smbd/uid.c:460(print_impersonation_info)
+  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]

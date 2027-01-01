@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps $w=[Diagnostics.Stopwatch]::StartNew() …  [202.6 s]
+99ce5f23a26b2caff90f2054f0f3acfb11e3a1ae
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm 201857

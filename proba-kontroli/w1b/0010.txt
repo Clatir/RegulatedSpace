@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> limit 240  [0.0 s]
+> ps '@echo off …  [48.5 s]
+stare ustawienia: False, stara kopia: False
+
+  ok 1 tests\windows\quarantine.spec.ts:2955:1 › policzyć resztę udaje się dopiero za drugim razem: wpis o przerwanym usuwaniu nie przepada (2.2s)
+  ok 2 tests\windows\quarantine.spec.ts:2991:1 › wpis o sprzątaniu Windowsa czeka w pliku: dochodzi raz, a gdy nie daje się zapisać, kwarantanna nie robi przez to pełnego porządku (3.6s)
+  2 passed (46.2s)
+KONIEC 0

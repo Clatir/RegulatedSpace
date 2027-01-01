@@ -23,12 +23,12 @@ afterEach(() => {
 })
 const real = setTimeout
 /** What waits for minutes, without waiting for them. The files are written in their own time, so each second leaves them a moment. */
-const late = async <T>(work: Promise<T>): Promise<T> => {
+const late = async <T>(work: Promise<T>, step = (): number => 1000): Promise<T> => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
   let over = false
   const end = work.finally(() => (over = true))
   while (!over) {
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(step())
     await new Promise((done) => real(done, 5))
   }
   vi.useRealTimers()
@@ -617,7 +617,8 @@ describe('the journal of network disks', () => {
           'net.weigh': () => no('brak', 'Nie ma tej rzeczy.')
         }
       })
-      const r = await late(t.b.putMeasured([{ path: 'C:\\Temp\\x', record: 1, seq: 1, bytes: 1, files: 1 }, ...films('a', 'b')], 'Próba'))
+      // The look has 10 s, and the disk of this test is a real one: the clock must not run away from it.
+      const r = await late(t.b.putMeasured([{ path: 'C:\\Temp\\x', record: 1, seq: 1, bytes: 1, files: 1 }, ...films('a', 'b')], 'Próba'), () => (t.calls.some(([c]) => c === 'net.put') ? 50 : 1000))
       expect(r).toMatchObject({ ok: true, value: [{ code: 'nie-wiadomo' }, { path: 'Z:\\film\\a.mkv', id: 'siec-9' }, { path: 'Z:\\film\\b.mkv', code: 'blad' }] })
     })
     it('of this computer does not stop the network, nor the other way round', async () => {

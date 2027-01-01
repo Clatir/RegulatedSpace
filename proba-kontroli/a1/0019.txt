@@ -1,0 +1,26 @@
+> klik 618 611  [0.4 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> ps gsv RegulatedSpace* | select Name,Status,StartType | ft -auto; gci 'C:\Program Files\RegulatedSpace' | select Name,Length; (gcim Win32_Service -Filter …  [2.2 s]
+
+Name                  Status StartType
+----                  ------ ---------
+RegulatedSpaceHelper Running    Manual
+
+
+
+Name                     Length
+----                     ------
+PresentMon-2.6.1-x64.exe 980320
+rs-admin.exe             323584
+rs-agent.exe             696832
+rs-service.exe           556544
+
+
+
+
+Name      : RegulatedSpaceHelper
+StartName : LocalSystem
+PathName  : "C:\Program Files\RegulatedSpace\rs-service.exe"
+> klik 1342 47  [0.3 s]
+> czekaj 2  [2.0 s]

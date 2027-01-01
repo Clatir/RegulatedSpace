@@ -418,7 +418,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           if (r.waiting) askAgain(r.waiting, r.error)
           else setError(r.error)
           const lost = new Set(r.nowhere)
-          setRefused(nowhereOf(r.nowhere))
+          setRefused(nowhereOf(r.nowhere, r.unsure))
           // What is not gone lies in the quarantine, apart from what never moved.
           if (r.code === 'czesciowo' || r.waiting) {
             forget(r.stayed ?? [])

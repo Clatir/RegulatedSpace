@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { LeftBehind } from '@shared/bin'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { gainOf } from '@shared/doubles'
 import type { PutItem, PutResult, QuarantineItem } from '@shared/quarantine'
@@ -19,7 +20,7 @@ interface Disk {
 
 interface Volume { letter: string; serial: string; kind: 'internal' | 'network'; share?: string; own?: boolean | null; ownFolder?: string | null }
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; nowhere?: string[]; waits?: string; breaks?: string; keeps?: string; volumes?: Volume[]; together?: Bin['together']; fails?: (cmd: string, args: Record<string, unknown>) => string | null; hangs?: (cmd: string) => Promise<unknown> | null } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; nowhere?: string[]; waits?: string; held?: LeftBehind[]; breaks?: string; keeps?: string; volumes?: Volume[]; together?: Bin['together']; fails?: (cmd: string, args: Record<string, unknown>) => string | null; hangs?: (cmd: string) => Promise<unknown> | null } = {}) {
   const erased: string[][] = []
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
@@ -69,7 +70,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
         eraseMoved: async (moved) => {
           erased.push(moved.map((m) => m.path))
           if (o.breaks) return { ok: false, code: 'czesciowo', error: o.breaks, unsure: true }
-          if (o.waits) return { ok: false, code: 'bez-odpowiedzi', error: o.waits, waiting: moved.map((m) => ({ id: m.id!, path: m.path, files: 1, bytes: 5 * MB })) }
+          if (o.waits) return { ok: false, code: 'bez-odpowiedzi', error: o.waits, waiting: moved.map((m) => ({ id: m.id!, path: m.path, files: 1, bytes: 5 * MB })).filter((m) => !o.held?.some((h) => h.id === m.id)), ...(o.held && { held: o.held }) }
           if (o.keeps) return { ok: true, value: { removed: { files: moved.length - 1, bytes: (moved.length - 1) * 5 * MB, places: moved.length - 1 }, refused: moved.filter((m) => m.path === o.keeps).map((m) => ({ ...m, code: 'zostalo', error: 'Plik jest używany.' })) } }
           return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses, ...(o.nowhere && { nowhere: o.nowhere }) } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB, places: moved.length }, refused: [] } }
         }
@@ -624,6 +625,12 @@ describe('duplicates removed for good', () => {
     const w = world({ ...three }, { waits: 'Nikt nie odpowiedział.' })
     const r = await find(w)
     expect(await w.doubles.take(r.run, others(r, 'C:\\b'), true)).toMatchObject({ ok: true, value: { removed: null, notRemoved: 'Nikt nie odpowiedział.', waiting: [{ id: 'q-C:\\b', path: 'C:\\b' }] } })
+    // One that Windows was not asked about says why it lies there still.
+    const held = { id: 'q-C:\\c', path: 'C:\\c', error: 'Pomocnik przerwał pracę. Leży w kwarantannie.' }
+    const two = world({ 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' }, 'C:\\c': { text: 'xyz' } }, { waits: 'Nikt nie odpowiedział.', held: [held] })
+    const twice = await find(two)
+    const got = await two.doubles.take(twice.run, others(twice, 'C:\\b', 'C:\\c'), true)
+    expect(got.ok && [got.value.waiting?.map((q) => q.id), got.value.results.map((x) => [x.id, x.code, x.error])]).toEqual([['q-C:\\b'], [['q-C:\\b', undefined, undefined], [held.id, 'zostalo', held.error]]])
     const b = world({ ...three }, { breaks: 'Część plików jest już usunięta trwale.' })
     expect(await b.doubles.take((await find(b)).run, others((await b.doubles.last())!, 'C:\\b'), true)).toMatchObject({ ok: true, value: { removed: null, code: 'czesciowo', unsure: true } })
     const k = world({ ...three }, { keeps: 'C:\\b' })

@@ -331,6 +331,19 @@ describe('wynik', () => {
     }
   })
 
+  it('gdy nie wiadomo, czy coś zostało usunięte, wiersz mówi także o tej możliwości', async () => {
+    const lost = 'C:\\Dane\\los'
+    for (const unsure of [true, undefined]) {
+      ;(window.rs as unknown as { bin: unknown }).bin = { eraseMeasured: async () => ({ ok: false, code: 'blad', error: 'Nie wiadomo, czy coś zostało usunięte.', nowhere: [lost], ...(unsure && { unsure }) }) }
+      usePrograms.setState({ finished: { program: row('a'), result: { gone: true, launcher: false, leftovers: [left(lost)], gaps: [] } } })
+      await show(h(FinishedDialog))
+      for (const box of document.querySelectorAll('[data-testid="leftover"] input')) await press(box)
+      await press(at('leftovers-erase'))
+      expect(at('unsure-paths')!.textContent!.includes('mogło już zostać usunięte na stałe')).toBe(!!unsure)
+      await show(null)
+    }
+  })
+
   it('deinstalator, na który nie doczekano się końca, nie jest nazwany zamkniętym', async () => {
     usePrograms.setState({ finished: { program: row('a'), result: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } } })
     await show(h(FinishedDialog))

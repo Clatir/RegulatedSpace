@@ -19,6 +19,7 @@ Poprawki po kontroli programu na prawdziwych komputerach z Windows 11: program m
 - „Programy”: po odinstalowaniu przeglądarki program pokazuje jej profil. Nic nie jest zaznaczone, a okno ostrzega o hasłach, zakładkach i historii.
   Folder, z którego korzysta inny zainstalowany program tego samego wydawcy, nie jest proponowany.
 - „Czyszczenie” podaje daty skanów, z których są liczby, także gdy dyski były skanowane w różnych dniach.
+- Dymki z komunikatami nie zasłaniają już przycisków otwartego okna i dają się zamknąć z klawiatury.
 - Sprostowanie do 1.1.4: „prawie od razu” dotyczy rzeczy odkładanych jedna po drugiej, a 10 000 plików zeszło z 3 minut do 1 minuty i 43 sekund.
 
 ## 1.1.4

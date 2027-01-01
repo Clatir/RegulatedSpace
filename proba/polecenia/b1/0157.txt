@@ -1,0 +1,28 @@
+prawy 400 469
+czekaj 2
+klik 485 658
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst G:\
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 3
+ps mkdir D:\obc -force | out-null; Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\dowod\dysk.ps1 50 D:\obc' -WindowStyle Hidden
+klik 1019 285
+czekaj 1
+klik 1029 246
+czekaj 1
+klik 451 106
+czekaj 1
+zrzut
+klik 1067 106
+czekaj 1
+zrzut
+klik 72 153
+czekaj 2
+zrzut
+klik 72 187
+czekaj 2
+zrzut

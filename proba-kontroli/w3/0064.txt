@@ -1,0 +1,20 @@
+> limit 300  [0.0 s]
+> klik 1090 216  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> psu $f='C:\Users\Test\Downloads\7z2409-x64.exe'; (Get-FileHash $f).Hash; fsutil file queryEA $f | sls 'Ea Name'; Test-Path 'C:\Users\Test\.vscode\extensio …  [4.0 s]
+BDD1A33DE78618D16EE4CE148B849932C05D0015491C34887846D431D29F308E
+
+Ea Name: $KERNEL.PURGE.ESBCACHE
+Ea Name: $KERNEL.SMARTLOCKER.ORIGINCLAIM
+Ea Name: $KERNEL.PURGE.APPID.HASHINFO
+Ea Name: $KERNEL.SMARTLOCKER.HASH
+Ea Name: $KERNEL.PURGE.SMARTLOCKER.VALID
+True
+> psu '{0:x}' -f [int][IO.File]::GetAttributes('C:\Users\Test\Documents\Chmura\tylko w chmurze.bin')  [3.7 s]
+401620
+> klik 168 221  [0.3 s]
+> czekaj 20  [20.0 s]
+> kolko 800 600 12  [1.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,32 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [1.9 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skan.mjs') | Out-Null …  [1.9 s]
+3852
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [1.6 s]
+841
+> ps C:\rs\zb.ps1 s2 a664d0c9 okno
+cd C:\rs; $env:SUMA='1'; node skan.mjs 5 C,D base=C:\rs\base s2=C:\rs\s2 2>&1 | Out-String -Width 400  [16.8 s]
+a664d0c9 Historia skanów w zstd: zapis i otwarcie kilka razy szybsze, plik o połowę mniejszy
+programow 4
+[32m✓ built in 781ms[39m
+node : file:///C:/rs/agent.mjs:20
+At line:3 char:26
++ ... v:SUMA='1'; node skan.mjs 5 C,D base=C:\rs\base s2=C:\rs\s2 2>&1 | Ou ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (file:///C:/rs/agent.mjs:20:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+export async function install(c) { const i = run(c.dir + '\\build\\helper\\rs-setup.exe', ['install']); if (i.code !== 0) throw new Error('install ' + c.name + ' ' + i.code + i.out) }
+                                                                                                                                ^
+
+Error: install base 12{"code":12,"text":"Nie udało się ustalić, które konto Windowsa instaluje pomocnika. Nic nie zostało zmienione.","version":"1.1.4"}
+
+    at install (file:///C:/rs/agent.mjs:20:129)
+    at file:///C:/rs/skan.mjs:9:9
+    at ModuleJobSync.run (node:internal/modules/esm/module_job:679:46)
+    at node:internal/modules/run_main:199:19
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.15.1

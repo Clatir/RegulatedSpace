@@ -1,0 +1,4 @@
+> limit 300  [0.0 s]
+> bez-zrzutu   [0.0 s]
+> migawka nowy  [119.7 s]
+zapisana

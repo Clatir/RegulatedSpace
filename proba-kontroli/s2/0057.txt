@@ -1,0 +1,38 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe3-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500  [0.2 s]
+Running 1 test using 1 worker
+
+  x  1 tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno (3.1s)
+
+
+
+  1) tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 0
+    + Received  + 2
+
+      Array [
+        "siec-6025619c42c24e6c9e171244940f90e8",
+        "siec-691e629317314edfa79e7ad3052f37a2",
+    +   "siec-6e6de179c70b4601be0aa705a638aae4",
+    +   "siec-8bc7a87cd6724a7084f74e09c8025f1d",
+      ]
+
+      932 |   const [near] = (await put('N:\\plik.txt')) as [string]
+      933 |   const [far] = (await put('F:\\daleki.txt')) as [string]
+    > 934 |   expect((await list()).map((i) => i.id).sort()).toEqual([near, far].sort())
+          |                                                  ^
+      935 |   const files = await measure('F:\\drugi.txt', 'F:\\trzeci.txt')
+      936 |   try {
+      937 |     await road.say('cisza')
+        at C:\rs\nowe3\tests\windows\siec.spec.ts:934:50
+
+    Error Context: test-results\windows\windows-siec-sieć-dysk-któ-7f429-danie-a-nie-zawieszone-okno\error-context.md
+
+    Error Context: test-results\windows\windows-siec-sieć-dysk-któ-7f429-danie-a-nie-zawieszone-okno\error-context.md
+
+  1 failed
+    tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno 
+KONIEC 1

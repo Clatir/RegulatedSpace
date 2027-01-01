@@ -1,0 +1,8 @@
+klik 330 336
+tekst Mozilla\Firefox
+czekaj 3
+zrzut
+klik 330 336 3
+klawisz ctrl-a
+tekst Chrome
+czekaj 4

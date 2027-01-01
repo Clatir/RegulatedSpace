@@ -1,0 +1,7 @@
+klik 1006 242
+czekaj 5
+zrzut
+klik 618 611
+czekaj 8
+spokoj 20
+zrzut

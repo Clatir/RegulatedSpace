@@ -1,0 +1,18 @@
+klik 1020 379
+czekaj 5
+host for p in $(ss -Htn 'sport = :445' | awk '{n=split($5,a,":"); print a[n]}'); do iptables -I INPUT -p tcp --sport $p --dport 445 -j DROP; iptables -I INPUT -p tcp --sport 445 --dport $p -j DROP; done; date +%T; iptables -S INPUT | wc -l
+siec off
+czekaj 12
+zrzut
+klik 392 280
+czekaj 8
+zrzut
+czekaj 8
+zrzut
+czekaj 10
+zrzut
+czekaj 10
+zrzut
+siec on
+ps gci 'D:\Z serwera' -Force -Recurse | select FullName | Out-String -Width 200; net use | Out-String
+host ls -A /proba/nas/Kopie

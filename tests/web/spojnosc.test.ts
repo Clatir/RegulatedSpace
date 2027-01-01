@@ -188,6 +188,26 @@ describe('okna przed przeniesieniem', () => {
     }
   })
 
+  it('po nieudanym „Usuń trwale” rzecz o nieznanym losie nie stoi dalej wśród zaznaczonych ze starym rozmiarem', async () => {
+    const other = file({ id: 2, name: 'b.bin', path: 'C:\\Users\\Test\\b.bin' })
+    for (const code of ['przerwane', 'zgoda']) {
+      answers({ bin: rest({ erase: async () => ({ ok: false, code, error: 'Nic nie zostało usunięte.', nowhere: [file().path] }) }) })
+      for (const rows of [[file(), other], [file()]]) {
+        useDisk.setState({ marked: rows, removal: { scanId: 'C', volume, rows } })
+        await show(h(RemoveDialog))
+        await click(at('remove-erase'))
+        await settle()
+        expect(at('remove-paths')?.textContent ?? '', code).not.toContain(file().path)
+        expect(!!at('remove-paths'), code).toBe(rows.length > 1)
+        expect(at('remove-sum'), code).toBeNull()
+        expect(plain(at('unsure-paths')), code).toContain(file().path)
+        expect(plain(at('remove-error')), code).toBe('Nic nie zostało usunięte.')
+        expect(useDisk.getState().marked.map((m) => m.id), code).toEqual(rows.length > 1 ? [2] : [])
+        await act(async () => useDisk.setState({ removal: null }))
+      }
+    }
+  })
+
   it('„Anuluj” stoi przy głównym przycisku, jak w każdym innym oknie, a fokus zostaje na głównym', async () => {
     useDisk.setState({ removal: { scanId: 'C', volume, rows: [file()] } })
     await show(h(RemoveDialog))

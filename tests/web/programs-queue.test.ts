@@ -310,6 +310,27 @@ describe('wynik', () => {
     expect(at('leftovers-refused')!.textContent).toBe(`${held}Inny program ma to otwarte.`)
   })
 
+  it('po nieudanym „Usuń trwale” folder o nieznanym losie też schodzi z listy, a reszta zostaje zaznaczona', async () => {
+    const [lost, back] = ['C:\\Dane\\los', 'C:\\Dane\\wrocil']
+    for (const code of ['przerwane', 'zgoda']) {
+      ;(window.rs as unknown as { bin: unknown }).bin = { eraseMeasured: async () => ({ ok: false, code, error: 'Nic nie zostało usunięte.', nowhere: [lost] }) }
+      const result: UninstallResult = { gone: true, launcher: false, leftovers: [left(lost!), left(back!)], gaps: [] }
+      usePrograms.setState({ finished: { program: row('a'), result }, lastQueue: [queued('a', 'odinstalowany', { result })] })
+      await show(h(FinishedDialog))
+      for (const box of document.querySelectorAll('[data-testid="leftover"] input')) await press(box)
+      await press(at('leftovers-erase'))
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="leftover"]')]
+      expect(rows.map((r) => [r.textContent!.includes(back!), r.querySelector('input')!.checked]), code).toEqual([[true, true]])
+      expect(at('unsure-paths')!.textContent, code).toContain(lost)
+      expect(at('unsure-paths')!.textContent, code).not.toContain('Nie udało się')
+      expect(at('finished-dialog')!.textContent, code).toContain('Nic nie zostało usunięte.')
+      expect(at('finished-dialog')!.textContent, code).toMatch(/w kwarantannie: 1.pozycja/)
+      // The result of the queue, opened again, does not offer it either.
+      expect(usePrograms.getState().lastQueue![0]!.result!.leftovers.map((l) => l.path), code).toEqual([back])
+      await show(null)
+    }
+  })
+
   it('deinstalator, na który nie doczekano się końca, nie jest nazwany zamkniętym', async () => {
     usePrograms.setState({ finished: { program: row('a'), result: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } } })
     await show(h(FinishedDialog))

@@ -1,0 +1,21 @@
+klik 72 85
+czekaj 2
+klik 350 150
+czekaj 2
+zrzut
+limit 200
+psu <<X
+$t=(Get-Date).AddDays(-40); $b=New-Object byte[] 20000
+foreach($i in 1..6000){ $f="$env:LOCALAPPDATA\Temp\stary-$i.tmp"; [IO.File]::WriteAllBytes($f,$b); [IO.File]::SetCreationTime($f,$t); [IO.File]::SetLastWriteTime($f,$t); [IO.File]::SetLastAccessTime($f,$t) }
+"gotowe $((gci $env:LOCALAPPDATA\Temp).Count)"
+X
+klik 451 106
+czekaj 10
+klik 72 187
+czekaj 4
+spokoj 60
+kolko 800 600 6
+czekaj 2
+zrzut
+kolko 800 600 6
+czekaj 1

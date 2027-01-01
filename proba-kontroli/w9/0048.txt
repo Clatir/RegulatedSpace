@@ -1,0 +1,88 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.3 s]
+NIEWYKRYTA bez prawa klienta
+     ok 1 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (18.1s)
+     1 passed (57.1s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (57.1s)
+NIEWYKRYTA bez prawa klienta przed zajeciem
+     ok 1 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (18.0s)
+     1 passed (57.0s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (57.0s)
+WYKRYTA bez repozytorium i chmury
+     x  1 tests\windows\quarantine-group.spec.ts:369:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (23.4s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:369:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedync
+     Error: expect(received).toEqual(expected) // deep equality
+WYKRYTA porzadek nie uzupelnia dziennika
+     x  1 tests\windows\quarantine-group.spec.ts:1065:3 › usługa przerwana w każdym punkcie, gdy wiele plików idzie do kwarantanny: każdy jest dokładnie raz (23.8s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1065:3 › usługa przerwana w każdym punkcie, gdy wiele plików idzie do kwarantanny: każdy jest dokładnie
+     Error: q.put, punkt 18
+WYKRYTA na pelnym dysku bez miejsca po starym spisie
+     x  1 tests\windows\quarantine-group.spec.ts:1264:1 › dysk pełny do ostatniego bajtu: nic się nie rusza i jest zdanie dlaczego, a to, co już leży w grupie, wraca (8.4s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1264:1 › dysk pełny do ostatniego bajtu: nic się nie rusza i jest zdanie dlaczego, a to, co już leży w 
+     Error: expect(received).toEqual(expected) // deep equality
+WYKRYTA nie porownuje po przeniesieniu
+     x  1 tests\windows\quarantine-group.spec.ts:532:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.8s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:532:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie
+     Error: expect(received).toEqual(expected) // deep equality
+WYKRYTA usuwanie bez zrzutu wiersza
+     x  1 tests\windows\quarantine-group.spec.ts:1206:3 › zanik prądu w chwili „purge.deleted” na innym dysku niż dziennik: zanim zniknie pierwsza rzecz, na dysku jest zapis, że usuwanie trwa (30.4s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1206:3 › zanik prądu w chwili „purge.deleted” na innym dysku niż dziennik: zanim zniknie pierwsza rzecz
+     Error: expect(received).toMatch(expected)
+WYKRYTA usuwanie bez zrzutu przed dziennikiem
+     x  1 tests\windows\quarantine-group.spec.ts:1206:3 › zanik prądu w chwili „purge.journal” na innym dysku niż dziennik: rzeczy, o których mówi dziennik, naprawdę nie ma (30.2s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1206:3 › zanik prądu w chwili „purge.journal” na innym dysku niż dziennik: rzeczy, o których mówi dzien
+     Error: expect(received).toEqual(expected) // deep equality
+WYKRYTA usuwanie nie porownuje rzeczy
+     x  1 tests\windows\quarantine-group.spec.ts:823:1 › rzecz zmieniona po pytaniu o zgodę zostaje z powodem, a reszta tej samej grupy znika (2.6s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:823:1 › rzecz zmieniona po pytaniu o zgodę zostaje z powodem, a reszta tej samej grupy znika
+     Error: expect(received).toMatchObject(expected)
+WYKRYTA usuwanie porownuje tylko rozmiar
+     x  1 tests\windows\quarantine-group.spec.ts:823:1 › rzecz zmieniona po pytaniu o zgodę zostaje z powodem, a reszta tej samej grupy znika (2.6s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:823:1 › rzecz zmieniona po pytaniu o zgodę zostaje z powodem, a reszta tej samej grupy znika
+     Error: expect(received).toMatchObject(expected)
+WYKRYTA usuwanie nie porownuje opisu
+     x  1 tests\windows\quarantine-group.spec.ts:854:1 › inny opis grupy niż przy pytaniu o zgodę zatrzymuje całą grupę, a jedna zepsuta kopia niczego (1.9s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:854:1 › inny opis grupy niż przy pytaniu o zgodę zatrzymuje całą grupę, a jedna zepsuta kopia niczego
+     Error: expect(received).toBe(expected) // Object.is equality
+WYKRYTA usuwanie nie slucha przerwania
+     x  1 tests\windows\quarantine-group.spec.ts:960:1 › „Przerwij” działa między rzeczami grupy: reszta leży cała, bez śladu usuwania, i wraca (5.9s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:960:1 › „Przerwij” działa między rzeczami grupy: reszta leży cała, bez śladu usuwania, i wraca
+     Error: expect(received).toBe(expected) // Object.is equality
+WYKRYTA usuwanie mimo braku wiersza
+     x  1 tests\windows\quarantine-group.spec.ts:883:1 › rzecz otwarta w programie zostaje sama i potem wraca, a gdy nie da się zapisać, że usuwanie trwa, nie znika nic (1.9s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:883:1 › rzecz otwarta w programie zostaje sama i potem wraca, a gdy nie da się zapisać, że usuwanie trw
+     Error: expect(received).toBe(expected) // Object.is equality
+WYKRYTA usuwanie bez liczb w wierszu
+     x  1 tests\windows\quarantine-group.spec.ts:924:1 › po przerwanym rs-admin dziennik mówi, ile było w rzeczy, gdy znikała, a nie gdy przyszła (1.9s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:924:1 › po przerwanym rs-admin dziennik mówi, ile było w rzeczy, gdy znikała, a nie gdy przyszła
+     Error: expect(received).toEqual(expected) // deep equality
+WYKRYTA usuwanie bez miejsca w spisie
+     x  1 tests\windows\quarantine-group.spec.ts:1246:1 › dysk pełny do ostatniego bajtu: z grupy da się usuwać na zawsze, także wiele razy po jednej rzeczy (14.1s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1246:1 › dysk pełny do ostatniego bajtu: z grupy da się usuwać na zawsze, także wiele razy po jednej rz
+     Error: rzecz 32: {"re":68,"ok":true,"state":"koniec","gone":0,"files":0,"bytes":0,"left":[{"id":"0c696b6072984a9c8977b48ce0850021","path":"V:\\Pelny\\plik 32.txt","error":"Dysk V: jest całkiem pełny i
+WYKRYTA grupa znika przed wierszem dziennika
+     x  1 tests\windows\quarantine-group.spec.ts:912:1 › wiersz dziennika o usuniętej rzeczy, którego nie dało się zapisać, dochodzi z grupy, więc ona nie znika przed nim (1.9s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:912:1 › wiersz dziennika o usuniętej rzeczy, którego nie dało się zapisać, dochodzi z grupy, więc ona n
+     Error: expect(received).toHaveLength(expected)
+WYKRYTA usuniete zostaja w spisie jako lezace
+     x  1 tests\windows\quarantine-group.spec.ts:790:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na innym dysku niż dziennik: liczby jak na liście, a dziennik zna każdą rzecz (3.5s)
+     x  2 tests\windows\quarantine-group.spec.ts:790:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na dysku z dziennikiem: liczby jak na liście, a dziennik zna każdą rzecz (4.0s)
+     2 failed
+     ::notice title=🎭 Playwright Run Summary::  2 failed%0A    tests\windows\quarantine-group.spec.ts:790:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na innym dysku niż dziennik: li
+     Error: expect(received).toEqual(expected) // deep equality
+     Error: expect(received).toEqual(expected) // deep equality
+0 KONIEC

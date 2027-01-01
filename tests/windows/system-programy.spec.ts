@@ -303,6 +303,57 @@ test('a browser the uninstaller has opened is not waited for once the program is
   }
 })
 
+test('a copy in the temporary folder is waited for also when the process that opened it came and went unseen, and another installer there is not', async () => {
+  const dir = `${APPS}\\Lancuch`
+  const other = `${APPS}\\Inny instalator`
+  for (const d of [dir, other]) mkdirSync(d, { recursive: true })
+  // As Firefox does it: helper.exe waits for uninstaller.exe, which lives for a moment and leaves Un_A.exe in the temporary folder.
+  ps(`
+    Add-Type -OutputType WindowsApplication -OutputAssembly '${dir}\\pierwszy.exe' -TypeDefinition '
+      using System; using System.Diagnostics; using System.IO; using System.Threading; using Microsoft.Win32;
+      static class P {
+        static void Open(string file, string rest) { Process.Start(new ProcessStartInfo(file, rest) { UseShellExecute = false }); }
+        static void Main(string[] a) {
+          string me = Process.GetCurrentProcess().MainModule.FileName, here = Path.GetDirectoryName(me);
+          // Just after a look and long before the next one, whatever the time of the first look was.
+          if (a[0] == "/x") { Thread.Sleep(1500); Open(Path.Combine(here, "srodkowy.exe"), a[1]); Thread.Sleep(600); return; }
+          Thread.Sleep(6000);
+          if (a[0] == "/kopia") Registry.CurrentUser.DeleteSubKeyTree("Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\" + a[1]);
+          else Thread.Sleep(60000);
+        } }'
+    Copy-Item '${dir}\\pierwszy.exe' "$env:TEMP\\rs-lancuch-kopia.exe" -Force
+    Copy-Item '${dir}\\pierwszy.exe' "$env:TEMP\\rs-inny-instalator.exe" -Force
+    Add-Type -OutputType WindowsApplication -OutputAssembly '${dir}\\srodkowy.exe' -TypeDefinition '
+      using System.Diagnostics; using System.IO;
+      static class S { static void Main(string[] a) { Process.Start(new ProcessStartInfo(Path.Combine(Path.GetTempPath(), "rs-lancuch-kopia.exe"), "/kopia " + a[0] + " _?=${dir.replace(/\\/g, '\\\\')}") { UseShellExecute = false }); } }'
+    Add-Type -OutputType WindowsApplication -OutputAssembly '${other}\\setup.exe' -TypeDefinition '
+      using System.Diagnostics; using System.IO;
+      static class S { static void Main() { Process.Start(new ProcessStartInfo(Path.Combine(Path.GetTempPath(), "rs-inny-instalator.exe"), "/inny \\"_?=${other.replace(/\\/g, '\\\\')}\\"") { UseShellExecute = false }); } }'
+    foreach ($n in 1..5) {
+      New-Item "${UNINSTALL}\\RsLancuch$n" -Force | Out-Null
+      Set-ItemProperty "${UNINSTALL}\\RsLancuch$n" DisplayName "RsLancuch$n"
+      Set-ItemProperty "${UNINSTALL}\\RsLancuch$n" InstallLocation '${dir}'
+      Set-ItemProperty "${UNINSTALL}\\RsLancuch$n" UninstallString "\`"${dir}\\pierwszy.exe\`" /x RsLancuch$n"
+    }`)
+  const running = (name: string): number => Number(ps(`@(Get-Process '${name}' -ErrorAction SilentlyContinue).Count`).trim())
+  try {
+    // Whether the middle one is seen depends on the moment of the look, so once is not enough.
+    for (let n = 1; n <= 5; n++) {
+      const from = Date.now()
+      const asked = agent.ask('programs.uninstall', { program: `hkcu:RsLancuch${n}` })
+      await expect.poll(() => agent.lines.filter((l) => l.type === 'uninstall.started' && l.program === `hkcu:RsLancuch${n}`).length, { timeout: 10_000 }).toBe(1)
+      spawn(`${other}\\setup.exe`, [], { stdio: 'ignore' })
+      expect(await asked, `łańcuch ${n}`).toMatchObject({ ok: true, gone: true, launcher: false, waited: true })
+      console.log(`łańcuch ${n}: ${Date.now() - from} ms`)
+      expect(Date.now() - from).toBeLessThan(40_000)
+      expect(running('rs-lancuch-kopia')).toBe(0)
+      expect(running('rs-inny-instalator')).toBeGreaterThan(0)
+    }
+  } finally {
+    ps(`Get-Process rs-inny-instalator, rs-lancuch-kopia -ErrorAction SilentlyContinue | Stop-Process -Force`)
+  }
+})
+
 test('one program is asked about by its own entry, with the rules of the list', async () => {
   ps(`
     foreach ($x in @('RsJest', 0), @('RsUkryty', 1)) {

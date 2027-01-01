@@ -1,0 +1,21 @@
+> bez-zrzutu   [0.0 s]
+> ps dir C:\rs, C:\rs\base -EA 0 | select Name | Out-String …  [2.4 s]
+C:\Program Files\nodejs\node.exe
+v22.24.0
+git version 2.56.1.windows.2
+runnervm8z2it\runneradmin
+C:\Users\runneradmin
+12792628
+New connections will not be remembered.
+
+
+Status       Local     Remote                    Network
+
+-------------------------------------------------------------------------------
+OK           T:        \\localhost\rs-domyslne   Microsoft Windows Network
+OK                     \\localhost\IPC$          Microsoft Windows Network
+The command completed successfully.
+
+  NAME            STATE           VERSION
+* rs-samba-old    Running         2
+  rs-samba-new    Running         2

@@ -1,0 +1,10 @@
+klik 1100 47
+czekaj 1
+klik 202 182
+czekaj 2
+zrzut
+klik 1175 182
+czekaj 5
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\odcisk.ps1 "C:\Users\Test\AppData\Local\Temp" C:\ProgramData\dowod\cz2-Temp.txt; $a=gc C:\ProgramData\dowod\cz1-LocalTemp.txt; $b=gc C:\ProgramData\dowod\cz2-Temp.txt; $d=compare $a $b; "roznic: $($d.Count)"; $d | select -first 25 | % { $_.SideIndicator+' '+$_.InputObject.Substring(0,[Math]::Min(170,$_.InputObject.Length)) }

@@ -1,0 +1,5 @@
+czekaj 5
+zrzut
+psu Start-Process ms-settings:appsfeatures
+czekaj 10
+zrzut

@@ -1,0 +1,5 @@
+> psu & C:\ProgramData\dowod\uchwyt.ps1 'N:\Kopie'; & C:\ProgramData\dowod\uchwyt.ps1 'D:\'  [4.6 s]
+N:\Kopie uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+N:\Kopie uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku False, blad 32
+D:\ uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+D:\ uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku True, blad 0

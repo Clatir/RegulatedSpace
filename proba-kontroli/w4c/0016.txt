@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> ps $q='C:\'+[char]36+'RegulatedSpace.Quarantine'; "na C: w kwarantannie: $(@([IO.Directory]::GetDirectories($q)).Count), z rzecza: $(@([IO.Directory]::Ge …  [4.6 s]
+na C: w kwarantannie: 409, z rzecza: 409
+DiskPart successfully attached the virtual disk file.
+True sterownik-4
+True sterownik-6
+True sterownik-10
+True sterownik-5
+True sterownik-3
+True sterownik-7
+True sterownik-2
+True sterownik-9
+True sterownik-1
+True sterownik-8

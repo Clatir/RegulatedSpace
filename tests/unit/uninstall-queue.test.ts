@@ -343,6 +343,34 @@ describe('kolejka odinstalowania', () => {
     expect(await t.q.queue()).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }])
   })
 
+  it('program, który zniknął z listy, zanim kolejka się skończyła, nie jest w wyniku „nadal zainstalowany”', async () => {
+    const t = computer(['a', 'b', 'c'])
+    const all = t.q.uninstallMany(['a', 'b', 'c'])
+    await settled()
+    // Its uninstaller says it has ended, and takes the program away while the next one works.
+    await t.end('a', stays())
+    await t.end('b', stays())
+    t.listed.delete('a')
+    await t.end('c', gone())
+    const r = await all
+    if (!r.ok) throw new Error(r.error)
+    expect(r.value).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }, { id: 'b', state: 'zostal' }, { id: 'c', state: 'odinstalowany' }])
+    expect(r.value[0]).not.toHaveProperty('error')
+    // Told once, with the end.
+    expect(t.told.at(-1)!.map((x) => x.state)).toEqual(['odinstalowany', 'zostal', 'odinstalowany'])
+  })
+
+  it('program zainstalowany w trakcie kolejki od nowa pod innym wpisem nie jest nazwany odinstalowanym', async () => {
+    const t = computer(['a', 'b'])
+    const all = t.q.uninstallMany(['a', 'b'])
+    await settled()
+    await t.end('a', stays())
+    t.listed.delete('a')
+    t.names.mockResolvedValue({ ok: true, value: [program('b'), { ...program('a'), id: 'a-nowszy' }] })
+    await t.end('b', gone())
+    expect(await all).toMatchObject({ ok: true, value: [{ id: 'a', state: 'zostal' }, { id: 'b', state: 'odinstalowany' }] })
+  })
+
   it('wynik zostaje do następnej kolejki', async () => {
     const t = computer()
     const all = t.q.uninstallMany(['a'])

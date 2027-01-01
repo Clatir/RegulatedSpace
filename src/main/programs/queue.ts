@@ -121,12 +121,25 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
     }
   }
 
-  /** Games whose removal was finished in their library while the rest of the queue went on. */
-  const lookAtLibraries = async (): Promise<void> => {
-    for (const row of rows.filter((r) => r.state === 'biblioteka')) {
+  const isGone = (row: QueueRow, result: UninstallResult): void => {
+    delete row.error
+    delete row.code
+    Object.assign(row, { state: 'odinstalowany', result })
+  }
+
+  /** What left the list while the rest of the queue went on: a game whose removal was finished in its library, a program whose uninstaller took it away a moment after its end. */
+  const lookAgain = async (): Promise<void> => {
+    for (const row of rows.filter((r) => r.state === 'biblioteka' || r.state === 'zostal')) {
       const r = await d.leftovers(row.id).catch(() => null)
-      if (r?.ok && r.value.gone) Object.assign(row, { state: 'odinstalowany', result: r.value })
+      if (r?.ok && r.value.gone && !(row.state === 'zostal' && (await renewed(row)))) isGone(row, r.value)
     }
+  }
+
+  /** Under a new entry of its own it was updated or installed again, not removed. */
+  const renewed = async (row: QueueRow): Promise<boolean> => {
+    const was = entries.get(row.id)!
+    const now = await d.names()
+    return !now.ok || now.value.some((p) => p.name === was.name && p.publisher === was.publisher)
   }
 
   return {
@@ -134,11 +147,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
     leftovers: async (id) => {
       const r = await d.leftovers(id)
       const row = taken === 'kolejka' ? undefined : rows.find((x) => x.id === id)
-      if (row && r.ok && r.value.gone) {
-        delete row.error
-        delete row.code
-        Object.assign(row, { state: 'odinstalowany', result: r.value.stopped && row.result?.gone ? row.result : r.value })
-      }
+      if (row && r.ok && r.value.gone) isGone(row, r.value.stopped && row.result?.gone ? row.result : r.value)
       return r
     },
     uninstall: async (id) => {
@@ -175,7 +184,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
           if (halt) skip(halt)
           delete row.inLibrary
           // While the last one still counts as working: the end is told once, with everything known.
-          if (!waits().length) await lookAtLibraries()
+          if (!waits().length) await lookAgain()
           Object.assign(row, end)
         }
       } finally {

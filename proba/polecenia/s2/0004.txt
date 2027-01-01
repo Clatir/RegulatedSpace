@@ -1,0 +1,9 @@
+limit 60
+ps <<X
+$ErrorActionPreference='Continue'
+$env:WSL_UTF8='1'
+gci C:\wsl | % { "$($_.Name) $($_.Length)" }
+Get-Process wsl* | % { "$($_.Id) $($_.Name)" }
+wsl.exe -d rs-samba-new -u root -- sh -c "ps aux | grep smbd; netstat -ltnp; ls /var/log/samba /run | head -30; tail -5 /var/log/samba/log.smbd; (timeout 4 smbd -F --no-process-group --debug-stdout 2>&1 | tail -15)"
+X
+bez-zrzutu

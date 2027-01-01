@@ -1,0 +1,3 @@
+klik 773 474
+czekaj 8
+zrzut

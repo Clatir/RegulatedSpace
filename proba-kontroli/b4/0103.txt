@@ -1,0 +1,32 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 30 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [0.3 s]
+05:30:16.449 zimno: ok 0 0
+05:30:20.346 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"male","dysk":"D","plikow":30000,"bajtow":199660904,"proba":1,"zimno":true,"ms":2442,"koniec":"Usunięto trwale: 30 000 plików, 245 MB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[921,"bin-progress: Czekam na o
+05:30:27.582 cisza po 2525 ms
+05:30:33.506 cisza po 5022 ms
+05:30:33.858 zimno: ok 0 0
+05:30:39.569 WYNIK {"op":"usun-trwale-z-dysku","dane":"male","dysk":"D","plikow":30000,"bajtow":199660904,"proba":1,"zimno":true,"ms":3283,"koniec":"Usunięto trwale: 30 000 plików, 245 MB.×","etapy":[[1,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[1544,"bin-p
+05:30:46.957 cisza po 2518 ms
+05:30:51.896 cisza po 4026 ms
+05:30:52.172 zimno: ok 0 0
+05:30:56.669 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"D","plikow":30000,"bajtow":199660904,"proba":2,"zimno":true,"ms":1774,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[1,"bin-progress: Przenoszę do kwaran
+05:31:00.343 cisza po 2516 ms
+05:31:00.738 zimno: ok 0 0
+05:31:02.387 WYNIK {"op":"przywroc","dane":"male","dysk":"D","plikow":30000,"bajtow":199660904,"proba":2,"zimno":true,"ms":112,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Przywracam na miejsce…"],[110,""],[112,"dymek: Przywrócono: 1 pozycja.×"]],"pts":[[1,"bin-progress: Przywracam
+05:31:05.618 cisza po 3029 ms
+05:31:10.716 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"D","plikow":30000,"bajtow":199660904,"proba":2,"drugi":true,"zimno":true,"ms":1391,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 245 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[1,"bin-progress: Przeno
+05:31:14.474 cisza po 2525 ms
+05:31:14.933 zimno: ok 0 0
+05:31:19.294 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"male","dysk":"D","plikow":30000,"bajtow":199660904,"proba":2,"zimno":true,"ms":2616,"koniec":"Usunięto trwale: 30 000 plików, 245 MB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[1068,"bin-progress: Czekam na 
+05:31:26.657 cisza po 2509 ms
+05:31:31.620 cisza po 4018 ms
+05:31:31.947 zimno: ok 0 0
+05:31:37.648 WYNIK {"op":"usun-trwale-z-dysku","dane":"male","dysk":"D","plikow":30000,"bajtow":199660904,"proba":2,"zimno":true,"ms":3150,"koniec":"Usunięto trwale: 30 000 plików, 245 MB.×","etapy":[[1,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[1565,"bin-p
+05:31:37.649 === cieplo
+05:31:37.649 === temp:30000:1:c
+05:32:05.642 cisza po 6038 ms
+05:32:14.591 Zaznaczone: 1 kategoria, 245 MB
+05:32:17.142 cisza po 2521 ms
+05:32:24.445 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":5710,"koniec":"1","etapy":[[5,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[166,"clean-measuring: Sprawdzam na dysk
+05:32:24.447 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.245 MBMiejsca, z których to zniknie:C:\Users\runneradmin\AppData\Local\Temp30 000 rzeczy w tym folderze245 MBDo kwarantanny trafi 30 000 plików, 245 MB. Ws
+05:32:28.506 cisza po 4028 ms
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,12 @@
+> klik 1048 308  [0.2 s]
+> ps sc.exe config RegulatedSpaceHelper start= demand  [0.2 s]
+[SC] ChangeServiceConfig SUCCESS
+> klik 1294 81  [0.2 s]
+> czekaj 8  [8.0 s]
+> klik 1286 790  [0.2 s]
+> czekaj 8  [8.0 s]
+> spokoj 30  [1.2 s]
+> zrzut   [0.2 s]
+> ps sc.exe config RegulatedSpaceHelper start= disabled …  [2.3 s]
+[SC] ChangeServiceConfig SUCCESS
+czekam: do 600, rs-service 6840

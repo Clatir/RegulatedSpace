@@ -1,0 +1,30 @@
+> ps Get-Process msedge -ea 0 | Stop-Process -Force; "ok"  [1.9 s]
+ok
+> czekaj 2  [2.0 s]
+> migawka zainstalowany  [41.7 s]
+zapisana
+> migawki   [0.0 s]
+List of snapshots present on all disks:
+ID      TAG               VM_SIZE                DATE        VM_CLOCK     ICOUNT
+--      czysta           3.81 GiB 2027-01-01 02:15:57  0000:01:13.968         --
+--      zainstalowany    6.77 GiB 2027-01-01 02:22:22  0000:07:14.767         --
+/dev/root       145G   77G   68G  54% /
+
+> ps "explorer: $((gi C:\Windows\explorer.exe).Attributes)"; attrib C:\Windows\explorer.exe; fsutil reparsepoint query C:\Windows\explorer.exe; fsutil file …  [5.2 s]
+explorer: Archive
+A                    C:\Windows\explorer.exe
+Error 4390: Plik lub katalog nie jest punktem ponownej analizy.
+
+Extended Attributes (EA) information for file C:\Windows\explorer.exe:
+
+Total Ea Size: 0x7b      
+
+Ea Buffer Offset: 0       
+
+Extended Attributes (EA) information for file C:\Windows\notepad.exe:
+
+Total Ea Size: 0x11e     
+
+Name                  Status
+----                  ------
+RegulatedSpaceHelper Running

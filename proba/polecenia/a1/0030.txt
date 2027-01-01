@@ -1,0 +1,8 @@
+klik 777 271
+czekaj 6
+zrzut
+ps gci D:\ -force | select Name
+prad
+czekaj-na-windows
+czekaj 5
+ps gci D:\ -force | select Name; (gci 'D:\$RegulatedSpace.Quarantine' -recurse -force -file -ea 0| measure -sum Length) | select Count,Sum; gci C:\ProgramData\RegulatedSpace -recurse -force -ea 0 | select FullName,Length

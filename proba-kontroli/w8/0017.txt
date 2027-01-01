@@ -1,0 +1,25 @@
+> bez-zrzutu   [0.0 s]
+> limit 260  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\ScanWriter.cs') | Out-Null …  [0.3 s]
+14547
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\RecordStore.cs') | Out-Null …  [0.2 s]
+24750
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Tree.cs') | Out-Null …  [0.2 s]
+24730
+> ps C:\rs\nakl.ps1 s1 x2; Copy-Item C:\rs\ScanWriter.cs,C:\rs\RecordStore.cs,C:\rs\Tree.cs C:\rs\x2\helper\src\Ntfs -Force …  [65.2 s]
+  wolny odczyt 1: od 3221225472, 1024 B, 1215 ms
+z dysku  start 1237  mft 1519  names 63  write 51  razem 2871, procesor 891, suma 4B-B8-DD-9F-E5-1B-38-8A
+z pamieci  start 20  mft 324  names 46  write 42  razem 411, procesor 578, suma 4B-B8-DD-9F-E5-1B-38-8A
+
+s1 D z pamieci  start 3  mft 389  names 46  write 95  razem 530, procesor 578, suma 4B-B8-DD-9F-E5-1B-38-8A
+x2 D z pamieci  start 3  mft 362  names 47  write 39  razem 449, procesor 625, suma 4B-B8-DD-9F-E5-1B-38-8A
+s1 D z pamieci  start 3  mft 389  names 45  write 95  razem 530, procesor 594, suma 4B-B8-DD-9F-E5-1B-38-8A
+x2 D z pamieci  start 3  mft 326  names 47  write 41  razem 413, procesor 547, suma 4B-B8-DD-9F-E5-1B-38-8A
+s1 D z pamieci  start 3  mft 356  names 45  write 95  razem 497, procesor 547, suma 4B-B8-DD-9F-E5-1B-38-8A
+x2 D z pamieci  start 3  mft 312  names 46  write 36  razem 395, procesor 547, suma 4B-B8-DD-9F-E5-1B-38-8A
+s1 C z pamieci  start 3  mft 568  names 89  write 178  razem 834, procesor 938, suma 9A-6E-CC-84-BB-22-15-83
+x2 C z pamieci  start 3  mft 505  names 85  write 76  razem 667, procesor 953, suma 81-D2-AA-48-8B-31-1A-79
+s1 C z pamieci  start 3  mft 559  names 96  write 180  razem 835, procesor 938, suma 0B-97-D7-B4-42-D7-F1-4D
+x2 C z pamieci  start 5  mft 505  names 88  write 67  razem 660, procesor 953, suma 27-8A-94-CB-FD-B9-A5-E0
+s1 C z pamieci  start 3  mft 560  names 106  write 180  razem 846, procesor 938, suma 83-9F-C4-30-C0-97-A1-1F
+x2 C z pamieci  start 3  mft 520  names 86  write 71  razem 677, procesor 969, suma B3-9B-AE-AF-63-44-45-57

@@ -1,0 +1,3 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 8 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [1.6 s]
+03:07:15.135 === pomocnik
+> bez-zrzutu   [0.0 s]

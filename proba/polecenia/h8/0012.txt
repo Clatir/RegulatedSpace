@@ -1,0 +1,15 @@
+bez-zrzutu
+limit 300
+host <<XX
+ip -br link; ip -br addr; ip route; pgrep -a qemu | tr ' ' '\n' | grep -i -A1 netdev; df -h $DYSKI | tail -1
+cat > /tmp/drzewo.py <<'P'
+# drzewo.py <folder> <folders> <files in each>: a tree of folders, three levels deep
+import os,sys
+top,n,k=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); os.makedirs(top,exist_ok=True)
+for i in range(n):
+    d=f"{top}/dzial {i//400}/grupa {i//20%20}/teczka {i}"; os.makedirs(d)
+    for j in range(k):
+        with open(f"{d}/plik {j} {i}.txt","wb") as f: f.write(b"x"*(100+(i*7+j)%3000))
+P
+time python3 /tmp/drzewo.py $DYSKI/nas/duzo 20000 8; chmod -R a+rX $DYSKI/nas/duzo; tc qdisc show | head; lsmod | grep netem; modprobe sch_netem && echo netem-jest
+XX

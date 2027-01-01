@@ -1,0 +1,17 @@
+limit 1500
+ps <<XX
+$os=Get-CimInstance Win32_OperatingSystem; "$($os.Caption) $($os.Version) RAM $([math]::Round($os.TotalVisibleMemorySize/1MB,1)) GB, rdzenie $env:NUMBER_OF_PROCESSORS, $((Get-CimInstance Win32_Processor).Name)"
+Get-Volume | ft DriveLetter,FileSystem,Size,SizeRemaining,FileSystemLabel -auto | Out-String
+Get-PhysicalDisk | ft FriendlyName,MediaType,BusType,Size -auto | Out-String
+(Get-MpComputerStatus | select RealTimeProtectionEnabled,AntivirusEnabled,AMServiceEnabled | fl | Out-String).Trim()
+node -v; npm -v; git --version
+mkdir C:\rs -Force | Out-Null; cd C:\rs
+$ErrorActionPreference='Continue'
+cmd /c "git clone -q https://github.com/Clatir/RegulatedSpace.git base 2>&1"
+cd C:\rs\base; git log --oneline -1
+cmd /c "npm ci --no-audit --no-fund --loglevel=error 2>&1" | select -last 5
+cmd /c "npm run build 2>&1" | select -last 4
+cmd /c "npm run build:helper 2>&1" | select -last 6
+cmd /c "npm run build:helper -- --test 2>&1" | select -last 6
+dir build\helper | ft Name,Length -auto | Out-String
+XX

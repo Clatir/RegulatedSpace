@@ -400,7 +400,7 @@ Typy: `src/shared/quarantine.ts`.
 - `away: true` przy `przeniesienie`: rzecz nie wróciła i nie zniknęła według dziennika, a na podłączonych dyskach jej nie ma. „Da się cofnąć?” = „nie wiadomo”.
   `q.restore`, `q.allowBack` i `q.ticket` mówią wtedy, że leży na dysku, który nie jest podłączony; „nie ma w kwarantannie” tylko o rzeczy, której koniec jest znany.
 - `czyszczenie` (Kosz, `windows-old`, `component-cleanup`): dopisuje `rs-admin` po pracy Windowsa, także nieudanej (`ok: false`). `path: null`, `summary` = co i na których
-  dyskach, `bytes` = ta sama liczba co `clean.result.freed`, brak = `bytes: 0` i „nie wiadomo”. `files: 0`, `undo: null`. Praca, która trwa dalej (`trwa`), ma w `summary` „Windows jeszcze pracował”.
+  dyskach, `bytes` = ta sama liczba co `clean.result.freed`, brak = `bytes: 0` i „nie wiadomo”. `files: 0`, `undo: null`. Praca, która trwa dalej (`trwa`), ma `ok: true`, `bytes: 0` i w `summary` „Windows jeszcze pracował”.
 
 **Partia bez odpowiedzi** (połączenie urwane, usługa padła): okno czyta `q.list`, a przy przywracaniu też `journal.list`, i mówi, co się naprawdę stało z każdą rzeczą tej
 partii: leży w kwarantannie = przeniesiona, z `id`; nie ma jej tam = została. Listy nie da się odczytać: kod `nie-wiadomo` i zdanie. Nic nie jest wysyłane drugi raz (T538).

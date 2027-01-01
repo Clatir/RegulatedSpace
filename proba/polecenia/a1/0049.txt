@@ -1,0 +1,4 @@
+klik 830 258
+czekaj 8
+zrzut
+ps Get-Process steam,steamwebhelper -ea 0 | group Name | % { "$($_.Name) $($_.Count)" }

@@ -1,0 +1,6 @@
+klik 234 830
+czekaj 3
+zrzut
+czekaj 12
+zrzut
+ps Get-Process mspaint -ea 0 | % { "$($_.Id) $($_.MainWindowTitle)" }; 'koniec'

@@ -1,0 +1,22 @@
+> ps compare (gc C:\ProgramData\dowod\dz2.txt) (gc C:\ProgramData\dowod\dz3.txt) | fl; [IO.Directory]::GetFileSystemEntries('\\?\D:\Dziwne') | % {$n=$_.Sub …  [1.6 s]
+
+
+InputObject   : F 22 -243967588 42-D1-A5-02-6A-73 639343684025705694 639343684025705694
+SideIndicator : <=
+
+
+
+100% & ^ ' ; $(x) {b} [c].txt  []
+CON.txt  []
+folder numer 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  []
+folder z kropka.  []
+kropka na koncu.  []
+spacja na koncu   []
+Wielkosc  []
+zdjecie 🏖 ąęłżź.jpg  [D83C DFD6]
+ąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąą.txt  []
+> klik 72 255  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 240 93  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

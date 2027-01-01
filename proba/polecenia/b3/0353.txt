@@ -1,0 +1,3 @@
+bez-zrzutu
+ps Select-String -Path C:\rs\zly-test.txt -Encoding utf8 -Pattern 'stara tre|runda|InvalidData|Wait|NullRef' | Select-Object -First 4 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length)) }
+ps & C:\rs\n20\build\helper\rs-setup.exe remove 2>&1 | Out-String

@@ -1,0 +1,11 @@
+limit 300
+klik 1279 711
+czekaj 4
+psu $f='C:\Users\Test\Downloads\7z2409-x64.exe'; (Get-FileHash $f).Hash; fsutil file queryEA $f | sls 'Ea Name'; Test-Path 'C:\Users\Test\.vscode\extensions\proba-0.4.1\server\serwer-proba.exe'
+zrzut
+klik 168 221
+czekaj 25
+zrzut
+klik 162 153
+czekaj 6
+zrzut

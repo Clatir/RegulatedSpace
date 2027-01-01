@@ -1,0 +1,57 @@
+> bez-zrzutu   [0.0 s]
+> limit 1500  [0.0 s]
+> ps $os=Get-CimInstance Win32_OperatingSystem; "$($os.Caption) $($os.Version) RAM $([math]::Round($os.TotalVisibleMemorySize/1MB,1)) GB, rdzenie $env:NUMB …  [179.6 s]
+Microsoft Windows Server 2025 Datacenter 10.0.26100 RAM 16 GB, rdzenie 4, Intel(R) Xeon(R) 6973P-C
+
+DriveLetter FileSystem         Size SizeRemaining FileSystemLabel
+----------- ----------         ---- ------------- ---------------
+            FAT32          99614720      63617024                
+C           NTFS       160939618304   26723450880 Windows        
+D           NTFS       236205371392  236045160448 Temp           
+
+
+
+
+FriendlyName                  MediaType BusType         Size
+------------                  --------- -------         ----
+Microsoft NVMe Direct Disk v2 SSD       NVMe    236223201280
+Virtual_Disk NVME Premium     SSD       NVMe    161061273600
+
+
+
+RealTimeProtectionEnabled : False
+AntivirusEnabled          : True
+AMServiceEnabled          : True
+v22.24.0
+10.9.9
+git version 2.56.1.windows.2
+99ce5f23 Merge pull request #14 from Clatir/claude/inspiring-clarke-acyd98
+> regulated-space@1.1.4 preinstall
+> node scripts/check-node.mjs
+
+
+added 435 packages in 2m
+out/renderer/assets/index-D31TAmpJ.css                          28.72 kB
+out/renderer/assets/index-DzOlHAv4.js                          719.90 kB
+
+[32m✓ built in 347ms[39m
+> node scripts/build-helper.mjs
+
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+> node scripts/build-helper.mjs --test
+
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików
+
+Name                      Length
+----                      ------
+PresentMon-2.6.1-x64.exe  980320
+rs-admin.exe              337408
+rs-agent.exe              718336
+rs-service.exe            578560
+rs-setup.exe             2952192

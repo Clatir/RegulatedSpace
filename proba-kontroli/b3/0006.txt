@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Process node,powershell,rs-* -EA 0 | select Name,Id,StartTime | ft | out-string
+gc C:\rs\plan1.txt,C:\rs\plan1.err -EA 0  [0.2 s]
+
+Name         Id StartTime         
+----         -- ---------         
+powershell 7436 1.01.2027 03:17:59
+rs-service 8284 1.01.2027 03:17:45
+
+
+
+{"round":0,"scen":"small","build":"base","n":2000,"measure":375,"put":29763,"putParts":[[40,812],[80,1194],[134,1892],[142,2012],[141,2099],[134,1879],[143,2113],[135,2039],[132,1987],[133,2045],[130,1878],[138,1984]],"list":241,"listFirst":235,"restore":10321,"restoreParts":[[40,249],[80,395],[160,794],[200,981],[200,976],[200,952],[200,1351],[200,1033],[200,1019],[200,918],[200,992],[120,660]],"ticket":292,"purge":6909}
+{"round":0,"scen":"folder","build":"base","n":1,"measure":161,"put":446,"putParts":[[1,446]],"list":28,"listFirst":28,"restore":28,"restoreParts":[[1,27]],"ticket":90,"purge":3673}
+{"round":0,"scen":"big","build":"base","n":1,"measure":3,"put":12518,"putParts":[[1,12518]],"list":32,"listFirst":32,"restore":17,"restoreParts":[[1,17]],"ticket":8,"purge":237}
+{"round":0,"scen":"scan C","build":"base","ms":6837,"phases":{"mft":4719,"names":93,"write":176},"size":148584208}
+{"round":0,"scen":"move folder","build":"base","ms":7841,"phases":{"start":217,"check":270,"copy":4894,"compare":2460}}
+{"round":0,"scen":"move medium","build":"base","ms":15494,"phases":{"start":213,"check":70,"copy":9571,"compare":5641}}
+{"round":0,"scen":"move big","build":"base","ms":23295,"phases":{"start":1634,"copy":12937,"compare":8723}}
+{"round":0,"scen":"small","build":"base","n":2000,"measure":327,"put":4314,"putParts":[[40,277],[80,234],[160,309],[200,323],[200,318],[200,882],[200,332],[200,312],[200,323],[200,323],[200,312],[120,367]],"list":234,"listFirst":230,"restore":3671,"restoreParts":[[40,121],[80,152],[160,263],[200,365],[200,347],[200,377],[200,372],[200,330],[200,331],[200,381],[200,391],[120,241]],"ticket":226,"purge":667}
+{"round":0,"scen":"folder","build":"base","n":1,"measure":64,"put":306,"putParts":[[1,306]],"list":56,"listFirst":56,"restore":13,"restoreParts":[[1,13]],"ticket":65,"purge":699}
+{"round":0,"scen":"scan D","build":"base","ms":171,"phases":{"mft":57,"names":15,"write":3},"size":120104}
+KONIEC

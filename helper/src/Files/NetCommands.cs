@@ -136,6 +136,8 @@ namespace RegulatedSpace.Files
             return one;
         }
 
+        /// <summary>The server fell silent while it changed the name: the thing is in one of two places, and the window counts it in neither.</summary>
+        const string Unsure = "nie-wiadomo";
         const string Untouched = "Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci.";
 
         /// <summary>
@@ -386,7 +388,7 @@ namespace RegulatedSpace.Files
                     if (shared) done.Set("shared", true);
                     using (NetRoom room = new NetRoom(disk, id, meta))
                     {
-                        turn.Is(new JObj().Set("path", w.Path).Set("code", Codes.Failed).Set("error", "Dysk sieciowy przestał odpowiadać w trakcie przenoszenia. Nie wiadomo, czy ta rzecz jest już w kwarantannie. Nic nie zginęło: gdy dysk wróci, będzie tam albo na swoim miejscu."));
+                        turn.Is(new JObj().Set("path", w.Path).Set("code", Unsure).Set("error", "Dysk sieciowy przestał odpowiadać w trakcie przenoszenia. Nie wiadomo, czy ta rzecz jest już w kwarantannie. Nic nie zginęło: gdy dysk wróci, będzie tam albo na swoim miejscu."));
                         error = NetFile.Rename(h, room.Item, t.Directory);
                         if (error != 0)
                         {
@@ -476,7 +478,7 @@ namespace RegulatedSpace.Files
                     {
                         QuarantinePoints.At("net.back.folders");
                         string back = null;
-                        turn.Is(new JObj().Set("id", Prefix + id).Set("code", Codes.Failed).Set("error", "Dysk sieciowy przestał odpowiadać w trakcie przywracania. Nie wiadomo, czy ta rzecz wróciła na swoje miejsce. Nic nie zginęło: gdy dysk wróci, będzie tam albo nadal w kwarantannie."));
+                        turn.Is(new JObj().Set("id", Prefix + id).Set("code", Unsure).Set("error", "Dysk sieciowy przestał odpowiadać w trakcie przywracania. Nie wiadomo, czy ta rzecz wróciła na swoje miejsce. Nic nie zginęło: gdy dysk wróci, będzie tam albo nadal w kwarantannie."));
                         for (int attempt = 0; back == null; attempt++)
                         {
                             string to = way.Folder + "\\" + QuarantineRules.NextName(meta.Name, folder, attempt);

@@ -1,0 +1,5 @@
+klik 1089 216
+czekaj 6
+zrzut
+host ls -la /proba/s415/zwykly /proba/s415/zwykly/*siec; stat -c '%n | otw %x | zm %y' /proba/s415/zwykly/Album /proba/s415/zwykly/Album/*; cd /proba/s415/zwykly/Album;  find . -type f -exec sha256sum {} + | sort -k2 | sha256sum
+ps gci 'D:\Do przeniesienia' | select Name | Out-String

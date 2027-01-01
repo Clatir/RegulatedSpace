@@ -1,0 +1,24 @@
+> wroc z6  [18.1 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> ps Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\ProgramData\kier\zabij6.ps1','1000'; sleep 3; gc C: …  [5.5 s]
+
+[błędy] gc : Cannot find path 'C:\ProgramData\kier\zabij6.txt' because it does not exist.
+ At line:2 char:146
+ + ... a\kier\zabij6.ps1','1000'; sleep 3; gc C:\ProgramData\kier\zabij6.txt
+ +                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (C:\ProgramData\kier\zabij6.txt:String) [Get-Content], ItemNotFoundExcep 
+    tion
+     + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+> klik 1374 825  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 1014 398  [0.3 s]
+> czekaj 30  [30.0 s]
+> spokoj 30  [1.4 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan6.ps1  [8.5 s]
+kwarantanna: razem 1001 (stary: 993, inne: 8), numery 1..993
+nie ma w Temp: 993; nie ma nigdzie: 0
+czekam na 1000, usluga 8368
+zabita przy 1000 o 02:28:02.965
+usluga: Running 6052

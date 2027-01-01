@@ -1,0 +1,48 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\stare-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 200 | Out-String -Width 1500  [0.2 s]
+Running 10 tests using 1 worker
+
+rs-samba-stara: Version 4.15.13, 2979 ms
+rs-samba-nowa: Version 4.23.15, 3755 ms
+sprawdzenie: 645 ms {"re":2,"ok":false,"code":"odmowa","error":"Serwer nie pozwala zmieniać nazw w tym folderze, a kopia dostaje swoją nazwę dopiero po sprawdzeniu. Wybierz inne miejsce docelowe."}
+  x   1 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-stara, udział zwykly: a folder and a file go there and back, and nothing else stays (1.0s)
+
+rs-samba-stara: Version 4.15.13, 3211 ms
+rs-samba-nowa: Version 4.23.15, 3725 ms
+sprawdzenie: 246 ms {"re":2,"ok":false,"code":"odmowa","error":"Serwer nie pozwala zmieniać nazw w tym folderze, a kopia dostaje swoją nazwę dopiero po sprawdzeniu. Wybierz inne miejsce docelowe."}
+  x   2 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-stara, udział pelny: a folder and a file go there and back, and nothing else stays (555ms)
+
+rs-samba-stara: Version 4.15.13, 2872 ms
+rs-samba-nowa: Version 4.23.15, 4610 ms
+sprawdzenie: 235 ms {"re":2,"ok":false,"code":"odmowa","error":"Serwer nie pozwala zmieniać nazw w tym folderze, a kopia dostaje swoją nazwę dopiero po sprawdzeniu. Wybierz inne miejsce docelowe."}
+  x   3 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays (529ms)
+
+rs-samba-stara: Version 4.15.13, 2706 ms
+rs-samba-nowa: Version 4.23.15, 3446 ms
+sprawdzenie: 257 ms {"re":2,"ok":false,"code":"odmowa","error":"Serwer nie pozwala zmieniać nazw w tym folderze, a kopia dostaje swoją nazwę dopiero po sprawdzeniu. Wybierz inne miejsce docelowe."}
+  x   4 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays (571ms)
+
+rs-samba-stara: Version 4.15.13, 3304 ms
+rs-samba-nowa: Version 4.23.15, 3198 ms
+cisza w próbie: 12311 ms {"re":2,"ok":false,"code":"blad","error":"Dysk T: nie odpowiada. This operation returned because the timeout period expired."}
+zniknął po 12648 ms
+C:\rs-test\samba\dysk\do próby.txt → T:\do próby.txt: 158 ms
+sieć: czeka 3494 ms, wątek 6032: <Make>b__0, limit 10000 ms
+sieć: trwało 12309 ms, wątek 6032: <Make>b__0, limit 10000 ms
+  x   5 tests\windows\samba.spec.ts:283:3 › samba: rs-samba-stara: a server that goes silent during the trial keeps no folder of it once it answers (15.0s)
+
+rs-samba-stara: Version 4.15.13, 3024 ms
+rs-samba-nowa: Version 4.23.15, 3413 ms
+  x   6 tests\windows\samba.spec.ts:305:3 › samba: rs-samba-stara: a move that was called off, or whose server went away, leaves the original and nothing half done (587ms)
+
+rs-samba-stara: Version 4.15.13, 2758 ms
+rs-samba-nowa: Version 4.23.15, 2976 ms
+  x   7 tests\windows\samba.spec.ts:347:3 › samba: rs-samba-stara: a full server says that it is full (1.3s)
+
+rs-samba-stara: Version 4.15.13, 3233 ms
+> ps schtasks /end /tn rs-testy-stare; sleep 1 …  [1.7 s]
+SUCCESS: The scheduled task "rs-testy-stare" has been terminated successfully.
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\nowe`r`nset CI=1`r`nrmdir /s /q C:\rs-test\programy`r`ncall npx playwright test -c playwright.windows. …  [0.4 s]
+SUCCESS: The scheduled task "rs-testy-nowe" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-nowe".

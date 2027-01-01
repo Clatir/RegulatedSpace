@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 100
+psu <<XKX
+C:\g\obrot.exe C D
+Get-PhysicalDisk | ft FriendlyName,MediaType,BusType,Size | Out-String
+XKX

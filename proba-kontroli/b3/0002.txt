@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+10436
+> ps cd C:\rs
+$env:N=400
+node bench.mjs 1 one,small base=C:\rs\base\build\helper 2>&1 | Out-String -Width 2000  [17.9 s]
+{"round":0,"scen":"one","build":"base","put":[392,200,195,194,196,195],"back":[34,16,16,15,16,19]}
+{"round":0,"scen":"small","build":"base","n":400,"measure":58,"put":6004,"putParts":[[40,667],[80,1238],[129,1799],[143,2001],[8,298]],"list":57,"listFirst":57,"restore":1913,"restoreParts":[[40,185],[80,374],[160,747],[120,607]],"ticket":147,"purge":1024}

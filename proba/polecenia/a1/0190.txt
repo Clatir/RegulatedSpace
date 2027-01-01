@@ -1,0 +1,10 @@
+klik 1297 779
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst C:\Users\Test\Cel
+klawisz enter
+czekaj 2
+klawisz enter
+czekaj 4
+zrzut

@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\n-c.jsonl -EA 0 | Measure-Object -Line | Out-String

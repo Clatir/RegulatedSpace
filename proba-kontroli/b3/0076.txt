@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\m9-test.txt -Encoding utf8 | Select-String "^ +(ok|x|-) " | Select-Object -Last 30 | Out-String -Width 190  [0.2 s]
+
+  ok  1 tests\windows\quarantine.spec.ts:339:1 › folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy (2.0s)
+  ok  2 tests\windows\quarantine.spec.ts:383:1 › pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z drugą nazwą gdzie indziej (1.9s)
+  x   3 tests\windows\quarantine.spec.ts:406:1 › we wpisie kwarantanny nie ma krótkich nazw, a rzecz wraca ze swoją (1.4s)
+  ok  4 tests\windows\quarantine.spec.ts:421:1 › lista mówi, że miejsce nie wróci w całości, gdy plik ma drugą nazwę poza folderem (1.5s)
+  ok  5 tests\windows\quarantine.spec.ts:437:1 › przywrócenie niczego nie nadpisuje i odtwarza brakujące foldery z ich prawami (3.7s)
+  ok  6 tests\windows\quarantine.spec.ts:459:1 › plik otwarty w programie zostaje, a wynik mówi, w którym (4.4s)
+  ok  7 tests\windows\quarantine.spec.ts:481:1 › wiele plików otwartych naraz nie zatrzymuje przenoszenia na minuty, a wolne idą (2.6s)

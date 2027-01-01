@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12060
+> ps $env:N='500' …  [36.8 s]
+{"round":0,"scen":"small","build":"base","n":500,"measure":112,"put":3658,"putParts":[[40,460],[80,635],[160,1010],[200,1248],[20,305]],"list":59,"listFirst":59,"restore":903,"restoreParts":[[40,97],[80,142],[160,269],[200,337],[20,58]],"ticket":64,"purge":284}
+{"round":0,"scen":"small","build":"n18","n":500,"measure":110,"put":1685,"putParts":[[40,360],[80,257],[160,440],[200,536],[20,92]],"list":62,"listFirst":62,"restore":960,"restoreParts":[[40,83],[80,136],[160,310],[200,355],[20,76]],"ticket":66,"purge":296}
+{"round":1,"scen":"small","build":"n18","n":500,"measure":115,"put":1796,"putParts":[[40,356],[80,244],[160,452],[200,654],[20,90]],"list":69,"listFirst":69,"restore":1045,"restoreParts":[[40,91],[80,148],[160,294],[200,452],[20,60]],"ticket":62,"purge":266}
+node : file:///C:/rs/bench.mjs:118
+At C:\ProgramData\proba-s.ps1:5 char:1
++ node C:\rs\bench.mjs 7 'small' base=C:\rs\base\build\helper n18=C:\rs ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (file:///C:/rs/bench.mjs:118:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    if (i.code !== 0) throw new Error('install ' + c.name + ' ' + i.code + i.out)
+                            ^
+
+Error: install base 26{"code":26,"text":"Na tym komputerze jest już nowszy pomocnik, więc ten go nie zastąpi. Nic nie zostało zmienione. Zaktualizuj program na tym koncie i spróbuj jeszcze raz.","version":"1.1.3"}
+
+    at file:///C:/rs/bench.mjs:118:29
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0

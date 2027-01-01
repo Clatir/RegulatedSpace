@@ -1,0 +1,4 @@
+klik 618 611
+czekaj 12
+spokoj 20
+ps foreach($d in 'C','D'){ "$d " + ((gci "${d}:\`$Recycle.Bin" -Recurse -Force -File -ea 0 | % { "$($_.FullName) $($_.Length)" }) -join "`n") }; Get-Date; gc C:\ProgramData\RegulatedSpace\journal\operations.jsonl -ea 0; gi C:\ProgramData\RegulatedSpace\journal\operations.jsonl -ea 0 | % { $_.LastWriteTime }; gc C:\ProgramData\RegulatedSpace\log\*.log -ea 0 | select -last 15

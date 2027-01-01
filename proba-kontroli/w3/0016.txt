@@ -1,0 +1,16 @@
+> klik 1014 377  [0.3 s]
+> czekaj 9  [9.0 s]
+> zrzut   [0.2 s]
+> klik 618 611  [0.4 s]
+> czekaj 14  [14.0 s]
+> zrzut   [0.2 s]
+> ps & C:\ProgramData\dowod\procff.ps1  [2.2 s]
+11:18:39.506 start helper.exe pid=0x1f88 rodzic=rs-agent.exe
+11:18:48.981 start helper.exe pid=0x2138 rodzic=helper.exe
+11:18:50.505 start uninstaller.exe pid=0xf58 rodzic=helper.exe
+11:18:50.745 start Un_A.exe pid=0xaa8 rodzic=uninstaller.exe
+11:18:50.764 koniec uninstaller.exe pid=0xf58 rodzic=
+11:18:50.774 koniec helper.exe pid=0x2138 rodzic=
+11:18:50.883 koniec helper.exe pid=0x1f88 rodzic=
+11:19:03.134 start gspawn-win64-helper.exe pid=0x239c rodzic=qemu-ga.exe
+11:19:03.216 koniec gspawn-win64-helper.exe pid=0x239c rodzic=

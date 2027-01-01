@@ -1,0 +1,660 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 2 tests using 1 worker
+
+nic: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+atrybuty opisu: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+podmieniony bajt opisu: zmienione 0, ubyło 1, uporządkowane 1, odczytane 2
+opis jak był: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+rzecz zabrana z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+rzecz z powrotem w grupie: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+coś obcego w grupie: zmienione 0, ubyło 0, uporządkowane 1, odczytane 32
+bez obcego: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+druga kopia opisu grupy zepsuta: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+prawa wpisu dla wszystkich: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+prawa wpisu dla wszystkich jeszcze raz: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+prawa folderu z rzeczami grupy dla wszystkich: zmienione 0, ubyło 0, uporządkowane 1, odczytane 31
+obcy folder w składzie: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+obcy folder leży dalej: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+obcy folder znika: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+dużo obcych zmian obok: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+nowa rzecz: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+druga nowa rzecz: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+rzecz zabrana z wpisu: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+nowa grupa: zmienione 12, ubyło 0, uporządkowane 1, odczytane 1
+powrót jednej z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+powrót osobnych: zmienione 0, ubyło 2, uporządkowane 0, odczytane 1
+usunięcie na zawsze jednej z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+druga nazwa pliku znika: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+powrót całej grupy: zmienione 0, ubyło 12, uporządkowane 0, odczytane 1
+  ok 1 tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to (5.7s)
+  x  2 tests\windows\quarantine-group.spec.ts:1384:1 › nieznana wersja listy i różnica, która się nie mieści, dają zwykłą pierwszą stronę (2.4s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A1384%3A1 › nieznana wersja listy i różnica%2C która się nie mieści%2C dają zwykłą pierwszą stronę,line=107,col=55::  1) tests\windows\quarantine-group.spec.ts:1384:1 › nieznana wersja listy i różnica, która się nie mieści, dają zwykłą pierwszą stronę %0A    Error: expect(received).toEqual(expected) // deep equality%0A%0A    - Expected  -   1%0A    + Received  + 597%0A%0A    - Array []%0A    + Array [%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88017e",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88017f",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880180",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880181",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880182",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880183",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880184",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880185",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880186",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880187",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880188",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880189",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88018a",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88018b",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88018c",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88018d",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88018e",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88018f",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880190",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880191",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880192",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880193",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880194",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880195",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880196",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880197",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880198",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e880199",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88019a",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88019b",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88019c",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88019d",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88019e",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e88019f",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a0",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a1",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a2",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a3",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a4",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a5",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a6",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a7",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a8",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801a9",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801aa",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ab",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ac",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ad",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ae",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801af",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b0",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b1",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b2",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b3",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b4",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b5",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b6",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b7",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b8",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801b9",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ba",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801bb",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801bc",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801bd",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801be",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801bf",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c0",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c1",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c2",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c3",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c4",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c5",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c6",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c7",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c8",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801c9",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ca",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801cb",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801cc",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801cd",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ce",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801cf",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d0",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d1",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d2",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d3",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d4",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d5",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d6",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d7",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d8",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801d9",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801da",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801db",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801dc",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801dd",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801de",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801df",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e0",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e1",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e2",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e3",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e4",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e5",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e6",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e7",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e8",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801e9",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ea",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801eb",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ec",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ed",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ee",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801ef",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801f0",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801f1",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801f2",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801f3",%0A    +   },%0A    +   Object {%0A    +     "code": "zajete",%0A    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",%0A    +     "id": "9d84fef9ce1a40018425a9c61e8801f4",%0A    +   },%0A    + ]%0A%0A      105 | async function back(ids: string[]): Promise<void> {%0A      106 |   if (!ids.length) return%0A    > 107 |   expect((await restore(ids)).filter((r) => r.error)).toEqual([])%0A          |                                                       ^%0A      108 | }%0A      109 | interface Page {%0A      110 |   items: QuarantineItem[]%0A        at back (C:\rs\kg\tests\windows\quarantine-group.spec.ts:107:55)%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:1406:3
+
+
+  1) tests\windows\quarantine-group.spec.ts:1384:1 › nieznana wersja listy i różnica, która się nie mieści, dają zwykłą pierwszą stronę 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  -   1
+    + Received  + 597
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88017e",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88017f",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880180",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880181",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880182",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880183",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880184",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880185",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880186",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880187",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880188",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880189",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88018a",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88018b",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88018c",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88018d",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88018e",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88018f",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880190",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880191",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880192",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880193",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880194",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880195",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880196",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880197",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880198",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e880199",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88019a",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88019b",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88019c",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88019d",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88019e",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e88019f",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a0",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a1",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a2",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a3",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a4",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a5",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a6",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a7",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a8",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801a9",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801aa",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ab",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ac",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ad",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ae",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801af",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b0",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b1",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b2",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b3",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b4",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b5",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b6",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b7",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b8",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801b9",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ba",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801bb",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801bc",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801bd",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801be",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801bf",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c0",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c1",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c2",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c3",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c4",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c5",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c6",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c7",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c8",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801c9",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ca",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801cb",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801cc",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801cd",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ce",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801cf",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d0",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d1",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d2",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d3",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d4",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d5",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d6",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d7",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d8",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801d9",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801da",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801db",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801dc",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801dd",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801de",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801df",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e0",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e1",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e2",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e3",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e4",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e5",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e6",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e7",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e8",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801e9",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ea",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801eb",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ec",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ed",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ee",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801ef",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801f0",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801f1",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801f2",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801f3",
+    +   },
+    +   Object {
+    +     "code": "zajete",
+    +     "error": "Za dużo rzeczy naraz. Przywróć resztę osobno.",
+    +     "id": "9d84fef9ce1a40018425a9c61e8801f4",
+    +   },
+    + ]
+
+      105 | async function back(ids: string[]): Promise<void> {
+      106 |   if (!ids.length) return
+    > 107 |   expect((await restore(ids)).filter((r) => r.error)).toEqual([])
+          |                                                       ^
+      108 | }
+      109 | interface Page {
+      110 |   items: QuarantineItem[]
+        at back (C:\rs\kg\tests\windows\quarantine-group.spec.ts:107:55)
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:1406:3
+
+    Error Context: test-results\windows\windows-quarantine-group-n-0af5b-dają-zwykłą-pierwszą-stronę\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-group-n-0af5b-dają-zwykłą-pierwszą-stronę\error-context.md
+
+  1 failed
+    tests\windows\quarantine-group.spec.ts:1384:1 › nieznana wersja listy i różnica, która się nie mieści, dają zwykłą pierwszą stronę 
+  1 passed (48.1s)
+::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1384:1 › nieznana wersja listy i różnica, która się nie mieści, dają zwykłą pierwszą stronę %0A  1 passed (48.1s)
+KONIEC 1

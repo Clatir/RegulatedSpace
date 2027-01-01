@@ -1,0 +1,42 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\dbg-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 40 | Out-String -Width 1500  [0.4 s]
+      355 |     // It fills up while the file is on its way.
+      356 |     no(await move(small, `${LETTER}\\średni.bin`, 'checked', () => linux(s, 'dd if=/dev/zero of=/dane/maly/cudzy bs=1M 2>/dev/null || true')))
+    > 357 |     expect(linux(s, 'ls -A /dane/maly')).toBe('cudzy')
+          |                                          ^
+      358 |     // And there is no room even for the trial.
+      359 |     no(await check(small, `${LETTER}\\średni.bin`))
+      360 |     console.log(said.join('\n'))
+        at C:\rs\dbg\tests\windows\samba.spec.ts:357:42
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-570e5-server-says-that-it-is-full\error-context.md
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-570e5-server-says-that-it-is-full\error-context.md
+
+  4) tests\windows\samba.spec.ts:347:3 › samba: rs-samba-nowa: a full server says that it is full ──
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "cudzy"
+    Received: ""
+
+      355 |     // It fills up while the file is on its way.
+      356 |     no(await move(small, `${LETTER}\\średni.bin`, 'checked', () => linux(s, 'dd if=/dev/zero of=/dane/maly/cudzy bs=1M 2>/dev/null || true')))
+    > 357 |     expect(linux(s, 'ls -A /dane/maly')).toBe('cudzy')
+          |                                          ^
+      358 |     // And there is no room even for the trial.
+      359 |     no(await check(small, `${LETTER}\\średni.bin`))
+      360 |     console.log(said.join('\n'))
+        at C:\rs\dbg\tests\windows\samba.spec.ts:357:42
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-6cb64-server-says-that-it-is-full\error-context.md
+
+    Error Context: test-results\windows\windows-samba-samba-rs-sam-6cb64-server-says-that-it-is-full\error-context.md
+
+  4 failed
+    tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays 
+    tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays 
+    tests\windows\samba.spec.ts:347:3 › samba: rs-samba-stara: a full server says that it is full ──
+    tests\windows\samba.spec.ts:347:3 › samba: rs-samba-nowa: a full server says that it is full ───
+  4 passed (1.5m)
+KONIEC 1

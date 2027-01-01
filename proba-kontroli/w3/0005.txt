@@ -1,0 +1,2 @@
+> psu! Stop-Process -Name firefox -Force -ea 0; Stop-Process -Name Discord,steam,steamwebhelper -Force -ea 0  [4.3 s]
+> spokoj 20  [1.3 s]

@@ -1,0 +1,2 @@
+limit 200
+psu Get-AppxPackage | % { $p=$_; $m=Join-Path $p.InstallLocation 'AppxManifest.xml'; if(Test-Path $m){ $t=[IO.File]::ReadAllText($m); if($t -match 'windows.startupTask' -and $t -match '<DisplayName>(ms-resource:[^<]+)'){ "$($p.Name) | $($matches[1])" } } }

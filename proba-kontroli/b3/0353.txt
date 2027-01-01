@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps Select-String -Path C:\rs\zly-test.txt -Encoding utf8 -Pattern 'stara tre|runda|InvalidData|Wait|NullRef' | Select-Object -First 4 | ForEach-Object {  …  [0.2 s]
+::error file=tests\windows\quarantine.spec.ts,title=tests\windows\quarantine.spec.ts%3A3343%3A1 › dysk czytany kilkoma odczytami naraz i z wyprzedzeniem oddaje to samo%2C co czytany zwyczajnie%2C i ni
+    Unhandled Exception: System.IO.InvalidDataException: stara tresc po zmianie, bajt 0
+      3349 |     await sleep(6000)
+> ps & C:\rs\n20\build\helper\rs-setup.exe remove 2>&1 | Out-String  [0.2 s]
+{"code":0,"text":"Gotowe.","version":"1.1.4"}

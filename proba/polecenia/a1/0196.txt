@@ -1,0 +1,27 @@
+klik 1047 198
+czekaj 1
+klik 1270 150
+czekaj 2
+klik 232 392
+czekaj 2
+klik 300 458
+czekaj 1
+klik 1315 822
+czekaj 3
+klik 962 271
+czekaj 5
+klik 72 255
+czekaj 2
+klik 1330 138 3
+tekst Zdjecia
+czekaj 2
+klik 400 256
+czekaj 1
+zrzut
+ps "select vdisk file=C:\ProgramData\dowod\g.vhd`ndetach vdisk" | Set-Content C:\ProgramData\dowod\dpo.txt -Encoding ascii; diskpart /s C:\ProgramData\dowod\dpo.txt | select -Last 1
+klik 1098 822
+czekaj 6
+zrzut
+klik 327 93
+czekaj 3
+zrzut

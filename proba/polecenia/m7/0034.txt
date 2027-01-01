@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 100
+psu <<XKX
+$a=@{}; Get-Process | % { $a[$_.Id]=$_.TotalProcessorTime.TotalMilliseconds }; $io=@{}; Get-CimInstance Win32_Process | % { $io[[int]$_.ProcessId]=$_.ReadTransferCount+$_.WriteTransferCount }; sleep 15
+Get-CimInstance Win32_Process | % { $p=Get-Process -Id $_.ProcessId -ea 0; [pscustomobject]@{N=$_.Name;Id=$_.ProcessId;ms=[int]($p.TotalProcessorTime.TotalMilliseconds-$a[[int]$_.ProcessId]);MB=[int](($_.ReadTransferCount+$_.WriteTransferCount-$io[[int]$_.ProcessId])/1MB)} } | ? { $_.ms -gt 200 -or $_.MB -gt 2 } | sort ms -Desc | ft | Out-String
+XKX

@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 120 | Out-String -Width 900  [0.2 s]
+Running 19 tests using 1 worker
+
+  x   1 tests\windows\quarantine-group.spec.ts:191:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (1.7s)

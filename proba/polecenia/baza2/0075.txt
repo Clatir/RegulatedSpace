@@ -1,0 +1,1 @@
+host df -h /; du -sh $DYSKI/*; qemu-img info -U $DYSKI/c.qcow2 | head -6

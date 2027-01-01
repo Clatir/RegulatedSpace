@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> host tc qdisc del dev lo root; tc qdisc show dev lo; ping -c 3 -q 127.0.0.1 | tail -1  [2.1 s]
+qdisc noqueue 0: root refcnt 2 
+rtt min/avg/max/mdev = 0.030/0.032/0.034/0.001 ms

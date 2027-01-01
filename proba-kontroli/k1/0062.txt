@@ -1,0 +1,11 @@
+> klik 526 465  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1016 285  [0.3 s]
+> czekaj 12  [12.0 s]
+> spokoj 40  [1.3 s]
+> ps Test-Path E:\film.mkv; gci C:\Users\Test\Videos | % { "$($_.Name) $($_.Length)" }  [1.9 s]
+True
+film.mkv 403701760
+Nagranie-ekranu.mp4 451856867
+Wakacje-2022.mkv 1051813076
+Wesele-2023.mp4 1577831607

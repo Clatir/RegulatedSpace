@@ -1,0 +1,18 @@
+> klik 1020 345  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> psu Get-ChildItem D:\Archiwum\Probny | select Name,Length | ft -auto | out-string; Get-ChildItem P:\ -Force | select Name | ft -auto | out-string  [4.9 s]
+
+Name       Length
+----       ------
+plik1.bin 3000000
+plik2.bin 3000000
+plik3.bin 3000000
+
+
+
+
+Name                           
+----                           
+Kopie                          
+$RegulatedSpace.Quarantine.siec

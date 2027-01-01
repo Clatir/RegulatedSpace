@@ -1,0 +1,7 @@
+klawisz alt-f4
+czekaj 1
+klik 72 119
+czekaj 4
+klik 842 123
+czekaj 3
+zrzut

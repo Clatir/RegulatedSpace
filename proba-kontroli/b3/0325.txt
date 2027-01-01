@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12060
+> ps $env:LETTER='C' …  [23.4 s]
+{"round":0,"scen":"scan C","build":"base","ms":5278,"phases":{"mft":4733,"names":89,"write":172},"size":153021824}
+{"round":0,"scen":"scan C","build":"l4","ms":4995,"phases":{"mft":4538,"names":101,"write":185},"size":153021952}
+{"round":1,"scen":"scan C","build":"l4","ms":5001,"phases":{"mft":4546,"names":90,"write":185},"size":153021952}
+{"round":1,"scen":"scan C","build":"base","ms":5233,"phases":{"mft":4795,"names":95,"write":177},"size":153021952}

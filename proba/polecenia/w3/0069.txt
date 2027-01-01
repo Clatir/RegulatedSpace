@@ -1,0 +1,8 @@
+limit 300
+klik 283 310
+czekaj 1
+klik 380 127
+klawisz ctrl+a
+tekst node.js
+czekaj 2
+zrzut

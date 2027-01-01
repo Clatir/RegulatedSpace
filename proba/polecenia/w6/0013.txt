@@ -1,0 +1,2 @@
+bez-zrzutu
+ps foreach($d in 'C:','D:'){ fsutil 8dot3name query $d | select -first 1; fsutil behavior query disablelastaccess | select -first 1 }; fltmc instances 2>&1 | Out-String -Width 200; manage-bde -status C: 2>&1 | select -first 12

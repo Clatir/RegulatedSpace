@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [1.7 s]
+46529
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [1.7 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [1.6 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [1.7 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [1.7 s]
+13258
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [3.7 s]
+
+piątek, 1 stycznia 2027 11:12:55
+> ps icacls C:\rs /grant "*S-1-5-32-545:(OI)(CI)M" /T /Q | Out-Null …  [2.2 s]
+> psu! & C:\rs\base\build\helper\rs-setup.exe install | Out-Null; "setup $LASTEXITCODE" …  [48.0 s]
+setup 0
+C:\Program Files\RegulatedSpace\rs-admin.exe
+{"scen":"grupa","dysk":"D","n":1000,"part":200,"watki":1,"own":0,"batch":0,"put":{"ms":1293,"cpu":891,"defender":875,"zapisy":78},"list":16,"listed":1000,"restore":{"ms":387,"cpu":266,"defender":422,"zapisy":60},"wrocilo":1000,"takie_same":1000,"purge":{"ms":574,"cpu":141,"defender":250,"zapisy":45},"usuniete":1000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1061,"p.foldery":28,"p.zajecie":327,"p.opis":19,"p.zrzut-opisu":58,"p.pieczec-wstepna":9,"p.nazwy":306,"p.zrzut-nazw":93,"p.porownanie":18,"p.pieczec":49,"p.dziennik":91,"r.zasady":7,"r.opis":6,"r.foldery":64,"r.otwarcie":27,"r.znak":41,"r.nazwy":187,"r.zrzut-nazw":21,"r.dziennik":20,"r.sprzatanie":7,"t.opis":8,"t.liczenie":6,"u.opis":10,"u.znak":277,"u.usuwanie":255,"u.zrzut":3,"u.dziennik":7,"u.sprzatanie":5}}
+
+{"scen":"grupa","dysk":"C","n":1000,"part":200,"watki":1,"own":0,"batch":0,"put":{"ms":3321,"cpu":1141,"defender":1875,"zapisy":122},"list":15,"listed":1000,"restore":{"ms":594,"cpu":500,"defender":750,"zapisy":103},"wrocilo":1000,"takie_same":1000,"purge":{"ms":275,"cpu":234,"defender":172,"zapisy":43},"usuniete":1000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":2979,"p.foldery":27,"p.zajecie":370,"p.opis":23,"p.zrzut-opisu":50,"p.pieczec-wstepna":8,"p.nazwy":618,"p.zrzut-nazw":41,"p.porownanie":20,"p.pieczec":29,"p.dziennik":70,"r.zasady":6,"r.opis":10,"r.foldery":57,"r.otwarcie":34,"r.znak":21,"r.nazwy":422,"r.zrzut-nazw":10,"r.dziennik":19,"r.sprzatanie":9,"t.opis":9,"t.liczenie":8,"u.opis":10,"u.znak":48,"u.usuwanie":187,"u.zrzut":4,"u.dziennik":2,"u.sprzatanie":4}}
+> psu! $env:N=200; $env:PLACE='C:\rs-b'; $env:OUT='C:\rs\wyniki.jsonl'; cmd /c "node C:\rs\bench.mjs 1 small base=C:\rs\base\build\helper 2>&1"  [33.9 s]
+{"round":0,"scen":"small","build":"base","n":200,"measure":154,"put":3017,"putM":{"zapisy":962,"defender":6610,"cpu":2250},"putParts":[[40,797],[80,990],[80,1229]],"list":74,"listFirst":71,"restore":1015,"restoreM":{"zapisy":513,"defender":2422,"cpu":953},"restoreParts":[[40,216],[80,372],[80,427]],"ticket":98,"purge":1359,"purgeM":{"zapisy":226,"defender":1422,"cpu":187}}

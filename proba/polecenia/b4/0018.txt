@@ -1,0 +1,2 @@
+ps move C:\pomiar\wyniki.jsonl C:\pomiar\wyniki-proba.jsonl -Force; gci D:\ -Name; gci $env:LOCALAPPDATA\Temp -Name | select -First 20
+bez-zrzutu

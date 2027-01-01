@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> host tc qdisc change dev lo root netem delay 2500us; ping -c 3 -q 127.0.0.1 | tail -1; nproc; top -b -n1 | head -12 | tail -6  [2.2 s]
+rtt min/avg/max/mdev = 5.053/5.069/5.078/0.011 ms
+4
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   4911 runner    20   0   11.7g   8.1g  49752 S 240.0  52.1 140:09.28 qemu-sy+
+     74 root      20   0       0      0      0 S  10.0   0.0   0:08.33 kswapd0
+      1 root      20   0   25620  16928  11468 S   0.0   0.1   0:03.08 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.00 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+

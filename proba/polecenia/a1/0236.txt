@@ -1,0 +1,4 @@
+klik 978 271
+czekaj 6
+zrzut
+ps gci C:\Users\Test\Documents\Otwarte | % Name

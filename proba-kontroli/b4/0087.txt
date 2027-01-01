@@ -1,0 +1,22 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 20 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.3 s]
+04:31:11.852 BŁĄD wiele:D:10000:3 Error: nie doczekano: /10 000|10000/.test(q('search-sum')?.textContent ?? '') && q('search-table')?.querySelector('[data-testid="row-name"]') | 
+    at Rs.wait (file:///C:/pomiar/rs.mjs:90:134)
+    at async choose (file:///C:/pomiar/zad.mjs:131:9)
+    at async Object.wiele (file:///C:/pomiar/zad.mjs:135:7)
+    at async main (file:///C:/pomiar/zad.mjs:285:11)
+04:31:12.875 === tempOdniesienie:10000:2:D
+04:31:20.988 cisza po 2512 ms
+04:31:26.980 cisza po 2513 ms
+04:32:28.190 cisza po 2512 ms
+04:32:33.988 cisza po 2537 ms
+04:33:33.761 cisza po 2531 ms
+04:33:48.907 cisza po 2506 ms
+04:34:25.108 cisza po 2506 ms
+04:34:31.067 cisza po 2506 ms
+04:34:36.943 cisza po 3065 ms
+04:34:37.546 WYNIK {"op":"odniesienie","dane":"osobne","dysk":"D","zimno":false,"plikow":10000,"bajtow":66552696,"proba":1,"zmiana-zwykla-1":572,"zmiana-zwykla-8":55875,"zmiana-grupa-1":536,"zmiana-gr
+04:34:45.024 cisza po 2506 ms
+04:34:50.818 cisza po 2534 ms
+04:35:51.598 cisza po 2517 ms
+04:35:57.337 cisza po 2511 ms
+> bez-zrzutu   [0.0 s]

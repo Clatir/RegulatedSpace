@@ -7,6 +7,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -17,6 +18,8 @@ namespace RegulatedSpace
         const int End = 64 * 1024;
         const int Block = 1 << 20;
         const int MaxPaths = 200;
+        /// <summary>So many files are read at once, where that helps.</summary>
+        const int Readers = 4;
         const long EveryMs = 200;
         const uint NoRecall = 0x00100000, Sequential = 0x08000000;
         /// <summary>OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS.</summary>
@@ -48,35 +51,55 @@ namespace RegulatedSpace
         {
             if (string.IsNullOrEmpty(runId) || runId.Length > 64) throw new Refusal(Codes.Argument, "Brakuje numeru szukania.");
             if (paths == null || paths.Count == 0 || paths.Count > MaxPaths) throw new Refusal(Codes.Argument, "Zła liczba plików.");
-            List<object> items = new List<object>();
+            JObj[] items = new JObj[paths.Count];
+            object count = new object();
             long read = 0, saidAt = Tickets.NowMs();
-            byte[] buffer = new byte[Block];
-            Action<int> on = delegate(int count)
+            Action<int> on = delegate(int bytes)
             {
-                if (IsStopped(runId)) throw new Interrupted();
-                read += count;
-                long now = Tickets.NowMs();
-                if (now >= saidAt && now - saidAt < EveryMs) return;
-                saidAt = now;
-                AgentProgram.Send(new JObj().Set("type", "digest.progress").Set("runId", runId).Set("bytes", read));
+                lock (count)
+                {
+                    if (IsStopped(runId)) throw new Interrupted();
+                    read += bytes;
+                    long now = Tickets.NowMs();
+                    if (now >= saidAt && now - saidAt < EveryMs) return;
+                    saidAt = now;
+                    AgentProgram.Send(new JObj().Set("type", "digest.progress").Set("runId", runId).Set("bytes", read));
+                }
             };
+            // The ends are short reads in many places, so with them every disk gains.
+            int threads = whole && !Together(paths) ? 1 : Readers;
+            ThreadLocal<byte[]> buffer = new ThreadLocal<byte[]>(delegate() { return new byte[Block]; });
+            try
+            {
+                AtOnce.Each(items.Length, threads, delegate(int i)
+                {
+                    string path = paths[i] as string;
+                    JObj item = items[i] = new JObj().Set("path", path ?? "");
+                    try
+                    {
+                        on(0);
+                        One(item, path, whole, buffer.Value, on);
+                    }
+                    catch (Refusal e) { item.Set("code", e.Code).Set("error", e.Message); }
+                    catch (Win32Exception e) { Say(item, e.NativeErrorCode, e.Message); }
+                    catch (IOException e) { Say(item, Marshal.GetHRForException(e) & 0xFFFF, e.Message); }
+                    catch (UnauthorizedAccessException e) { Say(item, ErrorAccessDenied, e.Message); }
+                });
+            }
+            catch (Interrupted) { throw new Refusal(Codes.Missing, "Szukanie przerwane."); }
+            r.Set("items", new List<object>(items));
+        }
+
+        /// <summary>Whole files read at once come sooner only from disks without a head that moves.</summary>
+        static bool Together(IList<object> paths)
+        {
+            HashSet<string> letters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (object o in paths)
             {
-                string path = o as string;
-                JObj item = new JObj().Set("path", path ?? "");
-                try
-                {
-                    on(0);
-                    One(item, path, whole, buffer, on);
-                }
-                catch (Interrupted) { throw new Refusal(Codes.Missing, "Szukanie przerwane."); }
-                catch (Refusal e) { item.Set("code", e.Code).Set("error", e.Message); }
-                catch (Win32Exception e) { Say(item, e.NativeErrorCode, e.Message); }
-                catch (IOException e) { Say(item, Marshal.GetHRForException(e) & 0xFFFF, e.Message); }
-                catch (UnauthorizedAccessException e) { Say(item, ErrorAccessDenied, e.Message); }
-                items.Add(item);
+                string letter = (o as string ?? "").PadRight(1).Substring(0, 1);
+                if (Volumes.Letter(letter) && letters.Add(letter) && !SpinningDisk.Never(letter)) return false;
             }
-            r.Set("items", items);
+            return true;
         }
 
         static void Say(JObj item, int error, string message)

@@ -173,6 +173,22 @@ test('what cannot be read says why, and the rest is read', async () => {
   }
 })
 
+test('many files read at once: every answer stands in the place of its file, and „Przerwij” ends all of them', async () => {
+  const contents = Array.from({ length: 60 }, (_, k) => randomBytes(k % 7 === 0 ? 3 * MB : 1 + k * 1000))
+  const paths = contents.map((b, k) => file(`wiele ${k}.bin`, b))
+  const asked = paths.flatMap((p, k) => (k % 10 === 4 ? [`${DIR}\\nie ma ${k}.bin`, p] : [p]))
+  for (const whole of [true, false]) {
+    const ends = (b: Buffer): Buffer => (whole || b.length <= 131072 ? b : Buffer.concat([b.subarray(0, 65536), b.subarray(-65536)]))
+    const r = await digest(whole, ...asked)
+    expect(r.map((d) => [d.path, d.digest ?? d.code])).toEqual(asked.map((p) => [p, paths.includes(p) ? sha(ends(contents[paths.indexOf(p)]!)) : 'brak']))
+  }
+  const again = Array.from({ length: 200 }, (_, k) => paths[(k % 9) * 7]!)
+  const answer = agent.ask('files.digest', { runId: 'wiele', paths: again, whole: true })
+  await agent.until((l: Line) => l.type === 'digest.progress' && l.runId === 'wiele' && Number(l.bytes) > 0, 60_000)
+  await agent.ask('files.digest.stop', { runId: 'wiele' })
+  expect(await answer).toMatchObject({ ok: false, code: 'brak' })
+})
+
 test('„Przerwij” ends the reading of a long file; the progress is told', async () => {
   const path = `${DIR}\\długi.bin`
   ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${path}'); for ($i = 0; $i -lt 48; $i++) { $s.Write($b, 0, $b.Length) }; $s.Close()`)

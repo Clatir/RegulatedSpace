@@ -1,0 +1,27 @@
+> klik 1048 214  [0.2 s]
+> ps function spis($d){ [IO.Directory]::GetFileSystemEntries($d,'*','AllDirectories') } …  [0.3 s]
+12
+> klik 500 519  [0.2 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 962 271  [0.2 s]
+> spokoj 30  [1.6 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> klik 500 551  [0.2 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> klik 962 271  [0.2 s]
+> spokoj 30  [1.6 s]
+> czekaj 2  [2.0 s]
+> ps gci G:\ -force | select Name  [0.3 s]
+
+Name                      
+----                      
+$RegulatedSpace.Quarantine
+Otwarte                   
+System Volume Information 
+duzy film.mkv

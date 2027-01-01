@@ -1,0 +1,6 @@
+psu <<X
+$env:PATH = "C:\pomiar\node;" + $env:PATH
+Start-Process cmd.exe -WindowStyle Hidden -WorkingDirectory C:\pomiar -ArgumentList '/d /c node zad.mjs skan:C:3 tempOdniesienie:10000:2:C:zwykla-1,zwykla-8,grupa-1,pewna-1 folder:male:D:2 folder:pliczek:D:3 > C:\pomiar\wyjscie.txt 2>&1'
+"ruszyło"
+X
+bez-zrzutu

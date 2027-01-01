@@ -1,0 +1,10 @@
+klik 1415 10
+czekaj 3
+klik 1268 151
+czekaj 1
+klik 477 59
+czekaj 1
+zrzut
+psu Start-Process ms-settings:appsfeatures
+czekaj 8
+zrzut

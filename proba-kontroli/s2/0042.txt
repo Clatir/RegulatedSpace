@@ -1,0 +1,62 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500  [0.2 s]
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.
+sieć: trwało 17827 ms, wątek 1752: <Open>b__3, limit 15000 ms
+sieć: czeka 3305 ms, wątek 5060: <Rename>b__16, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 1460: This operation returned because the timeout period expired.    at RegulatedSpace.Files.MoveAsk.Call[T](Func`1 what)
+   at RegulatedSpace.Files.DiskAsk.Open(Func`1 open, Int32[] passing)
+   at RegulatedSpace.Files.NetTarget.Rename(IMoveItem item, String name)
+   at RegulatedSpace.Files.Mover.Name()
+   at RegulatedSpace.Files.Mover.Run()
+sieć: trwało 38909 ms, wątek 6100: OpenRoot, limit 10000 ms
+sieć: trwało 25812 ms, wątek 5492: OpenRoot, limit 10000 ms
+sieć: trwało 12712 ms, wątek 4564: OpenRoot, limit 10000 ms
+sieć: czeka 55987 ms, wątek 5060: <Rename>b__16, limit 15000 ms
+sieć: trwało 55988 ms, wątek 5060: <Rename>b__16, limit 15000 ms
+sieć: czeka 6204 ms, wątek 5592: <Open>b__3, limit 15000 ms
+sieć: trwało 6205 ms, wątek 5592: <Open>b__3, limit 15000 ms
+sieć: trwało 18289 ms, wątek 4960: OpenRoot, limit 10000 ms
+sieć: trwało 12247 ms, wątek 8520: OpenRoot, limit 10000 ms
+sieć: trwało 6209 ms, wątek 5144: OpenRoot, limit 10000 ms
+sieć: czeka 23325 ms, wątek 1956: <Rename>b__16, limit 15000 ms
+sieć: trwało 23325 ms, wątek 1956: <Rename>b__16, limit 15000 ms
+sieć: czeka 3047 ms, wątek 1884: <Open>b__3, limit 15000 ms
+sieć: trwało 6029 ms, wątek 1884: <Open>b__3, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 53: The network path was not found.    at RegulatedSpace.Files.NetTarget.Open(IMoveItem folder, Listed name, Use use, Int64 reference)
+   at RegulatedSpace.Files.Mover.Copied(IMoveItem folder, Listed listed, Int64 reference)
+   at RegulatedSpace.Files.Mover.Compared(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+  ok 34 tests\windows\system-przenoszenie-siec.spec.ts:231:1 › network: a server that stops answering does not hang anything (4.0m)
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+na dysk sieciowy: 8451 ms {"type":"move.done","moveId":"3e5bd14946cd44e4b5af8ffc3867158c","path":"C:\\rs-test\\przenoszenie-siec\\dysk\\Wszystko","to":"O:\\Na dysk","record":1429823,"seq":2,"bytes":49221632,"files":343,"shared":false}
+na adres: 7901 ms {"type":"move.done","moveId":"0295314f3d00475c8248bbbb17ece6b1","path":"C:\\rs-test\\przenoszenie-siec\\dysk\\Wszystko","to":"\\\\localhost\\rs-far\\Na adres","record":1429823,"seq":2,"bytes":49221632,"files":343,"shared":false}
+z dysku sieciowego: 3342 ms {"type":"move.done","moveId":"764b4dee5b0240c9a10c91378eab7a60","path":"N:\\Wszystko","to":"S:\\lokalne\\Z sieci","record":0,"seq":0,"bytes":49221632,"files":343,"shared":false}
+data otwarcia samego folderu w kopii jak w oryginale: false

@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-reszta4.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.4 s]
+[błędy] Exception calling "Open" with "4" argument(s): "Could not find file 'C:\rs\out-reszta4.txt'."
+At C:\ProgramData\proba-s.ps1:2 char:50
++ ... ing]::UTF8; $f=[IO.File]::Open("C:\rs\out-reszta4.txt","Open","Read", ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : FileNotFoundException
+ 
+New-Object : A constructor was not found. Cannot find an appropriate constructor for type IO.StreamReader.
+At C:\ProgramData\proba-s.ps1:2 char:124
++ ... "Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f); $r.Rea ...
++                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (:) [New-Object], PSArgumentException
+    + FullyQualifiedErrorId : CannotFindAppropriateCtor,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+You cannot call a method on a null-valued expression.
+At C:\ProgramData\proba-s.ps1:2 char:156
++ ... Read","ReadWrite"); $r=New-Object IO.StreamReader($f); $r.ReadToEnd()
++                                                            ~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull

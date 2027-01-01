@@ -1,0 +1,12 @@
+> klik 748 271  [0.3 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.1 s]
+> ps fsutil volume diskfree D: | select -first 1; gci D:\ -Force | % { "$($_.Length) $($_.Name)" }; Test-Path D:\Filmy\Wakacje-2022.mkv  [2.2 s]
+Total free bytes                :              0 ( 0,0 KB)
+1 $RECYCLE.BIN
+1 Archiwum
+1 Filmy
+1 Kopia zdjęć
+1 System Volume Information
+80593457152 zapas0.bin
+True

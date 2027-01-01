@@ -1,0 +1,29 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b163034.txt | % { $_.Substring(0,[Math]::Min(150,$_.Length)) }  [0.2 s]
+{"rodzaj":"male","plikow":30000,"bajtow":199660904,"ms":2590}
+{"scen":"male-30000@DC","build":"base","round":0,"ms":46778,"f.start":106,"f.check":1136,"f.copy":26966,"f.compare":18570,"cpu":17,"D":{"odcz":59905,"
+{"scen":"male-30000@DC","build":"n1","round":0,"ms":28409,"f.start":113,"f.check":345,"f.copy":21108,"f.compare":6843,"cpu":32,"D":{"odcz":60000,"zap"
+{"scen":"male-30000@DC","build":"n1","round":1,"ms":28612,"f.start":105,"f.check":401,"f.copy":20984,"f.compare":7122,"cpu":32,"D":{"odcz":60000,"zap"
+{"scen":"male-30000@DC","build":"base","round":1,"ms":44211,"f.start":99,"f.check":1193,"f.copy":26467,"f.compare":16452,"cpu":18,"D":{"odcz":60000,"z
+{"scen":"male-30000@DC","build":"base","round":2,"ms":44458,"f.start":106,"f.check":1194,"f.copy":26593,"f.compare":16566,"cpu":18,"D":{"odcz":60000,"
+{"scen":"male-30000@DC","build":"n1","round":2,"ms":29100,"f.start":111,"f.check":461,"f.copy":22112,"f.compare":6415,"cpu":30,"D":{"odcz":60000,"zap"
+{"scen":"male-30000@DC","build":"n1","round":3,"ms":38309,"f.start":104,"f.check":413,"f.copy":31018,"f.compare":6774,"cpu":26,"D":{"odcz":60000,"zap"
+{"scen":"male-30000@DC","build":"base","round":3,"ms":56328,"f.start":106,"f.check":1243,"f.copy":37951,"f.compare":17028,"cpu":17,"D":{"odcz":60000,"
+{"scen":"male-30000@DC","build":"base","round":4,"ms":46332,"f.start":108,"f.check":1205,"f.copy":26927,"f.compare":18093,"cpu":20,"D":{"odcz":60000,"
+{"scen":"male-30000@DC","build":"n1","round":4,"ms":29001,"f.start":120,"f.check":418,"f.copy":21514,"f.compare":6948,"cpu":32,"D":{"odcz":60000,"zap"
+== male-30000@DC base: 46332 (44211â€“56328) ms, n=5; check 1194 (1136â€“1243), copy 26927 (26467â€“37951), compare 17028 (16452â€“18570), start 106 (
+== male-30000@DC n1: 29001 (28409â€“38309) ms, n=5; check 413 (345â€“461), copy 21514 (20984â€“31018), compare 6843 (6415â€“7122), start 111 (104â€“12
+{"rodzaj":"male","plikow":5000,"bajtow":33298844,"ms":411}
+{"scen":"male-5000@DC","build":"base","round":0,"ms":7625,"f.start":108,"f.check":234,"f.copy":4527,"f.compare":2757,"cpu":18,"D":{"odcz":10000,"zap":
+{"scen":"male-5000@DC","build":"n1","round":0,"ms":4880,"f.start":124,"f.check":103,"f.copy":3247,"f.compare":1405,"cpu":28,"D":{"odcz":9882,"zap":3,"
+{"scen":"male-5000@DC","build":"n1","round":1,"ms":4980,"f.start":105,"f.check":113,"f.copy":3494,"f.compare":1268,"cpu":28,"D":{"odcz":10000,"zap":0,
+{"scen":"male-5000@DC","build":"base","round":1,"ms":7690,"f.start":109,"f.check":267,"f.copy":4591,"f.compare":2724,"cpu":18,"D":{"odcz":10000,"zap":
+{"scen":"male-5000@DC","build":"base","round":2,"ms":7504,"f.start":111,"f.check":250,"f.copy":4193,"f.compare":2950,"cpu":16,"D":{"odcz":10000,"zap":
+{"scen":"male-5000@DC","build":"n1","round":2,"ms":5557,"f.start":108,"f.check":115,"f.copy":3816,"f.compare":1518,"cpu":31,"D":{"odcz":10000,"zap":0,
+{"scen":"male-5000@DC","build":"n1","round":3,"ms":5060,"f.start":110,"f.check":119,"f.copy":3408,"f.compare":1422,"cpu":25,"D":{"odcz":9976,"zap":0,"
+{"scen":"male-5000@DC","build":"base","round":3,"ms":7427,"f.start":101,"f.check":242,"f.copy":4270,"f.compare":2814,"cpu":19,"D":{"odcz":10000,"zap":
+{"scen":"male-5000@DC","build":"base","round":4,"ms":7703,"f.start":114,"f.check":246,"f.copy":4034,"f.compare":3310,"cpu":17,"D":{"odcz":10000,"zap":
+{"scen":"male-5000@DC","build":"n1","round":4,"ms":5277,"f.start":104,"f.check":115,"f.copy":3944,"f.compare":1114,"cpu":30,"D":{"odcz":9858,"zap":0,"
+== male-5000@DC base: 7625 (7427â€“7703) ms, n=5; check 246 (234â€“267), copy 4270 (4034â€“4591), compare 2814 (2724â€“3310), start 109 (101â€“114), c
+== male-5000@DC n1: 5060 (4880â€“5557) ms, n=5; check 115 (103â€“119), copy 3494 (3247â€“3944), compare 1405 (1114â€“1518), start 108 (104â€“124), cpu
+KONIEC

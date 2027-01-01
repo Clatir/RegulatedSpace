@@ -1,0 +1,16 @@
+limit 500
+ps <<X
+Get-Process dism,DismHost,TiWorker,rs-admin -ea 0 | % { "$($_.Name) $([int]$_.CPU)s" }
+"wolne C: $([math]::Round((Get-PSDrive C).Free/1GB,2)) GB"
+X
+klik 1028 317
+czekaj 2
+klik 72 51
+czekaj 4
+zrzut
+czekaj 200
+zrzut
+ps <<X
+Get-Process dism,DismHost,TiWorker,rs-admin -ea 0 | % { "$($_.Name) $([int]$_.CPU)s" }
+"wolne C: $([math]::Round((Get-PSDrive C).Free/1GB,2)) GB"
+X

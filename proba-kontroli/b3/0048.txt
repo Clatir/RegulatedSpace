@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> ps Select-String -Path C:\rs\prof.txt -Pattern "L " | Select-Object -First 15 | % Line  [0.2 s]
+  L tasks                    156.3 ms  x1
+  L services                  21.3 ms  x1
+  L programs                  17.6 ms  x1
+  L running                    8.6 ms  x1
+  journal                      7.3 ms  x40
+  L games                      2.8 ms  x1
+  L tasks                    144.5 ms  x1
+  L services                  15.7 ms  x1
+  L programs                  11.6 ms  x1
+  journal                      5.9 ms  x80
+  L running                    5.5 ms  x1
+  L games                      0.1 ms  x1
+  L tasks                    138.5 ms  x1
+  L services                  15.6 ms  x1
+  L programs                  12.2 ms  x1

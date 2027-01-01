@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 140  [0.0 s]
+> ps '@echo off …  [81.6 s]
+stare ustawienia: False, stara kopia: False
+czas minal, koncze testy
+
+  x  1 tests\windows\quarantine.spec.ts:1294:1 › rzeczy innego konta Windowsa: lista mówi tylko, ile ich jest, a przywrócić i usunąć ich stąd nie można (2.6s)
+  x  2 tests\windows\quarantine.spec.ts:2869:1 › przerwane usuwanie: dziennik mówi, ile zniknęło i ile zostało, a następny wpis ma liczby reszty (3.2s)

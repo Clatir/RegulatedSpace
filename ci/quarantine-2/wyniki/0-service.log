@@ -1,0 +1,37 @@
+2027-01-01T21:31:04.047Z INFO start 1.1.5, proces 9196
+2027-01-01T21:37:34.058Z INFO start 1.1.5, proces 5616
+2027-01-01T21:37:34.112Z INFO dziennik uzupełniony po przerwaniu: przeniesienie d2c6e4a4b85e4928b3157b77ab443df3
+2027-01-01T21:37:34.118Z WARN wpis kwarantanny d2c6e4a4b85e4928b3157b77ab443df3: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T21:37:51.515Z WARN wpis kwarantanny fdb746b3cfff4b1397318abfd26de4eb dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T21:38:51.572Z WARN wpis kwarantanny d39b00f681844c8da90a7bdfbf548bb8 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T21:39:55.578Z WARN rzecz po przeniesieniu 0d39912b5eec465397e1f60848396323: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
+2027-01-01T21:40:19.830Z INFO naraz: 8
+2027-01-01T21:40:20.615Z INFO naraz: 32
+2027-01-01T21:40:23.988Z INFO naraz: 32
+2027-01-01T21:40:24.872Z INFO naraz: 8
+2027-01-01T21:40:25.655Z INFO naraz: 32
+2027-01-01T21:40:29.002Z INFO naraz: 32
+2027-01-01T21:40:29.890Z INFO naraz: 8
+2027-01-01T21:40:30.677Z INFO naraz: 32
+2027-01-01T21:40:34.049Z INFO naraz: 32
+2027-01-01T21:40:34.938Z INFO naraz: 8
+2027-01-01T21:40:35.736Z INFO naraz: 32
+2027-01-01T21:40:39.077Z INFO naraz: 32
+2027-01-01T21:40:42.637Z INFO naraz: 32
+2027-01-01T21:40:46.759Z INFO naraz: 32
+2027-01-01T21:40:49.278Z INFO naraz: 8
+2027-01-01T21:40:49.309Z INFO naraz: 8
+2027-01-01T21:40:49.347Z INFO naraz: 8
+2027-01-01T21:40:49.387Z INFO naraz: 8
+2027-01-01T21:40:49.418Z INFO naraz: 8
+2027-01-01T21:40:49.456Z INFO naraz: 8
+2027-01-01T21:40:51.983Z INFO naraz: 32
+2027-01-01T21:40:59.665Z INFO naraz: 32
+2027-01-01T21:41:05.786Z INFO naraz: 8
+2027-01-01T21:43:25.118Z WARN wpis kwarantanny b8b14fbd34e14d41b5bf5a9acd9e537e: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T21:43:25.119Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T21:43:25.310Z WARN wpis kwarantanny b8b14fbd34e14d41b5bf5a9acd9e537e: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T21:43:25.310Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T21:43:25.324Z WARN wpis kwarantanny b8b14fbd34e14d41b5bf5a9acd9e537e: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T21:43:25.326Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T21:43:34.397Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass51.<>c__DisplayClass59.<AllowBack>b__50()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)

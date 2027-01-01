@@ -1,0 +1,10 @@
+limit 300
+psu <<X
+curl.exe -sL --retry 3 -o C:\Users\Public\Downloads\rs114.exe https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.4/RegulatedSpace-Setup.exe
+(gi C:\Users\Public\Downloads\rs114.exe).Length
+net use
+cmdkey /list
+Start-Process C:\Users\Public\Downloads\rs114.exe
+X
+spokoj 40
+zrzut

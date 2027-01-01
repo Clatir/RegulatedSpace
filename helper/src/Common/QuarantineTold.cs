@@ -75,7 +75,10 @@ namespace RegulatedSpace
 
         bool Zero { get { return Files == 0 && Bytes == 0; } }
         public bool Nothing { get { return Zero && Names == 0; } }
-        /// <summary>Names went, and each of their files has another one.</summary>
+        /// <summary>
+        /// Names went, and the files counted here are no fewer. Whether any file went with them nobody can say: another thing of the
+        /// quarantine could have lost the first name of a file, and the file counts here since then.
+        /// </summary>
         public bool OnlyNames { get { return Zero && Names > 0; } }
 
         /// <summary>

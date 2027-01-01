@@ -219,8 +219,6 @@ export function createNet(link: NetLink, books: NetBooks) {
     shareAt: (path: string): string => addressAt(path, last),
     /** Whether the agent may still be at what it was asked for before. A disk that does not answer now does not hold it up, and the list says which one it is. */
     atWork: async (): Promise<boolean> => unheard(answered(await link.agent('net.weigh', { ids: [NET_ID + NOBODY] }, LONG_MS))),
-    /** Whether a thing of the last removal that the list does not show may lie there all the same. */
-    unsure: (id: string): boolean => !asked.has(id) || !clear(asked.get(id)!.share),
     put: async (list: PutItem[], reason: string, keep: string[], at: readonly NetLetter[]): Promise<HelperReply> => {
       const shareAt = (path: string): string => addressAt(path, at)
       const since = Date.now()

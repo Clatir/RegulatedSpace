@@ -72,8 +72,8 @@ export const FOR_GOOD_NOTE = forGoodNote(true, false)
 
 /** No window says where a thing lies when nobody knows it, nor that it did not go: [the rest, those]. */
 export const apartFromLost = (all: readonly PutResult[]): [PutResult[], PutResult[]] => [all.filter((r) => r.code !== LOST), all.filter((r) => r.code === LOST)]
-/** Of `n` things that may have been moved or not. */
-export const lostWords = (n: number): string => `Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie: ${counted(n, 'pozycja', 'pozycje', 'pozycji')}.`
+/** Of `n` things of which nobody knows whether they have been moved, or removed from the quarantine. */
+export const lostWords = (n: number): string => `Nie wiadomo, gdzie to leży: ${counted(n, 'pozycja', 'pozycje', 'pozycji')}.`
 /** The title of a window that has nothing else to tell. */
 export const LOST_TITLE = 'Sprawdź, gdzie to teraz leży'
 /** Why a thing stayed, with the program that holds it: the same on every screen that says it. */
@@ -130,13 +130,12 @@ export function journalOutcome(e: JournalEntry): string | null {
   if (e.stayed === null) return 'nie wiadomo, ile zniknęło'
   return (e.stayed && hasGone(e)) || farPart(e) ? 'usunięto część' : FAILED
 }
+const amount = (t: BinTotals): string => `${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}`
 /** A file with several names takes its space until the last of them goes. */
 function goneWords(e: JournalEntry): string {
-  if (!e.names) return hasGone(e) ? `Zniknęło: ${amount(e)}` : 'Nic z tego nie zniknęło'
-  const gone = plural(e.names, 'Zniknęła', 'Zniknęły', 'Zniknęło')
-  return `${gone} ${counted(e.names, 'nazwa pliku, który ma', 'nazwy plików, które mają', 'nazw plików, które mają')} jeszcze inne nazwy, więc miejsca na dysku nie przybyło`
+  if (!e.names) return hasGone(e) ? `Zniknęło: ${amount(e)}` : 'Nie zniknął żaden plik'
+  return `${plural(e.names, 'Zniknęła', 'Zniknęły', 'Zniknęło')} ${counted(e.names, 'nazwa pliku', 'nazwy plików', 'nazw plików')}. ${e.names === 1 ? 'Może on' : 'Mogą one'} mieć jeszcze inne nazwy, więc nie wiadomo, ile miejsca się zwolniło`
 }
-const amount = (t: BinTotals): string => `${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}`
 /** What the line of an entry has no room for. */
 export function journalNote(e: JournalEntry): string | null {
   if (e.away) return 'Dysk z tą rzeczą nie jest podłączony. Dopiero gdy go podłączysz, będzie wiadomo, czy da się ją przywrócić.'
@@ -148,7 +147,7 @@ export function journalNote(e: JournalEntry): string | null {
 
 /** How much space an entry is about; a change of a setting is about none, and no number is never written as 0. */
 export function journalRoom(e: JournalEntry): string {
-  if (e.unsized || e.mayStay || e.stayed === null || farPart(e)) return UNKNOWN
+  if (e.unsized || e.names || e.mayStay || e.stayed === null || farPart(e)) return UNKNOWN
   if (e.what === 'zmiana' || e.what === 'cofniecie') return NOT_APPLICABLE
   // The program's own uninstaller does it, and nobody counts.
   return e.what === 'odinstalowanie' && !e.bytes && !e.files ? UNKNOWN : formatSize(e.bytes)

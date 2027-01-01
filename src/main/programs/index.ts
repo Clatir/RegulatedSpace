@@ -15,7 +15,7 @@ import type { Busy } from '../features'
 import type { ProgramFolders } from '@scan/owned'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
-import { createQueue } from './queue'
+import { createQueue, NOT_OPENED } from './queue'
 
 /** An uninstaller waits for a person; the agent itself ends the waiting after an hour. */
 const UNINSTALL_MS = 65 * 60_000
@@ -299,12 +299,14 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     recheck: true
   })
 
+  const notOpened = (why: string): { ok: false; code: string; error: string } => ({ ok: false, code: NOT_OPENED, error: `${why} Deinstalator się nie otworzył, więc z tym programem nic się nie stało.` })
+
   const uninstall = async (id: string): Promise<Outcome<UninstallResult>> => {
     // The agent reads the entry itself before it starts anything, so here the list on view is enough.
     let program = last.find((e) => e.id === id)
     if (!program) {
       const now = await installed()
-      if (!now.ok) return now
+      if (!now.ok) return now.code === 'agent' ? notOpened(now.error) : now
       program = now.value.entries.find((e) => e.id === id)
     }
     if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
@@ -314,6 +316,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       forget()
       if (!r.ok) {
         const no = said(r, 'Nie udało się uruchomić deinstalatora.')
+        if (r.sent === false) return notOpened(no.error)
         if (no.code !== 'agent') return no
         open.set(id, program)
         unended.add(id)

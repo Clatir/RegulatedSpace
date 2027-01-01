@@ -434,9 +434,9 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           if (r.waiting) askAgain(r.waiting, r.error)
           else setError(r.error)
           const lost = new Set(r.nowhere)
-          setRefused(nowhereOf(r.nowhere, r.unsure))
+          setRefused(nowhereOf(r))
           // What is not gone lies in the quarantine, apart from what never moved.
-          if (r.code === 'czesciowo' || r.waiting) forget(r.stayed ?? [])
+          if (r.code === 'czesciowo' || r.waiting || r.unsure) forget(r.stayed ?? [])
           // The others lie where they lay, still chosen.
           else if (lost.size) drop(chosen.filter((l) => lost.has(l.path)))
         } else done(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed) : null))

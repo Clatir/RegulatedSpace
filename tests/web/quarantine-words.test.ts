@@ -63,13 +63,13 @@ describe('the journal', () => {
     expect(journalNote(part)).toBe('Zniknęło: 9\u00a0721\u00a0plików, 76,0\u00a0MB. W kwarantannie zostało: 20\u00a0279\u00a0plików, 158\u00a0MB.')
     // Broken off before the first file: a part is not what went.
     const none = entry({ what: 'usuniecie', ok: false, files: 0, bytes: 0, stayed: { files: 1, bytes: 1024 ** 2 } })
-    expect([journalOutcome(none), journalRoom(none), journalNote(none)]).toEqual(['nie udało się', '0\u00a0B', 'Nic z tego nie zniknęło. W kwarantannie zostało: 1\u00a0plik, 1,0\u00a0MB.'])
+    expect([journalOutcome(none), journalRoom(none), journalNote(none)]).toEqual(['nie udało się', '0\u00a0B', 'Nie zniknął żaden plik. W kwarantannie zostało: 1\u00a0plik, 1,0\u00a0MB.'])
     const lost = entry({ what: 'usuniecie', ok: false, files: 0, bytes: 0, stayed: null })
     expect(journalOutcome(lost)).toBe('nie wiadomo, ile zniknęło')
     const names = entry({ ok: false, files: 0, bytes: 0, names: 4, stayed: { files: 1, bytes: 1048576 } })
-    expect([journalOutcome(names), journalRoom(names), journalNote(names)]).toEqual(['usunięto część', '0\u00a0B', 'Zniknęły 4\u00a0nazwy plików, które mają jeszcze inne nazwy, więc miejsca na dysku nie przybyło. W kwarantannie zostało: 1\u00a0plik, 1,0\u00a0MB.'])
-    expect(journalNote({ ...names, names: 1 })).toMatch(/^Zniknęła 1\u00a0nazwa pliku, który ma jeszcze inne nazwy, więc/)
-    expect(journalNote({ ...names, names: 12 })).toMatch(/^Zniknęło 12\u00a0nazw plików, które mają jeszcze inne nazwy, więc/)
+    expect([journalOutcome(names), journalRoom(names), journalNote(names)]).toEqual(['usunięto część', 'nie wiadomo', 'Zniknęły 4\u00a0nazwy plików. Mogą one mieć jeszcze inne nazwy, więc nie wiadomo, ile miejsca się zwolniło. W kwarantannie zostało: 1\u00a0plik, 1,0\u00a0MB.'])
+    expect(journalNote({ ...names, names: 1 })).toMatch(/^Zniknęła 1\u00a0nazwa pliku\. Może on mieć/)
+    expect(journalNote({ ...names, names: 12 })).toMatch(/^Zniknęło 12\u00a0nazw plików\. Mogą one/)
     expect(journalRoom(lost)).toBe('nie wiadomo')
     expect(journalNote(lost)).toBe('Nie wiadomo, ile z tego zniknęło, a ile zostało w kwarantannie.')
     // Of a network disk the entry has the numbers of the whole thing.

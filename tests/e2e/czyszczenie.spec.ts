@@ -203,7 +203,7 @@ test('pomocnik nie wraca: „Przerwij” kończy czekanie, a wynik liczy osobno 
   const says = (await done.getByTestId('clean-done-rows').innerText()).replace(/\u00a0/g, ' ')
   const [, stayed, lost] = /Zostało na miejscu: (\d+) pozycji\. Nie wiadomo, gdzie leży: (\d+) pozycji\./.exec(says)!
   expect([Number(stayed) + Number(lost), Number(lost) < Number(stayed)]).toEqual([738, true])
-  await expect(done.getByTestId('clean-done-lost')).toContainText(`w kwarantannie: ${lost}\u00a0pozycji.`)
+  await expect(done.getByTestId('clean-done-lost')).toContainText(`Nie wiadomo, gdzie to leży: ${lost}\u00a0pozycji.`)
   await expect(done.getByTestId('clean-to-bin')).toBeVisible()
   await shot(page, 'czyszczenie-nie-wraca')
   await shotBig(app, page, 'czyszczenie-nie-wraca')

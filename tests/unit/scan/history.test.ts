@@ -245,6 +245,14 @@ describe('history on the disk', () => {
     expect(readdirSync(dir).filter((f) => f.endsWith('.tmp') || f.endsWith('.rss'))).toEqual([])
   })
 
+  it('keeps a scan of a newer version, which packs it in another way, for the day that version is back', async () => {
+    await put(new ScanEngine(dir), 1, { tree: { a: MB } })
+    for (const ext of ['.json', '.rss.zst']) writeFileSync(join(dir, id(2) + ext), '{}')
+    const h = new ScanHistory(dir)
+    expect(h.list().map((s) => s.id)).toEqual([id(1)])
+    expect(readdirSync(dir).filter((f) => f.startsWith(id(2))).sort()).toEqual([`${id(2)}.json`, `${id(2)}.rss.zst`])
+  })
+
   it('waits for a summary another program holds for a moment', async () => {
     await put(new ScanEngine(dir), 1, { tree: { a: MB } })
     const h = new ScanHistory(dir)

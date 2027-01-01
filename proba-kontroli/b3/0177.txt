@@ -1,0 +1,18 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n5-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expected …  [0.2 s]
+
+  x  1 tests\windows\quarantine.spec.ts:3264:1 › ostatni wolny klaster zostaje dla folderu, do którego rzecz wraca: znak powrotu go nie zabiera (7.0s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 7
+    - Array []
+    + Array [
+    +   Object {
+    +     "code": "blad",
+    +     "error": "Windows nie pozwolił przywrócić tej rzeczy (zmiana nazwy: 0xC000007F).",
+    +     "id": "907fd9f95884472fa5fa169fa52a3765",
+    +   },
+    + ]
+    > 223 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+  1 failed
+KONIEC 1

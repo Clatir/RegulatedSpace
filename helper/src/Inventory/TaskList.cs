@@ -34,7 +34,7 @@ namespace RegulatedSpace
             {
                 Call(service, "Connect");
                 Folder(Call(service, "GetFolder", "\\"), all);
-                AtOnce.Each(all.Count, Scheduler.AskedAtOnce, delegate(int i) { Ask(all[i]); });
+                Scheduler.Ask(all.Count, delegate(int i) { return Ask(all[i]); });
             }
             finally { Marshal.ReleaseComObject(service); }
             List<object> entries = new List<object>(), gaps = new List<object>();
@@ -44,10 +44,11 @@ namespace RegulatedSpace
             r.Set("entries", entries).Set("gaps", gaps);
         }
 
-        static void Ask(Found f)
+        static bool Ask(Found f)
         {
-            if (f.Gap != null) return;
+            if (f.Task == null) return true;
             string name = null;
+            f.Gap = null;
             try
             {
                 name = (string)Get(f.Task, "Path");
@@ -55,6 +56,7 @@ namespace RegulatedSpace
             }
             catch (TargetInvocationException) { f.Gap = name == null ? Nameless(f) : "Zadanie „" + name + "” ma opis, którego nie da się odczytać."; }
             catch (COMException) { f.Gap = Nameless(f); }
+            return f.Gap == null;
         }
 
         static string Nameless(Found f) { return "Jednego z zadań w folderze „" + f.Folder + "” nie da się odczytać."; }

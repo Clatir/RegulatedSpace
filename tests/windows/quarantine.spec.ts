@@ -2330,6 +2330,12 @@ test('lista zadań jest po pół minucie czytana na nowo, także gdy nic się ni
   expect(r.code, r.out).toBe(0)
 })
 
+test('zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo', () => {
+  const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks-again'])
+  const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `z${i}.exe`)
+  expect(r.out.trim()).toBe(`${all.join(' ')} wszystkie; ${all.filter((z) => z !== 'z5.exe').join(' ')} nie wszystkie`)
+})
+
 test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
   const dir = shared('Założył instalator')
   const folder = `${dir}\\Instalator\\dane`

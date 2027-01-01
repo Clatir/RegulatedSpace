@@ -18,6 +18,11 @@ namespace RegulatedSpace
             if (args.Length == 2 && args[0] == "selftest-volume") return VolumeSelfTest.Run(args[1]);
             if (args.Length == 1 && args[0] == "selftest-lock") return SleepingLock.SelfTest();
             if (args.Length == 1 && args[0] == "selftest-tasks") return TaskWatch.SelfTest();
+            if (args.Length == 1 && args[0] == "selftest-tasks-again")
+            {
+                Console.Out.WriteLine(Scheduler.SelfTest());
+                return 0;
+            }
             if (args.Length == 2 && args[0] == "selftest-round") return FlushSelfTest.Round(args[1]);
 #endif
             return ServiceHost.Run(new HelperService()) ? 0 : ExitCode.Arguments;

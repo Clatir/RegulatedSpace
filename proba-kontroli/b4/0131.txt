@@ -1,0 +1,16 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 14 | % { $_.Substring(0, [Math]::Min(500, $_.Length)) }  [0.2 s]
+C:\pomiar-pliczek
+20,0 KB
+nie
+01.01.2027
+07:31
+Usunięcie trwałe
+C:\pomiar-pliczek
+20,0 KB
+nie
+01.01.2027
+07:31
+Do kwarantanny
+C:\pomiar-plicze
+06:34:03.950 === kwarantanna:2
+> spokoj 2  [1.4 s]

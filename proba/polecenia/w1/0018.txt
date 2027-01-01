@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\stare-test.txt -Encoding utf8 -Tail 15 | Out-String -Width 220

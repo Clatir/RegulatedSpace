@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> limit 110  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [2.7 s]
+841
+> ps powershell -ExecutionPolicy Bypass -File C:\rs\zb.ps1 s10 origin/claude/w-szybko-skan test okno  [11.1 s]
+437878ec Duplikaty: następny kawałek długiego pliku czyta się, gdy poprzedni jest liczony
+programow 4
+testowych 4
+[32m✓ built in 495ms[39m

@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\skan-d2.jsonl, C:\rs\skan-c2.jsonl | ForEach-Object { $_.Substring(25, [Math]::Min(260, $_.Length) - 25) }  [0.2 s]
+.866Z","round":0,"scen":"scan D","build":"base","ms":3074,"phases":{"mft":1490,"names":49,"write":85},"size":53082280}
+.443Z","round":0,"scen":"scan D","build":"l4","ms":2938,"phases":{"mft":1497,"names":49,"write":85},"size":53082280}
+.027Z","round":1,"scen":"scan D","build":"l4","ms":2947,"phases":{"mft":1524,"names":48,"write":83},"size":53082280}
+.695Z","round":1,"scen":"scan D","build":"base","ms":3016,"phases":{"mft":1587,"names":48,"write":84},"size":53082280}
+.248Z","round":2,"scen":"scan D","build":"base","ms":2940,"phases":{"mft":1491,"names":51,"write":86},"size":53082280}
+.886Z","round":2,"scen":"scan D","build":"l4","ms":2948,"phases":{"mft":1501,"names":50,"write":87},"size":53082280}
+.523Z","round":0,"scen":"scan C","build":"base","ms":5278,"phases":{"mft":4733,"names":89,"write":172},"size":153021824}
+.199Z","round":0,"scen":"scan C","build":"l4","ms":4995,"phases":{"mft":4538,"names":101,"write":185},"size":153021952}
+.926Z","round":1,"scen":"scan C","build":"l4","ms":5001,"phases":{"mft":4546,"names":90,"write":185},"size":153021952}
+.810Z","round":1,"scen":"scan C","build":"base","ms":5233,"phases":{"mft":4795,"names":95,"write":177},"size":153021952}

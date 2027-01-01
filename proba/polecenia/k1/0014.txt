@@ -1,0 +1,4 @@
+klik 1048 162
+czekaj 5
+zrzut
+spokoj 20

@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Date; (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; Test-Path C:\rs; Get-PSDrive C,D | Select-Object Name,Free

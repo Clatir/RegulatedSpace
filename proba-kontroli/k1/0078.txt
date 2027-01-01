@@ -1,0 +1,6 @@
+> klik 920 267  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.3 s]
+> czekaj 5  [5.0 s]

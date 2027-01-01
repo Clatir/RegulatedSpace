@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\nowe3-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select-St …  [0.3 s]
+ok: 30
+
+  ok  30 tests\windows\quarantine.spec.ts:1396:1 › dziennik, do którego nie da się pisać (pełny dysk): lista, przywracanie i usuwanie działają, a wpisy dochodzą później (2.6s)

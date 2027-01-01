@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b165819.txt -Encoding utf8  [0.2 s]
+{"rodzaj":"duzy","plikow":1,"bajtow":3221225472,"ms":1688}
+{"scen":"duzy-1@CD","build":"base","round":0,"ms":29462,"f.start":119,"f.check":60,"f.copy":13903,"f.compare":15380,"cpu":9,"C":{"odcz":3457,"zap":334,"MBo":6426,"MBz":5},"D":{"odcz":763,"zap":423,"MBo":3200,"MBz":3205},"p.rs-agent":1860,"p.System":328,"pliki":1}

@@ -1,0 +1,18 @@
+> klik 1048 198  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 500 488  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1387 796  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 960 271  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> ps gc C:\ProgramData\RegulatedSpace\log\service.log | select -last 8; fsutil volume diskfree D: | select -first 1  [1.9 s]
+2027-01-01T01:20:58.775Z INFO start 1.1.3, proces 8368
+2027-01-01T01:24:19.575Z ERROR kwarantanna: System.IO.IOException: Za maĹ‚o miejsca na dysku.  |   |    at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)  |    at System.IO.FileStream.WriteCore(Byte[] buffer, Int32 offset, Int32 count)  |    at RegulatedSpace.QuarantineFile.Create(SafeFileHandle folder, String name, Byte[] content, Boolean lasting, UInt32 more)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass24.<>c__DisplayClass26.<>c__DisplayClass28.<Put>b__22()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)
+2027-01-01T01:24:48.470Z ERROR kwarantanna: System.IO.IOException: Za maĹ‚o miejsca na dysku.  |   |    at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)  |    at System.IO.FileStream.WriteCore(Byte[] buffer, Int32 offset, Int32 count)  |    at RegulatedSpace.QuarantineFile.Create(SafeFileHandle folder, String name, Byte[] content, Boolean lasting, UInt32 more)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass24.<>c__DisplayClass26.<>c__DisplayClass28.<Put>b__22()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)
+Total free bytes                :              0 ( 0,0 KB)
+> ps Remove-Item 'D:\Archiwum\DSC_0050.jpg' -Force; "usuniety przez Windowsa: $(-not (Test-Path 'D:\Archiwum\DSC_0050.jpg'))"; fsutil volume diskfree D: |  …  [2.2 s]
+usuniety przez Windowsa: True
+Total free bytes                :     12 955 648 (12,4 MB)
+Total free bytes                :          8 192 ( 8,0 KB)

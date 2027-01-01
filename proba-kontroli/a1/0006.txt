@@ -1,0 +1,27 @@
+> ps & C:\ProgramData\dowod\stan.ps1 start  [1.6 s]
+
+[błędy] At C:\ProgramData\dowod\stan.ps1:15 char:68
+ + ... ($l in 'C:','D:'){ "$l $((fsutil volume diskfree $l)[0])" } | sc "$d\ ...
+ +                                                                 ~
+ An empty pipe element is not allowed.
+     + CategoryInfo          : ParserError: (:) [], ParseException
+     + FullyQualifiedErrorId : EmptyPipeElement
+> ps auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable; auditpol /set /subcategory:"{0CCE922C-69AE-11D9-BED3-505054503030 …  [1.8 s]
+The command was successfully executed.
+The command was successfully executed.
+
+Description                       
+-----------                       
+Instalator modułów systemu Windows
+
+
+
+[błędy] gc : Cannot find path 'C:\ProgramData\dowod\start\autostart.txt' because it does not exist.
+ At line:4 char:1
+ + gc C:\ProgramData\dowod\start\autostart.txt -Encoding UTF8 | % { $_.S ...
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (C:\ProgramData\dowod\start\autostart.txt:String) [Get-Content], ItemNot 
+    FoundException
+     + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+> psu Start-Process msedge 'https://github.com/Clatir/RegulatedSpace/releases/tag/v1.1.2'  [4.9 s]
+> czekaj 12  [12.0 s]

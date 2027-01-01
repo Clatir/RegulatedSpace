@@ -1,0 +1,11 @@
+> limit 150  [0.0 s]
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 | sls 'UWAGA' | select -Last 12 | % { $_.Line.Substring(0,[Math]::Min(300,$_.Line.Length)) } …  [2.9 s]
+02:23:18.795 UWAGA: wróciło 0 z 5000
+03:46:24.344 UWAGA powershell.exe -NoProfile -Command Clear-RecycleBin -Force kod 1 Clear-RecycleBin : The system cannot find the path specified
+05:11:59.721 UWAGA powershell.exe -NoProfile -Command Clear-RecycleBin -Force kod 1 Clear-RecycleBin : The system cannot find the path specified
+05:12:38.853 UWAGA powershell.exe -NoProfile -Command Clear-RecycleBin -Force kod 1 Clear-RecycleBin : The system cannot find the path specified
+05:13:18.207 UWAGA powershell.exe -NoProfile -Command Clear-RecycleBin -Force kod 1 Clear-RecycleBin : The system cannot find the path specified
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+> bez-zrzutu   [0.0 s]

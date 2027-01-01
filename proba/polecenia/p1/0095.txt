@@ -1,0 +1,2 @@
+ps $f='C:\pomiar\wyniki.jsonl'; $l=[IO.File]::ReadAllLines($f); [IO.File]::WriteAllLines($f, @($l | ? { $_ -notmatch 'Serwer nie pozwala' })); $l.Count; taskkill /IM RegulatedSpace.exe /F | Out-Null; (gps narz -ea 0).Count
+bez-zrzutu

@@ -1,0 +1,9 @@
+> ps Get-Process | ? {$_.Name -match 'Regul|smartscreen|consent|explorer'} | ft Name,Id,StartTime  [2.9 s]
+
+Name                   Id StartTime         
+----                   -- ---------         
+explorer             5196 1.01.2027 02:15:08
+RegulatedSpace-Setup 6172 1.01.2027 02:19:41
+smartscreen          4136 1.01.2027 02:15:29
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]

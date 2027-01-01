@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps mkdir C:\g -Force | Out-Null; [IO.File]::WriteAllBytes('C:\g\Obrot.cs',[Convert]::FromBase64String('dXNpbmcgU3lzdGVtOyB1c2luZyBTeXN0ZW0uUnVudGltZS5Jbn …  [0.3 s]

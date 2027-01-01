@@ -1,0 +1,27 @@
+klik 1010 241
+spokoj 30
+czekaj 3
+ps fsutil volume diskfree G: | select -first 1; gci G:\ -force | select Name
+klik 72 85
+czekaj 2
+klik 640 160
+czekaj 2
+prawy 400 469
+czekaj 2
+klik 485 658
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst G:\
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 3
+zrzut
+klik 1019 285
+czekaj 3
+klik 392 246
+czekaj 1
+zrzut
+czekaj 4
+ps gci G:\ -force | select Name,Length;gci D:\Filmy -force | select Name,Length

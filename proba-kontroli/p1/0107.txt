@@ -1,0 +1,62 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 60 | % { $_.Substring(0, [Math]::Min(260, $_.Length)) }  [1.3 s]
+06:46:32.671 cisza po 4086 ms
+06:46:36.193 WYNIK {"op":"do-kwarantanny","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":1,"zimno":false,"ms":691,"koniec":"Przeniesiono do kwarantanny: „pomiar-srednie”, 1,9 GB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×",
+06:46:39.916 cisza po 2542 ms
+06:46:41.851 WYNIK {"op":"przywroc","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":1,"zimno":false,"ms":167,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[2,"bin-progress: Przywracam na miejsce…"],[165,""],[167,"dymek: Przywrócono: 1 pozy
+06:46:44.469 cisza po 2538 ms
+06:46:49.029 WYNIK {"op":"do-kwarantanny","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":1,"drugi":true,"zimno":false,"ms":677,"koniec":"Przeniesiono do kwarantanny: „pomiar-srednie”, 1,9 GB. Miejsce wróci dopiero po opróżnieniu kwaranta
+06:46:52.893 cisza po 2542 ms
+06:46:57.104 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":1,"zimno":false,"ms":2539,"koniec":"Usunięto trwale: 1 000 plików, 1,9 GB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe
+06:48:00.572 cisza po 57068 ms
+06:48:05.573 cisza po 4069 ms
+06:48:11.619 WYNIK {"op":"usun-trwale-z-dysku","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":1,"zimno":false,"ms":3332,"koniec":"Usunięto trwale: 1 000 plików, 1,9 GB.×","etapy":[[1,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦
+06:49:17.774 cisza po 59566 ms
+06:49:22.796 cisza po 4081 ms
+06:49:26.322 WYNIK {"op":"do-kwarantanny","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":688,"koniec":"Przeniesiono do kwarantanny: „pomiar-srednie”, 1,9 GB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×",
+06:49:30.073 cisza po 2540 ms
+06:49:32.066 WYNIK {"op":"przywroc","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":166,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[2,"bin-progress: Przywracam na miejsce…"],[164,""],[166,"dymek: Przywrócono: 1 pozy
+06:49:34.684 cisza po 2542 ms
+06:49:39.174 WYNIK {"op":"do-kwarantanny","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":2,"drugi":true,"zimno":false,"ms":670,"koniec":"Przeniesiono do kwarantanny: „pomiar-srednie”, 1,9 GB. Miejsce wróci dopiero po opróżnieniu kwaranta
+06:49:43.052 cisza po 2546 ms
+06:49:46.954 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":2193,"koniec":"Usunięto trwale: 1 000 plików, 1,9 GB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe
+06:50:46.152 cisza po 51453 ms
+06:50:51.155 cisza po 4068 ms
+06:50:56.935 WYNIK {"op":"usun-trwale-z-dysku","dane":"srednie","dysk":"D","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":3021,"koniec":"Usunięto trwale: 1 000 plików, 1,9 GB.×","etapy":[[1,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦
+06:50:56.937 === gen:male:N:20000
+06:51:41.597 {"rodzaj":"male","plikow":20000,"bajtow":133102576,"ms":44585}
+06:51:41.597 === skan:N:3
+06:51:44.184 cisza po 2550 ms
+06:51:47.649 WYNIK {"op":"skan","dysk":"N","zimno":false,"ms":409,"fail":null,"zapisany":420,"stan":"✓ Skan pełny","liczby":"20 263 pliki w 213 folderach","etapy":[[2,"scan-phase: Zaczynam skan"],[279,"scan-phase: Przechodzę foldery ¦ scan-amount: znaleziono 1
+06:51:50.235 cisza po 2547 ms
+06:51:53.436 WYNIK {"op":"skan","dysk":"N","zimno":false,"ms":166,"fail":null,"zapisany":173,"stan":"✓ Skan pełny","liczby":"20 263 pliki w 213 folderach","etapy":[[1,"scan-phase: Zaczynam skan ¦ dymek: Skan dysku N: jest gotowy.×"],[101,"scan-phase: Czeka na 
+06:51:56.028 cisza po 2550 ms
+06:51:59.224 WYNIK {"op":"skan","dysk":"N","zimno":false,"ms":221,"fail":null,"zapisany":235,"stan":"✓ Skan pełny","liczby":"20 263 pliki w 213 folderach","etapy":[[1,"scan-phase: Zaczynam skan ¦ dymek: Skan dysku N: jest gotowy.×"],[144,"scan-phase: Czeka na 
+06:51:59.224 === usun:male:N
+06:52:34.601 === resztki:5000:2
+06:53:04.663 cisza po 2554 ms
+06:53:10.405 WYNIK {"op":"odinstaluj-i-szukaj-resztek","dane":"male","dysk":"C","plikow":5200,"bajtow":33298844,"proba":1,"zimno":false,"ms":4199,"koniec":"1","etapy":[[3,""],[4199,"okno: Odinstalowano „Pomiar Program”"]],"pts":[[4199,"okno: Odinstalowano „Pom
+06:53:10.408 Odinstalowano „Pomiar Program”Programu nie ma już na liście zainstalowanych.Zostały te foldery. Zaznacz te, które chcesz usunąć. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsce wróci dopiero po opróżnieniu kwarantanny.„Usuń trwale” omi
+06:53:13.288 cisza po 2545 ms
+06:53:15.742 WYNIK {"op":"resztki-do-kwarantanny","dane":"male","dysk":"C","plikow":5200,"bajtow":33298844,"proba":1,"zimno":false,"ms":887,"koniec":"Przeniesiono do kwarantanny: 2 pozycje, 42,5 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","et
+06:53:50.361 cisza po 2537 ms
+06:53:55.590 WYNIK {"op":"odinstaluj-i-szukaj-resztek","dane":"male","dysk":"C","plikow":5200,"bajtow":33298844,"proba":2,"zimno":false,"ms":3800,"koniec":"1","etapy":[[3,""],[3800,"okno: Odinstalowano „Pomiar Program”"]],"pts":[[3800,"okno: Odinstalowano „Pom
+06:53:55.594 Odinstalowano „Pomiar Program”Programu nie ma już na liście zainstalowanych.Zostały te foldery. Zaznacz te, które chcesz usunąć. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsce wróci dopiero po opróżnieniu kwarantanny.„Usuń trwale” omi
+06:53:58.493 cisza po 2548 ms
+06:54:01.450 WYNIK {"op":"resztki-do-kwarantanny","dane":"male","dysk":"C","plikow":5200,"bajtow":33298844,"proba":2,"zimno":false,"ms":1372,"koniec":"Przeniesiono do kwarantanny: 2 pozycje, 42,5 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","e
+06:54:06.033 === duplikaty:D:2
+06:54:19.355 cisza po 4084 ms
+06:54:24.551 cisza po 3559 ms
+06:54:33.530 WYNIK {"op":"duplikaty","dane":"kopie","dysk":"D","plikow":400,"bajtow":3200000000,"proba":1,"zimno":false,"ms":7268,"koniec":"200 grup, do odzyskania 1,5 GB. Dwuklik albo Enter pokazuje plik w Eksploratorze. Czego nie porównano ","etapy":[[1,"dou
+06:54:35.484 WYNIK {"op":"duplikaty-drugi-raz","dane":"kopie","dysk":"D","plikow":400,"bajtow":3200000000,"proba":1,"zimno":false,"ms":472,"koniec":"200 grup, do odzyskania 1,5 GB. Dwuklik albo Enter pokazuje plik w Eksploratorze. Czego nie porównano ","etapy"
+06:54:42.934 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-1-sha","ms":7257.3,"plikow":400,"bajtow":3200000000}
+06:54:47.170 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-4-sha","ms":4109.5,"plikow":400,"bajtow":3200000000}
+06:54:51.306 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-8-sha","ms":4024.7,"plikow":400,"bajtow":3200000000}
+06:55:55.524 cisza po 53974 ms
+06:56:01.095 cisza po 4071 ms
+06:56:09.531 WYNIK {"op":"duplikaty","dane":"kopie","dysk":"D","plikow":400,"bajtow":3200000000,"proba":2,"zimno":false,"ms":6744,"koniec":"200 grup, do odzyskania 1,5 GB. Dwuklik albo Enter pokazuje plik w Eksploratorze. Czego nie porównano ","etapy":[[1,"dou
+06:56:11.504 WYNIK {"op":"duplikaty-drugi-raz","dane":"kopie","dysk":"D","plikow":400,"bajtow":3200000000,"proba":2,"zimno":false,"ms":424,"koniec":"200 grup, do odzyskania 1,5 GB. Dwuklik albo Enter pokazuje plik w Eksploratorze. Czego nie porównano ","etapy"
+06:56:18.676 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-1-sha","ms":7050.4,"plikow":400,"bajtow":3200000000}
+06:56:23.045 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-4-sha","ms":4256.4,"plikow":400,"bajtow":3200000000}
+06:56:27.278 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-8-sha","ms":4114.4,"plikow":400,"bajtow":3200000000}
+06:56:27.459 === KONIEC
+> zrzut   [0.1 s]

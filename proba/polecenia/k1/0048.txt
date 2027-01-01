@@ -1,0 +1,9 @@
+wroc zainstalowany
+czekaj 2
+ps <<X
+mkdir C:\ProgramData\kier -Force | Out-Null
+gci D:\ -Recurse -File -Force -ea 0 | sort Length -desc | select -first 6 | % { "$($_.Length) $($_.FullName)" }
+for($i=0;$i -lt 12;$i++){ $f=(gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace; if($f -lt 4096){break}; fsutil file createnew "D:\zapas$i.bin" $f | Out-Null; if($LASTEXITCODE -ne 0){ $f=[int64]($f*0.5); fsutil file createnew "D:\zapas$i.bin" $f | Out-Null } }
+fsutil volume diskfree D:
+gci D:\ -Force | % { "$($_.Length) $($_.Name)" }
+X

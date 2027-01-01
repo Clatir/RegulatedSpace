@@ -1,0 +1,8 @@
+limit 150
+ps <<X
+gc C:\pomiar\bieg.log -Encoding UTF8 | sls 'UWAGA' | select -Last 12 | % { $_.Line.Substring(0,[Math]::Min(300,$_.Line.Length)) }
+"create vdisk file=D:\exfat.vhdx maximum=4000 type=expandable`r`nselect vdisk file=D:\exfat.vhdx`r`nattach vdisk`r`ncreate partition primary`r`nformat fs=exfat quick label=EXFAT`r`nassign letter=E" | sc C:\pomiar\dp.txt -Encoding ascii
+diskpart /s C:\pomiar\dp.txt | select -Last 3
+gci "$env:APPDATA\regulated-space" -ea 0 | % { "$($_.Name) $($_.Length)" }
+X
+bez-zrzutu

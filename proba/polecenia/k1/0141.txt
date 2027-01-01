@@ -1,0 +1,16 @@
+klik 745 219
+czekaj 2
+host smbstatus -L 2>/dev/null | tail -n +5
+siec off
+czekaj 70
+siec on
+czekaj 15
+limit 200
+psu powershell -ExecutionPolicy Bypass -Command "& C:\ProgramData\kier\czas8.ps1 'N:\Kopie','P:\Kopie','S:\Kopie'"
+host smbstatus -L 2>/dev/null | tail -n +5; smbstatus -p | grep -c 127.0.0.1
+klik 75 153
+czekaj 2
+klik 58 85
+czekaj 5
+klik 600 140
+czekaj 3

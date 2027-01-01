@@ -1,0 +1,73 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\t1-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Out-String -Width 260  [0.2 s]
+Running 1 test using 1 worker
+
+DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+This operation takes effect immediately (no reboot required)
+ DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+porównanie: 50884608 B z dysku, kopia ma 49840743 B
+  x  1 tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them (1.7m)
+
+
+
+  1) tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them › the copy is the same, and all of it came back from the disk 
+
+    Error: oryginał się zmienił (41):
+    .
+        jest: otw 134432926898447736
+        było: otw 134432925235671212
+    \f00
+        jest: otw 134432926898447736
+        było: otw 134432925235671212
+    \f01
+        jest: otw 134432926898467938
+        było: otw 134432925235806956
+    \f02
+        jest: otw 134432926898488133
+        było: otw 134432925235847182
+    \f03
+        jest: otw 134432926898508274
+        było: otw 134432925235495654
+    \f04
+        jest: otw 134432926898528390
+        było: otw 134432925235515719
+    \f05
+        jest: otw 134432926898538509
+        było: otw 134432925235535788
+    \f06
+        jest: otw 134432926898548536
+        było: otw 134432925235553301
+    \f07
+        jest: otw 134432926898548536
+        było: otw 134432925235564952
+    \f08
+        jest: otw 134432926898564628
+        było: otw 134432925235585029
+    \f09
+        jest: otw 134432926898564628
+        było: otw 134432925235605102
+    \f10
+        jest: otw 134432926898584726
+        było: otw 134432925235625191
+
+      45 |     if (is || was) lines.push(`${path.length > 90 ? `${path.slice(0, 40)}…${path.slice(-40)}` : path}\n    jest: ${is}\n    było: ${was}`)
+      46 |   }
+    > 47 |   throw new Error(`${what} (${lines.length}):\n${lines.slice(0, 12).join('\n')}`)
+         |         ^
+      48 | }
+      49 | /**
+      50 |  * Everything of the original as before. In the folder where the account may not write attributes Windows notes the opening and
+        at same (C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:47:9)
+        at untouched (C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:55:3)
+        at C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:494:5
+        at C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:485:3
+
+    Error Context: test-results\windows\windows-system-przenoszeni-e629f-nd-trouble-with-one-of-them\error-context.md
+
+    Error Context: test-results\windows\windows-system-przenoszeni-e629f-nd-trouble-with-one-of-them\error-context.md
+
+  1 failed
+    tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them 
+KONIEC 1

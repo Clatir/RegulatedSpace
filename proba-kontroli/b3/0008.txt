@@ -1,0 +1,1110 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Flush3.cs') | Out-Null …  [0.2 s]
+2275
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Crash.cs') | Out-Null …  [0.2 s]
+3719
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\crash.ps1') | Out-Null …  [0.2 s]
+1234
+> ps cd C:\rs …  [87.0 s]
+D 8: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek    3,494 ms/szt (min 2,993)
+D 32: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   2,435 ms/szt (min 2,323)
+D 200: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   1,899 ms/szt (min 0,923)
+D 8: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek    4,470 ms/szt (min 4,359)
+D 32: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   4,198 ms/szt (min 3,786)
+D 200: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   3,273 ms/szt (min 2,641)
+D male 400 B 8: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   4,583 ms/szt (min 4,228)
+D male 400 B 32: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   4,073 ms/szt (min 3,800)
+D male 400 B 200: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   3,182 ms/szt (min 1,747)
+D male 400 B 8: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   6,089 ms/szt (min 5,777)
+D male 400 B 32: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   6,307 ms/szt (min 6,035)
+D male 400 B 200: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   4,539 ms/szt (min 2,764)
+--- D:
+D 8: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek    0,263 ms/szt (min 0,165)
+D 32: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   0,132 ms/szt (min 0,129)
+D 200: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   0,179 ms/szt (min 0,113)
+D 8: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek    1,728 ms/szt (min 0,278)
+D 32: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   0,957 ms/szt (min 0,166)
+D 200: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   0,167 ms/szt (min 0,152)
+D male 400 B 8: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   0,179 ms/szt (min 0,131)
+D male 400 B 32: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   0,091 ms/szt (min 0,087)
+D male 400 B 200: zapisy, potem NtFlush(1) kazdy, potem jeden Flush(true), 1 watek   0,077 ms/szt (min 0,073)
+D male 400 B 8: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   0,198 ms/szt (min 0,167)
+D male 400 B 32: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   0,129 ms/szt (min 0,123)
+D male 400 B 200: zapisy, potem NtFlush(2) kazdy, potem jeden Flush(true), 1 watek   0,121 ms/szt (min 0,118)
+powershell : New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+At C:\ProgramData\proba-s.ps1:7 char:1
++ powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\crash.ps1 2 ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (New-TemporaryFi...ript file, or o:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+Get-Partition : No MSFT_Partition objects found with property 'DriveLetter' equal to 'V'.  Verify the value of the prop
+erty and retry.
+At C:\rs\crash.ps1:9 char:7
++   $n=(Get-Partition -DriveLetter V).DiskNumber
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (V:Char) [Get-Partition], CimJobException
+    + FullyQualifiedErrorId : CmdletizationQuery_NotFound_DriveLetter,Get-Partition
+ 
+
+Unhandled Exception: System.IO.DirectoryNotFoundException: Could not find a part of the path 'V:\t0'.
+   at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)
+   at System.IO.FileStream.Init(String path, FileMode mode, FileAccess access, Int32 rights, Boolean useRights, FileShare share, Int32 bufferSize, FileOptions options, SECURITY_ATTRIBUTES secAttrs, String msgPath, Boolean bFromProxy, Boolean useLongPath, Boolean checkHost)
+   at System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share, Int32 bufferSize)
+   at P.New(String p, Byte[] b)
+   at P.Main(String[] a)
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+  nic: cale 0, brak 150, zla tresc 0, rzecz we wpisie 0
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+Get-Partition : No MSFT_Partition objects found with property 'DriveLetter' equal to 'V'.  Verify the value of the prop
+erty and retry.
+At C:\rs\crash.ps1:9 char:7
++   $n=(Get-Partition -DriveLetter V).DiskNumber
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (V:Char) [Get-Partition], CimJobException
+    + FullyQualifiedErrorId : CmdletizationQuery_NotFound_DriveLetter,Get-Partition
+ 
+
+Unhandled Exception: System.IO.DirectoryNotFoundException: Could not find a part of the path 'V:\t0'.
+   at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)
+   at System.IO.FileStream.Init(String path, FileMode mode, FileAccess access, Int32 rights, Boolean useRights, FileShare share, Int32 bufferSize, FileOptions options, SECURITY_ATTRIBUTES secAttrs, String msgPath, Boolean bFromProxy, Boolean useLongPath, Boolean checkHost)
+   at System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share, Int32 bufferSize)
+   at P.New(String p, Byte[] b)
+   at P.Main(String[] a)
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+  ostatni: cale 0, brak 150, zla tresc 0, rzecz we wpisie 0
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+Get-Partition : No MSFT_Partition objects found with property 'DriveLetter' equal to 'V'.  Verify the value of the prop
+erty and retry.
+At C:\rs\crash.ps1:9 char:7
++   $n=(Get-Partition -DriveLetter V).DiskNumber
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (V:Char) [Get-Partition], CimJobException
+    + FullyQualifiedErrorId : CmdletizationQuery_NotFound_DriveLetter,Get-Partition
+ 
+
+Unhandled Exception: System.IO.DirectoryNotFoundException: Could not find a part of the path 'V:\t0'.
+   at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)
+   at System.IO.FileStream.Init(String path, FileMode mode, FileAccess access, Int32 rights, Boolean useRights, FileShare share, Int32 bufferSize, FileOptions options, SECURITY_ATTRIBUTES secAttrs, String msgPath, Boolean bFromProxy, Boolean useLongPath, Boolean checkHost)
+   at System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share, Int32 bufferSize)
+   at P.New(String p, Byte[] b)
+   at P.Main(String[] a)
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+  grupa1: cale 0, brak 150, zla tresc 0, rzecz we wpisie 0
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+Get-Partition : No MSFT_Partition objects found with property 'DriveLetter' equal to 'V'.  Verify the value of the prop
+erty and retry.
+At C:\rs\crash.ps1:9 char:7
++   $n=(Get-Partition -DriveLetter V).DiskNumber
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (V:Char) [Get-Partition], CimJobException
+    + FullyQualifiedErrorId : CmdletizationQuery_NotFound_DriveLetter,Get-Partition
+ 
+
+Unhandled Exception: System.IO.DirectoryNotFoundException: Could not find a part of the path 'V:\t0'.
+   at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)
+   at System.IO.FileStream.Init(String path, FileMode mode, FileAccess access, Int32 rights, Boolean useRights, FileShare share, Int32 bufferSize, FileOptions options, SECURITY_ATTRIBUTES secAttrs, String msgPath, Boolean bFromProxy, Boolean useLongPath, Boolean checkHost)
+   at System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share, Int32 bufferSize)
+   at P.New(String p, Byte[] b)
+   at P.Main(String[] a)
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+  grupa2: cale 0, brak 150, zla tresc 0, rzecz we wpisie 0
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+Get-Partition : No MSFT_Partition objects found with property 'DriveLetter' equal to 'V'.  Verify the value of the prop
+erty and retry.
+At C:\rs\crash.ps1:9 char:7
++   $n=(Get-Partition -DriveLetter V).DiskNumber
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (V:Char) [Get-Partition], CimJobException
+    + FullyQualifiedErrorId : CmdletizationQuery_NotFound_DriveLetter,Get-Partition
+ 
+
+Unhandled Exception: System.IO.DirectoryNotFoundException: Could not find a part of the path 'V:\t0'.
+   at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)
+   at System.IO.FileStream.Init(String path, FileMode mode, FileAccess access, Int32 rights, Boolean useRights, FileShare share, Int32 bufferSize, FileOptions options, SECURITY_ATTRIBUTES secAttrs, String msgPath, Boolean bFromProxy, Boolean useLongPath, Boolean checkHost)
+   at System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share, Int32 bufferSize)
+   at P.New(String p, Byte[] b)
+   at P.Main(String[] a)
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+  kazdy: cale 0, brak 150, zla tresc 0, rzecz we wpisie 0
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+Get-Partition : No MSFT_Partition objects found with property 'DriveLetter' equal to 'V'.  Verify the value of the prop
+erty and retry.
+At C:\rs\crash.ps1:9 char:7
++   $n=(Get-Partition -DriveLetter V).DiskNumber
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (V:Char) [Get-Partition], CimJobException
+    + FullyQualifiedErrorId : CmdletizationQuery_NotFound_DriveLetter,Get-Partition
+ 
+
+Unhandled Exception: System.IO.DirectoryNotFoundException: Could not find a part of the path 'V:\t0'.
+   at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)
+   at System.IO.FileStream.Init(String path, FileMode mode, FileAccess access, Int32 rights, Boolean useRights, FileShare share, Int32 bufferSize, FileOptions options, SECURITY_ATTRIBUTES secAttrs, String msgPath, Boolean bFromProxy, Boolean useLongPath, Boolean checkHost)
+   at System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share, Int32 bufferSize)
+   at P.New(String p, Byte[] b)
+   at P.Main(String[] a)
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+  grupa1 przenies: cale 0, brak 150, zla tresc 0, rzecz we wpisie 0
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+Get-Partition : No MSFT_Partition objects found with property 'DriveLetter' equal to 'V'.  Verify the value of the prop
+erty and retry.
+At C:\rs\crash.ps1:9 char:7
++   $n=(Get-Partition -DriveLetter V).DiskNumber
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (V:Char) [Get-Partition], CimJobException
+    + FullyQualifiedErrorId : CmdletizationQuery_NotFound_DriveLetter,Get-Partition
+ 
+
+Unhandled Exception: System.IO.DirectoryNotFoundException: Could not find a part of the path 'V:\t0'.
+   at System.IO.__Error.WinIOError(Int32 errorCode, String maybeFullPath)
+   at System.IO.FileStream.Init(String path, FileMode mode, FileAccess access, Int32 rights, Boolean useRights, FileShare share, Int32 bufferSize, FileOptions options, SECURITY_ATTRIBUTES secAttrs, String msgPath, Boolean bFromProxy, Boolean useLongPath, Boolean checkHost)
+   at System.IO.FileStream..ctor(String path, FileMode mode, FileAccess access, FileShare share, Int32 bufferSize)
+   at P.New(String p, Byte[] b)
+   at P.Main(String[] a)
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.
+
+  grupa1 flush: cale 0, brak 150, zla tresc 0, rzecz we wpisie 0
+
+New-TemporaryFile : The term 'New-TemporaryFile' is not recognized as the name of a cmdlet, function, script file, or o
+perable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try aga
+in.
+At C:\rs\crash.ps1:1 char:21
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                     ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (New-TemporaryFile:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Out-File : Cannot bind argument to parameter 'FilePath' because it is null.
+At C:\rs\crash.ps1:1 char:52
++ function DP($l){ $f=New-TemporaryFile; $l|Out-File $f -Encoding ascii ...
++                                                    ~~
+    + CategoryInfo          : InvalidData: (:) [Out-File], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.OutFileComm 
+   and
+ 
+Remove-Item : Cannot bind argument to parameter 'Path' because it is null.
+At C:\rs\crash.ps1:1 char:107
++ ... ile $f -Encoding ascii; $o=diskpart /s "$f"|Out-String; rm $f; if($LA ...
++                                                                ~~
+    + CategoryInfo          : InvalidData: (:) [Remove-Item], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.RemoveItemC 
+   ommand
+ 
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart was unable to process the parameters.
+Use 'diskpart /?' for more information.

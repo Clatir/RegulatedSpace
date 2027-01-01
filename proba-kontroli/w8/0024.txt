@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> limit 110  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\miary.mjs') | Out-Null …  [0.3 s]
+1554
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps cd C:\rs
+node miary.mjs 5 D:\dane base=C:\rs\base s4=C:\rs\s4  [48.8 s]
+miejsc 10000 D:\dane\zestaw 0\grupa 0\folder_0\plik danych 0.dll
+caly spis      naraz 1        base   mediana     1614  (1593..1690, 5)
+caly spis      naraz 1        s4     mediana     1610  (1574..1644, 5)
+caly spis      naraz 2        base   mediana     1470  (1435..1482, 5)
+caly spis      naraz 2        s4     mediana     1478  (1430..1530, 5)
+caly spis      naraz 4        base   mediana     1527  (1526..1541, 5)
+caly spis      naraz 4        s4     mediana     1535  (1482..1616, 5)
+jedno pytanie  n   1          base   mediana      2.2  (1.8..2.8, 5)
+jedno pytanie  n   1          s4     mediana      2.2  (1.8..3.3, 5)
+jedno pytanie  n  10          base   mediana      3.9  (3.8..4.1, 5)
+jedno pytanie  n  10          s4     mediana      3.8  (3.6..4.6, 5)
+jedno pytanie  n  50          base   mediana     10.3  (10.2..13.9, 5)
+jedno pytanie  n  50          s4     mediana     10.4  (9.7..11.1, 5)
+jedno pytanie  n 200          base   mediana     32.0  (29.9..36.9, 5)
+jedno pytanie  n 200          s4     mediana     31.5  (31.0..42.8, 5)

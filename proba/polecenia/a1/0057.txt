@@ -1,0 +1,15 @@
+ps <<X
+foreach(\$i in 185..245){ \$t=Test-Path "C:\Users\Test\AppData\Local\Temp\stary-\$i.tmp"; if(!\$t){ \$br+=" \$i" } }
+"z 185..245 nie ma w Temp:\$br"
+\$q='C:\'+[char]36+'RegulatedSpace.Quarantine'
+\$m=gci -LiteralPath \$q -force | % { \$j=[IO.File]::ReadAllText("\$q\\\$(\$_.Name)\meta.json"); if(\$j -match 'stary-(\d+)\.tmp'){ [int]\$Matches[1] } else { 'inne' } }
+"w kwarantannie stary-*: " + @(\$m | ? { \$_ -is [int] }).Count + ", najwiekszy numer " + (\$m | ? { \$_ -is [int] } | measure -max).Maximum + ", inne " + @(\$m | ? { \$_ -eq 'inne' }).Count
+"stary-187..191 w kwarantannie: " + ((187..191 | ? { \$m -contains \$_ }) -join ' ')
+X
+klik 210 498
+czekaj 8
+spokoj 60
+zrzut
+klik 72 255
+czekaj 4
+zrzut

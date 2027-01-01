@@ -1,0 +1,7 @@
+> host cd $DYSKI/nas; mkdir Duzo; for d in $(seq 1 20); do mkdir Duzo/d$d; for i in $(seq 1 500); do head -c 6000 /dev/urandom > Duzo/d$d/p$i.bin; done; done …  [17.8 s]
+10000
+/dev/mapper/cow-root  145G   99G   46G  69% /
+> klik 1067 106  [0.3 s]
+> czekaj 8  [8.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.1 s]

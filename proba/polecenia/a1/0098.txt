@@ -1,0 +1,17 @@
+klik 1019 315
+czekaj 60
+zrzut
+host ls -la --time-style=full-iso $DYSKI/nas/Kopie
+limit 300
+restart-windows
+czekaj-na-windows
+czekaj 50
+klawisz win-d
+host smbstatus 2>/dev/null | head -12
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 10
+klik 72 85
+czekaj 3
+klik 700 150
+czekaj 3
+zrzut

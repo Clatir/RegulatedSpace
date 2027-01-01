@@ -1,0 +1,6 @@
+> klik 928 219  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 75 153  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 58 85  [0.3 s]
+> czekaj 6  [6.0 s]

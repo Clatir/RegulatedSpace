@@ -1,0 +1,10 @@
+limit 590
+wroc zegar0
+restart-windows
+czekaj 45
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 25
+klik 1053 876
+czekaj 3
+zrzut

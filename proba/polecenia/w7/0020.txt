@@ -1,0 +1,7 @@
+bez-zrzutu
+limit 95
+psu <<XKX
+C:\g\Krzywa.exe big "C:\g-dane\duzy-1\film 0.mkv" 4096 1,2,4
+C:\g\Krzywa.exe big "C:\g-dane\duzy-1\film 0.mkv" 1024 1,4,8
+C:\g\Krzywa.exe small C:\g-dane\male-5000 1,2,4,8,16,32,64
+XKX

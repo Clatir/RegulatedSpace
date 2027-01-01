@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12060
+> ps $env:LETTER='D' …  [21.8 s]
+{"round":0,"scen":"scan D","build":"base","ms":3074,"phases":{"mft":1490,"names":49,"write":85},"size":53082280}
+{"round":0,"scen":"scan D","build":"l4","ms":2938,"phases":{"mft":1497,"names":49,"write":85},"size":53082280}
+{"round":1,"scen":"scan D","build":"l4","ms":2947,"phases":{"mft":1524,"names":48,"write":83},"size":53082280}
+{"round":1,"scen":"scan D","build":"base","ms":3016,"phases":{"mft":1587,"names":48,"write":84},"size":53082280}
+{"round":2,"scen":"scan D","build":"base","ms":2940,"phases":{"mft":1491,"names":51,"write":86},"size":53082280}
+{"round":2,"scen":"scan D","build":"l4","ms":2948,"phases":{"mft":1501,"names":50,"write":87},"size":53082280}

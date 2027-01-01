@@ -1,0 +1,34 @@
+usun-migawke czysc0
+ps Stop-Service w32time; Set-Service w32time -StartupType Disabled
+migawka zegar0
+czekaj 15
+limit 300
+zamknij
+zegar 2027-01-08T12:00:00
+start
+czekaj-na-windows
+czekaj 45
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 25
+klik 72 51
+czekaj 6
+zrzut
+klik 72 85
+czekaj 2
+klik 700 150
+czekaj 3
+klik 657 293
+czekaj 4
+zrzut
+klik 72 255
+czekaj 4
+klik 240 93
+czekaj 4
+zrzut
+klik 72 187
+czekaj 6
+zrzut
+klik 72 221
+czekaj 5
+zrzut

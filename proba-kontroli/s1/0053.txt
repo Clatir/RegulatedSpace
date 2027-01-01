@@ -1,0 +1,31 @@
+> klik 400 490  [0.3 s]
+> prawy 400 490  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 485 650  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1021 191  [0.3 s]
+> czekaj 4  [4.0 s]
+> tekst D:\Z serwera  [0.6 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 614 499  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> klik 1020 379  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> psu cd 'D:\Z serwera\Projekt'; (gci -Recurse -File -Force).Count; gci -Force -Recurse -Exclude 'plik*' | select Name,Length,CreationTime,LastWriteTime,Att …  [152.0 s]
+BŁĄD: RuntimeError: PID lld does not exist
+> host ls -A /proba/nas/Kopie /proba/nas; cd /proba/nas/*siec/*/item && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum  [0.0 s]
+/proba/nas:
+Dokumenty
+Filmy
+Kopie
+Zdjecia
+
+/proba/nas/Kopie:
+Duży
+Projekt
+
+[błędy] bash: line 1: cd: /proba/nas/*siec/*/item: No such file or directory

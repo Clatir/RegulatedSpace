@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Czesto.cs') | Out-Null …  [2.1 s]
+4302
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-zmiany.ps1') | Out-Null …  [0.3 s]
+259
+> ps Remove-Item C:\rs\out-zmiany.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy B …  [0.4 s]
+ruszylo

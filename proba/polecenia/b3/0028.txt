@@ -1,0 +1,5 @@
+limit 300
+ps <<XX
+fsutil usn createjournal m=33554432 a=4194304 D:
+fsutil usn queryjournal D: | Select-Object -First 3
+XX

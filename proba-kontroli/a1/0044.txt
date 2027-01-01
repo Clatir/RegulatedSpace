@@ -1,0 +1,9 @@
+> klik 981 218  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> ps Get-Process Discord,steam,steamwebhelper,firefox,msedge -ea 0 | group Name | % { "$($_.Name) $($_.Count)" }  [1.6 s]
+Discord 6
+firefox 7
+msedge 5
+steam 1
+steamwebhelper 5

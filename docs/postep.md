@@ -105,7 +105,8 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   i w dzienniku sieciowym opisany jak usunięty w części; dysk, który nie potwierdza zapisu: do pierwszego udanego porządku stary skan pokazuje
   usuniętą rzecz na miejscu, a gdy resztę po przerwanym usuwaniu usunięto albo przywrócono wcześniej, w Dzienniku brakuje wpisu o pierwszej części; program usunięty poza
   RegulatedSpace po „Nie” w oknie zgody: wiersz kolejki jest prawdziwy, ale „Sprawdź foldery” odpowiada błędem; dysk sieciowy: gdy inny komputer przywróci
-  rzecz w chwili trwałego usuwania, a pomocnik padnie bez odpowiedzi, Dziennik mówi „usunięto”, choć rzecz wróciła na miejsce (`settle` w `net.ts`).
+  rzecz w chwili trwałego usuwania, a pomocnik padnie bez odpowiedzi, Dziennik mówi „usunięto”, choć rzecz wróciła na miejsce (`settle` w `net.ts`); serwer, który straci prąd w chwili próby przed
+  przeniesieniem pliku od 4 GB, może zachować w folderze próbnym plik `f` tej wielkości (ścieżka idzie do logu).
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

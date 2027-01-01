@@ -12,7 +12,7 @@ namespace RegulatedSpace.Walk
     {
         const uint ListDirectory = 1, ShareAll = 7, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
         const int IdBothDirectoryInfo = 10, IdBothDirectoryRestartInfo = 11, IdExtdDirectoryInfo = 19, IdExtdDirectoryRestartInfo = 20;
-        const int InvalidFunction = 1, InvalidLevel = 124, NoMoreFiles = 18, FileNotFound = 2, PathNotFound = 3, AccessDenied = 5, NotReady = 21, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirectoryName = 267;
+        const int InvalidFunction = 1, InvalidLevel = 124, NoMoreFiles = 18, FileNotFound = 2, PathNotFound = 3, AccessDenied = 5, NotReady = 21, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirectoryName = 267, LogonFailure = 1326;
         /// <summary>
         /// What Windows answers when a server or the way to it is gone, also after it has given up waiting or the file that was open
         /// (6, 995, 1460). The one list of it: whoever does not know one of them takes silence for a refusal.
@@ -190,12 +190,17 @@ namespace RegulatedSpace.Walk
         static FolderException Problem(int error)
         {
             string detail = new Win32Exception(error).Message.Trim();
-            if (error == AccessDenied) return new FolderException("denied", detail);
-            if (error == FileNotFound || error == PathNotFound || error == DirectoryName) return new FolderException("changed", detail);
-            if (error == SharingViolation) return new FolderException("busy", detail);
-            if (Gone(error)) return new FolderException("offline", detail);
-            if (error == NotSupported || error == InvalidParameter) return new FolderException("damaged", "Ten dysk nie podaje listy plików w potrzebnej postaci. " + detail);
-            return new FolderException("damaged", detail);
+            return new FolderException(Reason(error), error == NotSupported || error == InvalidParameter ? "Ten dysk nie podaje listy plików w potrzebnej postaci. " + detail : detail);
+        }
+
+        /// <summary>Why one folder was not read. A few of `offline` in a row end the whole walk (WalkScan.Failed).</summary>
+        public static string Reason(int error)
+        {
+            // A folder that leads to another server (DFS), which does not know this account: that one has answered, and the disk is there.
+            if (error == AccessDenied || error == LogonFailure) return "denied";
+            if (error == FileNotFound || error == PathNotFound || error == DirectoryName) return "changed";
+            if (error == SharingViolation) return "busy";
+            return Gone(error) ? "offline" : "damaged";
         }
     }
 }

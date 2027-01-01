@@ -122,6 +122,7 @@ namespace RegulatedSpace.MoveCli
                     case 'K': why = MoveRules.SourceReason(of(text).Unc, net); break;
                     case 'R': why = MoveNet.RenameReason(int.Parse(text.Split('|')[0]), text.Split('|')[1]); break;
                     case 'G': why = string.Join(" ", text.Split(' ').Select(int.Parse).Select(n => n + (RegulatedSpace.Walk.FolderReader.Gone(n) ? "+" : "-") + (new DiskProblem(true, n, "").Lost ? "+" : "-"))); break;
+                    case 'W': why = string.Join(" ", text.Split(' ').Select(int.Parse).Select(n => n + ":" + RegulatedSpace.Walk.FolderReader.Reason(n))); break;
                     case 'B': why = MoveNet.NameReason("CON", int.Parse(text.Split('|')[0]), text.Split('|')[1]); break;
                     case 'D':
                         string[] w = text.Split('|');

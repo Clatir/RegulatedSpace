@@ -1,0 +1,51 @@
+> bez-zrzutu   [0.0 s]
+> ps Add-Type -TypeDefinition @' …  [17.3 s]
+SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache: zmian 0 w 15 s
+nieczytelne: 0
+
+TaskPath                    TaskName                     State
+--------                    --------                     -----
+\                           HostedComputeAgent         Running
+\Microsoft\Windows\input\   LocalUserSyncDataAvailable Running
+\Microsoft\Windows\PLA\     GAEvents                   Running
+\Microsoft\Windows\PLA\     RTEvents                   Running
+\Microsoft\Windows\Wininet\ CacheTask                  Running
+
+
+
+
+TaskPath                     TaskName                                                                     State
+--------                     --------                                                                     -----
+\                            HostedComputeAgent                                                         Running
+\                            MicrosoftEdgeUpdateBrowserReplacementTask                                 Disabled
+\                            MicrosoftEdgeUpdateTaskMachineCore{386EB828-4B9D-4E98-A4F6-79C7C2A84FCA}  Disabled
+\                            MicrosoftEdgeUpdateTaskMachineUA{54B524B1-C376-4135-BEF5-4D347987C0A0}    Disabled
+\                            primer                                                                       Ready
+\                            rs-testy-baza4                                                               Ready
+\                            rs-testy-m5                                                                  Ready
+\                            rs-testy-m6                                                                  Ready
+\                            rs-testy-m9                                                                  Ready
+\                            rs-testy-n16                                                                 Ready
+\                            rs-testy-n18                                                                 Ready
+\                            rs-testy-n20                                                                 Ready
+\                            rs-testy-n3                                                                  Ready
+\                            rs-testy-n4                                                                  Ready
+\                            rs-testy-n5                                                                  Ready
+\                            rs-testy-n7                                                                  Ready
+\                            rs-testy-skan                                                                Ready
+\                            rs-testy-stare4                                                              Ready
+\                            rs-testy-stare6                                                              Ready
+\                            rs-testy-stare8                                                              Ready
+\                            rs-testy-stare9                                                              Ready
+\                            rs-testy-z4                                                                  Ready
+\                            rs-testy-zly                                                                 Ready
+\GoogleSystem\GoogleUpdater\ GoogleUpdaterTaskSystem159.0.8140.0{42715102-4209-4064-950A-013C35159F18}    Ready
+\Mozilla\                    Firefox Default Browser Agent 308046B0AF4A39CB                               Ready
+
+
+
+
+FullName                                     
+--------                                     
+C:\ProgramData\RegulatedSpace\log\service.log
+C:\ProgramData\RegulatedSpace\log\setup.log

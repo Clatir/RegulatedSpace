@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n18-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expecte …  [0.2 s]
+
+  ok  1 tests\windows\quarantine.spec.ts:2229:1 › zadanie dodane, wyłączone, włączone i usunięte między poleceniami: usługa wie o tym przy następnym (24.1s)
+  ok  2 tests\windows\quarantine.spec.ts:2261:1 › lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło, a po nieudanym czytaniu jeszcze raz (34.5s)
+  ok  3 tests\windows\quarantine.spec.ts:3065:1 › wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zależy, w swojej kolejności (2.4s)
+  ok  4 tests\windows\quarantine.spec.ts:3107:1 › wiele rzeczy naraz przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz (3.0s)
+  ok  5 tests\windows\quarantine.spec.ts:3227:1 › gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rzecz i tak jest przywrócona (1.2s)
+  ok  6 tests\windows\quarantine.spec.ts:3263:41 › dysk zapełniony do ostatniego bajtu, bez krótkich nazw: przywracanie i trwałe usuwanie działają, plik i folder (7.2s)
+  ok  7 tests\windows\quarantine.spec.ts:3263:41 › dysk zapełniony do ostatniego bajtu, z krótkimi nazwami: przywracanie i trwałe usuwanie działają, plik i folder (7.7s)
+  ok  8 tests\windows\quarantine.spec.ts:3285:1 › ostatni wolny klaster zostaje dla folderu, do którego rzecz wraca: znak powrotu go nie zabiera (7.5s)
+  ok  9 tests\windows\quarantine.spec.ts:3303:1 › dysk zapełnia się w trakcie przywracania: znak powrotu pyta o miejsce teraz, a nie na początku polecenia (19.2s)
+  ok 10 tests\windows\quarantine.spec.ts:3325:1 › znak powrotu ma własne miejsce na dysku, na który czeka się wtedy krócej, ale tylko gdy miejsca jest z zapasem (15.5s)
+  ok 11 tests\windows\quarantine.spec.ts:3346:1 › zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik (30.8s)
+q.put, punkt 200: w kwarantannie 13, na miejscu 67, w połowie 2
+q.put, punkt 330: w kwarantannie 30, na miejscu 50, w połowie 5
+q.restore, punkt 150: w kwarantannie 57, na miejscu 23, w połowie 4
+q.restore, punkt 260: w kwarantannie 45, na miejscu 35, w połowie 1
+  ok 12 tests\windows\quarantine.spec.ts:3390:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała (5.4s)
+  ok 13 tests\windows\quarantine.spec.ts:3417:1 › usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest dokładnie raz (15.6s)
+  13 passed (3.6m)
+KONIEC 0

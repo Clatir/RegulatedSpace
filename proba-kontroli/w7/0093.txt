@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b111205.txt -Encoding utf8  [0.2 s]
+{"scen":"duzy-1@CD","build":"base","round":0,"ms":23589,"f.start":119,"f.check":59,"f.copy":10601,"f.compare":12810,"cpu":16,"C":{"odcz":2048,"zap":435,"MBo":6442,"MBz":8},"D":{"odcz":767,"zap":421,"MBo":3217,"MBz":3221},"p.rs-agent":2532,"p.System":312,"pliki":1}
+{"scen":"duzy-1@CD","build":"r1","round":0,"ms":23342,"f.start":149,"f.check":76,"f.copy":10267,"f.compare":12850,"cpu":11,"C":{"odcz":2036,"zap":328,"MBo":6422,"MBz":5},"D":{"odcz":766,"zap":420,"MBo":3213,"MBz":3221},"p.rs-agent":2453,"p.System":281,"pliki":1}
+{"scen":"duzy-1@CD","build":"r4","round":0,"ms":21503,"f.start":132,"f.check":81,"f.copy":11656,"f.compare":9635,"cpu":8,"C":{"odcz":2035,"zap":303,"MBo":6434,"MBz":3},"D":{"odcz":768,"zap":774,"MBo":3221,"MBz":3221},"p.rs-agent":1172,"p.System":109,"pliki":1}

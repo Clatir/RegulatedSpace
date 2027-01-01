@@ -1,0 +1,102 @@
+> limit 90  [0.0 s]
+> ps $env:WSL_UTF8='1' …  [0.7 s]
+[global]
+  server string = NAS
+  security = user
+  map to guest = Never
+  smb ports = 10447
+  load printers = no
+  pid directory = /run
+[rs-domyslne]
+  path = /dane/domyslne
+  read only = no
+  valid users = nas
+[rs-pelne]
+  path = /dane/pelne
+  read only = no
+  valid users = nas
+  vfs objects = acl_xattr streams_xattr
+  ea support = yes
+  store dos attributes = yes
+  map archive = no
+total 16
+drwxr-xr-x    4 nas      root          4096 Jan  1 09:53 .
+drwxr-xr-x   21 root     root          4096 Jan  1 09:54 ..
+drwxr-xr-x    2 nas      root          4096 Jan  1 09:53 domyslne
+drwxr-xr-x    2 nas      root          4096 Jan  1 09:53 pelne
+[2027/01/01 09:53:02.110673,  0] ../../source3/smbd/server.c:2119(main)
+  smbd version 4.23.15 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+[2027/01/01 09:53:50.338310,  0] ../../source3/smbd/server.c:2119(main)
+  smbd version 4.23.15 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+[2027/01/01 09:54:13.947355,  0] ../../source3/smbd/server.c:2119(main)
+  smbd version 4.23.15 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+cores
+log.smbd
+The command completed successfully.
+
+The command completed successfully.
+
+    dmapi: 5
+    quota: 5
+    registry: 5
+    acls: 5
+    scavenger: 5
+    locking: 5
+    dns: 5
+    msdfs: 5
+    ldb: 5
+    dmapi: 5
+    tevent: 5
+    registry: 5
+    scavenger: 5
+    dns: 5
+    ldb: 5
+    auth_audit: 5
+    auth_json_audit: 5
+    kerberos: 5
+    tevent: 5
+    drs_repl: 5
+    auth_audit: 5
+    smb2: 5
+    auth_json_audit: 5
+    smb2_credits: 5
+    kerberos: 5
+    dsdb_audit: 5
+    drs_repl: 5
+    dsdb_json_audit: 5
+    smb2: 5
+    dsdb_password_audit: 5
+    smb2_credits: 5
+    dsdb_password_json_audit: 5
+    dsdb_audit: 5
+    dsdb_transaction_audit: 5
+    dsdb_json_audit: 5
+    dsdb_transaction_json_audit: 5
+    dsdb_password_audit: 5
+    dsdb_group_audit: 5
+    dsdb_password_json_audit: 5
+    dsdb_group_json_audit: 5
+    dsdb_transaction_audit: 5
+    ldapsrv: 5
+    dsdb_transaction_json_audit: 5
+    dsdb_group_audit: 5
+    dsdb_group_json_audit: 5
+    ldapsrv: 5
+[2027/01/01 09:54:27.897351,  5] ../../source3/lib/tallocmsg.c:77(register_msg_pool_usage)
+  register_msg_pool_usage: Registered MSG_REQ_POOL_USAGE
+[2027/01/01 09:54:27.897395,  5] ../../source3/passdb/pdb_interface.c:157(make_pdb_method_name)
+  Attempting to find a passdb backend to match tdbsam (tdbsam)
+[2027/01/01 09:54:27.897408,  5] ../../source3/passdb/pdb_interface.c:178(make_pdb_method_name)
+  Found pdb backend tdbsam
+[2027/01/01 09:54:27.897441,  5] ../../source3/passdb/pdb_interface.c:190(make_pdb_method_name)
+  pdb backend tdbsam has a valid init
+[2027/01/01 09:54:27.897648,  5] ../../lib/util/util_net.c:1017(print_socket_options)
+  socket options: SO_KEEPALIVE=1, SO_REUSEADDR=1, SO_BROADCAST=0, TCP_NODELAY=1, TCP_KEEPCNT=9, TCP_KEEPIDLE=7200, TCP_KEEPINTVL=75, IPTOS_LOWDELAY=0, IPTOS_THROUGHPUT=0, SO_REUSEPORT=1, SO_SNDBUF=262
+[2027/01/01 09:54:27.897694,  5] ../../lib/util/util_net.c:1017(print_socket_options)
+  socket options: SO_KEEPALIVE=1, SO_REUSEADDR=1, SO_BROADCAST=0, TCP_NODELAY=1, TCP_KEEPCNT=9, TCP_KEEPIDLE=7200, TCP_KEEPINTVL=75, IPTOS_LOWDELAY=0, IPTOS_THROUGHPUT=0, SO_REUSEPORT=1, SO_SNDBUF=262
+[2027/01/01 09:54:27.897760,  3] ../../lib/util/access.c:372(allow_access)
+  Allowed connection from ::1 (::1)
+> bez-zrzutu   [0.0 s]

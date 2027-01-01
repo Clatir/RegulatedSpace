@@ -1,0 +1,16 @@
+host ss -tn "sport = :445"
+klik 400 490
+prawy 400 490
+czekaj 2
+klik 485 650
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst D:\Z serwera
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+czekaj 10
+zrzut

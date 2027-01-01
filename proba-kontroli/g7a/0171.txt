@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b165435.txt -Encoding utf8  [1.3 s]
+{"rodzaj":"srednie","plikow":1000,"bajtow":2097152000,"ms":10665}
+{"scen":"srednie-1000@CD","build":"base","round":0,"ms":23607,"f.start":126,"f.check":656,"f.copy":15402,"f.compare":7423,"cpu":34,"C":{"odcz":3766,"zap":799,"MBo":4197,"MBz":148},"D":{"odcz":1080,"zap":1955,"MBo":2101,"MBz":2105},"p.rs-agent":7922,"pliki":1000}

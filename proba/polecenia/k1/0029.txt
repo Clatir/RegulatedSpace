@@ -1,0 +1,20 @@
+psu <<X
+$f='C:\Users\Test\Documents\do kosza.bin'; $b=New-Object byte[] 1048576; $r=New-Object Random 3; $s=[IO.File]::Create($f); 1..400 | % { $r.NextBytes($b); $s.Write($b,0,$b.Length) }; $s.Close()
+Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f,'OnlyErrorDialogs','SendToRecycleBin')
+"wyrzucono $(Get-Date -f HH:mm:ss)"; Test-Path $f
+X
+ps foreach($d in 'C','D'){ "$d " + ((gci "${d}:\`$Recycle.Bin" -Recurse -Force -File -ea 0 | measure Length -Sum).Sum) }
+klik 58 85
+czekaj 1
+klik 300 140
+czekaj 1
+klik 450 105
+czekaj 20
+spokoj 60
+zrzut
+klik 80 187
+czekaj 5
+spokoj 20
+zrzut
+kolko 620 600 8
+czekaj 1

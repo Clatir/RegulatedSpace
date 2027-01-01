@@ -1,0 +1,15 @@
+bez-zrzutu
+ps <<XX
+Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Diagnostics; using System.Runtime.InteropServices; using System.Threading; using Microsoft.Win32.SafeHandles;
+public static class Sonda {
+[DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)] static extern SafeFileHandle CreateFile(string n, uint a, int s, IntPtr z, int c, uint f, IntPtr t);
+[DllImport("kernel32.dll", SetLastError=true)] static extern bool ReadFile(SafeFileHandle h, IntPtr b, int n, out int r, IntPtr o);
+[DllImport("kernel32.dll", SetLastError=true)] static extern bool SetFilePointerEx(SafeFileHandle h, long d, IntPtr n, int m);
+[DllImport("kernel32.dll")] static extern IntPtr VirtualAlloc(IntPtr a, UIntPtr s, int t, int p);
+static double Raz(string l, long at, int bytes, long all) { IntPtr b = VirtualAlloc(IntPtr.Zero, new UIntPtr((uint)bytes), 0x3000, 4); var t = Stopwatch.StartNew(); using (var h = CreateFile("\\\\.\\" + l + ":", 0x80000000, 3, IntPtr.Zero, 3, 0x20000000, IntPtr.Zero)) { double open = t.Elapsed.TotalMilliseconds; int r; SetFilePointerEx(h, at, IntPtr.Zero, 0); ReadFile(h, b, 4096, out r, IntPtr.Zero); double first = t.Elapsed.TotalMilliseconds; ReadFile(h, b, 4096, out r, IntPtr.Zero); double second = t.Elapsed.TotalMilliseconds; SetFilePointerEx(h, at, IntPtr.Zero, 0); long got = 0; while (got < all && ReadFile(h, b, bytes, out r, IntPtr.Zero) && r > 0) got += r; double rest = t.Elapsed.TotalMilliseconds - second; Console.WriteLine(l + ": otwarcie " + open.ToString("0.0") + " ms, pierwszy odczyt " + (first - open).ToString("0.0") + ", drugi " + (second - first).ToString("0.0") + ", potem " + (got >> 20) + " MB w " + rest.ToString("0") + " ms = " + (got / 1048576.0 / rest * 1000).ToString("0") + " MB/s, kawalki " + (bytes >> 10) + " KB"); return rest; } }
+public static void Wszystko(string l, long at) { Raz(l, at, 1 << 20, 400L << 20); Raz(l, at, 1 << 20, 400L << 20); Raz(l, at, 4 << 20, 400L << 20); }
+}
+'@
+foreach ($l in 'D', 'C') { $i = fsutil fsinfo ntfsinfo ($l + ':') | Select-String 'Mft Start Lcn.*0x([0-9a-f]+)'; $lcn = [Convert]::ToInt64($i.Matches[0].Groups[1].Value, 16); [Sonda]::Wszystko($l, $lcn * 4096) }
+XX

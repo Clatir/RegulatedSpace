@@ -1,0 +1,62 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 60 | % { $_.Substring(0, [Math]::Min(260, $_.Length)) }  [0.3 s]
+03:53:47.929 cel: C:\Cel\pomiar-pliczek | 
+03:53:50.479 cisza po 2521 ms
+03:53:52.592 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"pliczek","dysk":"D→C","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":841,"koniec":"Przeniesiono „pomiar-pliczek”C:\\Cel\\pomiar-pliczekKopia jest zgodna z oryginałem: 1 plik, 20,0 KB. Orygin
+03:53:53.996 === wiele:D:500:1
+03:53:56.913 cisza po 2517 ms
+03:54:01.155 Zaznaczone: 500 pozycji · na dysku 4,1 MB · 500 plików
+03:54:04.838 cisza po 2521 ms
+03:54:08.197 WYNIK {"op":"do-kwarantanny","dane":"osobne","dysk":"D","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":1908,"koniec":"Przeniesiono do kwarantanny: 500 pozycji, 4,1 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[
+03:54:10.735 cisza po 2512 ms
+03:54:15.684 cisza po 2515 ms
+03:54:18.474 WYNIK {"op":"przywroc","dane":"osobne","dysk":"D","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":1160,"koniec":"Przywrócono: 500 pozycji.×","etapy":[[4,"bin-progress: Przywracam na miejsce: 0 z 500Przerwij"],[1156,""],[1160,"dymek: Prz
+03:54:22.518 cisza po 4018 ms
+03:54:27.094 Zaznaczone: 500 pozycji · na dysku 4,1 MB · 500 plików
+03:54:33.103 cisza po 2514 ms
+03:54:35.153 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"D","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":478,"koniec":"Usunięto trwale: 500 plików, 4,1 MB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[
+03:54:38.057 cisza po 2519 ms
+03:54:42.684 Zaznaczone: 500 pozycji · na dysku 4,1 MB · 500 plików
+03:54:46.377 cisza po 2520 ms
+03:54:49.981 WYNIK {"op":"usun-trwale-z-dysku","dane":"osobne","dysk":"D","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":2292,"koniec":"Usunięto trwale: 500 plików, 4,1 MB.×","etapy":[[3,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: 
+03:54:49.981 === resztki:500:1
+03:55:09.595 cisza po 5050 ms
+03:55:14.201 WYNIK {"op":"odinstaluj-i-szukaj-resztek","dane":"male","dysk":"C","plikow":700,"bajtow":3322606,"proba":1,"zimno":false,"ms":3144,"koniec":"1","etapy":[[3,""],[3144,"okno: Odinstalowano „Pomiar Program”"]],"pts":[[3144,"okno: Odinstalowano „Pomia
+03:55:14.202 Odinstalowano „Pomiar Program”Programu nie ma już na liście zainstalowanych.Zostały te foldery. Zaznacz te, które chcesz usunąć. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsce wróci dopiero po opróżnieniu kwarantanny.„Usuń trwale” omi
+03:55:17.032 cisza po 2532 ms
+03:55:18.887 WYNIK {"op":"resztki-do-kwarantanny","dane":"male","dysk":"C","plikow":700,"bajtow":3322606,"proba":1,"zimno":false,"ms":583,"koniec":"Przeniesiono do kwarantanny: 2 pozycje, 5,7 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy
+03:55:20.421 === KONIEC
+03:56:07.430 === skan:C:3
+03:56:09.972 cisza po 2513 ms
+03:56:19.074 WYNIK {"op":"skan","dysk":"C","zimno":false,"ms":5907,"fail":null,"zapisany":5914,"stan":"✓ Skan pełny","liczby":"1 172 510 plików w 215 392 folderach","etapy":[[3,"scan-phase: Zaczynam skan"],[232,"scan-phase: Czytam spis plików ¦ scan-amount: 0%
+03:56:21.611 cisza po 2511 ms
+03:56:30.211 WYNIK {"op":"skan","dysk":"C","zimno":false,"ms":5644,"fail":null,"zapisany":5651,"stan":"✓ Skan pełny","liczby":"1 172 514 plików w 215 392 folderach","etapy":[[1,"scan-phase: Zaczynam skan ¦ dymek: Skan dysku C: jest gotowy.×"],[172,"scan-phase:
+03:56:32.746 cisza po 2508 ms
+03:56:41.343 WYNIK {"op":"skan","dysk":"C","zimno":false,"ms":5746,"fail":null,"zapisany":5753,"stan":"✓ Skan pełny","liczby":"1 172 522 pliki w 215 392 folderach","etapy":[[1,"scan-phase: Zaczynam skan ¦ dymek: Skan dysku C: jest gotowy.×"],[179,"scan-phase: 
+03:56:41.343 === tempOdniesienie:10000:2:C:grupa-1,zwykla-1
+03:57:04.600 cisza po 2524 ms
+03:57:29.532 cisza po 2526 ms
+03:57:43.608 cisza po 2507 ms
+03:57:57.148 cisza po 2512 ms
+03:58:07.997 cisza po 2506 ms
+03:58:09.471 WYNIK {"op":"odniesienie","dane":"osobne","dysk":"C","zimno":false,"plikow":10000,"bajtow":66552696,"proba":1,"zmiana-grupa-1":11677,"zmiana-zwykla-1":2566,"move":3462,"del":2213,"usun-8-watkow":1383}
+03:58:27.587 cisza po 2512 ms
+03:58:48.810 cisza po 2507 ms
+03:59:03.519 cisza po 2509 ms
+03:59:19.288 cisza po 2513 ms
+03:59:30.457 cisza po 2508 ms
+03:59:31.500 WYNIK {"op":"odniesienie","dane":"osobne","dysk":"C","zimno":false,"plikow":10000,"bajtow":66552696,"proba":2,"zmiana-grupa-1":8958,"zmiana-zwykla-1":3470,"move":4057,"del":2280,"usun-8-watkow":952}
+03:59:31.500 === przenies:male:C:D:3
+03:59:57.107 cisza po 2512 ms
+04:00:12.090 cel: D:\Cel\pomiar-male | 
+04:00:14.643 cisza po 2526 ms
+04:01:18.750 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"male","dysk":"C→D","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":62669,"koniec":"Przeniesiono „pomiar-male”D:\\Cel\\pomiar-maleKopia jest zgodna z oryginałem: 30 000 plików, 245 MB.
+04:02:16.338 cisza po 2508 ms
+04:02:29.672 cel: D:\Cel\pomiar-male | 
+04:02:32.228 cisza po 2526 ms
+04:03:47.215 BŁĄD przenies:male:C:D:3 Error: nie da się kliknąć: q('move-go')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async op (file:///C:/pomiar/zad.mjs:23:14)
+    at async Object.przenies (file:///C:/pomiar/zad.mjs:219:7)
+    at async main (file:///C:/pomiar/zad.mjs:285:11)
+04:03:48.218 === odnPrzenies:male:C:D:2
+> bez-zrzutu   [0.0 s]

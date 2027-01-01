@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-robota1.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.2 s]
+git : error: can't open patch 'C:/rs/la-bez.patch': No such file or directory
+At C:\rs\zb2.ps1:8 char:1
++ git -C $d apply --whitespace=nowarn "C:\rs\$p" 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (error: can't op...le or directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+bez : 
+programow 4
+testowych 4
+raz :  35 files changed, 1018 insertions(+), 294 deletions(-)
+programow 4
+testowych 4
+[32m✓ built in 329ms[39m
+niz :  35 files changed, 1024 insertions(+), 294 deletions(-)
+programow 4
+testowych 4
+[32m✓ built in 326ms[39m
+KONIEC

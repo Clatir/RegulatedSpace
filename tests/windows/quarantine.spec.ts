@@ -2999,7 +2999,7 @@ test('przerwane usuwanie folderu z twardymi dowiązaniami: liczby się nie zmien
     expect(await left(id)).toEqual(whole)
     expect((await journal(1))[0]).toMatchObject({
       what: 'usuniecie', path, ok: false, files: 0, bytes: 0, names: before - names(), item: id,
-      summary: 'Zniknęły tylko nazwy plików, które mają jeszcze inne nazwy, więc miejsce na dysku się nie zmieniło. Reszta została w kwarantannie: Folder'
+      summary: 'Zniknęły nazwy plików, które mogą mieć jeszcze inne, więc nie wiadomo, ile miejsca się zwolniło. Reszta została w kwarantannie: Folder'
     })
     // The window gets the two numbers of the contract and nothing else.
     expect((await journal(1))[0]!.stayed).toEqual(whole)

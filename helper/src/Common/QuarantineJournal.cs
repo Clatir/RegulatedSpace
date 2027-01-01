@@ -168,7 +168,7 @@ namespace RegulatedSpace
         static string PartlySentence(QuarantineSum gone, string path)
         {
             string what = gone == null ? "Usuwanie przerwane i nie wiadomo, ile zniknęło, reszta została w kwarantannie: " : gone.Nothing ? "Nie usunięto żadnego pliku, rzecz została w kwarantannie: "
-                : gone.OnlyNames ? "Zniknęły tylko nazwy plików, które mają jeszcze inne nazwy, więc miejsce na dysku się nie zmieniło. Reszta została w kwarantannie: " : "Usunięto tylko część, reszta została w kwarantannie: ";
+                : gone.OnlyNames ? "Zniknęły nazwy plików, które mogą mieć jeszcze inne, więc nie wiadomo, ile miejsca się zwolniło. Reszta została w kwarantannie: " : "Usunięto tylko część, reszta została w kwarantannie: ";
             return what + NameOf(path);
         }
 

@@ -1,0 +1,14 @@
+limit 400
+ps <<X
+@'
+$t = "$env:LOCALAPPDATA\Temp"; $sw = [Diagnostics.Stopwatch]::StartNew(); $a = $null; $z = $null
+while ($sw.Elapsed.TotalSeconds -lt 360) { $n = [IO.Directory]::GetFiles($t, 'rs-*.tmp').Length; if ($n -lt 10000 -and $a -eq $null) { $a = $sw.Elapsed.TotalSeconds }; if ($n -eq 0) { $z = $sw.Elapsed.TotalSeconds; break }; Start-Sleep -Milliseconds 500 }
+"pierwszy zniknal $a s, ostatni $z s, razem $($z - $a) s, $([DateTime]::UtcNow.ToString('HH:mm:ss'))" | Out-File C:\pomiar\bezportu.txt -Append -Encoding utf8
+'@ | sc C:\pomiar\pilnuj.ps1 -Encoding utf8
+Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile -File C:\pomiar\pilnuj.ps1'
+sleep 3
+X
+klik 1014 432
+czekaj 215
+ps gc C:\pomiar\bezportu.txt
+spokoj 5

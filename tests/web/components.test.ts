@@ -19,6 +19,7 @@ let host: HTMLElement
 let uninstall: () => void
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} })
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   uninstall = installEscape()

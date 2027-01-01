@@ -247,6 +247,24 @@
   }
 }
 
+/*
+ * Messages and an open window share the height: the messages keep their corner, without the lift over a bar that is under the veil
+ * now, and the window ends above them. 0.75rem below them, 0.5rem between, and above the window what its veil has there.
+ */
+:root:has([aria-modal='true']) .toasts {
+  bottom: 0.75rem;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+:root[data-toasts] [aria-modal='true'] {
+  max-height: calc(100vh - 2.5rem - 1.25rem - var(--toast-room, 0px));
+}
+@media (max-height: 460px) {
+  :root[data-toasts] [aria-modal='true'] {
+    max-height: calc(100vh - 0.5rem - 1.25rem - var(--toast-room, 0px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

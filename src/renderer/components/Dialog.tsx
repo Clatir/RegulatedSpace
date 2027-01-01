@@ -37,7 +37,7 @@ export function Dialog({
   const fallen = useRef(false)
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const modal = onModal()
+    const modal = onModal(box.current)
     mine.current = modal.id
     if (scrim.current) scrim.current.style.zIndex = `${modal.layer}`
     const named = box.current?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
@@ -47,10 +47,13 @@ export function Dialog({
     const onKey = (e: KeyboardEvent) => {
       const b = box.current
       if (e.key !== 'Tab' || e.defaultPrevented || !b || topModal() !== modal.id) return
-      const items = Array.from(b.querySelectorAll<HTMLElement>(FOCUSABLE))
+      const inside = b.querySelectorAll<HTMLElement>(FOCUSABLE).length
+      // The messages lie beside the window and come after its last button.
+      const items = [b, ...document.querySelectorAll('.toasts')].flatMap((e) => Array.from(e.querySelectorAll<HTMLElement>(FOCUSABLE)))
       const active = document.activeElement
-      const index = active instanceof HTMLElement && b.contains(active) ? items.indexOf(active) : -1
-      const to = tabTarget(items.length, index, e.shiftKey)
+      const index = active instanceof HTMLElement ? items.indexOf(active) : -1
+      const over = items.length > inside && index >= inside - (e.shiftKey ? 0 : 1)
+      const to = tabTarget(items.length, index, e.shiftKey) ?? (over ? index + (e.shiftKey ? -1 : 1) : null)
       if (to === null) return
       e.preventDefault()
       ;(items[to] ?? b).focus()

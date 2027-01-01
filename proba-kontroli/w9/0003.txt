@@ -1,0 +1,26 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\kg.tgz') | Out-Null …  [0.3 s]
+206371
+> ps $d='C:\rs\kg'; $ErrorActionPreference='Continue' …  [5.1 s]
+rs-service.exe 1.1.5: zbudowany, 157 plików
+rs-admin.exe 1.1.5: zbudowany, 104 plików
+rs-agent.exe 1.1.5: zbudowany, 177 plików
+rs-setup.exe 1.1.5: zbudowany, 101 plików
+rs-service.exe 1.1.5 (test): zbudowany, 157 plików
+rs-admin.exe 1.1.5 (test): zbudowany, 104 plików
+rs-agent.exe 1.1.5 (test): zbudowany, 177 plików
+rs-setup.exe 1.1.5 (test): zbudowany, 101 plików
+44f054e NAS po przeglądzie scalony: folder próbny znika sam, T730, dowód P.2
+ M helper/src/Admin/QuarantinePurge.cs
+ M helper/src/Common/QuarantineContent.cs
+ M helper/src/Common/QuarantineJournal.cs
+ M helper/src/Common/QuarantineMeta.cs
+ M helper/src/Common/QuarantineReconcile.cs
+ M helper/src/Common/QuarantineSeal.cs
+ M helper/src/Common/QuarantineStore.cs
+ M helper/src/Common/QuarantineTold.cs
+ M helper/src/Service/QuarantineAccess.cs
+ M helper/src/Service/QuarantineCommands.cs
+ M helper/src/Service/QuarantineHomes.cs
+ M helper/src/Service/QuarantineMover.cs

@@ -317,7 +317,8 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
         if (no.code !== 'agent') return no
         open.set(id, program)
         unended.add(id)
-        return { ...no, error: `${no.error} Nie wiadomo, czy deinstalator programu „${program.name}” się skończył. Jego okno może być nadal otwarte.` }
+        // It stays in the row of the queue, so only what will be true later as well.
+        return { ...no, error: `${no.error} RegulatedSpace przestał czekać na deinstalator programu „${program.name}”, więc nie wie, czy skończył. Jeśli jego okno jest otwarte, dokończ w nim.` }
       }
       const gone = r.gone === true
       const unsure = r.waited === false

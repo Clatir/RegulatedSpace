@@ -342,6 +342,7 @@ describe('program, który znika dopiero po chwili', () => {
     await show()
     await answer(listed([row('a'), copy]))
     calls.uninstall.mockResolvedValue(result({ gone: false }))
+    calls.leftovers.mockResolvedValue(result({ gone: false }))
     await act(async () => void store.uninstall(row('a')))
     await answer(listed([row('a'), copy]))
     await act(async () => store.closeResult())
@@ -380,6 +381,23 @@ describe('program, który znika dopiero po chwili', () => {
     expect(now()).toMatchObject({ waiting: [], stayed: [] })
   })
 
+  it('ma okno z „Sprawdź foldery” także wtedy, gdy zniknął, a jego folderów nie udało się sprawdzić', async () => {
+    await cancelled()
+    calls.leftovers.mockResolvedValue({ ok: false, error: 'Program pomocniczy nie działa.' })
+    // Nothing is known before the list says it: nothing is said either.
+    await focus()
+    expect(at('finished-dialog')).toBeNull()
+    expect(useToasts.getState().toasts).toEqual([])
+    act(() => void store.reloadPrograms())
+    await answer(listed([row('b')]))
+    expect(useToasts.getState().toasts.map((t) => t.text)).toEqual(['Nie udało się sprawdzić, co zostało po „Program a”. Program pomocniczy nie działa.'])
+    expect(at('finished-dialog')!.textContent).toContain('Odinstalowano „Program a”')
+    calls.leftovers.mockResolvedValue(result({ leftovers: [left('C:\\Dane\\a')] }))
+    await press(at('leftovers-recheck'))
+    expect(at('leftover')!.textContent).toContain('C:\\Dane\\a')
+    expect(now()).toMatchObject({ waiting: [], stayed: [], checking: null })
+  })
+
   it('jest sprawdzany raz, choć okno wraca na wierzch, gdy trwa sprawdzanie innego', async () => {
     store.loadPrograms()
     await show()
@@ -392,14 +410,20 @@ describe('program, który znika dopiero po chwili', () => {
     const ends: Record<string, (r: Outcome<UninstallResult>) => void> = {}
     calls.leftovers.mockImplementation((id: string) => new Promise((r) => (ends[id] = r)))
     await act(async () => store.closeResult())
-    // The second look finds the first program taken and goes on to the next one.
     await focus()
+    expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a'])
+    await act(async () => ends.a!(result({ gone: false })))
+    await focus()
+    // The second look has added the first program behind the next one, which is being asked about now.
     expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a', 'b'])
+    await focus()
     await act(async () => ends.b!(result()))
     await answer(listed([row('a')]))
+    expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'a'])
     await act(async () => ends.a!(result({ gone: false })))
     await settle()
-    expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a', 'b'])
+    expect(calls.leftovers).toHaveBeenCalledTimes(3)
+    expect(now().stayed.map((w) => w.id)).toEqual(['a'])
     expect(useToasts.getState().toasts).toEqual([])
   })
 

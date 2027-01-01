@@ -1,0 +1,37 @@
+wroc zegar0
+czekaj 3
+klik 1009 876
+czekaj 3
+klik 773 261
+czekaj 1
+klik 1269 26
+czekaj 4
+ps <<Y
+'firefox dziala: ' + @(Get-Process firefox -EA 0).Count
+Y
+klik 75 153
+czekaj 9
+klik 295 93
+tekst Firefox
+czekaj 2
+klik 194 246
+czekaj 1
+klik 295 93 3
+klawisz ctrl-a
+tekst Node
+czekaj 2
+klik 194 246
+czekaj 2
+klik 1344 748
+czekaj 3
+klik 1014 343
+czekaj 9
+klik 618 608
+czekaj 13
+zrzut
+klik 675 474
+czekaj 9
+zrzut
+klik 618 608
+czekaj 15
+zrzut

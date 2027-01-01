@@ -1,0 +1,6 @@
+klik 540 161
+tekst RegulatedSpace
+czekaj 3
+klik 1011 315
+czekaj 2
+zrzut

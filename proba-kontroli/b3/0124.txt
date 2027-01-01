@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\baza4-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expec …  [0.2 s]
+
+  ok 1 tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy false: przywracanie i trwałe usuwanie działają, plik i folder (7.5s)
+  x  2 tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy true: przywracanie i trwałe usuwanie działają, plik i folder (7.6s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 7
+    - Array []
+    + Array [
+    +   Object {
+    +     "code": "blad",
+    +     "error": "Nie udało się: restore.json: 0xC000007F",
+    +     "id": "8c503152a0ee4493a2cdba221b7e97d0",
+    +   },
+    + ]
+    > 223 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+  1 failed
+  1 passed (54.6s)
+KONIEC 1

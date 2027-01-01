@@ -425,7 +425,7 @@ test('network: of what an ended trial left on the server only a folder of exactl
   const held = openSync(`${place}\\${open}`, 'r')
   try {
     await notes(file, 'O:\\Po próbie\\x.txt')
-    // The folder of the new trial goes with its last handle, a moment after the answer.
+    // The folder of the new trial goes with the answer, or a moment later when a program that watches new folders holds it.
     await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty && n !== second))
   } finally {
     closeSync(held)

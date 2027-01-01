@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> limit 360  [0.0 s]
+> ps '@echo off …  [30.4 s]
+stare ustawienia: False, stara kopia: False
+
+windows-old: 10 s, {"re":3,"ok":false,"code":"trwa","error":"Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie."}, zwolnione undefined
+  x  1 tests\windows\system-czyszczenie.spec.ts:224:1 › a Disk Cleanup that needs too long is left to work, and it is said so; the next try waits for it and is not blocked (11.2s)
+windows-old: 10 s, {"re":3,"ok":false,"code":"zajete","error":"Oczyszczanie dysku już działa, a Windows nie uruchomi drugiego. Poczekaj, aż skończy, albo zamknij jego okno i spróbuj jeszcze raz."}, zwolnione 0
+  x  2 tests\windows\system-czyszczenie.spec.ts:281:1 › a tool that Windows could not even start has done nothing, so the journal says nothing (11.2s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 0
+    -   "unsized": true,
+    > 113 |     expect(after[0]).toEqual({ id: expect.any(String), at: expect.any(Number), what: 'czyszczenie', summary, path: null, files: 0, bytes: won.freed ?? 0, ok: done.ok || done.code === 'trwa', undo: null, ...(won.freed === undefined && { unsized: tru
+e }) })
+    Error: expect(received).toBeUndefined()
+    Received: 0
+    > 289 |     expect(freed).toBeUndefined()
+  2 failed
+KONIEC 1

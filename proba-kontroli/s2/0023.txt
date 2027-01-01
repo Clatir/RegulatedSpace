@@ -1,0 +1,118 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\nowe.tgz') | Out-Null …  [0.3 s]
+50077
+> ps $d='C:\rs\nowe' …  [2.8 s]
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -match '^::error' } | % { $_.Replace('%0A',"`n").Replace('%3A',':').Replace('%2C',',') } | Out …  [0.2 s]
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays,line=182,col=54::  1) tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays › na serwer 
+    Error: C:\rs-test\samba\dysk\Album → T:\Album: {"type":"move.failed","moveId":"1435d820a4b242828534d7768857df9a","code":"blad","error":"Kopia różni się od oryginału: nie udało się przenieść: atrybuty. (Album\\.ukryty jak w Linuksie) Oryginał leży tam, gdzie leżał."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 3
+    + Received  + 1
+
+      Object {
+    -   "path": "C:\\rs-test\\samba\\dysk\\Album",
+    -   "to": "T:\\Album",
+    -   "type": "move.done",
+    +   "type": "move.failed",
+      }
+
+      180 |   const r = await move(path, to)
+      181 |   console.log(`${path} → ${to}: ${Date.now() - from} ms`)
+    > 182 |   expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', path, to })
+          |                                                      ^
+      183 | }
+      184 |
+      185 | // ------------------------------------------------------------------ what lies there
+        at done (C:\rs\nowe\tests\windows\samba.spec.ts:182:54)
+        at C:\rs\nowe\tests\windows\samba.spec.ts:261:9
+        at C:\rs\nowe\tests\windows\samba.spec.ts:260:7
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays,line=182,col=54::  2) tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays › na serwer 
+    Error: C:\rs-test\samba\dysk\Album → T:\Album: {"type":"move.failed","moveId":"05462c1748624cca819b26ab7e3c7724","code":"blad","error":"Kopia różni się od oryginału: nie udało się przenieść: atrybuty. (Album\\.ukryty jak w Linuksie) Oryginał leży tam, gdzie leżał."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 3
+    + Received  + 1
+
+      Object {
+    -   "path": "C:\\rs-test\\samba\\dysk\\Album",
+    -   "to": "T:\\Album",
+    -   "type": "move.done",
+    +   "type": "move.failed",
+      }
+
+      180 |   const r = await move(path, to)
+      181 |   console.log(`${path} → ${to}: ${Date.now() - from} ms`)
+    > 182 |   expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', path, to })
+          |                                                      ^
+      183 | }
+      184 |
+      185 | // ------------------------------------------------------------------ what lies there
+        at done (C:\rs\nowe\tests\windows\samba.spec.ts:182:54)
+        at C:\rs\nowe\tests\windows\samba.spec.ts:261:9
+        at C:\rs\nowe\tests\windows\samba.spec.ts:260:7
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:347:3 › samba: rs-samba-stara: a full server says that it is full,line=357,col=42::  3) tests\windows\samba.spec.ts:347:3 › samba: rs-samba-stara: a full server says that it is full ─
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "cudzy"
+    Received: ""
+
+      355 |     // It fills up while the file is on its way.
+      356 |     no(await move(small, `${LETTER}\\średni.bin`, 'checked', () => linux(s, 'dd if=/dev/zero of=/dane/maly/cudzy bs=1M 2>/dev/null || true')))
+    > 357 |     expect(linux(s, 'ls -A /dane/maly')).toBe('cudzy')
+          |                                          ^
+      358 |     // And there is no room even for the trial.
+      359 |     no(await check(small, `${LETTER}\\średni.bin`))
+      360 |     console.log(said.join('\n'))
+        at C:\rs\nowe\tests\windows\samba.spec.ts:357:42
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:305:3 › samba: rs-samba-nowa: a move that was called off, or whose server went away, leaves the original and nothing half done,line=182,col=54::  4) tests\windows\samba.spec.ts:305:3 › samba: rs-samba-nowa: a move that was called off, or whose server went away, leaves the original and nothing half done › serwer wyłączony i włączony 
+    Error: C:\rs-test\samba\dysk\Album → T:\Album: {"type":"move.failed","moveId":"97e19499db4a45deaf16a978f8bde166","code":"blad","error":"Kopia różni się od oryginału: nie udało się przenieść: atrybuty. (Album\\.ukryty jak w Linuksie) Oryginał leży tam, gdzie leżał."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 3
+    + Received  + 1
+
+      Object {
+    -   "path": "C:\\rs-test\\samba\\dysk\\Album",
+    -   "to": "T:\\Album",
+    -   "type": "move.done",
+    +   "type": "move.failed",
+      }
+
+      180 |   const r = await move(path, to)
+      181 |   console.log(`${path} → ${to}: ${Date.now() - from} ms`)
+    > 182 |   expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', path, to })
+          |                                                      ^
+      183 | }
+      184 |
+      185 | // ------------------------------------------------------------------ what lies there
+        at done (C:\rs\nowe\tests\windows\samba.spec.ts:182:54)
+        at C:\rs\nowe\tests\windows\samba.spec.ts:341:7
+        at C:\rs\nowe\tests\windows\samba.spec.ts:329:5
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:347:3 › samba: rs-samba-nowa: a full server says that it is full,line=357,col=42::  5) tests\windows\samba.spec.ts:347:3 › samba: rs-samba-nowa: a full server says that it is full ──
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "cudzy"
+    Received: ""
+
+      355 |     // It fills up while the file is on its way.
+      356 |     no(await move(small, `${LETTER}\\średni.bin`, 'checked', () => linux(s, 'dd if=/dev/zero of=/dane/maly/cudzy bs=1M 2>/dev/null || true')))
+    > 357 |     expect(linux(s, 'ls -A /dane/maly')).toBe('cudzy')
+          |                                          ^
+      358 |     // And there is no room even for the trial.
+      359 |     no(await check(small, `${LETTER}\\średni.bin`))
+      360 |     console.log(said.join('\n'))
+        at C:\rs\nowe\tests\windows\samba.spec.ts:357:42
+> ps Copy-Item C:\rs\nowe-test.txt C:\rs\nowe-test1.txt  [0.2 s]

@@ -1,0 +1,5 @@
+klik 1018 379
+czekaj 15
+zrzut
+host ls -la /proba/s415/zwykly; find /proba/s415/zwykly -not -path '*drobne/*' | head -40
+psu gci D:\Album -Recurse -Force -Exclude 'plik*' | select FullName,Length,CreationTime,LastWriteTime,LastAccessTime,Attributes | ft -Auto | Out-String -Width 250

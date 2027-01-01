@@ -1,0 +1,11 @@
+wroc z7
+czekaj 2
+ps [IO.File]::WriteAllBytes('C:\ProgramData\kier\zabij7.ps1',[Convert]::FromBase64String('IyB6YWJpajcucHMxIDxtcz4gOiBlbmRzIHJzLWFkbWluIHRoaXMgbG9uZyBhZnRlciBpdCBoYXMgYmVndW4gdG8gcmVtb3ZlIGEgdGhpbmcgb24gRDoKcGFyYW0oW2ludF0kbXMpCiRxPSdEOlwnK1tjaGFyXTM2KydSZWd1bGF0ZWRTcGFjZS5RdWFyYW50aW5lJzsgJGxvZz0nQzpcUHJvZ3JhbURhdGFca2llclx6YWJpajcudHh0JzsgImN6ZWthbSIgfCBzYyAkbG9nCiRlbmQ9KEdldC1EYXRlKS5BZGRNaW51dGVzKDQpCndoaWxlKChHZXQtRGF0ZSkgLWx0ICRlbmQpewogIGlmKFtJTy5EaXJlY3RvcnldOjpFeGlzdHMoJHEpIC1hbmQgW0lPLkRpcmVjdG9yeV06OkdldEZpbGVzKCRxLCdwdXJnZS5qc29uJywnQWxsRGlyZWN0b3JpZXMnKS5MZW5ndGgpeyBbVGhyZWFkaW5nLlRocmVhZF06OlNsZWVwKCRtcyk7IEdldC1Qcm9jZXNzIHJzLWFkbWluIC1FQSAwIHwgU3RvcC1Qcm9jZXNzIC1Gb3JjZTsgInphYml0eSBvICQoKEdldC1EYXRlKS5Ub1N0cmluZygnSEg6bW06c3MuZmZmJykpIiB8IGFjICRsb2c7IGJyZWFrIH0KICBbVGhyZWFkaW5nLlRocmVhZF06OlNsZWVwKDIwKQp9Cg==')); Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\ProgramData\kier\zabij7.ps1','700'; sleep 4; gc C:\ProgramData\kier\zabij7.txt
+klik 1315 822
+czekaj 3
+klik 762 271
+czekaj 6
+klik 618 611
+czekaj 10
+zrzut
+ps gc C:\ProgramData\kier\zabij7.txt; powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan7.ps1

@@ -1,0 +1,6 @@
+klik 917 596
+czekaj 8
+zrzut
+klik 772 474
+czekaj 7
+zrzut

@@ -1,0 +1,44 @@
+> klik 391 357  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 964 876  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1269 26  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 75 153  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 295 93 3  [0.6 s]
+> klawisz ctrl-a  [0.1 s]
+> tekst Mozilla Firefox  [0.8 s]
+> czekaj 2  [2.0 s]
+> klik 400 246  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> klik 242 832  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 920 267  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.3 s]
+> klik 618 606  [0.4 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.2 s]
+> klik 832 596  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 832 596  [0.3 s]
+> czekaj 18  [18.0 s]
+> zrzut   [0.2 s]
+> klik 832 596  [0.3 s]
+> czekaj 14  [14.0 s]
+> zrzut   [0.1 s]
+> psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\prof9.ps1  [7.3 s]
+C:\Users\Test\AppData\Local\Google\Chrome: 1110 plikow, 205,3 MB
+C:\Users\Test\AppData\Local\Mozilla\Firefox: 2356 plikow, 193,5 MB
+C:\Users\Test\AppData\Roaming\Mozilla\Firefox: 225 plikow, 101,8 MB
+C:\Program Files\Google : nie ma
+C:\Program Files\Mozilla Firefox : nie ma
+C:\Users\Test\AppData\Local\Google\Chrome\User Data\Default\History : True
+C:\Users\Test\AppData\Local\Google\Chrome\User Data\Default\Network\Cookies : True
+C:\Users\Test\AppData\Local\Google\Chrome\User Data\Default\Login Data : True
+C:\Users\Test\AppData\Local\Google\Chrome
+C:\Users\Test\AppData\Local\Mozilla\Firefox
+C:\Users\Test\AppData\Roaming\Mozilla\Firefox
+na liscie Windowsa:

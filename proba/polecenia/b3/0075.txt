@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\ProgramData\RegulatedSpace\logs\service.log -Tail 15 -Encoding utf8 -EA 0 | Out-String -Width 200; Get-ChildItem C:\ProgramData\RegulatedSpace -EA 0 | Out-String

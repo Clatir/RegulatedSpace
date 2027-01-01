@@ -1,0 +1,20 @@
+klik 75 153
+czekaj 7
+klik 295 93
+tekst Firefox
+czekaj 2
+klik 400 246
+czekaj 2
+klik 242 832
+czekaj 3
+klik 920 267
+czekaj 9
+klik 618 608
+czekaj 9
+psu <<X
+Add-Type -TypeDefinition 'using System;using System.Text;using System.Runtime.InteropServices;public static class Q{[DllImport("kernel32.dll",SetLastError=true)]static extern IntPtr OpenProcess(int a,bool b,int c);[DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool QueryFullProcessImageName(IntPtr h,int f,StringBuilder s,ref int n);[DllImport("kernel32.dll")]static extern bool CloseHandle(IntPtr h);public static string P(int id){IntPtr h=OpenProcess(0x1000,false,id);if(h==IntPtr.Zero)return "odmowa "+Marshal.GetLastWin32Error();StringBuilder s=new StringBuilder(1024);int n=1024;string r=QueryFullProcessImageName(h,0,s,ref n)?s.ToString():"blad "+Marshal.GetLastWin32Error();CloseHandle(h);return r;}}'
+$p=Get-CimInstance Win32_Process -Filter "Name='Un_A.exe'"; "Un_A pid $($p.ProcessId), rodzic $($p.ParentProcessId), sierota: $(-not (Get-Process -Id $p.ParentProcessId -EA 0))"
+"odczyt sciezki Un_A bez uprawnien administratora: $([Q]::P($p.ProcessId))"
+$w=[Diagnostics.Stopwatch]::StartNew(); 1..20 | % { [Diagnostics.Process]::GetProcesses() | Out-Null }; "czas jednego spisu procesow: $($w.ElapsedMilliseconds/20) ms"
+X
+zrzut

@@ -1,0 +1,15 @@
+klik 300 361
+czekaj 1
+prawy 300 361
+czekaj 2
+klik 385 521
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst P:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 12
+zrzut

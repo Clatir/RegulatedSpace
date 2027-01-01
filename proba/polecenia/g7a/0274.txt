@@ -1,0 +1,2 @@
+bez-zrzutu
+ps gci C:\g\b*.txt | sort LastWriteTime | select -last 1 | % { $_.Name; Get-Content $_ -Tail 9 | % { $_.Substring(0,[Math]::Min(150,$_.Length)) } }

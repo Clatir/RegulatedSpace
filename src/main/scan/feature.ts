@@ -6,7 +6,7 @@ import type { AwayPlace } from '@shared/bin'
 import type { FeatureDeps, ScanFeature } from '../features'
 import type { RemoteEngine } from './engine'
 import { registerScan, type ScanDeps } from './index'
-import { startEngine } from './thread'
+import { openWindowsDisk, startEngine } from './thread'
 import { createUsageLog } from './usage'
 
 export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => AwayPlace[], programFolders: ScanDeps['programFolders'], awake: ScanDeps['awake']): ScanFeature & { engine: RemoteEngine } {
@@ -27,6 +27,8 @@ export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => 
     awake,
     log: d.log
   })
+  // The first page asks for this one as soon as the window is there; opened while the window loads, it is ready sooner.
+  setImmediate(() => void openWindowsDisk(thread.engine))
   const { written, ...api } = scan
   return {
     ...api,

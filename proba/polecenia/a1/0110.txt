@@ -1,0 +1,8 @@
+zrzut
+siec off
+czekaj 15
+zrzut
+czekaj 60
+zrzut
+ps gci D:\ -Force | ft Name,LastWriteTime -auto | out-string
+siec on

@@ -197,6 +197,18 @@ describe('what a program left', () => {
     expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: false, code: 'brak' })
   })
 
+  it('the profile of a browser says so, measured or not (D59)', async () => {
+    const data = `${dir}\\AppData\\Roaming`
+    for (const p of [join(data, 'Mozilla'), join(`${data}\\Mozilla`, 'Firefox')]) mkdirSync(p, { recursive: true })
+    const path = `${data}\\Mozilla\\Firefox`
+    let works = false
+    const t = computer({ ids: ['Edytor', 'Mozilla Firefox'], dataFolders: [data], answer: (cmd) => (cmd === 'files.measure' && !works ? no('Dysk nie odpowiada.') : null) })
+    t.there.get('Mozilla Firefox')!.publisher = 'Mozilla'
+    expect(await t.api.uninstall('Mozilla Firefox')).toMatchObject({ value: { leftovers: [], unmeasured: [{ path, personal: 'przegladarka' }] } })
+    works = true
+    expect(await t.api.leftovers('Mozilla Firefox')).toMatchObject({ value: { leftovers: [{ path, bytes: 4096, personal: 'przegladarka' }] } })
+  })
+
   it('one folder of several that cannot be measured says why at its own row', async () => {
     const { data, path } = leftBehind('Kosmos')
     const t = computer({ dataFolders: [data], answer: (cmd) => (cmd === 'files.measure' ? ok({ items: [{ path, error: 'Windows nie pozwala tam zajrzeć.' }] }) : null) })

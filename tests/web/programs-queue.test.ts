@@ -5,10 +5,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Outcome } from '@shared/api'
 import { OWN_KEY, type ProgramRow, type ProgramsList, type QueueRow, type UninstallResult } from '@shared/programs'
-import { FinishedDialog, QueueDialog } from '../../src/renderer/features/programs/Dialogs'
+import { FinishedDialog, QueueDialog, UninstallDialog } from '../../src/renderer/features/programs/Dialogs'
 import { ProgramsPage } from '../../src/renderer/features/programs/ProgramsPage'
 import { loadPrograms, reloadPrograms, tick, tickRange, untick, usePrograms } from '../../src/renderer/features/programs/store'
-import { tickBlock } from '../../src/renderer/features/programs/words'
+import { queueWords, tickBlock } from '../../src/renderer/features/programs/words'
 import { installEscape } from '../../src/renderer/lib/escape'
 import { useApp } from '../../src/renderer/store/app'
 import { useNav } from '../../src/renderer/store/nav'
@@ -236,6 +236,65 @@ describe('wynik', () => {
     expect(at('finished-dialog')).toBeNull()
     // The last result knows it as well.
     expect(usePrograms.getState().lastQueue!.map((r) => r.state)).toEqual(['odinstalowany', 'odinstalowany', 'odinstalowany'])
+  })
+
+  const nothing = { gone: true, launcher: false, leftovers: [], gaps: [] }
+  it('gdy nic nie znaleziono, nie mówi, że nic nie zostało (Z9)', async () => {
+    usePrograms.setState({ finished: { program: row('a'), result: nothing } })
+    await show(h(FinishedDialog))
+    expect(at('finished-dialog')!.textContent).toContain('Nie znaleziono folderów, o których wiadomo, że zostały po nim. Jego dane mogły zostać pod inną nazwą albo w folderze wydawcy.')
+    usePrograms.setState({ finished: null, queueResult: [queued('a', 'odinstalowany', { result: nothing }), queued('b', 'odinstalowany', { result: nothing })] })
+    await settle()
+    expect(at('finished-dialog')!.textContent).toContain('Nie znaleziono folderów, o których wiadomo, że zostały po nich. Ich dane mogły zostać pod inną nazwą albo w folderze wydawcy.')
+  })
+
+  it('przed odinstalowaniem obiecuje tylko foldery, o których wiadomo', async () => {
+    await show(h(UninstallDialog, { program: row('a'), onClose: () => undefined }))
+    expect(at('uninstall-dialog')!.textContent).toContain('Potem RegulatedSpace pokaże foldery, o których wiadomo, że zostały po nim.')
+    await show(h(UninstallDialog, { program: row('a', { source: 'steam' }), onClose: () => undefined }))
+    expect(at('uninstall-dialog')!.textContent).toContain('pokaże foldery, o których wiadomo, że zostały po niej.')
+    await show(h(QueueDialog, { rows: [row('a'), row('b')], onClose: () => undefined }))
+    expect(at('queue-dialog')!.textContent).toContain('co się stało z każdym, i foldery, o których wiadomo, że zostały po nich.')
+    expect(queueWords(queued('a', 'biblioteka')).note).toContain('o których wiadomo, że zostały po niej.')
+  })
+
+  it('profil przeglądarki: nic nie jest zaznaczone, hasła są nazwane przy wierszu i w pytaniu przed każdym z przycisków (D59)', async () => {
+    const putMeasured = vi.fn(async (items: { path: string }[]) => ({ ok: true, value: items.map((i) => ({ path: i.path, id: 'q1' })) }))
+    const eraseMeasured = vi.fn(async () => ({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' }))
+    ;(window.rs as unknown as { bin: unknown }).bin = { putMeasured, eraseMeasured }
+    const profile = { ...left('C:\\Users\\Test\\AppData\\Roaming\\Mozilla\\Firefox'), personal: 'przegladarka' as const }
+    const words = 'hasła, historia i zakładki'
+    await show(h(ProgramsPage))
+    await queue(queued('a', 'odinstalowany', { result: { ...nothing, leftovers: [profile, left('C:\\Dane\\a')], unmeasured: [{ path: 'C:\\b', why: 'x', personal: 'przegladarka' }], recheck: true } }))
+    const [browser, plain] = [...document.querySelectorAll<HTMLElement>('[data-testid="leftover"]')]
+    for (const box of document.querySelectorAll<HTMLInputElement>('[data-testid="leftover"] input')) expect(box.checked).toBe(false)
+    expect(browser!.textContent).toContain(words)
+    expect(plain!.textContent).not.toContain(words)
+    expect(at('leftover-unmeasured')!.textContent).toContain(words)
+
+    await press(browser!.querySelector('input'))
+    await press(at('leftovers-erase'))
+    expect(eraseMeasured).not.toHaveBeenCalled()
+    expect(at('browser-dialog')!.textContent).toContain(words)
+    expect(at('browser-dialog')!.textContent).toContain('Tego nie da się cofnąć.')
+    expect(document.activeElement!.textContent).toBe('Anuluj')
+    await press(at('browser-confirm'))
+    expect(eraseMeasured).toHaveBeenCalledOnce()
+    expect(at('browser-dialog')).toBeNull()
+
+    await press(at('leftovers-move'))
+    expect(putMeasured).not.toHaveBeenCalled()
+    expect(at('browser-dialog')!.textContent).toContain(words)
+    await press([...at('browser-dialog')!.querySelectorAll('button')].find((b) => b.textContent === 'Anuluj'))
+    expect(putMeasured).not.toHaveBeenCalled()
+    await press(at('leftovers-move'))
+    await press(at('browser-confirm'))
+    expect(putMeasured.mock.calls[0]![0].map((i) => i.path)).toEqual([profile.path])
+    // The other folder goes as it always did.
+    await press(at('queue-last'))
+    await press(at('leftover')!.querySelector('input'))
+    await press(at('leftovers-move'))
+    expect(putMeasured).toHaveBeenCalledTimes(2)
   })
 
   it('deinstalator, na który nie doczekano się końca, nie jest nazwany zamkniętym', async () => {

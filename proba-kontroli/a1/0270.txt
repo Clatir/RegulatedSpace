@@ -1,0 +1,11 @@
+> klik 400 268  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> klik 330 830  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> ps Get-ScheduledTask | ? TaskPath -match Regul | % { "$($_.TaskName) | $($_.Actions.Execute) | $($_.Actions.Arguments)" }; $k='Registry::HKEY_USERS'; gci …  [2.5 s]
+
+
+State                  : 2
+UserEnabledStartupOnce : 0

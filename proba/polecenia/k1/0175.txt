@@ -1,0 +1,32 @@
+klik 391 357
+czekaj 2
+klik 964 876
+czekaj 3
+klik 1269 26
+czekaj 5
+klik 75 153
+czekaj 5
+klik 295 93 3
+klawisz ctrl-a
+tekst Mozilla Firefox
+czekaj 2
+klik 400 246
+czekaj 2
+zrzut
+klik 242 832
+czekaj 3
+klik 920 267
+czekaj 12
+zrzut
+klik 618 606
+czekaj 12
+zrzut
+klik 832 596
+czekaj 3
+klik 832 596
+czekaj 18
+zrzut
+klik 832 596
+czekaj 14
+zrzut
+psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\prof9.ps1

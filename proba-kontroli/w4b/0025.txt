@@ -1,0 +1,7 @@
+> klik 1014 572  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]

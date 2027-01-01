@@ -1,0 +1,9 @@
+bez-zrzutu
+limit 95
+psu <<XKX
+C:\g\narz.exe gen male C:\g-dane\male-30000 30000 0
+C:\g\narz.exe gen male D:\g-dane\male-30000 30000 0
+C:\g\Krzywa.exe small C:\g-dane\male-30000 1,2,4,8,16,32 C 4000
+C:\g\Krzywa.exe small D:\g-dane\male-30000 1,2,4,8,16,32 D 4000
+C:\g\Krzywa.exe small D:\g-dane\male-30000 1,2,4,8,16,32
+XKX

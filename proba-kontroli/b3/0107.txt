@@ -1,0 +1,14 @@
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\baza4.tgz') | Out-Null …  [0.2 s]
+55766
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\mk.ps1') | Out-Null …  [0.2 s]
+550
+> ps $env:TESTB='1'
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\mk.ps1 baza4 C:\rs\baza4.tgz 2>&1 | Out-String -Width 300  [3.5 s]
+rs-service.exe 1.1.3: zbudowany, 143 plików
+rs-admin.exe 1.1.3: zbudowany, 93 plików
+rs-agent.exe 1.1.3: zbudowany, 167 plików
+rs-setup.exe 1.1.3: zbudowany, 91 plików
+rs-service.exe 1.1.3 (test): zbudowany, 143 plików
+rs-admin.exe 1.1.3 (test): zbudowany, 93 plików
+rs-agent.exe 1.1.3 (test): zbudowany, 167 plików
+rs-setup.exe 1.1.3 (test): zbudowany, 91 plików

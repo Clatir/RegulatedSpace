@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> psu net use \\nas\dane nas12345 /user:nas /persistent:yes 2>&1 | Out-String; ls \\nas\dane | % Name; reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSys …  [8.5 s]
+net : Wystąpił błąd systemu 1219.
+At C:\ProgramData\proba\u985702.ps1:3 char:1
++ net use \\nas\dane nas12345 /user:nas /persistent:yes 2>&1 | Out-Stri ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Wystąpił błąd systemu 1219.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Wielokrotne połączenia z serwerem lub udostępnionym zasobem przez tego samego użytkownika przy użyciu więcej niż jednej
+ nazwy użytkownika są niedozwolone. Rozłącz wszystkie poprzednie połączenia z serwerem lub udostępnionym zasobem i spró
+buj ponownie.
+
+
+Dokumenty
+Zdjecia
+Kopie
+Filmy
+DisableLastAccess = 2  (System Managed, Last Access Time Updates ENABLED)

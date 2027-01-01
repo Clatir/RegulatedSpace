@@ -184,7 +184,7 @@ describe('the quarantine', () => {
     expect(t.lying()).toHaveLength(1)
     // Half of a folder is no folder to give back.
     let h: ReturnType<typeof bin>
-    h = bin({ consent: () => (h.lie(h.lying().map((q) => ({ ...q, partial: true }))), no('blad', 'Nie wszystko.')) })
+    h = bin({ consent: () => (h.lie(h.lying().map((q) => ({ ...q, dir: true, partial: true }))), no('blad', 'Nie wszystko.')) })
     expect(await h.b.erase(S, [h.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringContaining('Część plików jest już usunięta trwale.') as string })
     expect(h.names()).not.toContain('q.restore')
     // The helper's answer was lost, but the work was done.
@@ -1344,6 +1344,25 @@ describe('a part without an answer', () => {
       expect(dark.r).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\f0.tmp', 'C:\\Temp\\f1.tmp'] })
       expect(dark.took).toBeLessThanOrEqual(125_000)
       expect(none.names()).not.toContain('q.restore')
+    })
+    it.each([
+      [false, 'Usuwanie nie doszło do skutku. Ta rzecz leży w kwarantannie.'],
+      [true, 'Usuwanie zostało przerwane, więc część tej rzeczy mogła już zniknąć. Reszta leży w kwarantannie.']
+    ])('at which rs-admin was ended: only a folder can have lost a part of it (folder: %s)', async (dir, why) => {
+      const t: ReturnType<typeof bin> = bin({ consent: () => (t.purged(1), t.lie(t.lying().map((q, k) => (k ? q : { ...q, dir, partial: true as const }))), no('blad', 'Program rs-admin zakończył się kodem 1.')) })
+      const r = await t.b.together(async (steps) => {
+        const moved = await steps.put(things(3), 'Próba')
+        return { ok: true, value: await steps.eraseMoved(moved.ok ? moved.value : []) }
+      })
+      expect(r.ok && !r.value.ok && r.value.held).toEqual([
+        { id: 'q2', path: 'C:\\Temp\\f1.tmp', error: why },
+        { id: 'q3', path: 'C:\\Temp\\f2.tmp', error: 'Usuwanie nie doszło do skutku. Ta rzecz leży w kwarantannie.' }
+      ])
+    })
+    it('a file with the mark of a removal is no proof that anything is gone', async () => {
+      const t: ReturnType<typeof bin> = bin({ consent: () => (t.lie(t.lying().map((q) => ({ ...q, partial: true as const }))), no('blad', 'Program rs-admin zakończył się kodem 1.')) })
+      const r = await t.b.eraseMeasured(things(2), 'Próba')
+      expect(r).toMatchObject({ ok: false, code: 'blad', waiting: [{ id: 'q1' }, { id: 'q2' }], error: 'Program rs-admin zakończył się kodem 1. Nic nie zostało usunięte. Pliki leżą teraz w kwarantannie.' })
     })
     describe('what the list does not show is not gone for that', () => {
       const BOTH: PutItem[] = [...things(2), ...things(2, 'g').map((i) => ({ ...i, path: i.path.replace('C:', 'D:') }))]

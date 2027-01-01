@@ -72,7 +72,9 @@ const NOTHING = 'Nic nie zostało usunięte.'
 /** Of a thing found in the list: nobody knows whether it changed on its way, which the service says only in its answer. */
 const FOUND = 'Pomocnik przerwał pracę w trakcie przenoszenia, więc ta rzecz nie została usunięta. Leży w kwarantannie.'
 const INTACT = 'Usuwanie nie doszło do skutku. Ta rzecz leży w kwarantannie.'
-const HALF = 'Część tej rzeczy jest już usunięta trwale. Reszta leży w kwarantannie.'
+const HALF = 'Usuwanie zostało przerwane, więc część tej rzeczy mogła już zniknąć. Reszta leży w kwarantannie.'
+/** The mark says only that the removal had begun: a folder can have lost some of its files by then, and a file that lies there is whole. */
+const cut = (q: QuarantineItem): boolean => q.partial === true && q.dir
 const PERHAPS = 'Nie wiadomo, czy ta rzecz została już usunięta. Sprawdź to na ekranie „Kwarantanna”.'
 const REASON = 'Usunięte z ekranu „Dysk”'
 const FOR_GOOD = 'Usuń trwale'
@@ -732,7 +734,7 @@ export function createBin(d: BinDeps): Bin {
     for (const side of sides) {
       if (!(await reread(side))) continue
       const here = new Map(lying[side].map((q) => [q.id, q]))
-      for (const id of open[side]) if (here.has(id)) removal.lies.set(id, { id, path: pathOf(id), ...(here.get(id)!.partial ? { error: HALF } : why) })
+      for (const id of open[side]) if (here.has(id)) removal.lies.set(id, { id, path: pathOf(id), ...(cut(here.get(id)!) ? { error: HALF } : why) })
       if (open[side].every((id) => here.has(id))) continue
       // The tidying before the list has written down also what rs-admin had no time to.
       const lines = side === 'near' ? await linesSince(earliest(removal.since)) : d.books.entries()
@@ -995,7 +997,7 @@ export function createBin(d: BinDeps): Bin {
       const why = new Map((done.ok ? done.value.left : (done.left ?? [])).map((l) => [l.id, l]))
       const lies = now.lies.map((id) => why.get(id) ?? removal.lies.get(id)!)
       if (!now.unknown.length && (done.ok || done.named || !lies.length)) return over(done.ok ? done.value : lies.length ? { files: 0, bytes: 0 } : { ...counted_, note }, lies)
-      const halves = new Set([...lying.near, ...lying.far].flatMap((q) => (q.partial ? [q.id] : [])))
+      const halves = new Set([...lying.near, ...lying.far].flatMap((q) => (cut(q) ? [q.id] : [])))
       const some = now.gone.length > 0 || lies.some((l) => halves.has(l.id))
       const count = now.gone.length ? `Usunięto trwale: ${positions(now.gone.length)} z ${ids.length}.` : some ? 'Część plików jest już usunięta trwale.' : ''
       if (now.unknown.length) {

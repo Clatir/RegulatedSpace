@@ -1,0 +1,17 @@
+> host systemctl restart smbd; systemctl is-active smbd  [0.1 s]
+active
+> psu 'N: widoczny: ' + (Test-Path N:\)  [7.0 s]
+N: widoczny: True
+> klik 660 130  [0.3 s]
+> czekaj 4  [4.0 s]
+> klik 748 293  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 347 335  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> klik 510 335  [0.3 s]
+> czekaj 45  [45.0 s]
+> zrzut   [0.1 s]
+> klik 1365 335  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

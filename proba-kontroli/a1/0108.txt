@@ -1,0 +1,32 @@
+> siec on  [0.0 s]
+kabel sieciowy: on
+> czekaj 20  [20.0 s]
+> psu function ile($n,$b){ $t=Measure-Command $b; "$n : $([math]::Round($t.TotalSeconds,2)) s" } …  [4.9 s]
+utworzenie i pierwszy uchwyt : 0.11 s
+drugi uchwyt, odczyt : 0.01 s
+drugi uchwyt, UNC : 0.01 s
+daty : 0.1 s
+czytanie : 0.06 s
+> host smbstatus 2>/dev/null | head -20  [0.0 s]
+
+Samba version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8
+PID     Username     Group        Machine                                   Protocol Version  Encryption           Signing              
+----------------------------------------------------------------------------------------------------------------------------------------
+14962   nas          nas          127.0.0.1 (ipv4:127.0.0.1:59952)          SMB3_11           -                    partial(AES-128-CMAC)
+16280   nas          nas          127.0.0.1 (ipv4:127.0.0.1:58070)          SMB3_11           -                    AES-128-CMAC         
+
+Service      pid     Machine       Connected at                     Encryption   Signing     
+---------------------------------------------------------------------------------------------
+dane         16280   127.0.0.1     Fri Jan  1 02:30:06 2027 UTC     -            AES-128-CMAC
+dane         14962   127.0.0.1     Fri Jan  1 02:16:19 2027 UTC     -            AES-128-CMAC
+
+
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Zdjecia/2024-Mazury   Fri Jan  1 02:30:06 2027
+16280        1002       DENY_WRITE 0x120089    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2024-Mazury/IMG_0001.jpg   Fri Jan  1 02:30:06 2027
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:30:06 2027
+> klik 1019 315  [0.3 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]

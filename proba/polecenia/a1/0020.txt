@@ -1,0 +1,7 @@
+klik 488 190
+klik 907 295
+czekaj 6
+zrzut
+host echo $DYSKI; find $DYSKI/nas | head -60; du -sh $DYSKI/nas
+spokoj 60
+czekaj 5

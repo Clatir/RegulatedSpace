@@ -1,0 +1,6 @@
+> klik 1247 526  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> klawisz down  [0.1 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]

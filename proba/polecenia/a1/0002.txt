@@ -1,0 +1,4 @@
+host rm -f ${DYSKI:?}/nas.tar; df -h / | tail -1
+psu net use; Get-ChildItem N:\ | % Name
+migawka czysta
+migawki

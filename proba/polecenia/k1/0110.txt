@@ -1,0 +1,6 @@
+klik 400 489
+czekaj 1
+migawka z7
+klik 1315 822
+czekaj 3
+zrzut

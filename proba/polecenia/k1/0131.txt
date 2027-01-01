@@ -1,0 +1,45 @@
+klik 1021 157
+czekaj 4
+tekst Q:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 9
+zrzut
+klik 1021 157
+czekaj 4
+tekst R:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 9
+zrzut
+klik 1021 157
+czekaj 4
+tekst S:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 9
+zrzut
+klik 1021 157
+czekaj 4
+tekst T:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 9
+zrzut
+klik 1021 157
+czekaj 4
+tekst W:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 9
+zrzut

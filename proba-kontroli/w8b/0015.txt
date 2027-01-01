@@ -1,0 +1,93 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-t-s11.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f …  [0.2 s]
+Running 7 tests using 1 worker
+
+  ok 1 tests\windows\quarantine.spec.ts:2206:1 › zadanie chroni swój skrypt i folder startowy, ale nie dane obok, a wyłączone nie chroni niczego (8.7s)
+  ok 2 tests\windows\quarantine.spec.ts:2234:1 › zadanie dodane, wyłączone, włączone i usunięte między poleceniami: usługa wie o tym przy następnym (28.1s)
+  ok 3 tests\windows\quarantine.spec.ts:2266:1 › lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło, a po nieudanym czytaniu jeszcze raz (34.5s)
+zaplanowane zadania: 8 odmów w 2180 ms
+  ok 4 tests\windows\quarantine.spec.ts:2357:1 › czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna (8.3s)
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":29}
+  ok 5 tests\windows\quarantine.spec.ts:3298:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (18.1s)
+  x  6 tests\windows\quarantine.spec.ts:3339:1 › wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden (1.2s)
+
+  ok 7 tests\windows\quarantine.spec.ts:3563:1 › dysk czytany kilkoma odczytami naraz i z wyprzedzeniem oddaje to samo, co czytany zwyczajnie, i nic starego (24.2s)
+
+
+  1) tests\windows\quarantine.spec.ts:3339:1 › wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  0
+    + Received  + 24
+
+    @@ -1,26 +1,50 @@
+      Object {
+    +   "alone": Object {
+    +     "errors": Array [
+    +       0,
+    +     ],
+    +     "sent": 0,
+    +     "waits": 1,
+    +   },
+    +   "aloneDisk": Object {
+    +     "errors": Array [
+    +       1117,
+    +     ],
+    +     "sent": 0,
+    +     "waits": 1,
+    +   },
+    +   "aloneFile": Object {
+    +     "errors": Array [
+    +       5,
+    +     ],
+    +     "sent": 0,
+    +     "waits": 1,
+    +   },
+        "disk": Object {
+          "errors": Array [
+            1117,
+            1117,
+          ],
+    +     "sent": 2,
+          "waits": 1,
+        },
+        "file": Object {
+          "errors": Array [
+            0,
+            0,
+            5,
+          ],
+    +     "sent": 3,
+          "waits": 1,
+        },
+        "handle": Object {
+          "errors": Array [
+            0,
+            0,
+          ],
+    +     "sent": 2,
+          "waits": 2,
+        },
+        "volumes": Array [
+          "\\Device\\HarddiskVolume3",
+          "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1",
+
+      3342 |   expect(r.code, r.out).toBe(0)
+      3343 |   const refused = 5, broken = 1117
+    > 3344 |   expect(JSON.parse(r.out)).toEqual({
+           |                             ^
+      3345 |     file: { errors: [0, 0, refused], waits: 1 },
+      3346 |     disk: { errors: [broken, broken], waits: 1 },
+      3347 |     handle: { errors: [0, 0], waits: 2 },
+        at C:\rs\s11\tests\windows\quarantine.spec.ts:3344:29
+
+    Error Context: test-results\windows\windows-quarantine-wspólne-2577b-ski-dynamiczne-to-nie-jeden\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-wspólne-2577b-ski-dynamiczne-to-nie-jeden\error-context.md
+
+  1 failed
+    tests\windows\quarantine.spec.ts:3339:1 › wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden 
+  6 passed (3.9m)
+KONIEC

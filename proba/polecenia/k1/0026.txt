@@ -1,0 +1,3 @@
+klik 80 187
+czekaj 6
+spokoj 20

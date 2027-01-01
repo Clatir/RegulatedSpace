@@ -59,7 +59,7 @@ namespace RegulatedSpace
                 foreach (ProcessState p in all.Values)
                 {
                     Node parent;
-                    if (p.Created < started || Has(p) || !nodes.TryGetValue(p.Parent, out parent)) continue;
+                    if (p.Created < started || Has(p) || Seen(p) || !nodes.TryGetValue(p.Parent, out parent)) continue;
                     // The number of its parent belongs to another process by now, and that one is old enough to have opened it.
                     ProcessState now;
                     if (all.TryGetValue(p.Parent, out now) && now.Created != parent.Created && now.Created <= p.Created) continue;
@@ -78,13 +78,19 @@ namespace RegulatedSpace
             bool any = false;
             foreach (ProcessState p in all.Values)
             {
-                ProcessState o;
-                if (p.Created < started || Has(p) || (last.TryGetValue(p.Pid, out o) && o.Created == p.Created)) continue;
+                if (p.Created < started || Has(p) || Seen(p)) continue;
                 if (Opened(p, all) || Opened(p, last) || !ours(p)) continue;
                 nodes[p.Pid] = new Node { Created = p.Created };
                 any = true;
             }
             return any;
+        }
+
+        /// <summary>It was there at the last look and was not taken in: the one that opened it was known then, or may have ended since.</summary>
+        bool Seen(ProcessState p)
+        {
+            ProcessState then;
+            return last.TryGetValue(p.Pid, out then) && then.Created == p.Created;
         }
 
         static bool Opened(ProcessState p, Dictionary<long, ProcessState> there)

@@ -70,6 +70,20 @@ describe.skipIf(!able)('the processes of an uninstaller', () => {
     expect(looks([[[4, 0, 1]], [[4, 0, 1], [10, 4, 300], [20, 10, 310]]])).toEqual(['none', 'none'])
   })
 
+  it('nor what such a program has opened, once it has ended and its number belongs to nobody', () => {
+    const s = [4, 0, 1]
+    expect(looks([[s, [10, 4, 100]], [s, [10, 4, 200], [20, 10, 210]], [s, [20, 10, 210]], [s, [20, 10, 210], [21, 20, 400]]])).toEqual(['own', 'none', 'none', 'none'])
+    // The same while the uninstaller itself works on, under another number.
+    expect(looks([[s, [10, 4, 100], [11, 10, 105]], [s, [10, 4, 200], [11, 10, 105], [20, 10, 210]], [s, [11, 10, 105], [20, 10, 210]], [s, [20, 10, 210]]])).toEqual(['own', 'own', 'own', 'none'])
+  })
+
+  it('one that showed nothing of its own when it was first seen is not taken in later, nor is what it opens', () => {
+    const s = [4, 0, 1]
+    expect(tree([[s, [10, 4, 100]], [s, [13, 12, 120]], [s, [13, 12, 120], [14, 13, 130]]], { ours: [14] })).toMatchObject({ looks: ['own', 'none', 'none'], asked: [13] })
+    // The number of its parent used again by a younger process says nothing of who opened it.
+    expect(tree([[s, [10, 4, 100]], [s, [12, 4, 130], [13, 12, 120]], [s, [13, 12, 120]]], { ours: [13] })).toMatchObject({ looks: ['own', 'own', 'own'] })
+  })
+
   it('a child that is older than the new owner of the number is still of the uninstaller', () => {
     expect(looks([[[4, 0, 1], [10, 4, 100]], [[4, 0, 1], [10, 4, 300], [12, 10, 200]]])).toEqual(['own', 'own'])
   })

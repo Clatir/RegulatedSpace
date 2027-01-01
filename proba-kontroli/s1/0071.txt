@@ -1,0 +1,17 @@
+> host docker inspect -f '{{.Config.Cmd}} {{.Args}}' s415; docker exec s415 sh -c 'ps | head; ls /run/samba /var/run/samba 2>/dev/null | head -20'  [0.1 s]
+[sleep infinity] [infinity]
+PID   USER     TIME  COMMAND
+    1 root      0:00 sleep infinity
+    7 root      0:00 sh -c ps | head; ls /run/samba /var/run/samba 2>/dev/null | head -20
+   13 root      0:00 ps
+   14 root      0:00 head
+/run/samba:
+ncalrpc
+
+/var/run/samba:
+ncalrpc
+> klik 925 451  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 738 499  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,37 @@
+> wroc zegar0  [14.7 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 3  [3.0 s]
+> ps auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}","{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable | Out-Null …  [1.6 s]
+> klik 75 153  [0.3 s]
+> czekaj 9  [9.0 s]
+> klik 295 93  [0.3 s]
+> tekst Firefox  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 400 246  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 242 832  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 920 267  [0.3 s]
+> czekaj 9  [9.0 s]
+> zrzut   [0.2 s]
+> klik 618 608  [0.4 s]
+> czekaj 13  [13.0 s]
+> zrzut   [0.1 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc1.ps1  [3.7 s]
+03:46:28.491 start  helper.exe (rodzic rs-agent.exe)
+03:46:28.929 start  consent.exe (rodzic svchost.exe)
+03:46:37.991 koniec consent.exe, zyl 9 062 ms
+03:46:38.006 start  helper.exe (rodzic helper.exe)
+03:46:38.930 start  uninstaller.exe (rodzic helper.exe)
+03:46:39.090 start  Un_A.exe (rodzic uninstaller.exe)
+03:46:39.112 koniec uninstaller.exe, zyl 182 ms
+03:46:39.124 koniec helper.exe, zyl 1 118 ms
+03:46:39.224 koniec helper.exe, zyl 10 733 ms
+teraz zyja: Un_A()
+> klik 832 596  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> klik 832 596  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]

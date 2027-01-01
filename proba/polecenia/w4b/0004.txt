@@ -1,0 +1,14 @@
+limit 400
+ps <<X
+Get-Process RegulatedSpace -EA 0 | ? { $_.MainWindowHandle -ne 0 } | % { [void]$_.CloseMainWindow() }
+Start-Sleep 4
+cd C:\rs\base; git pull -q --ff-only 2>&1 | Out-String; git log --oneline -1
+cmd /c "npm run dist:win 2>&1" | select -last 2
+"przed: " + (Get-Process RegulatedSpace -EA 0).Count
+Start-Process C:\rs\base\release\RegulatedSpace-Setup.exe
+Start-Sleep 25
+$a="$env:LOCALAPPDATA\Programs"; gci $a -Recurse -Filter app.asar | % { "$($_.FullName) $($_.LastWriteTime) $((Get-FileHash $_.FullName).Hash.Substring(0,12))" }
+"zbudowany: " + (Get-FileHash C:\rs\base\release\win-unpacked\resources\app.asar).Hash.Substring(0,12)
+X
+spokoj 20
+zrzut

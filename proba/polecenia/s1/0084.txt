@@ -1,0 +1,13 @@
+klik 875 271
+czekaj 3
+klik 282 528
+czekaj 1
+zrzut
+klik 1085 216
+czekaj 5
+host ls -A /proba/s420/pelny
+klik 145 119
+czekaj 2
+klik 1287 139
+czekaj 5
+zrzut

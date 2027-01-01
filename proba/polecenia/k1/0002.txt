@@ -1,0 +1,8 @@
+migawki
+ps <<X
+Get-Date; (gcim Win32_OperatingSystem).Caption; whoami
+gci 'C:\Program Files','C:\Program Files (x86)','C:\Users\Test\AppData\Local\Programs' -ea 0 | % FullName
+gci C:\Users -Force | % Name
+Get-Volume | ft DriveLetter,FileSystem,Size,SizeRemaining | Out-String
+X
+migawka czysta

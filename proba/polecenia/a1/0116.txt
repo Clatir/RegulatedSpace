@@ -1,0 +1,18 @@
+host rm -rf $DYSKI/nas/Duzo; df -h / | tail -1
+migawki
+klik 72 85
+czekaj 2
+klik 700 150
+czekaj 2
+klik 400 393
+czekaj 1
+klik 1315 822
+czekaj 3
+klik 962 271
+czekaj 5
+klik 72 289
+czekaj 4
+zrzut
+kolko 800 600 15
+czekaj 1
+zrzut

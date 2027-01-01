@@ -102,8 +102,19 @@ namespace RegulatedSpace
             this.folder = folder;
         }
 
-        /// <summary>As the command began: a cluster for a mark of each of its things would not be missed here.</summary>
-        public bool Roomy { get { return Volume.FreeBytes > 64L << 20; } }
+        /// <summary>
+        /// Now, for a disk can fill up while many things go back: a cluster for each of the marks on their way would not be missed here.
+        /// Some disks have clusters of 2 MB. false also when Windows does not say.
+        /// </summary>
+        public bool Roomy
+        {
+            get
+            {
+                const long spare = 64L << 20, clusters = 256;
+                ulong available, total, free;
+                return Native.GetDiskFreeSpaceEx(Volume.Root, out available, out total, out free) && available > (ulong)Math.Max(spare, clusters * Volume.ClusterBytes);
+            }
+        }
 
         static string FolderName { get { return QuarantineRules.FolderName + (Names.Test ? " Test" : ""); } }
         static string AsideName { get { return FolderName + ".obcy-"; } }

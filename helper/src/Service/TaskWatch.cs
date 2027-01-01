@@ -38,6 +38,8 @@ namespace RegulatedSpace
 #if RS_TEST
         /// <summary>How many times the scheduler was asked, and how many times the watch began anew.</summary>
         static int reads, turns;
+        /// <summary>The next reading fails.</summary>
+        static bool broken;
 #endif
 
         /// <summary>From now on. When the service starts, so that the first list asked for can already be kept.</summary>
@@ -73,18 +75,29 @@ namespace RegulatedSpace
                 if (!watched || Changed.WaitOne(0)) Watch();
                 if (known != null && Age.ElapsedMilliseconds < KeptMs) return known;
                 bool whole, quiet = watched && Quiet.ElapsedMilliseconds > SettleMs;
-                Age.Restart();
+                // Gone before the new one is read: should that fail, the old one must not pass for it.
+                known = null;
 #if RS_TEST
                 reads++;
+                bool fails = broken;
+                broken = false;
+                if (fails) throw new IOException("lista zadań przerwana przez test");
 #endif
                 List<string[]> all = Scheduler.Commands(out whole);
-                known = quiet && whole ? all : null;
+                if (quiet && whole)
+                {
+                    known = all;
+                    Age.Restart();
+                }
                 return all;
             }
         }
 
 #if RS_TEST
-        /// <summary>A list that is kept gets read again after its time, although nothing has changed: 0 = so it was, 1 = it was not, 2 = something kept changing.</summary>
+        /// <summary>
+        /// A list that is kept gets read again after its time, although nothing has changed, and once more when that reading failed:
+        /// 0 = so it was, 1 = not after its time, 2 = something kept changing, 3 = not after the failure.
+        /// </summary>
         public static int SelfTest()
         {
             Begin();
@@ -96,8 +109,13 @@ namespace RegulatedSpace
                 Commands();
                 bool kept = reads == before;
                 Thread.Sleep(KeptMs + 500);
+                broken = true;
+                try { Commands(); }
+                catch (IOException) { }
+                int asked = reads;
+                broken = false;
                 Commands();
-                if (kept && turns == begun) return reads == before + 1 ? 0 : 1;
+                if (kept && turns == begun) return asked == before ? 1 : reads == asked ? 3 : 0;
             }
             return 2;
         }

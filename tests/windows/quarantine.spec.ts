@@ -2258,7 +2258,7 @@ test('zadanie dodane, wyłączone, włączone i usunięte między poleceniami: u
   }
 })
 
-test('lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło', () => {
+test('lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło, a po nieudanym czytaniu jeszcze raz', () => {
   test.setTimeout(5 * 60_000)
   const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks'], {}, 4 * 60_000)
   expect(r.code, r.out).toBe(0)
@@ -3298,6 +3298,28 @@ test('ostatni wolny klaster zostaje dla folderu, do którego rzecz wraca: znak p
     expect(readFileSync(path)).toHaveLength(5000)
     expect(statfsSync('V:\\').bfree).toBeGreaterThan(0)
   })
+})
+
+test('dysk zapełnia się w trakcie przywracania: znak powrotu pyta o miejsce teraz, a nie na początku polecenia', async () => {
+  test.setTimeout(3 * 60_000)
+  await smallDisk('D:\\rs-zapelnia.vhd', 'V', false, async () => {
+    const dir = 'V:\\Ostatni', path = `${dir}\\${'w'.repeat(200)}`
+    mkdirSync(dir)
+    const id = (await put(file(path, 5000)))[0]!.id!
+    file(`${dir}\\${'z'.repeat(200)}`, 0)
+    file('V:\\jeden.bin', 4096)
+    expect(statfsSync('V:\\').bfree * 4096).toBeGreaterThan(64 << 20)
+    rmSync(`${POINT}.here`, { force: true })
+    writeFileSync(POINT, JSON.stringify({ pause: 'restore.mark', ms: 12_000 }))
+    let over = false
+    const asked = pipe.ask('q.restore', { ids: [id] }, LONG).finally(() => { over = true })
+    while (!existsSync(`${POINT}.here`)) await sleep(5)
+    fillDisk('V')
+    rmSync('V:\\jeden.bin')
+    expect({ free: statfsSync('V:\\').bfree, over }).toEqual({ free: 1, over: false })
+    expect(await asked).toMatchObject({ ok: true, results: [{ id, path }] })
+    expect(readFileSync(path)).toHaveLength(5000)
+  }, 160)
 })
 
 test('znak powrotu ma własne miejsce na dysku, na który czeka się wtedy krócej, ale tylko gdy miejsca jest z zapasem', async () => {

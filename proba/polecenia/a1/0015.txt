@@ -1,0 +1,3 @@
+spokoj 60
+czekaj 8
+spokoj 30

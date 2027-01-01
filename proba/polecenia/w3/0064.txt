@@ -1,0 +1,11 @@
+limit 300
+klik 1090 216
+czekaj 4
+zrzut
+psu $f='C:\Users\Test\Downloads\7z2409-x64.exe'; (Get-FileHash $f).Hash; fsutil file queryEA $f | sls 'Ea Name'; Test-Path 'C:\Users\Test\.vscode\extensions\proba-0.4.1\server\serwer-proba.exe'
+psu '{0:x}' -f [int][IO.File]::GetAttributes('C:\Users\Test\Documents\Chmura\tylko w chmurze.bin')
+klik 168 221
+czekaj 20
+kolko 800 600 12
+czekaj 2
+zrzut

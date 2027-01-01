@@ -2226,6 +2226,38 @@ test('zadanie chroni swój skrypt i folder startowy, ale nie dane obok, a wyłą
   }
 })
 
+test('zadanie dodane, wyłączone, włączone i usunięte między poleceniami: usługa wie o tym przy następnym', async () => {
+  const dir = shared('Zadania w trakcie')
+  const path = file(`${dir}\\narzedzie testowe.exe`)
+  const free = async (when: string): Promise<void> => {
+    const r = await attempt(path)
+    expect(r, when).toEqual({ path, id: expect.any(String) })
+    await back(r.id!)
+  }
+  const kept = async (when: string): Promise<void> => expect(await attempt(path), when).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/Narzedzie testowe/) })
+  const named = `-TaskPath '\\rs-test\\' -TaskName 'Narzedzie testowe'`
+  const steps: [string, (when: string) => Promise<void>][] = [
+    [`Register-ScheduledTask ${named} -User 'SYSTEM' -Action (New-ScheduledTaskAction -Execute '${path}') | Out-Null`, kept],
+    [`Disable-ScheduledTask ${named} | Out-Null`, free],
+    [`Enable-ScheduledTask ${named} | Out-Null`, kept],
+    [`Set-ScheduledTask ${named} -Action (New-ScheduledTaskAction -Execute 'cmd.exe') | Out-Null`, free],
+    [`Set-ScheduledTask ${named} -Action (New-ScheduledTaskAction -Execute '${path}') | Out-Null`, kept],
+    [`Unregister-ScheduledTask ${named} -Confirm:$false`, free]
+  ]
+  try {
+    for (const [step, expected] of steps) {
+      // Longer than the service waits before it trusts a list, and the second time it goes by the one it has.
+      await sleep(2500)
+      for (let i = 0; i < 2; i++) await (expected === kept ? free : kept)(`przed: ${step}`)
+      ps(step)
+      await expected(`po: ${step}`)
+      await expected(`po, drugi raz: ${step}`)
+    }
+  } finally {
+    ps(`Get-ScheduledTask -TaskPath '\\rs-test\\' -EA 0 | Unregister-ScheduledTask -Confirm:$false; $s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').DeleteFolder('rs-test', 0)`)
+  }
+})
+
 test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
   const dir = shared('Założył instalator')
   const folder = `${dir}\\Instalator\\dane`

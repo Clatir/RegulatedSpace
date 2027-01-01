@@ -53,6 +53,7 @@ namespace RegulatedSpace
             if (!Hardening.Privilege("SeBackupPrivilege")) Log.Warn("brak uprawnienia SeBackupPrivilege");
             Scans.Clean();
             Tickets.DropExpired();
+            TaskWatch.Begin();
             scans = new Scans();
             commands = new Commands(config, scans);
             server = new PipeServer(config.Owner, commands.OnLine, delegate(Client c) { scans.ClientGone(c); commands.Frames.ClientGone(c); }, scans.BusyFor);

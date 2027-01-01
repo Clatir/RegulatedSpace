@@ -109,15 +109,16 @@ namespace RegulatedSpace
             return f;
         }
 
-        /// <summary>Of every action of an enabled task that starts a program: the name of the task, the program, its arguments and the folder it starts in, as they are written.</summary>
-        public static List<string[]> Commands()
+        /// <summary>Of every action of an enabled task that starts a program: the name of the task, the program, its arguments and the folder it starts in, as they are written. `whole` = every task could be read.</summary>
+        public static List<string[]> Commands(out bool whole)
         {
             List<string[]> all = new List<string[]>();
-            Commands(Root(), all);
+            whole = true;
+            Commands(Root(), all, ref whole);
             return all;
         }
 
-        static void Commands(object folder, List<string[]> all)
+        static void Commands(object folder, List<string[]> all, ref bool whole)
         {
             object tasks = Call(folder, "GetTasks", WithHidden);
             for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++)
@@ -134,12 +135,12 @@ namespace RegulatedSpace
                     }
                 }
                 // One that is gone, or has a definition Windows itself cannot read, does not run, and says nothing of the others.
-                catch (COMException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
-                catch (IOException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
-                catch (UnauthorizedAccessException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
+                catch (COMException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
+                catch (IOException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
+                catch (UnauthorizedAccessException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
             }
             object folders = Call(folder, "GetFolders", 0);
-            for (int i = 1; i <= Convert.ToInt32(Get(folders, "Count")); i++) Commands(Do(folders, "Item", BindingFlags.GetProperty, i), all);
+            for (int i = 1; i <= Convert.ToInt32(Get(folders, "Count")); i++) Commands(Do(folders, "Item", BindingFlags.GetProperty, i), all, ref whole);
         }
 
         /// <summary>The file of a task by its disk, not by a letter, which means to the client whatever the client wants it to.</summary>

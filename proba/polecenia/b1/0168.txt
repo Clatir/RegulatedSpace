@@ -1,0 +1,16 @@
+klik 195 255
+czekaj 1
+klik 195 303
+czekaj 1
+zrzut
+klik 1175 182
+spokoj 30
+czekaj 2
+ps <<X
+$t=@(); foreach($d in '\\?\G:\Dlugie','\\?\G:\Dziwne'){ $s=New-Object Collections.Stack; $s.Push($d); while($s.Count){ $x=$s.Pop(); foreach($y in [IO.Directory]::GetDirectories($x)){ $t+="D $y"; $s.Push($y)}; foreach($y in [IO.Directory]::GetFiles($x)){ $t+="F $y" } } }
+$t | sort | sc C:\ProgramData\dowod\dlugie2.txt -Encoding UTF8; "$($t.Count) rozne: $(@(compare (gc C:\ProgramData\dowod\dlugie1.txt) (gc C:\ProgramData\dowod\dlugie2.txt)).Count)"
+X
+klik 72 85
+czekaj 2
+klik 820 356
+czekaj 2

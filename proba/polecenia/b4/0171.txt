@@ -1,0 +1,3 @@
+limit 180
+psu powershell -NoProfile -ExecutionPolicy Bypass -File C:\pomiar\instaluj.ps1 1.1.4
+bez-zrzutu

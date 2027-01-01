@@ -1,0 +1,6 @@
+psu <<X
+$env:PATH = "C:\pomiar\node;" + $env:PATH
+Start-Process cmd.exe -WindowStyle Hidden -WorkingDirectory C:\pomiar -ArgumentList '/d /c node zad.mjs wersja:1.1.4 oproznij:sprzatanie:C:1 temp:10000:1:c pliczek:C:6 pliczek:D:6 temp:10000:1:c wiele:D:5000:1 temp:10000:2:c > C:\pomiar\wyjscie.txt 2>&1'
+"ruszyło"
+X
+bez-zrzutu

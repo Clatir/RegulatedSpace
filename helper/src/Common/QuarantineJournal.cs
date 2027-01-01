@@ -71,7 +71,8 @@ namespace RegulatedSpace
         static string File_ { get { return Places.Journal + "\\operations.jsonl"; } }
 
         /// <summary>For writing to the file, and for waiting until it is on the disk; of the two, `Turn` first.</summary>
-        static readonly object Gate = new object(), Turn = new object();
+        static readonly object Gate = new object();
+        static readonly SleepingLock Turn = new SleepingLock();
         /// <summary>Lines written by this program, under `Gate`, and how many of them are on the disk, under `Turn`.</summary>
         static long added, saved;
 
@@ -151,7 +152,7 @@ namespace RegulatedSpace
                 .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
             if (movedAtMs > 0) line.Set("movedAt", movedAtMs);
             byte[] b = Lines.Bytes(Json.Write(line));
-            if (Full()) lock (Turn) lock (Gate) Shorten();
+            if (Full()) using (Turn.Take()) lock (Gate) Shorten();
             lock (Gate)
             {
                 bool whole = false;
@@ -191,7 +192,7 @@ namespace RegulatedSpace
         /// </summary>
         static void Lasting(long line)
         {
-            lock (Turn)
+            using (Turn.Take())
             {
                 if (saved >= line) return;
                 long all;

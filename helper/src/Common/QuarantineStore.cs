@@ -493,7 +493,7 @@ namespace RegulatedSpace
         /// Held by whoever adds a name to a folder or takes one away while many threads do so in the same folder. NTFS lets in one at
         /// a time, and those who queue there wait many times longer than it would take them all one after another.
         /// </summary>
-        static readonly object Turn = new object();
+        static readonly SleepingLock Turn = new SleepingLock();
 
         public QuarantineEntry Create()
         {
@@ -501,7 +501,7 @@ namespace RegulatedSpace
             e.Id = Guid.NewGuid().ToString("N");
             byte[] rights = Folders.Descriptor(Rights);
             int status;
-            lock (Turn)
+            using (Turn.Take())
             {
                 status = NtFile.Open(folder, e.Id, Look | Native.DELETE, NtFile.FILE_CREATE, FolderOptions, Native.SHARE_ALL, rights, out e.Folder);
                 if (status >= 0) QuarantineFile.OneName(e.Folder);
@@ -658,7 +658,7 @@ namespace RegulatedSpace
             SafeFileHandle h;
             int status = NtFile.Open(folder, e.Id, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, null, out h);
             if (status < 0) return;
-            using (h) lock (Turn) status = NtFile.DeleteNow(h);
+            using (h) using (Turn.Take()) status = NtFile.DeleteNow(h);
             if (status < 0) Log.Warn("wpis kwarantanny " + e.Id + " nie jest pusty");
         }
 

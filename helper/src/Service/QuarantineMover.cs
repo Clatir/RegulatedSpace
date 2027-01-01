@@ -49,7 +49,7 @@ namespace RegulatedSpace
         /// </summary>
         static readonly SemaphoreSlim Middle = new SemaphoreSlim(8);
         /// <summary>As QuarantineStore.Turn, for the folders things come from and go back to.</summary>
-        static readonly object Turn = new object();
+        static readonly SleepingLock Turn = new SleepingLock();
         /// <summary>This one is there. A mover works for one thread at a time.</summary>
         bool middle;
 
@@ -760,7 +760,7 @@ namespace RegulatedSpace
             for (int i = 1; ; i++)
             {
                 int status;
-                lock (Turn) status = NtFile.Move(thing, folder, name);
+                using (Turn.Take()) status = NtFile.Move(thing, folder, name);
                 if (status != NtFile.STATUS_ACCESS_DENIED && status != NtFile.STATUS_SHARING_VIOLATION) return status;
                 if (i >= patience.Tries)
                 {

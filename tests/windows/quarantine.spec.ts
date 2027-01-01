@@ -3348,6 +3348,13 @@ test('zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na
   }
 })
 
+test('wątki, które czekają na swoją kolej przy zapisie, śpią, a nie zajmują procesora', () => {
+  const r = run(exe('helper-test', 'rs-service'), ['selftest-lock'])
+  // In hundredths of one processor: 0 to 3 here, and with a plain `lock` 24 to 50.
+  expect(r.code, r.out).toBeGreaterThanOrEqual(0)
+  expect(r.code, r.out).toBeLessThan(12)
+})
+
 test('liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis', async () => {
   const dir = fresh('Watki')
   const paths = Array.from({ length: 12 }, (_, i) => file(`${dir}\\${i}.txt`, 100))

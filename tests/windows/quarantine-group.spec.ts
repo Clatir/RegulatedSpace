@@ -422,8 +422,8 @@ test('prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni,
   ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*${owner.sid}:RX' | Out-Null`)
   mine('M', ...paths)
   mine('R', paths[1]!)
-  const during = async (point: object, what: string): Promise<{ results: PutResult[]; said: string }> => {
-    const items = await wishes(paths.filter((p) => existsSync(p)))
+  const during = async (point: object, what: string, stamps = true): Promise<{ results: PutResult[]; said: string }> => {
+    const items = (await wishes(paths.filter((p) => existsSync(p)))).map(({ stamp, ...i }) => (stamps ? { ...i, stamp } : i))
     return meanwhile(point, what, () => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[])
   }
   const open = (path: string): string => `try { [IO.File]::Open('${path}', 'Open', 'ReadWrite', 'None').Dispose(); 'wolny' } catch { 'zajęty'.Substring(0, 3) }`
@@ -431,8 +431,12 @@ test('prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni,
   expect(first.said.split(/\s+/)).toEqual(['wolny', 'zaj'])
   expect(first.results.filter((r) => r.error)).toMatchObject([{ path: paths[1], code: 'uprawnienia' }])
   await back(first.results.filter((r) => r.id).map((r) => r.id!))
-  // The eighth one of them: its rights change after the first look at them.
-  const second = await during({ pause: 'group.claim', after: 6 }, `icacls '${paths[7]}' /inheritance:r /grant:r '*S-1-5-32-544:F' '*${owner.sid}:R'`)
+  // Nor for a moment: it does not come to its claim, so at the third one that does, the two before are held already.
+  const moment = await during({ pause: 'group.claim', after: 2 }, `${open(paths[2]!)}; ${open(paths[3]!)}`)
+  expect(moment.said.split(/\s+/)).toEqual(['zaj', 'wolny'])
+  await back(moment.results.filter((r) => r.id).map((r) => r.id!))
+  // The eighth one of them: its rights change after the first look at them. Without its mark nothing else would tell.
+  const second = await during({ pause: 'group.claim', after: 6 }, `icacls '${paths[7]}' /inheritance:r /grant:r '*S-1-5-32-544:F' '*${owner.sid}:R'`, false)
   expect(second.results.filter((r) => r.error)).toMatchObject([1, 7].map((i) => ({ path: paths[i], code: 'uprawnienia' })))
   expect(groups()).toHaveLength(1)
   await back(second.results.filter((r) => r.id).map((r) => r.id!))

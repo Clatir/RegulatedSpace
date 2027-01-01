@@ -1,0 +1,5 @@
+host ss -tnp 'sport = :445'; smbcontrol smbd debug 5; ls -la /var/log/samba | head; testparm -s 2>/dev/null | grep -i 'log\|multi'
+klik 1018 510
+czekaj 14
+zrzut
+host date +%T; ls -A /proba/nas/Kopie; grep -a -n -i 'lease_break\|break\|defer\|delay' /var/log/samba/log.* | tail -40 | cut -c1-220

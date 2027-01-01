@@ -38,6 +38,10 @@ const END = 64 * 1024
 const PART = 200
 /** So much is read in one command: „Przerwij” and the progress come between. */
 const PART_BYTES = 1024 ** 3
+/** The helper reads several files at once, so large ones come sooner together. Only where a part is quickly read: „Przerwij” throws away the one it breaks off. */
+const MOST_BYTES = 4 * PART_BYTES
+const QUICK_MS = 8000
+const SLOW_MS = 20_000
 /** A line to the helper ends at 1 MiB; a letter may take six bytes of it. */
 const PART_LETTERS = 150_000
 const UNREAD_SHOWN = 200
@@ -156,21 +160,22 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     }
   }
 
-  const parts = (list: DoubleCandidate[], bytesOf: (c: DoubleCandidate) => number): DoubleCandidate[][] => {
-    const out: DoubleCandidate[][] = []
+  /** `most` is asked before every part. */
+  function* parts(list: DoubleCandidate[], bytesOf: (c: DoubleCandidate) => number, most: () => number = () => PART_BYTES): Generator<DoubleCandidate[]> {
+    let part: DoubleCandidate[] = []
     let bytes = 0
     let letters = 0
     for (const c of list) {
-      let last = out.at(-1)
-      if (!last || last.length >= PART || bytes + bytesOf(c) > PART_BYTES || letters + c.row.path.length > PART_LETTERS) {
-        out.push((last = []))
+      if (part.length && (part.length >= PART || bytes + bytesOf(c) > most() || letters + c.row.path.length > PART_LETTERS)) {
+        yield part
+        part = []
         bytes = letters = 0
       }
-      last.push(c)
+      part.push(c)
       bytes += bytesOf(c)
       letters += c.row.path.length
     }
-    return out
+    if (part.length) yield part
   }
 
   /**
@@ -244,7 +249,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     let why = ''
 
     /** Asks part after part. A part that failed takes only its own files; after some in a row nobody is asked any more. */
-    const each = async <T>(list: DoubleCandidate[][], ask: (part: DoubleCandidate[]) => Promise<T[] | string>, use: (part: DoubleCandidate[], items: T[]) => void): Promise<void> => {
+    const each = async <T>(list: Iterable<DoubleCandidate[]>, ask: (part: DoubleCandidate[]) => Promise<T[] | string>, use: (part: DoubleCandidate[], items: T[]) => void): Promise<void> => {
       let failed = 0
       for (const part of list) {
         if (stopping) return
@@ -278,6 +283,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       const total = asked.reduce((s, c) => s + bytesOf(c), 0)
       let done = 0
       let inPart = 0
+      let most = PART_BYTES
       const off = d.link.onEvent((e) => {
         if (e.type !== 'digest.progress' || e.runId !== reading) return
         inPart = Math.max(inPart, Number(e.bytes) || 0)
@@ -287,7 +293,12 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
         inPart = 0
         tell({ phase, done, total })
         const bytes = part.reduce((s, c) => s + bytesOf(c), 0)
+        const since = performance.now()
         const r = await d.link.agent('files.digest', { runId: reading!, paths: part.map((c) => c.row.path), whole }, waitFor(bytes))
+        const took = performance.now() - since
+        if (!r.ok || took > SLOW_MS) most = Math.max(PART_BYTES, most / 2)
+        // A part cut off by the number of its files says nothing about larger ones.
+        else if (took < QUICK_MS && bytes > most / 2) most = Math.min(MOST_BYTES, most * 2)
         done += bytes
         if (r.ok && Array.isArray(r.items)) return r.items as Digest[]
         if (!stopping) {
@@ -298,7 +309,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
         return r.error ?? 'Program pomocniczy nie odczytał plików.'
       }
       try {
-        await each(parts(asked, bytesOf), ask, (part, answer) => {
+        await each(parts(asked, bytesOf, () => most), ask, (part, answer) => {
           const items = new Map(answer.map((i) => [i.path, i]))
           for (const c of part) {
             const i = items.get(c.row.path)

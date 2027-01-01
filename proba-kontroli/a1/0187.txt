@@ -1,0 +1,11 @@
+> klik 1330 138 3  [0.6 s]
+> tekst surogat  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 400 256  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> klik 1098 822  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\dodcisk.ps1 | sc C:\ProgramData\dowod\dz3.txt; "roznice: $((compare (gc C:\ProgramData\dowod\dz2.txt) (gc C:\ProgramData\dowod\ …  [1.6 s]
+roznice: 0

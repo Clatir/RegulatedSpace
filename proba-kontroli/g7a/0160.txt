@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b165116.txt -Encoding utf8  [1.3 s]
+{"rodzaj":"male","plikow":3000,"bajtow":19973892,"ms":4734}
+{"scen":"male-3000@DC","build":"base","round":0,"ms":10642,"f.start":97,"f.check":206,"f.copy":5238,"f.compare":5102,"cpu":54,"D":{"odcz":6000,"zap":2346,"MBo":41,"MBz":21},"C":{"odcz":3018,"zap":4309,"MBo":21,"MBz":78},"p.rs-agent":4687,"pliki":3000}
+{"scen":"male-3000@DC","build":"n1","round":0,"ms":9466,"f.start":96,"f.check":108,"f.copy":2609,"f.compare":6653,"cpu":67,"D":{"odcz":5997,"zap":132,"MBo":41,"MBz":1},"C":{"odcz":3023,"zap":4354,"MBo":22,"MBz":80},"p.rs-agent":5563,"pliki":3000}

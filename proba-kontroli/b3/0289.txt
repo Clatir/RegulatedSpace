@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))) } …  [3.2 s]
+zainstalowana = skan: True
+zainstalowana = base: False

@@ -1,0 +1,4 @@
+bez-zrzutu
+host <<XX
+tc qdisc del dev lo root; tc qdisc show dev lo; ping -c 3 -q 127.0.0.1 | tail -1
+XX

@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> limit 190  [0.0 s]
+> psu whoami; mkdir C:\g -Force | Out-Null; mkdir C:\rs -Force | Out-Null; git config --global core.autocrlf false; git config --global core.longpaths true …  [18.7 s]
+pc-test\test
+
+
+2cef63da Kontrakt 1.1.5: dziennik m├│wi, co si─Ö sta┼éo; profil przegl─ůdarki, partia bez odpowiedzi
+rs-service.exe 1.1.4: zbudowany, 147 plik├│w
+rs-admin.exe 1.1.4: zbudowany, 95 plik├│w
+rs-agent.exe 1.1.4: zbudowany, 169 plik├│w
+rs-setup.exe 1.1.4: zbudowany, 93 plik├│w
+
+PresentMon-2.6.1-x64.exe rs-admin.exe rs-agent.exe rs-service.exe rs-setup.exe

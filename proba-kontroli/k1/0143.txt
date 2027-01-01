@@ -1,0 +1,70 @@
+> klik 385 779  [0.4 s]
+> czekaj 3  [3.0 s]
+> klik 1021 157  [0.4 s]
+> czekaj 4  [4.0 s]
+> tekst N:\Kopie  [0.4 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 526 465  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> host smbstatus -L 2>/dev/null | tail -n +5 | head -12  [0.1 s]
+37502        1002       DENY_NONE  0x11019b    RDWR       LEASE(RWH)       /proba/nas   Kopie/~RegulatedSpace proba 9a9fd8a870f8425e8ddf61856860f0d0.tmp/a   Fri Jan  1 02:47:57 2027
+37502        1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 9a9fd8a870f8425e8ddf61856860f0d0.tmp/b   Fri Jan  1 02:47:57 2027
+37502        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   Kopie   Fri Jan  1 02:47:57 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:47:00 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 9a9fd8a870f8425e8ddf61856860f0d0.tmp   Fri Jan  1 02:47:57 2027
+37502        1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 9a9fd8a870f8425e8ddf61856860f0d0.tmp   Fri Jan  1 02:47:57 2027
+37502        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   .   Fri Jan  1 02:47:57 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:47:04 2027
+> czekaj 9  [9.0 s]
+> zrzut   [0.2 s]
+> klik 1021 157  [0.3 s]
+> czekaj 4  [4.0 s]
+> tekst P:\Kopie  [0.4 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 526 465  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> host smbstatus -L 2>/dev/null | tail -n +5 | head -12  [0.1 s]
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:47:00 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:47:04 2027
+> czekaj 9  [9.0 s]
+> zrzut   [0.2 s]
+> klik 1021 157  [0.4 s]
+> czekaj 4  [4.0 s]
+> tekst S:\Kopie  [0.4 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 526 465  [0.4 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> host smbstatus -L 2>/dev/null | tail -n +5 | head -12  [0.1 s]
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:47:00 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:47:04 2027
+> czekaj 9  [9.0 s]
+> zrzut   [0.2 s]
+> klik 1021 157  [0.4 s]
+> czekaj 4  [4.0 s]
+> tekst N:\Kopie  [0.4 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 526 465  [0.4 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.3 s]
+> host smbstatus -L 2>/dev/null | tail -n +5 | head -12  [0.0 s]
+37502        1002       DENY_NONE  0x11019b    RDWR       LEASE(RWH)       /proba/nas   Kopie/~RegulatedSpace proba 9b9bf3be9fd24df490e6241a57832b69.tmp/a   Fri Jan  1 02:49:06 2027
+37502        1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 9b9bf3be9fd24df490e6241a57832b69.tmp/b   Fri Jan  1 02:49:06 2027
+37502        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   Kopie   Fri Jan  1 02:49:05 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:47:00 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 9b9bf3be9fd24df490e6241a57832b69.tmp   Fri Jan  1 02:49:06 2027
+37502        1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 9b9bf3be9fd24df490e6241a57832b69.tmp   Fri Jan  1 02:49:06 2027
+37502        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   .   Fri Jan  1 02:49:05 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:47:04 2027
+> czekaj 9  [9.0 s]
+> zrzut   [0.3 s]

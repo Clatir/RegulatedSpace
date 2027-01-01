@@ -1,0 +1,46 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+55409
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [0.2 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+13258
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [0.2 s]
+1756
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [0.2 s]
+11192
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 11:33:45
+> ps & C:\rs\sys.ps1 "powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\awaria.ps1 prad put.half" …  [40.6 s]
+== prad put.half (pieczecie i dziennik na V)
+obraz w 144 ms
+zatrzymany: put.half
+  na miejscu 200, w kwarantannie 0, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 200, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 0, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 1; leży 0; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 0; bez opisu 0
+  wróciło teraz 0; całych na swoim miejscu 200 z 200; zostało folderów w kwarantannie 0, pieczęci 0
+Windows has scanned the file system and found no problems.
+
+== proces put.half (pieczecie i dziennik na V)
+zatrzymany: put.half
+  na miejscu 99, w kwarantannie 101, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 99, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 0; znaczniki w pieczęci 0, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 101, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 101; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 101; bez opisu 0
+  wróciło teraz 101; całych na swoim miejscu 200 z 200; zostało folderów w kwarantannie 1, pieczęci 1
+== proces back.half (pieczecie i dziennik na V)
+zatrzymany: back.half
+  na miejscu 101, w kwarantannie 99, w obu 0, w żadnym 0; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 99, wróciło 101, zaczęte usuwanie 0; znaczniki w pieczęci 200, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 101, usunięcia 0; sprzątnięte grupy 0; leży 99; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 99; bez opisu 0
+  wróciło teraz 99; całych na swoim miejscu 200 z 200; zostało folderów w kwarantannie 1, pieczęci 1
+== proces purge.half (pieczecie i dziennik na V)
+zatrzymany: purge.half
+  na miejscu 0, w kwarantannie 99, w obu 0, w żadnym 101; zła treść 0, bez opisu 0, obcy numer 0, puste grupy 0; nie przyszło 0, zaczęty powrót 0, wróciło 0, zaczęte usuwanie 99; znaczniki w pieczęci 200, urwane wiersze stanu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 101; sprzątnięte grupy 0; leży 99; bez opisu 0
+  porządek: dopisane przeniesienia 0, powroty 0, usunięcia 0; sprzątnięte grupy 0; leży 99; bez opisu 0
+  wróciło teraz 99; całych na swoim miejscu 99 z 200; zostało folderów w kwarantannie 1, pieczęci 1

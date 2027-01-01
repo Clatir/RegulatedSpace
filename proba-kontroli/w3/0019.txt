@@ -1,0 +1,28 @@
+> limit 400  [0.0 s]
+> wroc stary  [20.3 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> psu! 1..3 | % { Start-Process 'C:\Program Files\Mozilla Firefox\uninstall\helper.exe'; Start-Sleep 6; Get-Process Un_A,helper,uninstaller -ea 0 | Stop-Proc …  [30.3 s]
+> ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' }  [2.5 s]
+11:18:25.419 start helper.exe pid=0x86c rodzic=powershell.exe
+11:18:27.625 start uninstaller.exe pid=0x194c rodzic=helper.exe
+11:18:27.847 start Un_A.exe pid=0x2968 rodzic=uninstaller.exe
+11:18:27.879 koniec uninstaller.exe pid=0x194c rodzic=
+11:18:27.892 koniec helper.exe pid=0x86c rodzic=
+11:18:31.484 koniec Un_A.exe pid=0x2968 rodzic=
+11:18:33.497 start helper.exe pid=0x1864 rodzic=powershell.exe
+11:18:33.854 start uninstaller.exe pid=0x2200 rodzic=helper.exe
+11:18:34.064 start Un_A.exe pid=0x2aa8 rodzic=uninstaller.exe
+11:18:34.108 koniec uninstaller.exe pid=0x2200 rodzic=
+11:18:34.127 koniec helper.exe pid=0x1864 rodzic=
+11:18:39.529 koniec Un_A.exe pid=0x2aa8 rodzic=
+11:18:41.541 start helper.exe pid=0x2120 rodzic=powershell.exe
+11:18:41.875 start uninstaller.exe pid=0x2858 rodzic=helper.exe
+11:18:42.087 start Un_A.exe pid=0x2db4 rodzic=uninstaller.exe
+11:18:42.113 koniec uninstaller.exe pid=0x2858 rodzic=
+11:18:42.127 koniec helper.exe pid=0x2120 rodzic=
+11:18:47.570 koniec Un_A.exe pid=0x2db4 rodzic=
+> zrzut   [0.1 s]
+> usun-migawke stary  [1.3 s]
+usunięta
+> migawka stary  [39.9 s]
+zapisana

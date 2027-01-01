@@ -1,0 +1,4 @@
+> limit 250  [0.0 s]
+> ps & C:\ProgramData\kier\easpis.ps1 C:\  [3.1 s]
+plikow 0, z EA 0 (0 B), OFFLINE/RECALL wg Windowsa 0, odmowy 0
+-- w C:\Users: 0

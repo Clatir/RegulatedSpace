@@ -232,17 +232,20 @@ namespace RegulatedSpace.SlowCli
                     FakeService.Ask(q, r);
                     break;
                 case "tree":
-                    List<long> strangers = ((List<object>)q["foreign"]).ConvertAll<long>(delegate(object x) { return Convert.ToInt64(x, CultureInfo.InvariantCulture); });
-                    ProcessTree tree = new ProcessTree(Json.Long(q, "first", 0), false, Json.Long(q, "started", 0), delegate(long n) { return strangers.Contains(n); });
-                    List<object> looks = new List<object>();
+                    List<long> strangers = Numbers(q["foreign"]), ours = Numbers(q["ours"]);
+                    List<object> asked = new List<object>(), looks = new List<object>();
+                    ProcessTree tree = new ProcessTree(Json.Long(q, "first", 0), false, Json.Long(q, "started", 0), Table(q["before"]), delegate(long n) { return strangers.Contains(n); },
+                        delegate(ProcessState p) { asked.Add(p.Pid); return ours.Contains(p.Pid); });
                     foreach (object look in (List<object>)q["looks"])
                     {
-                        Dictionary<long, ProcessState> there = new Dictionary<long, ProcessState>();
-                        foreach (long[] x in Rows(look)) there[x[0]] = new ProcessState { Pid = x[0], Parent = x[1], Created = x[2] };
+                        Dictionary<long, ProcessState> there = Table(look);
                         tree.Look(there);
                         looks.Add(tree.Alive(there, false) ? tree.Alive(there, true) ? "own" : "foreign" : "none");
                     }
-                    r.Set("looks", looks);
+                    r.Set("looks", looks).Set("asked", asked);
+                    break;
+                case "names folder":
+                    r.Set("names", ProcessTree.Names(Json.Str(q, "command"), Json.Str(q, "folder")));
                     break;
                 case "follow":
                     Computer.Answer(q, r);
@@ -268,6 +271,15 @@ namespace RegulatedSpace.SlowCli
                 default:
                     throw new FormatException("nieznane pytanie");
             }
+        }
+
+        static List<long> Numbers(object list) { return ((List<object>)list).ConvertAll<long>(delegate(object x) { return Convert.ToInt64(x, CultureInfo.InvariantCulture); }); }
+
+        static Dictionary<long, ProcessState> Table(object look)
+        {
+            Dictionary<long, ProcessState> there = new Dictionary<long, ProcessState>();
+            foreach (long[] x in Rows(look)) there[x[0]] = new ProcessState { Pid = x[0], Parent = x[1], Created = x[2] };
+            return there;
         }
 
         static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), Json.Str(q, "version")); }

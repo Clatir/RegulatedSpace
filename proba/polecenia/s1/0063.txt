@@ -1,0 +1,6 @@
+host umount -l /proba/nas/Pelny; rmdir /proba/nas/Pelny; rm /proba/maly.img; ls /proba; ls -la /proba/s48 /proba/s420; docker ps --format '{{.Names}} {{.Status}}'
+ps Add-Content C:\Windows\System32\drivers\etc\hosts "`r`n10.0.2.2 sa48`r`n10.0.2.2 sa420"
+psu net use U: \\sa48\zwykly nas12345 /user:nas /tcpport:4448 /persistent:no; net use V: \\sa420\pelny nas12345 /user:nas /tcpport:4420 /persistent:no; net use W: \\sa48\pelny /persistent:no; net use X: \\sa420\zwykly /persistent:no; net use
+klik 880 492
+czekaj 1
+zrzut

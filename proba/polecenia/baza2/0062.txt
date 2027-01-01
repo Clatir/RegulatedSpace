@@ -1,0 +1,16 @@
+klawisz esc
+klik 625 330
+czekaj 3
+klik 1008 876
+czekaj 2
+klik 730 252
+czekaj 1
+klik 890 487
+czekaj 4
+zrzut
+klik 789 876
+czekaj 2
+klik 184 680
+czekaj 1
+klik 156 733
+czekaj 4

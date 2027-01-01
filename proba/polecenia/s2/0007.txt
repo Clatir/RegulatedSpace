@@ -1,0 +1,9 @@
+limit 90
+ps <<X
+$env:WSL_UTF8='1'
+wsl.exe -d rs-samba-new -u root -- sh -c "cat /etc/samba/smb.conf; ls -la /dane; tail -12 /var/log/samba/log.smbd; ls /var/log/samba; smbcontrol smbd debug 5"
+cmd /c 'net use T: \\localhost\rs-domyslne nas12345 /user:nas /tcpport:10447 /persistent:no 2>&1'
+cmd /c 'net use \\localhost\IPC$ nas12345 /user:nas /tcpport:10447 /persistent:no 2>&1'
+wsl.exe -d rs-samba-new -u root -- sh -c "tail -60 /var/log/samba/log.smbd | cut -c1-200"
+X
+bez-zrzutu

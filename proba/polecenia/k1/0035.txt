@@ -1,0 +1,11 @@
+klik 1365 335
+czekaj 1
+zrzut
+kolko 700 600 6
+czekaj 1
+zrzut
+kolko 700 600 8
+czekaj 1
+zrzut
+kolko 700 600 20
+czekaj 1

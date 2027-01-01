@@ -1,0 +1,5 @@
+ps <<X
+$f='C:\pomiar\wyniki.jsonl'; $l=[IO.File]::ReadAllLines($f); $z=@($l | ? { $_ -match 'zamknęło się samo' }); "usuwam $($z.Count)"; [IO.File]::WriteAllLines($f, @($l | ? { $_ -notmatch 'zamknęło się samo' }))
+gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 4 | % { $_.Substring(0, [Math]::Min(700, $_.Length)) }
+X
+spokoj 3

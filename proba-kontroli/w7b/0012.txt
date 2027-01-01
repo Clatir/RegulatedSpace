@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 300 | Out-String -Width 900  [0.2 s]
+Running 19 tests using 1 worker
+
+  x   1 tests\windows\quarantine-group.spec.ts:191:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (1.7s)
+
+  x   2 tests\windows\quarantine-group.spec.ts:244:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem (1.7s)
+
+  x   3 tests\windows\quarantine-group.spec.ts:265:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana (3.4s)
+
+  x   4 tests\windows\quarantine-group.spec.ts:286:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (18.5s)
+
+  x   5 tests\windows\quarantine-group.spec.ts:334:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich (2.5s)

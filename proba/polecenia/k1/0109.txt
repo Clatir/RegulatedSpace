@@ -1,0 +1,9 @@
+psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\duzo.ps1
+klik 58 85
+czekaj 3
+klik 759 105
+czekaj 6
+spokoj 60
+klik 600 140
+czekaj 3
+zrzut

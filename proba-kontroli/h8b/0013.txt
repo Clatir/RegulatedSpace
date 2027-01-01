@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> psu! Get-Process czesto -EA 0 | select Id,CPU | Out-String; Stop-Process -Name czesto -Force; Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'bi …  [9.4 s]
+
+   Id        CPU
+   --        ---
+10124 2891,09375
+
+
+
+10588 "C:\WINDOWS\system32\cmd.exe" /c powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\bieg-sumy.ps1 > C:\rs\out-sumy.txt 2>&1 
+5684 powershell  -NoProfile -ExecutionPolicy Bypass -File C:\rs\bieg-sumy.ps1  
+11516 "C:\Program Files\nodejs\node.exe" skroty.mjs 7 D:\pary cieplo raz_4=C:\rs\raz niz_4=C:\rs\niz

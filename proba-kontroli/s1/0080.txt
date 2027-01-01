@@ -1,0 +1,31 @@
+> klik 1017 379  [0.3 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> ps gci 'D:\Z serwera\Album' -Force -Recurse -Exclude 'plik*' | select Name,Length,CreationTime,LastWriteTime,Attributes | ft -Auto | Out-String -Width 20 …  [1.9 s]
+
+Name                             Length  CreationTime        LastWriteTime            Attributes
+----                             ------  ------------        -------------            ----------
+2019                                     27.01.2017 12:00:00 27.01.2017 12:00:00       Directory
+całkiem pusty                            27.01.2017 11:00:00 27.01.2017 11:00:00       Directory
+PUSTY i nie                              27.01.2017 10:00:00 27.01.2017 10:00:00       Directory
+x.bin                            65536   27.01.2017 09:00:00 27.01.2017 09:00:00         Archive
+Wakacje nad morzem                       27.01.2017 08:00:00 27.01.2017 08:00:00       Directory
+raport [kopia] & reszta (1).docx 70000   27.01.2017 07:00:00 27.01.2017 07:00:00         Archive
+drobne                                   27.01.2017 06:00:00 27.01.2017 06:00:00       Directory
+.ustawienia                      11      27.01.2017 13:00:00 27.01.2017 13:00:00 Hidden, Archive
+pobrany.pdf                      7       14.01.2017 17:00:00 14.01.2017 17:00:00         Archive
+pusty.txt                        0       14.01.2017 16:00:00 14.01.2017 16:00:00         Archive
+zdjęcie ąęśżźćńół.jpg            3000001 14.01.2017 15:00:00 14.01.2017 15:00:00         Archive
+
+
+
+
+Stream
+------
+:$DATA
+> host ls -A /proba/s48/zwykly; cd /proba/s48/zwykly/*/*/item && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum  [0.0 s]
+$RegulatedSpace.Quarantine.siec
+c374aac20e84f40f82cbda9231daa0d7081a0a708f5bad67de5a9c55924a0ba1  -
+> klik 875 271  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

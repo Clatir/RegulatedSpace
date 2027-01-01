@@ -1,0 +1,9 @@
+ps <<X
+Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -EA 0 | ? DisplayName | select DisplayName,DisplayVersion | ft | Out-String
+gci C:\,D:\ -EA 0 | select FullName | ft -HideTableHeaders | Out-String
+[Environment]::OSVersion.Version.ToString(); Get-Volume | ft | Out-String
+where.exe node git python
+X
+host <<X
+echo $DYSKI; df -h $DYSKI | tail -1; smbd --version; docker --version; free -m | head -2; nproc; ls -la $DYSKI $DYSKI/nas
+X

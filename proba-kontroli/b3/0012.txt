@@ -1,0 +1,74 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Flush4.cs') | Out-Null …  [0.2 s]
+3643
+> ps cd C:\rs …  [406.1 s]
+--- C: pieczec 300 B
+8 kazdy 8 2      20,33 ms/szt   rund 0 na 0 prosb
+8 lider 8 2      13,29 ms/szt   rund 305 na 1200 prosb
+8 sam 8 2        19,61 ms/szt   rund 563 na 1200 prosb
+32 lider 8 2     11,93 ms/szt   rund 204 na 1200 prosb
+32 sam 8 2       16,18 ms/szt   rund 357 na 1200 prosb
+32 sam 8 1       15,52 ms/szt   rund 239 na 800 prosb
+32 lider 8 1     10,76 ms/szt   rund 103 na 800 prosb
+64 sam 8 1       15,43 ms/szt   rund 249 na 800 prosb
+32 sam 32 1      16,49 ms/szt   rund 245 na 800 prosb
+64 sam 64 1      14,60 ms/szt   rund 215 na 800 prosb
+32 sam 8 0       15,67 ms/szt   rund 249 na 800 prosb
+8 kazdy 8 2      19,95 ms/szt   rund 0 na 0 prosb
+8 lider 8 2      13,14 ms/szt   rund 302 na 1200 prosb
+8 sam 8 2        19,49 ms/szt   rund 552 na 1200 prosb
+32 lider 8 2     14,03 ms/szt   rund 205 na 1200 prosb
+32 sam 8 2       16,53 ms/szt   rund 358 na 1200 prosb
+32 sam 8 1       16,75 ms/szt   rund 250 na 800 prosb
+32 lider 8 1     11,40 ms/szt   rund 103 na 800 prosb
+64 sam 8 1       14,73 ms/szt   rund 243 na 800 prosb
+32 sam 32 1      15,02 ms/szt   rund 221 na 800 prosb
+64 sam 64 1      14,39 ms/szt   rund 173 na 800 prosb
+32 sam 8 0       15,29 ms/szt   rund 239 na 800 prosb
+--- D: pieczec 300 B
+8 kazdy 8 2      7,37 ms/szt   rund 0 na 0 prosb
+8 lider 8 2      1,08 ms/szt   rund 446 na 1200 prosb
+8 sam 8 2        6,30 ms/szt   rund 824 na 1200 prosb
+32 lider 8 2     0,53 ms/szt   rund 248 na 1200 prosb
+32 sam 8 2       5,82 ms/szt   rund 574 na 1200 prosb
+32 sam 8 1       5,86 ms/szt   rund 330 na 800 prosb
+32 lider 8 1     0,43 ms/szt   rund 117 na 800 prosb
+64 sam 8 1       5,50 ms/szt   rund 280 na 800 prosb
+32 sam 32 1      5,69 ms/szt   rund 390 na 800 prosb
+64 sam 64 1      5,92 ms/szt   rund 379 na 800 prosb
+32 sam 8 0       5,57 ms/szt   rund 280 na 800 prosb
+8 kazdy 8 2      6,67 ms/szt   rund 0 na 0 prosb
+8 lider 8 2      0,56 ms/szt   rund 438 na 1200 prosb
+8 sam 8 2        6,96 ms/szt   rund 816 na 1200 prosb
+32 lider 8 2     0,49 ms/szt   rund 251 na 1200 prosb
+32 sam 8 2       5,47 ms/szt   rund 595 na 1200 prosb
+32 sam 8 1       5,51 ms/szt   rund 360 na 800 prosb
+32 lider 8 1     0,42 ms/szt   rund 116 na 800 prosb
+64 sam 8 1       5,30 ms/szt   rund 309 na 800 prosb
+32 sam 32 1      5,17 ms/szt   rund 358 na 800 prosb
+64 sam 64 1      4,21 ms/szt   rund 293 na 800 prosb
+32 sam 8 0       5,88 ms/szt   rund 311 na 800 prosb
+--- C: pieczec 1500 B
+8 kazdy 8 2      20,30 ms/szt   rund 0 na 0 prosb
+8 lider 8 2      10,00 ms/szt   rund 305 na 1200 prosb
+8 sam 8 2        18,33 ms/szt   rund 659 na 1200 prosb
+32 lider 8 2     9,51 ms/szt   rund 204 na 1200 prosb
+32 sam 8 2       13,71 ms/szt   rund 316 na 1200 prosb
+32 sam 8 1       13,18 ms/szt   rund 204 na 800 prosb
+32 lider 8 1     8,82 ms/szt   rund 103 na 800 prosb
+64 sam 8 1       13,66 ms/szt   rund 224 na 800 prosb
+32 sam 32 1      12,47 ms/szt   rund 158 na 800 prosb
+64 sam 64 1      12,01 ms/szt   rund 144 na 800 prosb
+32 sam 8 0       12,40 ms/szt   rund 188 na 800 prosb
+8 kazdy 8 2      21,30 ms/szt   rund 0 na 0 prosb
+8 lider 8 2      9,79 ms/szt   rund 304 na 1200 prosb
+8 sam 8 2        18,19 ms/szt   rund 634 na 1200 prosb
+32 lider 8 2     9,13 ms/szt   rund 206 na 1200 prosb
+32 sam 8 2       14,32 ms/szt   rund 349 na 1200 prosb
+32 sam 8 1       13,54 ms/szt   rund 211 na 800 prosb
+32 lider 8 1     8,76 ms/szt   rund 104 na 800 prosb
+64 sam 8 1       13,96 ms/szt   rund 265 na 800 prosb
+32 sam 32 1      12,73 ms/szt   rund 181 na 800 prosb
+64 sam 64 1      11,68 ms/szt   rund 111 na 800 prosb
+32 sam 8 0       13,61 ms/szt   rund 216 na 800 prosb

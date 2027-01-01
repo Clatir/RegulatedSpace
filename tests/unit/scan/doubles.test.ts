@@ -90,4 +90,25 @@ describe('files that may have a double', () => {
     const nodes = Array.from(comparable(v, MB, none).nodes)
     expect(Object.fromEntries(candidates(v, nodes).map((c) => [c.row.name, c.byHand]))).toEqual({ 'gra.exe': 'obok-programu', 'poziom.pak': 'obok-programu', 'a.jpg': 'wlasne', 'umowa.pdf': 'wlasne', 'film.mp4': null })
   })
+
+  it('a program in a folder of the profile that begins with a dot belongs to the program that keeps it there, an installer in the downloads does not', () => {
+    const exe = 40 * MB
+    const two = { '0.4.1': { server: { 'serwer.exe': exe }, 'opis.json': 9 * MB }, '0.4.2': { server: { 'serwer.exe': exe } } }
+    const v = open({
+      Users: { Test: { '.edytor': { rozszerzenia: two }, '.narzedzie.exe': exe, Downloads: { 'instalator.exe': exe, '.ukryty': { 'drugi.exe': exe } } } },
+      '.poza profilem': { 'trzeci.exe': exe },
+      Kopia: { Users: { Test: { '.edytor': { 'czwarty.exe': exe } } } }
+    })
+    const found = candidates(v, Array.from(comparable(v, MB, none).nodes)).map((c) => [c.row.path, c.byHand])
+    expect(Object.fromEntries(found)).toEqual({
+      'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\server\\serwer.exe': 'obok-programu',
+      'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.2\\server\\serwer.exe': 'obok-programu',
+      'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\opis.json': null,
+      'C:\\Users\\Test\\.narzedzie.exe': null,
+      'C:\\Users\\Test\\Downloads\\instalator.exe': null,
+      'C:\\Users\\Test\\Downloads\\.ukryty\\drugi.exe': null,
+      'C:\\.poza profilem\\trzeci.exe': null,
+      'C:\\Kopia\\Users\\Test\\.edytor\\czwarty.exe': null
+    })
+  })
 })

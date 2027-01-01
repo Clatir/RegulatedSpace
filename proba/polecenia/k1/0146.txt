@@ -1,0 +1,24 @@
+host systemctl restart smbd; ls -la /proba/nas/Kopie; smbd --version
+wroc zainstalowany
+czekaj 20
+klik 58 85
+czekaj 8
+klik 600 140
+czekaj 4
+klik 300 393
+czekaj 1
+prawy 300 393
+czekaj 2
+klik 385 553
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst N:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 12
+zrzut
+klik 1020 333
+czekaj 8

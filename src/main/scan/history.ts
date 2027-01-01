@@ -73,9 +73,10 @@ export class ScanHistory {
   ) {
     mkdirSync(dir, { recursive: true })
     if (!clean) return
+    // `.rss.zst` is from version 1.2.0 or newer, which shows it again when it is back.
     // Left behind by a program closed in the middle of a write or of a walk of folders, or by a removal that got halfway.
     const have = new Set(readdirSync(dir))
-    for (const f of have) if (f.endsWith('.tmp') || f.endsWith('.rss') || (f.endsWith('.rss.gz') && !have.has(f.slice(0, -7) + '.json')) || (ID.test(f.slice(0, -5)) && f.endsWith('.json') && !have.has(f.slice(0, -5) + '.rss.gz'))) drop(join(dir, f))
+    for (const f of have) if (f.endsWith('.tmp') || f.endsWith('.rss') || (f.endsWith('.rss.gz') && !have.has(f.slice(0, -7) + '.json')) || (ID.test(f.slice(0, -5)) && f.endsWith('.json') && !have.has(f.slice(0, -5) + '.rss.gz') && !have.has(f.slice(0, -5) + '.rss.zst'))) drop(join(dir, f))
   }
 
   private file(id: string, ext: string): string {

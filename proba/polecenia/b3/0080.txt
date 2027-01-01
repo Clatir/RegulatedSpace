@@ -1,0 +1,10 @@
+bez-zrzutu
+limit 100
+ps <<XX
+Get-ChildItem C:\Users\Public\rs-b -EA 0 | Out-String
+$j = Start-Job { node C:\rs\probe.mjs 1 x log10=C:\rs\log10\build\helper *> C:\rs\probe.txt }
+Wait-Job $j -Timeout 40 | Out-Null; Get-Content C:\rs\probe.txt -Encoding utf8 | Out-String -Width 250
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'probe|log10' } | Select-Object ProcessId,CommandLine | Format-List | Out-String -Width 250
+Stop-Job $j
+Get-ChildItem C:\ProgramData\RegulatedSpace* -Recurse -Filter *.log -EA 0 | ForEach-Object { $_.FullName; Get-Content $_ -Tail 8 -Encoding utf8 }
+XX

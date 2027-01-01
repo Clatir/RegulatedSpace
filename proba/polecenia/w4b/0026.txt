@@ -1,0 +1,14 @@
+klik 1048 308
+ps <<X
+sc.exe config RegulatedSpaceHelper start= demand
+X
+klik 1294 81
+czekaj 8
+klik 1286 790
+czekaj 8
+spokoj 30
+zrzut
+ps <<X
+sc.exe config RegulatedSpaceHelper start= disabled
+Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\ProgramData\kier\zabij.ps1','do','600','rs-service'; sleep 2; gc C:\ProgramData\kier\zabij.txt
+X

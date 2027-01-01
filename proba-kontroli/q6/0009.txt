@@ -1,0 +1,39 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [1.9 s]
+63484
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [1.9 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [1.9 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [1.9 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [1.9 s]
+13258
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [1.9 s]
+1770
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.mjs') | Out-Null …  [1.6 s]
+10686
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.ps1') | Out-Null …  [1.9 s]
+624
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [1.9 s]
+11348
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [4.6 s]
+
+piątek, 1 stycznia 2027 12:05:00
+> ps & C:\rs\sys.ps1 "C:\rs\proto\grupa.exe fakty C:\gt 5" …  [319.6 s]
+zamknięte 0 | Installed 22 ms, cpu 31, def 0 | Services 41 ms, cpu 47, def 0 | Tasks 572 ms, cpu 94, def 78 | Running 10 ms, cpu 16, def 0 | razem 592; programy 59 usługi 22 zadania 16 procesy 48
+zamknięte 1 | Installed 8 ms, cpu 16, def 0 | Services 42 ms, cpu 31, def 0 | Tasks 506 ms, cpu 78, def 47 | Running 8 ms, cpu 16, def 0 | razem 580; programy 59 usługi 22 zadania 16 procesy 48
+zamknięte 0 | Installed 8 ms, cpu 16, def 0 | Services 28 ms, cpu 31, def 16 | Tasks 3 ms, cpu 0, def 0 | Running 11 ms, cpu 16, def 0 | razem 43; programy 59 usługi 22 zadania 16 procesy 48
+zamknięte 0 | Installed 7 ms, cpu 16, def 0 | Services 26 ms, cpu 31, def 0 | Tasks 2 ms, cpu 0, def 0 | Running 8 ms, cpu 16, def 0 | razem 39; programy 59 usługi 22 zadania 16 procesy 48
+zamknięte 0 | Installed 7 ms, cpu 16, def 0 | Services 29 ms, cpu 31, def 16 | Tasks 3 ms, cpu 0, def 0 | Running 10 ms, cpu 16, def 0 | razem 68; programy 59 usługi 22 zadania 16 procesy 48
+
+{"scen":"grupa","dysk":"C","n":10000,"part":1000,"watki":4,"own":0,"batch":0,"put":{"ms":9388,"cpu":7203,"defender":7203,"zapisy":1692},"list":90,"listed":10000,"restore":{"ms":5743,"cpu":4531,"defender":6266,"zapisy":923},"wrocilo":10000,"takie_same":10000,"purge":{"ms":2554,"cpu":2313,"defender":1391,"zapisy":481},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":4283,"p.foldery":127,"p.zajecie":2140,"p.opis":77,"p.zrzut-opisu":212,"p.pieczec-wstepna":12,"p.nazwy":7118,"p.zrzut-nazw":1,"p.porownanie":179,"p.pieczec":630,"p.dziennik":291,"r.zasady":14,"r.opis":76,"r.foldery":635,"r.otwarcie":249,"r.znak":127,"r.nazwy":4542,"r.zrzut-nazw":0,"r.dziennik":75,"r.sprzatanie":19,"t.opis":106,"t.liczenie":75,"u.opis":85,"u.znak":27,"u.usuwanie":2223,"u.zrzut":4,"u.dziennik":18,"u.sprzatanie":13}}
+
+{"scen":"grupa","dysk":"C","n":10000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":9398,"cpu":6625,"defender":7734,"zapisy":1724},"list":108,"listed":10000,"restore":{"ms":5169,"cpu":4547,"defender":5828,"zapisy":832},"wrocilo":10000,"takie_same":10000,"purge":{"ms":2535,"cpu":2203,"defender":1359,"zapisy":551},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":6449,"p.foldery":46,"p.zajecie":3835,"p.opis":74,"p.zrzut-opisu":209,"p.pieczec-wstepna":13,"p.nazwy":7209,"p.zrzut-nazw":1,"p.porownanie":172,"p.pieczec":651,"p.dziennik":312,"r.zasady":15,"r.opis":49,"r.foldery":595,"r.otwarcie":408,"r.znak":120,"r.nazwy":3826,"r.zrzut-nazw":0,"r.dziennik":128,"r.sprzatanie":20,"t.opis":86,"t.liczenie":71,"u.opis":90,"u.znak":24,"u.usuwanie":2228,"u.zrzut":3,"u.dziennik":18,"u.sprzatanie":13}}
+
+{"scen":"grupa","dysk":"C","n":10000,"part":1000,"watki":4,"own":0,"batch":0,"put":{"ms":7033,"cpu":6813,"defender":6969,"zapisy":1482},"list":98,"listed":10000,"restore":{"ms":5115,"cpu":4688,"defender":5250,"zapisy":926},"wrocilo":10000,"takie_same":10000,"purge":{"ms":3322,"cpu":2453,"defender":1422,"zapisy":566},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1714,"p.foldery":44,"p.zajecie":2396,"p.opis":83,"p.zrzut-opisu":476,"p.pieczec-wstepna":12,"p.nazwy":6711,"p.zrzut-nazw":1,"p.porownanie":211,"p.pieczec":1095,"p.dziennik":325,"r.zasady":19,"r.opis":42,"r.foldery":568,"r.otwarcie":244,"r.znak":52,"r.nazwy":4031,"r.zrzut-nazw":0,"r.dziennik":132,"r.sprzatanie":20,"t.opis":112,"t.liczenie":79,"u.opis":119,"u.znak":290,"u.usuwanie":2666,"u.zrzut":20,"u.dziennik":20,"u.sprzatanie":13}}
+
+{"scen":"grupa","dysk":"C","n":10000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":7598,"cpu":6125,"defender":7656,"zapisy":1592},"list":83,"listed":10000,"restore":{"ms":5598,"cpu":4672,"defender":6094,"zapisy":799},"wrocilo":10000,"takie_same":10000,"purge":{"ms":2696,"cpu":2234,"defender":1328,"zapisy":544},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1701,"p.foldery":44,"p.zajecie":4055,"p.opis":80,"p.zrzut-opisu":363,"p.pieczec-wstepna":13,"p.nazwy":6524,"p.zrzut-nazw":1,"p.porownanie":171,"p.pieczec":658,"p.dziennik":358,"r.zasady":14,"r.opis":50,"r.foldery":628,"r.otwarcie":428,"r.znak":216,"r.nazwy":4138,"r.zrzut-nazw":0,"r.dziennik":100,"r.sprzatanie":19,"t.opis":105,"t.liczenie":84,"u.opis":84,"u.znak":104,"u.usuwanie":2280,"u.zrzut":2,"u.dziennik":15,"u.sprzatanie":19}}
+
+{"scen":"grupa","dysk":"D","n":10000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":6690,"cpu":4141,"defender":6016,"zapisy":266},"list":79,"listed":10000,"restore":{"ms":3352,"cpu":2297,"defender":3875,"zapisy":160},"wrocilo":10000,"takie_same":10000,"purge":{"ms":2907,"cpu":1719,"defender":1469,"zapisy":89},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1677,"p.foldery":41,"p.zajecie":3278,"p.opis":63,"p.zrzut-opisu":1450,"p.pieczec-wstepna":13,"p.nazwy":2883,"p.zrzut-nazw":1276,"p.porownanie":168,"p.pieczec":93,"p.dziennik":714,"r.zasady":16,"r.opis":48,"r.foldery":527,"r.otwarcie":231,"r.znak":121,"r.nazwy":1905,"r.zrzut-nazw":269,"r.dziennik":212,"r.sprzatanie":15,"t.opis":75,"t.liczenie":58,"u.opis":82,"u.znak":242,"u.usuwanie":2092,"u.zrzut":4,"u.dziennik":341,"u.sprzatanie":11}}

@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\g\b112731.txt -Encoding utf8

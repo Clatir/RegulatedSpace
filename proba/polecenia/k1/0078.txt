@@ -1,0 +1,6 @@
+klik 920 267
+czekaj 2
+zrzut
+czekaj 3
+zrzut
+czekaj 5

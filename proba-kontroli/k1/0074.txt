@@ -1,0 +1,20 @@
+> ps "select vdisk file=C:\ProgramData\kier\zewn.vhdx","attach vdisk" | sc C:\ProgramData\kier\dp3.txt -Encoding ASCII …  [8.0 s]
+DiskPart successfully attached the virtual disk file.
+G: jest: True
+> klik 80 51  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 80 255  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 327 93  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 242 93  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 500 257  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1087 822  [0.3 s]
+> czekaj 4  [4.0 s]
+> ps gci G:\ | % { "$($_.Name) $($_.Length)" }  [1.9 s]
+drugi.mkv 20971520
+wazny film.mkv 20971520

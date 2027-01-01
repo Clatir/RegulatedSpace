@@ -1,0 +1,4 @@
+> ps mkdir C:\ProgramData\kier -Force | Out-Null …  [1.9 s]
+foldery9.ps1 424
+prof9.ps1 1273
+> bez-zrzutu   [0.0 s]

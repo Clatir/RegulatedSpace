@@ -1,0 +1,24 @@
+ps & C:\ProgramData\dowod\kwar.ps1
+klik 72 255
+czekaj 4
+zrzut
+klik 202 182
+czekaj 2
+klik 1175 182
+czekaj 6
+spokoj 60
+klik 72 187
+czekaj 3
+klik 1373 824
+czekaj 4
+klik 1015 398
+czekaj 0.6
+ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force; "zabita $(Get-Date -f HH:mm:ss.fff)" } else { 'nie dziala' }
+czekaj 6
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\kwar.ps1
+klik 386 498
+czekaj 5
+zrzut
+ps & C:\ProgramData\dowod\kwar.ps1

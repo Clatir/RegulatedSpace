@@ -1,0 +1,8 @@
+czekaj 60
+psu <<X
+gci C:\Users\Test\.cargo\bin -ea 0 | % { "$($_.Name) $($_.Length) linki=$((fsutil hardlink list $_.FullName).Count) ea=$(((fsutil file queryEA $_.FullName) -match 'Total') -join '')" }
+& C:\Users\Test\.cargo\bin\rustc.exe --version
+& C:\Users\Test\.cargo\bin\cargo.exe --version
+gci C:\Users\Test\.rustup -Recurse -File -ea 0 | measure Length -Sum | % { "$($_.Count) $($_.Sum)" }
+Get-Process *rust* -ea 0
+X

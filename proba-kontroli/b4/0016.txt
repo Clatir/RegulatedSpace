@@ -1,0 +1,16 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 14 | % { $_.Substring(0, [Math]::Min(1300, $_.Length)) }  [0.2 s]
+02:26:42.528 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"C","plikow":2000,"bajtow":13282584,"proba":1,"zimno":false,"ms":9891,"koniec":"Usunięto trwale: 2 047 plików, 344 MB.×","etapy":[[3,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[7,"bin-progress: Liczę, co zniknie: 0 z 2 017Przerwij ¦ okno: Trwałe usuwanie"],[405,"bin-progress: Czekam na odpowiedź w oknie zgody Windowsa… ¦ okno: Trwałe usuwanie"],[1108,"bin-progress: Usuwam trwale: 28 z 2 047 plikówPrzerwij ¦ okno: Trwałe usuwanie"],[9891,"dymek: Usunięto trwale: 2 047 plików, 344 MB.×"]],"pts":[[113,"bin-progress: Liczę, co zniknie: 0 z 2 017Przerwij ¦ okno: Trwałe usuwanie"],[1108,"bin-progress: Usuwam trwale: 28 z 2 047 pl
+02:26:48.277 cisza po 4514 ms
+02:26:56.574 Zaznaczone: 1 kategoria, 16,3 MB
+02:26:59.608 cisza po 2510 ms
+02:27:53.149 WYNIK {"op":"czyszczenie-trwale","dane":"osobne","dysk":"C","plikow":2000,"bajtow":13282584,"proba":1,"zimno":false,"ms":52045,"koniec":"Usunięto trwale 16,3 MBPliki tymczasoweUsunięto trwale: 2 000 plików, 16,3 MB.Zamknij","etapy":[[2,"clean-progress: Zaczynam… ¦ okno: Trwa czyszczenie"],[3,"clean-progress: Pliki tymczasowe: przenoszę do kwarantanny… ¦ okno: Trwa czyszczenie"],[4,"clean-progress: Pliki tymczasowe: przenoszę do kwarantanny, 0 z 2 000 ¦ okno: Trwa czyszczenie"],[38369,"clean-progress: Pliki tymczasowe: przenoszę do kwarantanny… ¦ okno: Trwa czyszczenie"],[38370,"clean-progress: Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Po „Nie” pliki wrócą na swoje mi
+02:27:53.660 === odniesienie:male:D:1:5000
+02:27:56.707 cisza po 2517 ms
+02:28:01.679 cisza po 4011 ms
+02:28:01.721 BŁĄD odniesienie:male:D:1:5000 Error: narz zmiana pewna D:\odn D:\odn-cel 1: 1 : 2
+
+    at narz (file:///C:/pomiar/rs.mjs:14:29)
+    at Object.odniesienie (file:///C:/pomiar/zad.mjs:94:53)
+    at main (file:///C:/pomiar/zad.mjs:195:21)
+02:28:02.732 === KONIEC
+> bez-zrzutu   [0.0 s]

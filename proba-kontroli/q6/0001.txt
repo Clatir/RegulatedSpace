@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12' …  [11.1 s]
+Microsoft Windows 11 Pro 10.0.26100 | AMD EPYC 9V74 80-Core Processor                 x 4
+C: 3 NTFS 159 GB wolne 106 GB
+D: 3 NTFS 80 GB wolne 75 GB
+Defender: True node: C:\Program Files\nodejs\node.exe git: C:\Program Files\Git\cmd\git.exe 8.3: The volume state is: 0 (8dot3 name creation is ENABLED) The registry state is: 2 (Per volume setting - the default)  Based on the above settings, 8dot3 name creation is ENABLED on "C:"
+zrodla 233
+suma zgodna: True
+> psu $p=Start-Process C:\rs\RegulatedSpace-Setup.exe -ArgumentList '/S' -PassThru -Wait; "instalacja kod $($p.ExitCode)"; sleep 3; Get-Process RegulatedSpa …  [43.8 s]
+instalacja kod 0
+v26.15.1
+C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe
+C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-setup.exe

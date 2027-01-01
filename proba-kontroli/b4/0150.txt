@@ -1,0 +1,8 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 6 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.3 s]
+07:00:02.928 cisza po 6038 ms
+07:00:12.843 cisza po 3022 ms
+07:00:18.212 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"drugi":true,"zimno":false,"ms":2158,"koniec":"Przeniesiono do kwarantanny: „pomiar
+07:00:23.091 cisza po 3021 ms
+07:00:26.887 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":2268,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","e
+07:00:30.902 cisza po 2524 ms
+> bez-zrzutu   [0.0 s]

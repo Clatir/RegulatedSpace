@@ -1,0 +1,8 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 6 | % { $_.Substring(0, [Math]::Min(500, $_.Length)) }  [0.3 s]
+02:45:14.754 cisza po 2507 ms
+02:48:17.613 WYNIK {"op":"czyszczenie-kwarantanna","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":181473,"koniec":"Do kwarantanny trafiło 81,7 MBPliki tymczasoweDo kwarantanny: 10 000 plików, 81,7 MB.Miejsce wróci dopiero po opróżnieniu kwarantanny.CofnijZamknijPrzejdź do Kwarantanny","etapy":[[2,"clean-progress: Zaczynam… ¦ okno: Trwa czyszczenie"],[3,"clean-progress: Pliki tymczasowe: przenoszę do kwarantanny… ¦ okno: Trwa czyszczenie"],[6,"clean-progr
+02:48:20.159 cisza po 2519 ms
+02:49:28.886 WYNIK {"op":"czyszczenie-cofnij","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":67269,"koniec":"Przywrócono: 10 000 pozycji.×","etapy":[[7,""],[67269,"dymek: Przywrócono: 10 000 pozycji.×"]],"pts":[[67269,"dymek: Przywrócono: 10 000 pozycji.×"],[67692,"dymek: Przywrócono: 10 000 pozycji.×"]],"zasoby":{"s":67.36,"cpu":26,"C":{"odczyty":3,"MBodcz":0.1,"zapisy":67628,"MBzap":704.8,"zajety":90,"msOdcz":99.11,"msZap":1.92,"kolejka":1.9},"D":{"odc
+02:49:31.430 cisza po 2518 ms
+02:49:39.959 Zaznaczone: 1 kategoria, 81,7 MB
+> bez-zrzutu   [0.0 s]

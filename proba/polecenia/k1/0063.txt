@@ -1,0 +1,22 @@
+wroc zainstalowany
+czekaj 2
+ps <<X
+mkdir C:\ProgramData\kier -Force | Out-Null
+$v='C:\ProgramData\kier\zewn.vhdx'
+"create vdisk file=$v maximum=600 type=expandable","select vdisk file=$v","attach vdisk","create partition primary","format fs=ntfs label=Zewn quick","assign letter=G" | sc C:\ProgramData\kier\dp.txt -Encoding ASCII
+diskpart /s C:\ProgramData\kier\dp.txt | select -last 2
+$b=New-Object byte[] 20971520; (New-Object Random 4).NextBytes($b); [IO.File]::WriteAllBytes('G:\wazny film.mkv',$b); [IO.File]::WriteAllBytes('G:\drugi.mkv',$b)
+gci G:\ | % { "$($_.Name) $($_.Length)" }
+Get-Disk | ft Number,FriendlyName,BusType
+X
+klik 80 51
+czekaj 2
+klik 58 85
+czekaj 3
+klik 1067 105
+czekaj 8
+spokoj 30
+klik 388 293
+czekaj 2
+klik 500 407
+czekaj 1

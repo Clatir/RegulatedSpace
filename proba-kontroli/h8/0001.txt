@@ -1,0 +1,37 @@
+> bez-zrzutu   [0.0 s]
+> limit 580  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [3.6 s]
+841
+> ps "$env:COMPUTERNAME $([Environment]::OSVersion.Version) $((Get-CimInstance Win32_Processor).Name) $([math]::Round((Get-CimInstance Win32_ComputerSystem …  [14.6 s]
+PC-TEST 10.0.26100.0 INTEL(R) XEON(R) PLATINUM 8573C 8 GB
+zarządzanie nt\system
+D NTFS 80 GB wolne 75
+C NTFS 159 GB wolne 106
+
+Mft Valid Data Length :            250,00 MB
+
+ServerName ShareName UserName     Credential   Dialect NumOpens
+---------- --------- --------     ----------   ------- --------
+nas        dane      PC-TEST\Test PC-TEST\Test 3.1.1   1       
+
+
+
+
+Name           Used (GB)     Free (GB) Provider      Root                                               CurrentLocation
+----           ---------     --------- --------      ----                                               ---------------
+C                  53,27        105,77 FileSystem    C:\                                               WINDOWS\system32
+D                   4,92         75,06 FileSystem    D:\                                                               
+
+
+
+Nowe po��czenia zostan� zapami�tane.
+
+Na li�cie nie ma �adnych wpis�w.
+
+v26.15.1
+git version 2.56.1.windows.2
+False
+
+RealTimeProtectionEnabled
+-------------------------
+                     True

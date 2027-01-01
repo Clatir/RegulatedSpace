@@ -94,9 +94,9 @@ const cleanings = async (): Promise<JournalEntry[]> => ((await agent.service('jo
 
 /**
  * The ticket, the consent (none is shown on the machine of CI) and what was won, as the window asks for them. `summary` = what
- * the journal says of it; undefined = nothing was begun, so there is no line.
+ * the journal says of it, also by what it ended with; undefined = nothing was begun, so there is no line.
  */
-async function clean(what: string, args: Record<string, unknown>, summary?: string): Promise<{ done: Line; freed: unknown }> {
+async function clean(what: string, args: Record<string, unknown>, said?: string | ((done: Line) => string | undefined)): Promise<{ done: Line; freed: unknown }> {
   const before = await cleanings()
   const t = await agent.service('clean.ticket', { what, ...args })
   expect(t, JSON.stringify(t)).toMatchObject({ ok: true, ticketId: expect.stringMatching(/^[0-9a-f]{32}$/), summary: expect.stringContaining('bez cofnięcia') })
@@ -107,6 +107,7 @@ async function clean(what: string, args: Record<string, unknown>, summary?: stri
   // Read once: the number is not kept.
   expect((await agent.service('clean.result', { ticketId: t.ticketId })).freed).toBeUndefined()
   const after = await cleanings()
+  const summary = typeof said === 'function' ? said(done) : said
   if (summary === undefined) expect(after).toEqual(before)
   else {
     expect(after.slice(1)).toEqual(before)
@@ -222,7 +223,7 @@ function freezeNext(): Promise<{ pid: number; go: () => void }> {
 let ready = (): void => undefined
 
 test('a Disk Cleanup that needs too long is left to work, and it is said so; the next try waits for it and is not blocked', async () => {
-  test.setTimeout(6 * 60_000)
+  test.setTimeout(9 * 60_000)
   expect(cleaners()).toBe('')
   oldWindows()
   const listening = new Promise<void>((r) => (ready = r))
@@ -247,7 +248,13 @@ test('a Disk Cleanup that needs too long is left to work, and it is said so; the
     // Its selection was gone before it looked for one, and now it waits for a message to close.
     console.log(`po wznowieniu: cleanmgr ${cleaners()}, Windows.old ${existsSync(OLD)}`)
     if (!existsSync(OLD)) oldWindows()
-    expect((await clean('windows-old', again, OLD_GONE)).done).toMatchObject({ ok: true })
+    // On a busy machine Windows needs longer than the 10 s it is given (twice in 24 runs: over 18 s). The person then reads
+    // „spróbuj jeszcze raz”, and that has to be enough: nothing in the journal until the try that did it.
+    let last: Line
+    let tries = 0
+    do last = (await clean('windows-old', again, (d) => (d.code === 'zajete' ? undefined : OLD_GONE))).done
+    while (last.code === 'zajete' && ++tries < 5)
+    expect(last).toMatchObject({ ok: true })
     expect(existsSync(OLD)).toBe(false)
     expect(cleaners()).toBe('')
   } finally {

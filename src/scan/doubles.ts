@@ -92,12 +92,12 @@ export function candidates(v: ScanView, nodes: readonly number[]): DoubleCandida
     return known
   }
   const users = childNamed(s, t, 0, 'Users')
-  /** `.vscode`, `.cargo`, `.dotnet`: an editor and its like keep programs of their own right in the profile, in a folder with such a name. */
+  /** `.vscode`, `.cargo`, `.dotnet`, `scoop`: an editor and its like keep programs of their own right in the profile, in a folder with such a name. */
   const keptInProfile = (i: number): boolean => {
     if (users <= 0 || !WORKS.has(extOf(s, i))) return false
     let top = s.parent[i]!
     while (top > 0 && s.parent[s.parent[top]!] !== users) top = s.parent[top]!
-    return top > 0 && nameOf(s, top).startsWith('.')
+    return top > 0 && /^(?:\.|scoop$)/i.test(nameOf(s, top))
   }
   return nodes.map((i) => {
     const row = v.row(i)

@@ -95,7 +95,7 @@ describe('files that may have a double', () => {
     const exe = 40 * MB
     const two = { '0.4.1': { server: { 'serwer.exe': exe, 'parser.node': exe, '_ssl.PYD': exe }, 'opis.json': 9 * MB }, '0.4.2': { server: { 'serwer.exe': exe } } }
     const v = open({
-      Users: { Test: { '.edytor': { rozszerzenia: two }, '.narzedzie.exe': exe, Downloads: { 'instalator.exe': exe, 'parser.node': exe, '.ukryty': { 'drugi.exe': exe } } } },
+      Users: { Test: { '.edytor': { rozszerzenia: two }, '.narzedzie.exe': exe, scoop: { apps: { narzedzie: { '1.0': { 'piaty.exe': exe } } } }, 'scoop kopie': { 'szosty.exe': exe }, Downloads: { 'instalator.exe': exe, 'parser.node': exe, '.ukryty': { 'drugi.exe': exe } } } },
       '.poza profilem': { 'trzeci.exe': exe },
       Kopia: { Users: { Test: { '.edytor': { 'czwarty.exe': exe } } } }
     })
@@ -103,6 +103,8 @@ describe('files that may have a double', () => {
     expect(Object.fromEntries(found)).toEqual({
       'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\server\\serwer.exe': 'obok-programu',
       'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.2\\server\\serwer.exe': 'obok-programu',
+      'C:\\Users\\Test\\scoop\\apps\\narzedzie\\1.0\\piaty.exe': 'obok-programu',
+      'C:\\Users\\Test\\scoop kopie\\szosty.exe': null,
       // Libraries under other names.
       'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\server\\parser.node': 'obok-programu',
       'C:\\Users\\Test\\.edytor\\rozszerzenia\\0.4.1\\server\\_ssl.PYD': 'obok-programu',

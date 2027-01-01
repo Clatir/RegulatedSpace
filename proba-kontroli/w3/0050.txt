@@ -1,0 +1,21 @@
+> klik 768 506  [0.4 s]
+> czekaj 45  [45.0 s]
+> zrzut   [0.1 s]
+> psu Get-Process | ? { $_.Name -match 'Regulated|rs-|RS-|consent' } | select Name,Id,StartTime | ft -AutoSize | Out-String -Width 200; foreach($f in 'rs-ag …  [8.5 s]
+
+Name              Id StartTime         
+----              -- ---------         
+RegulatedSpace  5712 1.01.2027 11:24:15
+RegulatedSpace  7644 1.01.2027 11:24:16
+RegulatedSpace 10800 1.01.2027 11:24:16
+RegulatedSpace 11064 1.01.2027 11:24:16
+rs-agent       10808 1.01.2027 11:24:17
+rs-service      1264                   
+
+
+
+36D1ECFA52AD C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe
+E11BE0D15C47 C:\Program Files\RegulatedSpace\rs-agent.exe
+D7DB300575C4 C:\Program Files\RegulatedSpace\rs-service.exe
+DF13B322B0BA C:\Program Files\RegulatedSpace\rs-admin.exe
+5D5800FAB2C0 C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-setup.exe

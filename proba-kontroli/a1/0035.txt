@@ -1,0 +1,42 @@
+> klik 400 488  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 777 271  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> czekaj 1  [1.0 s]
+> prad   [0.6 s]
+prąd odcięty; QEMU 8735
+> czekaj-na-windows   [20.9 s]
+pulpit jest
+> czekaj 15  [15.0 s]
+> ps gci D:\ -force | % Name …  [7.5 s]
+$RECYCLE.BIN
+$RegulatedSpace.Quarantine
+Archiwum
+Filmy
+Kopia zdjęć
+System Volume Information
+zostalo plikow: 16949
+  83868671 KB total disk space.
+   9126148 KB in 17202 files.
+      4744 KB in 43 indexes.
+         0 KB in bad sectors.
+    108963 KB in use by the system.
+     65536 KB occupied by the log file.
+  74628816 KB available on disk.
+
+      4096 bytes in each allocation unit.
+  20967167 total allocation units on disk.
+  18657204 allocation units available on disk.
+Total duration: 1.21 seconds (1213 ms).
+> klawisz win-d  [0.1 s]
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [7.8 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> klik 72 255  [0.3 s]
+> czekaj 4  [4.0 s]

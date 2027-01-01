@@ -479,7 +479,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T727 | Przy przenoszeniu do kwarantanny usługa mówi zdanie bez nazwy programu, a nazwę podaje w `detail`; w `q.restore`, `q.allow` i `q.allowBack` nazwa zostaje w zdaniu. |
 | T728 | `item` nie jest podawany przy rzeczy innego konta. |
 | T729 | Wpis dziennika o rzeczy z innego dysku niż dziennik powstaje dopiero, gdy ten dysk potwierdzi zapis, raz na dysk w jednej operacji; gdy nie potwierdzi, dopisuje go porządek przy następnym poleceniu. |
-| T730 | Folder próbny na serwerze jest otwierany bez prawa usunięcia i usuwany osobnym otwarciem, w razie ciszy serwera ponawianym w tle: Samba odmawia zmian nazw w folderze, który ktoś trzyma z tym prawem. |
+| T730 | Folder próbny na serwerze znika sam z zamknięciem programu, a zmiana nazwy jest próbowana w jego podfolderze trzymanym bez prawa usunięcia: Samba odmawia zmian nazw w folderze, który ktoś trzyma z tym prawem. Po ciszy serwera usuwanie jest ponawiane w tle, a ścieżka tego, co zostało, idzie do logu. |
 | T731 | Gdy serwer odmówi przy próbie, okno podaje jego prawdziwy powód, a numer błędu idzie do logu. |
 | T732 | To, czy serwer ukrywa nazwy z kropką, program czyta z listy folderu, bo nowa Samba o świeżym pliku odpowiada z pamięci. |
 | T733 | Przenoszenie sprawdza w CI prawdziwa Samba w WSL2, stara (4.15) i nowa (4.23), z obrazów przypiętych sumą, jako osobny obszar „Samba”. |

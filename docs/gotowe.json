@@ -12,7 +12,8 @@
       "id": "P.2",
       "opis": "Plik i folder przenosi się na udział Samby i z niego wraca, porównany bajt po bajcie; odmowa ma prawdziwy powód",
       "test": "test na prawdziwej Sambie, przejście O52 na maszynie",
-      "passes": false
+      "passes": true,
+      "dowod": "obszar „Samba” 19/19 na Sambie 4.15 i 4.23 oraz „Dyski sieciowe” i „Przenoszenie” 1–6 na Windowsie, bieg 53171804373, 01.01.2027; gotowe urządzenie NAS: O52"
     },
     {
       "id": "P.3",

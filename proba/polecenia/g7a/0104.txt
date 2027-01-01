@@ -1,0 +1,9 @@
+bez-zrzutu
+host <<X
+uptime; df -h | head; iostat -x 5 2 2>/dev/null | tail -12; top -bn1 | head -14; ls -la /mnt /mnt/* 2>/dev/null | head -20; lsblk
+X
+ps <<X
+$a=Get-Process | select Id,Name,CPU; Start-Sleep 10; $b=Get-Process | select Id,Name,CPU; foreach($p in $b){ $q=$a|?{$_.Id -eq $p.Id}; $d=$p.CPU-$q.CPU; if($d -gt 0.2){ "$($p.Name) $($p.Id) $([math]::Round($d,1))" } }
+Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | sort IODataBytesPersec -desc | select -first 8 Name,IDProcess,IODataBytesPersec,IODataOperationsPersec | ft | Out-String
+Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk | select Name,DiskReadsPersec,DiskWritesPersec,AvgDisksecPerRead,AvgDisksecPerWrite,CurrentDiskQueueLength | ft | Out-String
+X

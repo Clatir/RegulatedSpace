@@ -1,0 +1,6 @@
+psu Get-Process chrome,firefox -EA 0 | group Name | select Name,Count | ft -auto | out-string
+klik 295 93
+tekst Google Chrome
+czekaj 2
+klik 400 246
+czekaj 2

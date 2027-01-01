@@ -1,0 +1,30 @@
+> bez-zrzutu   [0.0 s]
+> limit 240  [0.0 s]
+> ps '@echo off …  [87.5 s]
+stare ustawienia: False, stara kopia: False
+
+  x  1 tests\windows\quarantine.spec.ts:2955:1 › policzyć resztę udaje się dopiero za drugim razem: wpis o przerwanym usuwaniu nie przepada (2.1s)
+  x  2 tests\windows\quarantine.spec.ts:2991:1 › wpis o sprzątaniu Windowsa czeka w pliku: dochodzi raz, a gdy nie daje się zapisać, kwarantanna nie robi przez to pełnego porządku (3.6s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 12
+    + Received  +  1
+    - Array [
+    -   Object {
+    -     "bytes": 81920,
+    -     "files": 2,
+    -     "ok": false,
+    -     "stayed": Object {
+    -       "bytes": 196608,
+    -       "files": 3,
+    -     },
+    -     "what": "usuniecie",
+    -   },
+    - ]
+    + Array []
+    > 2966 |   expect(told(id).slice(2)).toEqual([{ what: 'usuniecie', ok: false, files: one.files - two.files, bytes: one.bytes - two.bytes, stayed: two }])
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: "O:SYG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;S-1-5-21-1326781838-1725453237-3268527573-1003)"
+    Received: "O:SYG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+    > 3010 |     expect(sddl(entry)).toBe(loose)
+  2 failed
+KONIEC 1

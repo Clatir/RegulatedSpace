@@ -109,7 +109,14 @@ namespace RegulatedSpace
         /// What was done on the disk of this entry is there for good, so a line on another disk (`On`) may tell of it; `mark` = a small
         /// file of the entry, for the wait. false = it may not be, and QuarantineReconcile writes the line later.
         /// </summary>
-        public static bool Settled(QuarantineEntry e, string mark) { return Tried(delegate() { QuarantineFile.Settle(e.Folder, mark); }); }
+        public static bool Settled(QuarantineEntry e, string mark)
+        {
+            return Tried(delegate()
+            {
+                QuarantinePoints.Asked("journal.settle");
+                QuarantineFile.Settle(e.Folder, mark);
+            });
+        }
 
         /// <summary>The file, open for as long as somebody has `Many` lines to write; both under `Gate`.</summary>
         static FileStream kept;

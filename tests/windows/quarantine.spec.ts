@@ -3757,6 +3757,25 @@ test('zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na
   }
 })
 
+test('dysk, który nie potwierdza zapisu, zostawia wpis o usunięciu na później: raz na dysk, a nie na rzecz', async () => {
+  const [one, two, other] = [await sized('Pierwsza', 3), await sized('Druga', 2), (await put(file('T:\\obok.txt')))[0]!]
+  const gone = (): number[] => [one.id, two.id].map((id) => told(id).filter((l) => l.what === 'usuniecie').length)
+  // One refusal is enough for both things: nobody asks this disk again for the second one.
+  writeFileSync(POINT, JSON.stringify({ fail: 'journal.settle', passes: 0, times: 1 }))
+  const t = await ticket(one.id, two.id)
+  try {
+    expect(purge(t)).toBe(0)
+    expect(gone()).toEqual([0, 0])
+    // The service asks once as well.
+    await back(other.id!)
+    expect(gone()).toEqual([0, 0])
+  } finally { await pointless() }
+  expect(gone()).toEqual([1, 1])
+  expect(held()).not.toEqual(expect.arrayContaining([one.id]))
+  expect(await purging(t)).toMatchObject({ state: 'koniec', gone: 2 })
+  adds([one.id, two.id])
+})
+
 test('zanik prądu zaraz po wpisie o trwałym usunięciu: na innym dysku niż dziennik jest tak, jak mówi wpis', async () => {
   test.setTimeout(6 * 60_000)
   const image = 'D:\\rs-usuniecie-obraz.vhd', disk = 'D:\\rs-usuniecie.vhd', quarantine = 'V:\\$RegulatedSpace.Quarantine Test'

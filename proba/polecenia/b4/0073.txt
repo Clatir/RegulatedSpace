@@ -1,0 +1,5 @@
+ps <<X
+gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 3 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }
+gcim Win32_Process | ? { $_.Name -in 'node.exe','narz.exe','Robocopy.exe' } | % { "$($_.ProcessId) $($_.ParentProcessId) $($_.Name) $($_.CommandLine)" }
+X
+bez-zrzutu

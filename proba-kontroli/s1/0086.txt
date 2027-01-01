@@ -1,0 +1,31 @@
+> klik 400 542  [0.3 s]
+> prawy 400 542  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 485 702  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1021 191  [0.3 s]
+> czekaj 4  [4.0 s]
+> tekst D:\Z serwera  [0.6 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 614 499  [0.3 s]
+> czekaj 5  [5.0 s]
+> czekaj 2  [2.0 s]
+> klik 1017 349  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> host ls -A /proba/s415/zwykly;  sha256sum /proba/s415/zwykly/*/*/item  [0.0 s]
+$RegulatedSpace.Quarantine.siec
+Album
+Duży
+d96a3396fbce4fc509700c0a9e95e8afae3494a238e2e0ed0b82092dc9da70f3  /proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/828430a49ea64bb69866f082d33a5271/item
+> ps Get-Item 'D:\Z serwera\jeden plik.bin' | select Length,CreationTime,LastWriteTime | ft | Out-String; (Get-FileHash 'D:\Z serwera\jeden plik.bin').Hash  [1.9 s]
+
+  Length CreationTime       LastWriteTime      
+  ------ ------------       -------------      
+50000003 1.05.2016 00:00:00 14.01.2017 01:00:00
+
+
+
+D96A3396FBCE4FC509700C0A9E95E8AFAE3494A238E2E0ED0B82092DC9DA70F3

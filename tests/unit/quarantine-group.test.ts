@@ -251,6 +251,18 @@ describe.skipIf(!able)('what happened to the things of a group', () => {
     expect(over.words[998]).toEqual({ what: 'koniec', at: 499 })
   })
 
+  it('on a disk without room for a second file the new content takes the place of the old one, if it fits there', () => {
+    const steps: Step[] = Array.from({ length: 100 }, (_, i) => [{ what: 'powrot', at: i, n: [i] }, { what: 'koniec', at: i, n: [i] }]).flat()
+    const within = (most: number): ReturnType<typeof log> => tool.ask({ of: 'group.log', steps: steps.map((s) => ({ ...s, n: s.n.map(String) })), anew: true, within: most })[0] as never
+    const a = within(4096)
+    expect(a.length).toBe(4096)
+    expect(Object.values(a.words).map((w) => w.what)).toEqual(Array.from({ length: 100 }, () => 'koniec'))
+    // Nothing of the old lines is left behind it, and there is room for the next ones.
+    expect(text(a.bytes).slice(a.end).trim()).toBe('')
+    expect(a.length - a.end).toBeGreaterThan(3900)
+    expect(within(40).words).toBeNull()
+  })
+
   it('more new names than one line can hold are told in several, also when it is written anew', () => {
     const part = (from: number): Step => ({ what: 'powrot', at: 7, n: Array.from({ length: 250 }, (_, i) => from + i), names: Object.fromEntries(Array.from({ length: 240 }, (_, i) => [String(from + i), `nazwa ${from + i}`])) })
     const steps = [0, 250, 500, 750].map(part)

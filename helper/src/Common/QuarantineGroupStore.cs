@@ -316,8 +316,7 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// Once nothing is on its way: a list that grew long, or has hardly any room left in its place on the disk, is written anew. A disk
-        /// without room for that refuses, and then it stays as it is.
+        /// Once nothing is on its way: a list that grew long, or has hardly any room left in its place on the disk, is written anew.
         /// </summary>
         void Tighten()
         {
@@ -342,12 +341,33 @@ namespace RegulatedSpace
             catch (Win32Exception e) { Log.Warn("grupa w kwarantannie " + Id + ": " + e.Message); }
         }
 
-        /// <summary>With the last words only. The old one is there until the new one is on the disk, and then the new one takes its name.</summary>
+        /// <summary>
+        /// With the last words only. The old one is there until the new one is on the disk, and then the new one takes its name. A disk
+        /// without room for a second one gets it in the place of the old one, or there would soon be no way back for anything that lies
+        /// here. A loss of power in that moment can take words the journal has as well (QuarantineGroupTidy).
+        /// </summary>
         void Anew()
         {
             QuarantineGroupLog next;
             byte[] b = (log ?? QuarantineGroupLog.Read(new byte[0])).Anew(lying.ContainsKey, out next);
             Rest();
+            try { Replaced(b); }
+            catch (Exception e)
+            {
+                QuarantineFile.Remove(Folder, Fresh);
+                b = log == null || !DiskFull.Is(e) ? null : next.Within(b, log.Length);
+                if (b == null) throw;
+                FileStream f = Writing();
+                f.Seek(0, SeekOrigin.Begin);
+                f.Write(b, 0, b.Length);
+                f.Flush();
+                DiskFlush.Lasting(f.SafeFileHandle);
+            }
+            log = next;
+        }
+
+        void Replaced(byte[] b)
+        {
             QuarantineFile.Remove(Folder, Fresh);
             using (FileStream f = Sent(Folder, Fresh, b))
             {
@@ -355,7 +375,6 @@ namespace RegulatedSpace
                 int status = NtFile.Replace(f.SafeFileHandle, QuarantineGroupLog.File);
                 if (status < 0) throw NtFile.Error(status, QuarantineGroupLog.File);
             }
-            log = next;
         }
 
         // ------------------------------------------------------------ the end, and its rights

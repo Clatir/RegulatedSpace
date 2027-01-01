@@ -542,6 +542,19 @@ namespace RegulatedSpace
         }
 
         /// <summary>
+        /// The same content for the place of the old file, when the disk has none for another: what was there before is gone where this ends.
+        /// null = it does not fit.
+        /// </summary>
+        public byte[] Within(byte[] anew, int length)
+        {
+            if (End > length) return null;
+            byte[] b = Empty(length);
+            Array.Copy(anew, b, End);
+            Length = length;
+            return b;
+        }
+
+        /// <summary>
         /// `item`: a file lies there under its number. `known`: its seal has a mark of it, or the journal says that it came; then one
         /// that is not there and of which no line tells went without this program, and nobody may say that it stayed in its place.
         /// </summary>

@@ -45,6 +45,12 @@ namespace RegulatedSpace
                 string id = QuarantineGroupId.Of(g.Id, t.N), path = disk + g.Meta.PathOf(t);
                 QuarantineState state = g.StateOf(t.N, journal.Says(QuarantineJournal.Moved, id));
                 QuarantineGroupLog.Word w = g.WordOf(t.N);
+                // Of this one the list has lost its last word, and the journal has not.
+                if (state == QuarantineState.Lost && journal.Ended(id))
+                {
+                    over.Add(t.N);
+                    continue;
+                }
                 switch (state)
                 {
                     case QuarantineState.Lost:

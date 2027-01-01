@@ -296,6 +296,42 @@ test('foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zaj�
   await nothing()
 })
 
+test('1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty', async () => {
+  test.setTimeout(5 * 60_000)
+  const dir = fresh('Tysiąc folderów')
+  const warm = files(`${dir}\\najpierw`, 12)
+  await back(await put(warm))
+  const paths = files(dir, 1000, 'plik', 1000)
+  const { pid } = await good('hello')
+  const open = (): number => Number(ps(`(Get-Process -Id ${pid as number}).HandleCount`))
+  const items = await wishes(paths)
+  const before = open()
+  /** What it holds in the middle of a command. */
+  const during = async <T>(point: string, work: () => Promise<T>): Promise<[number, T]> => {
+    rmSync(`${POINT}.here`, { force: true })
+    writeFileSync(POINT, JSON.stringify({ pause: point, ms: 4000 }))
+    const asked = work()
+    await waitHere()
+    const held = open()
+    const r = await asked
+    rmSync(POINT, { force: true })
+    return [held, r]
+  }
+  const [there, moved] = await during('group.claimed', () => putAs(items))
+  expect(moved.filter((r) => r.error)).toEqual([])
+  expect(groups()).toHaveLength(1)
+  const [again, returned] = await during('group.back.mark', () => restore(moved.map((r) => r.id!)))
+  expect(returned.filter((r) => r.error)).toEqual([])
+  const after = open()
+  console.log(`uchwyty usługi: ${before} przed, ${there} i ${again} w trakcie, ${after} po`)
+  // A file and its folder each, and not one more of any kind.
+  for (const n of [there, again]) expect(n - before).toBeLessThan(2100)
+  expect(there - before).toBeGreaterThan(1900)
+  expect(after - before).toBeLessThan(50)
+  once([...paths], 'po powrocie')
+  await nothing()
+})
+
 // ------------------------------------------------------------------ each of them is checked
 
 test('w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego', async () => {
@@ -432,6 +468,26 @@ test('folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje nicz
   run('fsutil.exe', ['reparsepoint', 'delete', `${dir}\\pusty`])
   await back(ids)
   once(paths, 'po powrocie')
+  await nothing()
+})
+
+test('zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie', async () => {
+  const dir = fresh('W ostatniej chwili')
+  const paths = files(dir, 12)
+  const items = await wishes(paths)
+  writeFileSync(POINT, '{"pause":"group.moved","ms":3000}')
+  const asked = putAs(items)
+  await waitHere()
+  writeFileSync(`${HOLD}\\${groups()[0]}\\item\\0004`, 'plik Z')
+  const results = await asked
+  await ready()
+  expect(results.filter((r) => r.error)).toEqual([{ path: paths[4], code: 'zmienione', error: `W ostatniej chwili coś się tu zmieniło, więc wszystko wróciło na miejsce: ${paths[4]}` }])
+  expect(readdirSync(dir)).toEqual(['plik 4.txt'])
+  expect(readFileSync(paths[4]!, 'utf8')).toBe('plik Z')
+  const ids = results.filter((r) => r.id).map((r) => r.id!)
+  expect((await list()).items.map((i) => i.id).sort()).toEqual([...ids].sort())
+  await back(ids)
+  expect(readdirSync(dir)).toHaveLength(12)
   await nothing()
 })
 
@@ -638,12 +694,12 @@ test('usługa zabita w losowej chwili 50 razy, z grupą i osobnymi rzeczami nara
   for (let n = 0; cut < 50 && n < 140; n++) {
     const what = n % 2 ? 'q.restore' : 'q.put'
     const dir = fresh('Losowe razem')
-    const paths = files(dir, 200, `los ${n}`, 20)
+    const paths = files(dir, 600, `los ${n}`, 20)
     // These have an entry of their own each: a folder, and a file with two names, one of which stays.
     const folder = `${dir}\\osobny`
     mkdirSync(folder)
     writeFileSync(`${folder}\\w.txt`, 'osobny')
-    const all = [...paths.slice(0, 100), folder, ...paths.slice(100)]
+    const all = [...paths.slice(0, 300), folder, ...paths.slice(300)]
     const items = await wishes(all)
     const ids = what === 'q.restore' ? (await putAs(items)).map((r) => r.id!) : []
     const { pid } = await good('hello')

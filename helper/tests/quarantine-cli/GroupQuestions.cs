@@ -76,6 +76,14 @@ namespace RegulatedSpace.QuarantineCli
             }
             HashSet<int> lies = new HashSet<int>(Numbers(q, "lies"));
             if (Json.Bool(q, "anew", false)) file = log.Anew(lies.Contains, out log);
+            // In the place of a file of this length.
+            int within = (int)Json.Long(q, "within", 0);
+            if (within > 0) file = log.Within(file, within);
+            if (file == null)
+            {
+                a.Set("words", null);
+                return;
+            }
             int cut = (int)Json.Long(q, "cut", file.Length);
             for (int i = cut; i < file.Length; i++) file[i] = (byte)'\n';
             List<int> damage = Numbers(q, "damage");

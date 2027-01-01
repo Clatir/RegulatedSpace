@@ -19,11 +19,9 @@ namespace RegulatedSpace.Files
         public bool Shared;
     }
 
-    public sealed class Mover
+    public sealed partial class Mover
     {
         const int BlockBytes = 4 << 20, Page = 4096, Hole = 64 << 10;
-        /// <summary>Below this a second thread costs more than it saves.</summary>
-        const int Alongside = 1 << 20;
         const long Reserve = 100L << 20, ReserveOfSystem = 5L << 30;
         /// <summary>How long a ready copy waits for its name while something in it is open, and how often it asks.</summary>
         const int NamingMs = 60000;
@@ -34,16 +32,24 @@ namespace RegulatedSpace.Files
         sealed class Entry
         {
             public Listed Name;
-            public int Parent;
+            /// <summary>The folder it lies in, null = it is the thing itself; and which one it is there.</summary>
+            public Entry Up;
+            public int Place;
+            /// <summary>Of a folder: what lies in it, in the order of the names.</summary>
+            public List<Entry> Inside;
+            /// <summary>The place in `all`.</summary>
+            public int Index;
             public ItemFacts Facts;
             public List<DataFacts> Data;
             public byte[] Rights, Extra;
             public bool LetterCase;
-            /// <summary>The entry with the same file under its first name; -1 = this is the first.</summary>
-            public int First = -1;
-            /// <summary>Of a first name: how many more there are, and how many of them the copy still waits for.</summary>
+            /// <summary>The entry with the same file under its first name, and under the one before this; null = this is the first.</summary>
+            public Entry First, After;
+            /// <summary>Of a first name: how many more there are, how many of them the copy still waits for, and the copy open for them.</summary>
             public int More, Waiting;
-            public int Children;
+            public IMoveItem Held;
+            /// <summary>The last way through the tree that has finished it.</summary>
+            public int Done;
             /// <summary>Of a folder on a server: a digest of the names in it.</summary>
             public ulong Names;
             /// <summary>The number of the copy, so that nothing else is taken for it later.</summary>
@@ -58,12 +64,6 @@ namespace RegulatedSpace.Files
 
         /// <summary>The original of the file being read is not what it was: it may be copied again.</summary>
         sealed class Rewritten : Exception { }
-
-        sealed class Step
-        {
-            public int Index;
-            public IMoveItem From, To;
-        }
 
         readonly IMoveSource source;
         readonly IMoveTarget target;
@@ -90,17 +90,15 @@ namespace RegulatedSpace.Files
 
         List<Entry> all;
         /// <summary>What was asked last came from a copy Windows keeps here of a server that is away.</summary>
-        bool aside;
+        volatile bool aside;
         IMoveItem copy;
-        readonly Dictionary<int, IMoveItem> held = new Dictionary<int, IMoveItem>();
-        Block a, b, zeros;
+        Block zeros;
+        /// <summary>For `done`, `total` and `renewed`, and for telling of them one after another.</summary>
+        readonly object sums = new object();
         long done, total;
         bool renewed;
+        int looked;
         string phase = "check";
-        /// <summary>What the last thing asked of a disk was about, and the named stream of it that is being written.</summary>
-        string about = "", stream = "";
-        /// <summary>The length of what is being written; 0 = nothing is.</summary>
-        long length;
 
         public Mover(IMoveSource source, IMoveTarget target, IMoveMemory memory, Listed top, string temporary, string name)
         {
@@ -131,7 +129,7 @@ namespace RegulatedSpace.Files
                 {
                     // The record in the file table, and what the lists of folders grow by.
                     need += e.Facts.Folder ? cluster + 1024 : 1024;
-                    if (e.First >= 0) continue;
+                    if (e.First != null) continue;
                     foreach (DataFacts d in e.Data)
                     {
                         need += (There(d) + cluster - 1) / cluster * cluster;
@@ -169,7 +167,7 @@ namespace RegulatedSpace.Files
         {
             string why = target.Doubt(to);
             // Then a removal would be one only on this computer too.
-            aside |= why != null;
+            if (why != null) aside = true;
             why = why ?? source.Doubt(from);
             if (why != null) throw No(why);
         }
@@ -179,77 +177,71 @@ namespace RegulatedSpace.Files
         void Going()
         {
             if (Cancelled()) throw new MoveCancelled();
+            if (halted) throw new Stopped();
         }
 
         List<Entry> Tree(Use use)
         {
-            List<Entry> found = new List<Entry>();
-            Dictionary<long, int> firsts = new Dictionary<long, int>();
+            Entry from = new Entry();
+            from.Name = top;
             Dictionary<string, byte[]> rights = new Dictionary<string, byte[]>();
-            Stack<Step> way = new Stack<Step>();
-            Stack<Queue<Listed>> names = new Stack<Queue<Listed>>();
-            try
-            {
-                Take(found, firsts, rights, null, top, -1, use, way, names);
-                while (way.Count > 0)
-                {
-                    Going();
-                    if (names.Peek().Count == 0)
-                    {
-                        names.Pop();
-                        way.Pop().From.Dispose();
-                        continue;
-                    }
-                    Step up = way.Peek();
-                    Take(found, firsts, rights, up.From, names.Peek().Dequeue(), up.Index, use, way, names);
-                    if (found.Count % 256 == 0) Report(phase, done, total);
-                }
-                return found;
-            }
-            finally { while (way.Count > 0) way.Pop().From.Dispose(); }
+            Walk(from, delegate(Entry e, Step up) { return Take(e, up, use, rights); }, null, null, true);
+            return InOrder(from);
         }
 
-        void Take(List<Entry> found, Dictionary<long, int> firsts, Dictionary<string, byte[]> rights, IMoveItem folder, Listed listed, int parent, Use use, Stack<Step> way, Stack<Queue<Listed>> names)
+        /// <summary>All of them as their names go, and which are names of one file.</summary>
+        List<Entry> InOrder(Entry from)
         {
-            about = parent < 0 ? "" : Below(found, parent) + "\\" + listed.Name;
-            string why = parent < 0 ? null : MoveRules.InsideReason(listed.Name);
-            if (why == null && !listed.Folder) why = MoveRules.FileReason(listed.Name);
-            if (why == null) why = MoveRules.KindReason(listed.Attributes, listed.Tag);
+            List<Entry> found = new List<Entry>();
+            // The last name of each file found so far.
+            Dictionary<long, Entry> names = new Dictionary<long, Entry>();
+            Stack<Entry> left = new Stack<Entry>();
+            left.Push(from);
+            while (left.Count > 0)
+            {
+                Entry e = left.Pop(), before;
+                e.Index = found.Count;
+                found.Add(e);
+                if (e.Facts.Folder) for (int i = e.Inside.Count - 1; i >= 0; i--) left.Push(e.Inside[i]);
+                else if (limits.Links && e.Facts.Links > 1 && e.Facts.Reference != 0)
+                {
+                    if (names.TryGetValue(e.Facts.Reference, out before) && (before.First ?? before).Facts.SameAs(e.Facts))
+                    {
+                        e.After = before;
+                        e.First = before.First ?? before;
+                        e.First.More++;
+                    }
+                    names[e.Facts.Reference] = e;
+                }
+            }
+            return found;
+        }
+
+        Step Take(Entry e, Step up, Use use, Dictionary<string, byte[]> rights)
+        {
+            string why = e.Up == null ? null : MoveRules.InsideReason(e.Name.Name);
+            if (why == null && !e.Name.Folder) why = MoveRules.FileReason(e.Name.Name);
+            if (why == null) why = MoveRules.KindReason(e.Name.Attributes, e.Name.Tag);
             // Before it is opened: opening could already fetch a file from its cloud.
             if (why != null) throw No(why + Where());
-            IMoveItem item = source.Open(folder, listed, use);
+            IMoveItem folder = up == null ? null : up.From, item = source.Open(folder, e.Name, use);
             bool kept = false;
             try
             {
-                Entry e = new Entry();
-                e.Name = listed;
-                e.Parent = parent;
                 e.Facts = item.Facts();
                 Movable(e.Facts);
-                if (e.Facts.Folder != listed.Folder) throw Changed();
-                why = phase != "check" ? null : target.Reason(parent < 0 ? name : listed.Name, e.Facts);
+                if (e.Facts.Folder != e.Name.Folder) throw Changed();
+                why = phase != "check" ? null : target.Reason(e.Up == null ? name : e.Name.Name, e.Facts);
                 if (why != null) throw No(why + Where());
                 Dated(e.Facts);
-                int first;
-                bool named = limits.Links && !e.Facts.Folder && e.Facts.Links > 1 && e.Facts.Reference != 0;
-                if (named && firsts.TryGetValue(e.Facts.Reference, out first) && found[first].Facts.SameAs(e.Facts))
-                {
-                    e.First = first;
-                    found[first].More++;
-                }
-                else
-                {
-                    if (named) firsts[e.Facts.Reference] = found.Count;
-                    Content(e, item, rights);
-                    e.LetterCase = e.Facts.Folder && item.LetterCase();
-                }
-                found.Add(e);
-                if (parent >= 0) found[parent].Children++;
-                if (!e.Facts.Folder) return;
+                Content(e, item, rights);
+                if (Interlocked.Increment(ref looked) % 256 == 0) Forward(0);
+                if (!e.Facts.Folder) return null;
+                e.LetterCase = item.LetterCase();
                 List<Listed> inside = item.List();
                 inside.Sort(delegate(Listed x, Listed y) { return string.CompareOrdinal(x.Name, y.Name); });
                 // A server that follows its links by itself shows such a folder as any other; only where it lies gives it away.
-                string link = source.Sure ? null : source.Link(folder, item, Below(found, found.Count - 1)) ?? (Repeats(found, inside) ? "" : null);
+                string link = source.Sure ? null : source.Link(folder, item, Below(e)) ?? (Repeats(e, inside) ? "" : null);
                 if (link != null)
                 {
                     about += link;
@@ -257,12 +249,17 @@ namespace RegulatedSpace.Files
                 }
                 if (phase == "check" && Itself(item, e.Facts, inside)) throw No(MoveNet.Itself);
                 if (e.LetterCase ? !limits.LetterCase : !source.Sure) AllDifferent(inside);
-                Step s = new Step();
-                s.Index = found.Count - 1;
-                s.From = item;
-                way.Push(s);
-                names.Push(new Queue<Listed>(inside));
+                e.Inside = new List<Entry>(inside.Count);
+                foreach (Listed l in inside)
+                {
+                    Entry one = new Entry();
+                    one.Name = l;
+                    one.Up = e;
+                    one.Place = e.Inside.Count;
+                    e.Inside.Add(one);
+                }
                 kept = true;
+                return Both(item, null);
             }
             finally { if (!kept) item.Dispose(); }
         }
@@ -296,23 +293,22 @@ namespace RegulatedSpace.Files
         }
 
         /// <summary>
-        /// The last folder found is one of those it lies in: the server has followed a link that leads back, and the way down would
+        /// This folder is one of those it lies in: the server has followed a link that leads back, and the way down would
         /// never end. One number and one date say it at once; of a server that gives no numbers, or makes them up, the same dates
         /// and the same names again and again.
         /// </summary>
-        static bool Repeats(List<Entry> found, List<Listed> inside)
+        static bool Repeats(Entry e, List<Listed> inside)
         {
             const int enough = 5;
-            Entry e = found[found.Count - 1];
             ulong names = 14695981039346656037;
             foreach (Listed n in inside) foreach (char c in n.Name + "\\") names = unchecked((names ^ c) * 1099511628211);
             e.Names = names;
             int times = 0;
-            for (int i = e.Parent; i >= 0; i = found[i].Parent)
+            for (Entry i = e.Up; i != null; i = i.Up)
             {
-                ItemFacts a = found[i].Facts, b = e.Facts;
+                ItemFacts a = i.Facts, b = e.Facts;
                 if (a.Created != b.Created || a.Written != b.Written) continue;
-                if ((a.Reference == b.Reference && a.Reference != 0) || (found[i].Names == names && inside.Count > 0 && ++times == enough)) return true;
+                if ((a.Reference == b.Reference && a.Reference != 0) || (i.Names == names && inside.Count > 0 && ++times == enough)) return true;
             }
             return false;
         }
@@ -358,14 +354,17 @@ namespace RegulatedSpace.Files
             if (rights == null) return null;
             string key = Convert.ToBase64String(rights);
             byte[] same;
-            if (!all.TryGetValue(key, out same)) all[key] = same = rights;
-            return same;
+            lock (all)
+            {
+                if (!all.TryGetValue(key, out same)) all[key] = same = rights;
+                return same;
+            }
         }
 
-        static string Below(List<Entry> found, int index)
+        static string Below(Entry e)
         {
             string path = "";
-            for (int i = index; i > 0; i = found[i].Parent) path = "\\" + found[i].Name.Name + path;
+            for (; e.Up != null; e = e.Up) path = "\\" + e.Name.Name + path;
             return path;
         }
 
@@ -418,21 +417,20 @@ namespace RegulatedSpace.Files
             {
                 if (all == null) Look();
                 At("checked");
-                a = memory.Take(BlockBytes);
-                b = memory.Take(BlockBytes);
+                zeros = memory.Take(Hole);
                 phase = "copy";
-                Walk(CopyOne, delegate { }, null);
+                Walk(all[0], CopyOne, null, null, false);
                 At("copied");
                 phase = "compare";
-                Walk(CompareOne, FinishFolder, null);
+                Walk(all[0], CompareOne, FinishFolder, null, false);
                 At("compared");
                 for (int looks = 0; ; looks++)
                 {
                     if (renewed) Recount();
                     renewed = false;
-                    bool[] changed = Unchanged(looks < Again);
+                    HashSet<Entry> changed = Unchanged(looks < Again);
                     if (changed == null) break;
-                    Walk(CompareOne, FinishFolder, changed);
+                    Walk(all[0], CompareOne, FinishFolder, changed, false);
                 }
                 about = "";
                 target.Flush(copy);
@@ -463,7 +461,7 @@ namespace RegulatedSpace.Files
                 Dictionary<long, int> names = Names();
                 foreach (Entry e in all)
                 {
-                    if (e.First >= 0) continue;
+                    if (e.First != null) continue;
                     foreach (DataFacts d in e.Data) r.Bytes += d.Alloc;
                     if (e.Facts.Folder) continue;
                     r.Files++;
@@ -481,14 +479,14 @@ namespace RegulatedSpace.Files
             }
             finally
             {
-                foreach (IMoveItem i in held.Values) i.Dispose();
-                held.Clear();
+                lock (idle) while (idle.Count > 0) idle.Pop().End();
+                if (all != null) foreach (Entry e in all) Release(e);
                 if (copy != null)
                 {
                     if (!finished)
                     {
                         Left = under;
-                        if (Ready || aside) { using (Still(null, 0)) { } }
+                        if (Ready || aside) { using (Still(null, all[0])) { } }
                         else Clean();
                     }
                     copy.Dispose();
@@ -559,44 +557,10 @@ namespace RegulatedSpace.Files
             }
         }
 
-        /// <summary>
-        /// One way down and up with both sides open: `visit` for every entry, `leave` for a folder after all that is in it. `only` = these
-        /// alone, with every folder on the way to them; null = all.
-        /// </summary>
-        void Walk(Func<int, Step, Step> visit, Action<Step> leave, bool[] only)
+        void Close(Step s)
         {
-            Stack<Step> way = new Stack<Step>();
-            try
-            {
-                for (int i = 0; i < all.Count; i++)
-                {
-                    if (only != null && !only[i]) continue;
-                    Going();
-                    while (way.Count > 0 && way.Peek().Index != all[i].Parent) Up(way, leave);
-                    about = Below(all, i);
-                    Step s = visit(i, way.Count > 0 ? way.Peek() : null);
-                    if (s != null) way.Push(s);
-                }
-                while (way.Count > 0) Up(way, leave);
-            }
-            finally
-            {
-                while (way.Count > 0)
-                {
-                    Step s = way.Pop();
-                    s.From.Dispose();
-                    if (s.To != copy) s.To.Dispose();
-                }
-            }
-        }
-
-        void Up(Stack<Step> way, Action<Step> leave)
-        {
-            about = Below(all, way.Peek().Index);
-            leave(way.Peek());
-            Step s = way.Pop();
-            s.From.Dispose();
-            if (s.To != copy) s.To.Dispose();
+            if (s.From != null) s.From.Dispose();
+            if (s.To != null && s.To != copy) s.To.Dispose();
         }
 
         IMoveItem Original(Entry e, Step up)
@@ -620,7 +584,7 @@ namespace RegulatedSpace.Files
         /// </summary>
         bool Repeats(Entry e, ItemFacts now)
         {
-            return e.Parent >= 0 && !e.Facts.Folder && e.First < 0 && e.More == 0 && e.Facts.Links <= 1 && now.SameThing(e.Facts, !source.Sure);
+            return e.Up != null && !e.Facts.Folder && e.First == null && e.More == 0 && e.Facts.Links <= 1 && now.SameThing(e.Facts, !source.Sure);
         }
 
         /// <summary>The file as it is now, open; `now` = what is to be copied of it.</summary>
@@ -644,12 +608,15 @@ namespace RegulatedSpace.Files
 
         void Renew(Entry e, Entry now)
         {
-            foreach (DataFacts d in now.Data) total += Work(d);
             e.Facts = now.Facts;
             e.Data = now.Data;
             e.Rights = now.Rights;
             e.Extra = now.Extra;
-            renewed = true;
+            lock (sums)
+            {
+                foreach (DataFacts d in now.Data) total += Work(d);
+                renewed = true;
+            }
         }
 
         /// <summary>The copy of this one file goes and another one is made. What somebody did to the copy is not thrown away.</summary>
@@ -709,9 +676,8 @@ namespace RegulatedSpace.Files
 
         // ------------------------------------------------------------ copying
 
-        Step CopyOne(int i, Step up)
+        Step CopyOne(Entry e, Step up)
         {
-            Entry e = all[i];
             IMoveItem from, to = null;
             try { from = Original(e, up); }
             catch (Rewritten)
@@ -719,20 +685,18 @@ namespace RegulatedSpace.Files
                 // Nothing of it is copied yet, so it is as if the first look had come later.
                 Entry now;
                 from = Later(e, up, out now);
-                foreach (DataFacts d in e.Data) total -= Work(d);
+                lock (sums) foreach (DataFacts d in e.Data) total -= Work(d);
                 Renew(e, now);
             }
             bool open = false;
             try
             {
-                if (e.First >= 0)
+                if (e.First != null)
                 {
-                    target.Link(held[e.First], up.To, e.Name.Name);
-                    if (--all[e.First].Waiting == 0)
-                    {
-                        held[e.First].Dispose();
-                        held.Remove(e.First);
-                    }
+                    target.Link(e.First.Held, up.To, e.Name.Name);
+                    bool last;
+                    lock (e.First) last = --e.First.Waiting == 0;
+                    if (last) Release(e.First);
                     return null;
                 }
                 try { to = target.Create(up == null ? null : up.To, up == null ? temporary : e.Name.Name, e.Facts.Folder, e.Rights, out e.Copy); }
@@ -758,13 +722,13 @@ namespace RegulatedSpace.Files
                 {
                     if (e.Extra != null) to.SetExtra(e.Extra);
                     open = true;
-                    return Both(i, from, to);
+                    return Both(from, to);
                 }
                 Dress(e, to);
                 if (e.More > 0)
                 {
                     e.Waiting = e.More;
-                    held[i] = to;
+                    e.Held = to;
                     to = null;
                 }
                 return null;
@@ -779,10 +743,15 @@ namespace RegulatedSpace.Files
             }
         }
 
-        static Step Both(int i, IMoveItem from, IMoveItem to)
+        static void Release(Entry e)
+        {
+            if (e.Held != null) e.Held.Dispose();
+            e.Held = null;
+        }
+
+        static Step Both(IMoveItem from, IMoveItem to)
         {
             Step s = new Step();
-            s.Index = i;
             s.From = from;
             s.To = to;
             return s;
@@ -794,24 +763,42 @@ namespace RegulatedSpace.Files
             using (IMoveData output = to.Open(d.Name, true))
             {
                 output.Shape(d);
-                Block now = a, next = b;
-                Span last = new Span(0, 0);
                 // Zeros read where a server says nothing certain are not written: there the copy has a hole.
                 bool holes = d.Sparse && !source.Sure;
-                if (holes && zeros == null) zeros = memory.Take(Hole);
-                foreach (Span piece in Pieces(Parts(input, d), d.Size))
+                List<Span> pieces = Pieces(Parts(input, d), d.Size);
+                if (d.Size < Alongside)
                 {
-                    Going();
-                    Span writing = last, reading = piece;
-                    Block full = now, empty = next;
-                    // The disks are two, so one writes while the other reads the next part.
-                    Together(piece.Length, delegate { Put(output, writing, full, holes); }, delegate { ReadAll(input, reading, empty); });
-                    now = empty;
-                    next = full;
-                    last = piece;
-                    Forward(piece.Length);
+                    Block a = Short().A;
+                    foreach (Span piece in pieces)
+                    {
+                        Going();
+                        if (input.Read(piece.From, a, (int)piece.Length) != piece.Length) throw new Rewritten();
+                        Put(output, piece, a, holes);
+                        Forward(piece.Length);
+                    }
                 }
-                Put(output, last, now, holes);
+                else
+                {
+                    Block[] some = Borrow(Math.Max(1, Math.Min(AheadBlocks, pieces.Count)));
+                    try
+                    {
+                        // The disks are two, so one writes while the other reads the next parts.
+                        using (Ahead ahead = new Ahead(this, input, pieces, some))
+                        {
+                            Part p;
+                            while (ahead.Next(out p))
+                            {
+                                Going();
+                                // Shorter than a moment ago.
+                                if (p.Got != p.At.Length) throw new Rewritten();
+                                Put(output, p.At, p.In, holes);
+                                ahead.Back(p.In);
+                                Forward(p.At.Length);
+                            }
+                        }
+                    }
+                    finally { Return(some); }
+                }
                 output.End(d.Size);
             }
         }
@@ -841,83 +828,59 @@ namespace RegulatedSpace.Files
             return whole;
         }
 
-        void ReadAll(IMoveData from, Span piece, Block into)
-        {
-            // Shorter than a moment ago.
-            if (from.Read(piece.From, into, (int)piece.Length) != piece.Length) throw new Rewritten();
-        }
-
         /// <summary>The parts cut into blocks that begin on a page, as reading past the cache of Windows needs.</summary>
-        static IEnumerable<Span> Pieces(List<Span> parts, long size)
+        static List<Span> Pieces(List<Span> parts, long size)
         {
+            List<Span> all = new List<Span>();
             long at = 0;
             foreach (Span p in parts)
             {
                 long from = Math.Max(at, p.From / Page * Page), end = Math.Min(size, (p.From + p.Length + Page - 1) / Page * Page);
-                for (; from < end; from += BlockBytes) yield return new Span(from, Math.Min(BlockBytes, end - from));
+                for (; from < end; from += BlockBytes) all.Add(new Span(from, Math.Min(BlockBytes, end - from)));
                 at = Math.Max(at, end);
             }
-        }
-
-        static void Together(long bytes, Action here, Action there)
-        {
-            if (bytes < Alongside)
-            {
-                here();
-                there();
-                return;
-            }
-            Exception failed = null;
-            using (ManualResetEvent ended = new ManualResetEvent(false))
-            {
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    try { there(); }
-                    catch (Exception e) { failed = e; }
-                    finally { ended.Set(); }
-                });
-                try { here(); }
-                finally { ended.WaitOne(); }
-            }
-            if (failed != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
+            return all;
         }
 
         void Forward(long bytes)
         {
-            done = Math.Min(total, done + bytes);
-            Report(phase, done, total);
+            Interlocked.Add(ref moved, bytes);
+            lock (sums)
+            {
+                done = Math.Min(total, done + bytes);
+                Report(phase, done, total);
+            }
         }
 
         // ------------------------------------------------------------ comparing
 
-        Step CompareOne(int i, Step up)
+        Step CompareOne(Entry e, Step up)
         {
             for (;;)
             {
-                try { return Compared(i, up); }
+                try { return Compared(e, up); }
                 catch (Rewritten) { }
-                CopyAgain(all[i], up);
+                CopyAgain(e, up);
             }
         }
 
-        Step Compared(int i, Step up)
+        Step Compared(Entry e, Step up)
         {
-            Entry e = all[i];
             Listed copied = e.Name;
             if (up == null) copied.Name = temporary;
             IMoveItem from = Original(e, up), to = null;
             bool open = false;
             try
             {
-                to = Copied(up == null ? null : up.To, copied, e.First >= 0 ? all[e.First].Copy : e.Copy);
-                if (e.First >= 0)
+                to = Copied(up == null ? null : up.To, copied, (e.First ?? e).Copy);
+                if (e.First != null)
                 {
                     // The word of a server that both names are one file is not enough.
                     if (source.Sure) return null;
-                    foreach (DataFacts d in all[e.First].Data) CompareData(from, to, d, e.Facts);
+                    foreach (DataFacts d in e.First.Data) CompareData(from, to, d, e.Facts);
                     // The file had its dates by then, and this reading may count as an opening of it.
-                    to.Finish(all[e.First].Facts);
-                    Faithful(to, all[e.First]);
+                    to.Finish(e.First.Facts);
+                    Faithful(to, e.First);
                     return null;
                 }
                 if (!SameData(to, e)) throw Unfaithful("ma inne strumienie danych albo inny rozmiar");
@@ -927,7 +890,7 @@ namespace RegulatedSpace.Files
                 {
                     if (limits.LetterCase && to.LetterCase() != e.LetterCase) throw Unfaithful("inaczej rozróżnia wielkość liter");
                     open = true;
-                    return Both(i, from, to);
+                    return Both(from, to);
                 }
                 GiveRights(to, e);
                 to.Finish(e.Facts);
@@ -979,9 +942,9 @@ namespace RegulatedSpace.Files
 
         void FinishFolder(Step s)
         {
-            Entry e = all[s.Index];
+            Entry e = s.Of;
             // Nothing but what was copied: every entry was opened by its name, so the number is enough.
-            if (s.To.List().Count != e.Children) throw Unfaithful("w folderze jest coś, czego nie ma w oryginale");
+            if (s.To.List().Count != e.Inside.Count) throw Unfaithful("w folderze jest coś, czego nie ma w oryginale");
             GiveRights(s.To, e);
             s.To.Finish(e.Facts);
             Faithful(s.To, e);
@@ -1000,7 +963,7 @@ namespace RegulatedSpace.Files
             ItemFacts was = e.Facts;
             uint kept = was.Folder ? limits.OfFolders : limits.Attributes;
             // Such a server hides these by itself; the copy of the thing itself has two names on its way.
-            if (limits.HidesDots && (e.Name.Name[0] == '.' || (e.Parent < 0 && name[0] == '.'))) kept &= ~ItemFacts.Hidden;
+            if (limits.HidesDots && (e.Name.Name[0] == '.' || (e.Up == null && name[0] == '.'))) kept &= ~ItemFacts.Hidden;
             if ((now.Attributes & kept) != (was.Attributes & kept)) wrong.Add("atrybuty");
             if (!MoveLimits.Near(now.Created, was.Created, limits.Created)) wrong.Add("data utworzenia");
             if (!MoveLimits.Near(now.Written, was.Written, limits.Written)) wrong.Add("data zmiany");
@@ -1028,19 +991,50 @@ namespace RegulatedSpace.Files
             using (IMoveData input = from.Open(d.Name, false))
             using (IMoveData output = to.Open(d.Name, false))
             {
-                foreach (Span piece in Pieces(Joined(Parts(input, d), output.Parts()), d.Size))
+                List<Span> pieces = Pieces(Joined(Parts(input, d), output.Parts()), d.Size);
+                if (d.Size < Alongside)
                 {
-                    Going();
-                    int got = 0;
-                    Together(piece.Length, delegate { got = output.Read(piece.From, b, (int)piece.Length); }, delegate { ReadAll(input, piece, a); });
-                    if (got != piece.Length || !memory.Same(a, b, got))
+                    Hand h = Short();
+                    foreach (Span piece in pieces)
                     {
-                        if (!Untouched(from.Facts(), was)) throw new Rewritten();
-                        throw Unfaithful("dysk " + target.Disk + " zapisał inne dane niż te, które dostał. Sprawdź ten dysk");
+                        Going();
+                        int got = output.Read(piece.From, h.B, (int)piece.Length);
+                        Check(from, was, piece, h.A, input.Read(piece.From, h.A, (int)piece.Length), h.B, got);
                     }
-                    Forward(piece.Length);
+                    return;
                 }
+                int each = Math.Max(1, Math.Min(AheadBlocks, pieces.Count));
+                Block[] some = Borrow(2 * each);
+                try
+                {
+                    // Each disk reads on as fast as it can, whatever the other one is at.
+                    using (Ahead one = new Ahead(this, input, pieces, new ArraySegment<Block>(some, 0, each)))
+                    using (Ahead other = new Ahead(this, output, pieces, new ArraySegment<Block>(some, each, each)))
+                    {
+                        Part x, y;
+                        while (one.Next(out x) && other.Next(out y))
+                        {
+                            Going();
+                            Check(from, was, x.At, x.In, x.Got, y.In, y.Got);
+                            one.Back(x.In);
+                            other.Back(y.In);
+                        }
+                    }
+                }
+                finally { Return(some); }
             }
+        }
+
+        void Check(IMoveItem from, ItemFacts was, Span piece, Block read, int there, Block back, int here)
+        {
+            // Shorter than a moment ago.
+            if (there != piece.Length) throw new Rewritten();
+            if (here != piece.Length || !memory.Same(read, back, here))
+            {
+                if (!Untouched(from.Facts(), was)) throw new Rewritten();
+                throw Unfaithful("dysk " + target.Disk + " zapisał inne dane niż te, które dostał. Sprawdź ten dysk");
+            }
+            Forward(piece.Length);
         }
 
         /// <summary>What has a place on either disk: a hole on both sides holds zeros on both.</summary>
@@ -1065,27 +1059,30 @@ namespace RegulatedSpace.Files
         /// to the quarantine without a copy. null = nothing; otherwise the files to copy again, with the folders on the way to them,
         /// when they `may` be.
         /// </summary>
-        bool[] Unchanged(bool may)
+        HashSet<Entry> Unchanged(bool may)
         {
             List<Entry> now = Tree(Use.Read);
-            bool[] changed = null;
+            HashSet<Entry> changed = null;
             for (int i = 0; i < Math.Min(now.Count, all.Count); i++)
             {
-                about = Below(now, i);
-                if (now[i].Parent != all[i].Parent || now[i].Name.Name != all[i].Name.Name) throw Changed();
+                about = Below(now[i]);
+                if (!Together(now[i], all[i]) || now[i].Name.Name != all[i].Name.Name) throw Changed();
                 bool same = Untouched(now[i].Facts, all[i].Facts);
-                if (same && all[i].First >= 0) continue;
+                if (same && all[i].First != null) continue;
                 same = same && now[i].Data.Count == all[i].Data.Count;
                 for (int k = 0; same && k < now[i].Data.Count; k++) same = now[i].Data[k].SameAs(all[i].Data[k]);
                 if (same) continue;
                 if (!may || !Repeats(all[i], now[i].Facts)) throw Changed();
-                changed = changed ?? new bool[all.Count];
-                for (int up = i; up >= 0 && !changed[up]; up = all[up].Parent) changed[up] = true;
+                changed = changed ?? new HashSet<Entry>();
+                for (Entry e = all[i]; e != null && changed.Add(e); e = e.Up) { }
             }
             about = "";
             if (now.Count != all.Count) throw Changed();
             return changed;
         }
+
+        /// <summary>Both lie in the same folder.</summary>
+        static bool Together(Entry x, Entry y) { return x.Up == null || y.Up == null ? x.Up == y.Up : x.Up.Index == y.Up.Index; }
 
         // ------------------------------------------------------------ removing a copy
 
@@ -1098,34 +1095,37 @@ namespace RegulatedSpace.Files
             Stack<Step> way = new Stack<Step>();
             try
             {
-                IMoveItem there = Still(null, 0);
+                IMoveItem there = Still(null, all[0]);
                 if (there == null) return;
-                way.Push(Both(0, there, copy));
+                way.Push(Both(there, copy));
+                way.Peek().Of = all[0];
                 for (int i = 1; i < all.Count; i++)
                 {
-                    long number = Made(i).Copy;
-                    // The copying ended here.
-                    if (number == 0) break;
-                    while (way.Peek().Index > all[i].Parent) Leave(way);
+                    Entry e = all[i];
+                    long number = (e.First ?? e).Copy;
+                    // The copying did not come to it.
+                    if (number == 0) continue;
+                    while (way.Peek().Of.Index > e.Up.Index) Leave(way);
                     // The folder it is in did not open, or stays.
-                    if (way.Peek().Index < all[i].Parent) continue;
+                    if (way.Peek().Of != e.Up) continue;
                     IMoveItem item;
-                    try { item = target.Open(way.Peek().To, all[i].Name, Use.Remove, number); }
+                    try { item = target.Open(way.Peek().To, e.Name, Use.Remove, number); }
                     catch (DiskProblem p)
                     {
                         if (p.Lost) throw;
                         // Under this name there is nothing of this program any more.
-                        if (!p.Gone) Stays(i, null);
+                        if (!p.Gone) Stays(e, null);
                         continue;
                     }
-                    there = all[i].Facts.Folder ? Still(way.Peek().From, i) : null;
-                    if (there == null && all[i].Facts.Folder)
+                    there = e.Facts.Folder ? Still(way.Peek().From, e) : null;
+                    if (there == null && e.Facts.Folder)
                     {
                         item.Dispose();
                         continue;
                     }
-                    way.Push(Both(i, there, item));
-                    if (!all[i].Facts.Folder) Leave(way);
+                    way.Push(Both(there, item));
+                    way.Peek().Of = e;
+                    if (!e.Facts.Folder) Leave(way);
                 }
                 while (way.Count > 0) Leave(way);
             }
@@ -1134,23 +1134,17 @@ namespace RegulatedSpace.Files
             finally { while (way.Count > 0) Close(way.Pop()); }
         }
 
-        void Close(Step s)
-        {
-            if (s.From != null) s.From.Dispose();
-            if (s.To != copy) s.To.Dispose();
-        }
-
         /// <summary>
         /// The original under its name; what is in it does not matter, for somebody saves his work there. null = it is not there
         /// or nobody can tell, so its copy stays.
         /// </summary>
-        IMoveItem Still(IMoveItem folder, int i)
+        IMoveItem Still(IMoveItem folder, Entry e)
         {
             bool missing;
             IMoveItem there = null;
             try
             {
-                there = source.Open(folder, all[i].Name, Use.Look);
+                there = source.Open(folder, e.Name, Use.Look);
                 if (source.Doubt(there) == null) return there;
                 there.Dispose();
                 missing = false;
@@ -1158,36 +1152,34 @@ namespace RegulatedSpace.Files
             catch (DiskProblem p) { missing = p.Gone; }
             // One that is gone says more than one nobody can tell about.
             if (Missing != null || (Unsure && !missing)) return null;
-            if (missing) Missing = Below(all, i);
+            if (missing) Missing = Below(e);
             Unsure = !missing;
             kept = true;
-            Left = under + Below(all, i);
+            Left = under + Below(e);
             return null;
         }
-
-        /// <summary>The entry the copy was made for: the first name of the file.</summary>
-        Entry Made(int i) { return all[all[i].First >= 0 ? all[i].First : i]; }
 
         void Leave(Stack<Step> way)
         {
             Step s = way.Pop();
-            Entry e = Made(s.Index);
+            // The copy was made for the first name of the file.
+            Entry e = s.Of.First ?? s.Of;
             try
             {
                 if (e.Whole && (!MoveLimits.Near(s.To.Facts().Written, e.Facts.Written, limits.Written) || !SameData(s.To, e)))
                 {
-                    Stays(s.Index, null);
+                    Stays(s.Of, null);
                     return;
                 }
                 // At the last moment, also of a folder that was there on the way down.
-                using (IMoveItem there = Still(way.Count > 0 ? way.Peek().From : null, s.Index)) if (there == null) return;
+                using (IMoveItem there = Still(way.Count > 0 ? way.Peek().From : null, s.Of)) if (there == null) return;
                 target.Remove(s.To);
-                if (s.Index == 0) Left = null;
+                if (s.Of == all[0]) Left = null;
             }
             catch (DiskProblem p)
             {
                 if (p.Lost) throw;
-                Stays(s.Index, e.Facts.Folder ? s.To.List() : null);
+                Stays(s.Of, e.Facts.Folder ? s.To.List() : null);
             }
             finally { Close(s); }
         }
@@ -1197,11 +1189,11 @@ namespace RegulatedSpace.Files
         string under;
 
         /// <summary>Only the first is remembered: one path is enough to find the rest.</summary>
-        void Stays(int i, List<Listed> inside)
+        void Stays(Entry e, List<Listed> inside)
         {
             if (kept) return;
             kept = true;
-            Left += Below(all, i) + (inside != null && inside.Count > 0 ? "\\" + inside[0].Name : "");
+            Left += Below(e) + (inside != null && inside.Count > 0 ? "\\" + inside[0].Name : "");
         }
     }
 }

@@ -477,7 +477,7 @@ namespace RegulatedSpace.Files
             Block b = new Block();
             b.Address = Native.VirtualAlloc(IntPtr.Zero, new UIntPtr((uint)bytes), Commit, ReadWrite);
             if (b.Address == IntPtr.Zero) throw new Refusal(Codes.Failed, "Komputerowi brakuje wolnej pamięci.");
-            all.Add(b);
+            lock (all) all.Add(b);
             return b;
         }
 

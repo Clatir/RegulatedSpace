@@ -469,6 +469,9 @@ namespace RegulatedSpace.Files
             return v.NetFrom == null ? length() : v.AskFrom.Ask(length);
         }
 
+        /// <summary>What a move begins with, and the most it may come to (MovePace.cs).</summary>
+        const int Threads = 4, MostThreads = 16;
+
         static Move Prepare(string moveId, string path, string to, Limits limits)
         {
             string account = Account();
@@ -490,6 +493,8 @@ namespace RegulatedSpace.Files
                 v.Mover = new Mover(source, target, v.Memory, v.Top, v.Left.Name, v.Name);
                 if (v.Tried != null) v.Mover.Itself = v.Tried.In;
                 foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = limits.Patience;
+                v.Mover.Starting = CloudFiles.Expose;
+                v.Mover.Pace = delegate { return new MovePace(Threads, MostThreads); };
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };
                 v.Mover.Report = Reporter(moveId);

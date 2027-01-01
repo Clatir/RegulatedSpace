@@ -47,6 +47,52 @@ describe('moving to another disk', () => {
       expect(Number(seen[`skrót serwera, ${what}`] ?? 0), what).toBeGreaterThan(2)
   })
 
+  // Ten folders with twenty files each on disks that take their time; what happens, happens in the reading of the hundred and eighth.
+  const crew = (what: string, threads: number): string => execFileSync('dotnet', [program, 'crew', what, String(threads)], { encoding: 'utf8' }).trim()
+
+  it('asks the disks for several things at once, and it comes out the same as with one', () => {
+    // „czytane 2/1”: every original was read twice, and every copy once, from its disk.
+    for (const what of ['nic', 'nazwy', 'długie']) expect(crew(what, 8), what).toBe('przeniesione, taka sama, czytane 2/1, naraz więcej')
+    for (const what of ['nic', 'nazwy']) expect(crew(what, 1), what).toBe('przeniesione, taka sama, czytane 2/1, naraz 1')
+  })
+
+  it('stops all of them at the first trouble, leaves no piece of a copy and says which file it was', () => {
+    const disk = 'blad: Kopia różni się od oryginału: dysk D: zapisał inne dane niż te, które dostał. Sprawdź ten dysk. (Cel\\f5\\p07), naraz więcej'
+    expect(crew('uszkodzona', 8)).toBe(disk)
+    expect(crew('błąd odczytu', 8)).toBe('blad: Dysk z oryginałem zwrócił błąd. Awaria. (Cel\\f5\\p07), naraz więcej')
+    expect(crew('pełny', 8)).toBe('blad: Na dysku D: skończyło się miejsce., naraz więcej')
+    expect(crew('przerwane', 8)).toBe('anulowane, naraz więcej')
+    expect(crew('zniknął', 8)).toBe('blad: Dysk D: przestał odpowiadać. Awaria., została ~temp, naraz więcej')
+    expect(crew('zabity', 8)).toBe('zabite, została ~temp, naraz więcej')
+  })
+
+  it('copies a file again that somebody wrote to while it was one of many on their way', () => {
+    expect(crew('zmieniony', 8)).toMatch(/^przeniesione, taka sama, czytane 2 2\.67\d*\/1, naraz więcej$/)
+  })
+
+  it('names the first of two open files, whoever comes to them first', () => {
+    for (const threads of [1, 2, 8, 16]) expect(crew('dwa otwarte', threads), String(threads)).toMatch(/\(Cel\\f3\\p19\), naraz/)
+  })
+
+  it('comes through the same troubles with four threads', () => {
+    for (const kind of ['random', 'server']) {
+      const r = spawnSync('dotnet', [program, kind, '20270101', '3000', '4'], { encoding: 'utf8' })
+      expect(r.stdout + r.stderr, kind).toMatch(kind === 'random' ? /^anulowanie/ : /^atrybuty rozszerzone/)
+    }
+  }, 60_000)
+
+  it('finds out how many threads a disk is worth', () => {
+    const pace = (disk: string, start: number): string => execFileSync('dotnet', [program, 'pace', disk, String(start), '16'], { encoding: 'utf8' }).trim()
+    for (const start of [1, 4]) {
+      // One arm: whoever sends it to and fro only loses time. Started with more, it is back to one within seconds.
+      expect(pace('talerzowy', start)).toMatch(/najczęściej 1, z najlepszego wyniku 9[789]%/)
+      expect(pace('chmura', start)).toMatch(/najczęściej [24], z najlepszego wyniku (9[789]|100)%/)
+      expect(pace('szybki', start)).toMatch(/najczęściej 8, z najlepszego wyniku 9[789]%/)
+      expect(pace('serwer', start)).toMatch(/najczęściej 16, z najlepszego wyniku 9[6789]%/)
+      expect(pace('zatyka się', start)).toMatch(/najczęściej 4, z najlepszego wyniku 9[789]%/)
+    }
+  })
+
   const net = (texts: string[]): string[] => lines(['net'], texts)
 
   it('takes nothing a server keeps for itself, and from a disk with Windows nothing of Windows', () => {

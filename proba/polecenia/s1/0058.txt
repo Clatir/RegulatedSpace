@@ -1,0 +1,22 @@
+klik 400 479
+prawy 400 479
+czekaj 2
+klik 485 639
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst N:\Pelny
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+czekaj 2
+zrzut
+klik 1018 463
+czekaj 9
+host df -h /proba/nas/Pelny | tail -1; dd if=/dev/zero of=/proba/nas/Pelny/cudzy.bin bs=1M count=1700 2>&1 | tail -1;  df -h /proba/nas/Pelny | tail -1
+zrzut
+czekaj 25
+zrzut
+host ls -la /proba/nas/Pelny

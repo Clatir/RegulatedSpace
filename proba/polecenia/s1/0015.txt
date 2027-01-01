@@ -1,0 +1,5 @@
+klik 1015 415
+czekaj 6
+zrzut
+host find /proba/s415/zwykly -printf '%p %s %t\n'
+ps gci 'D:\Do przeniesienia' | select Name | Out-String

@@ -1,0 +1,23 @@
+bez-zrzutu
+limit 400
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Drzewo.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICC2GN2sCA0RyemV3by5jcwBdUsFu2kAQvfMVI6RKpljLQiNVqhOktihSD4hKjdQD4bCxB7N4Y1u7QwNU/HveYoLaXDwz7828ebPyaESFP/JLo3jPdLtuXMF++paEmFnHgWxNbPLNlL6QIfHM1Kzp0pSSbCLi+A+7QAVz29sFW5f06xCEnzP6t1I/Fu+AB0ybAoB6MKEKWa/dPTmbUxAjCLkzIdDs7JL+0v+krYXmxtZJEA+F5YrMAE0RrukuRvXT+MCJWY5Xg5Sqd+BkNcgIhXGOnbpvfKJTTI5oomlIY+T8cuUXrdimDtCfm/2MSxy9WL+RNjxD+4ZOKZV0N0XTuvGURCcWREkfoZkhv8W0bNQcpuv0gmPXRMOJHQ6j/e4YKjBnlnoFtv/4WBytcdRHYeHvRusOLv2uNVcYUh86PVDC+bG6cBnNrOdcGn9Q3/Hewtc6KbD5anaLpfC5hc8KIRq6xy+gfnsr/NW5bwfhkBTdhtbZ6qy/jfXFBTIle+l3j/eE/uX47DaxOPZz7B7A5SetdXz9E53w9Sw7X8fNqHuvxjLxH5cCAAA=')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Drzewo.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Drzewo.cs').Length
+XX
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\narz.ps1') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICMB9N2sCA25hcnoucHMxAGWSYW/aQAyGv/MrrCwbyYAE1K7SslJ1QqVCGl21VmMSqaYjMXDr5RzdXQh023+fA1vVdp98Psev/T6XV6CFeYhKO4BTZxDP4LTYRZk9gwSKHZSGVkYUsKikcuBohW6NBmrp1sAnsFSZDC3Qcp+KFWrX3ZepciAdV2oNUyF1qxQsFPi66y/Dlp8PvVGSGpv62vsAvh2eB+0RFQXpdrc9E+qew0RvWI7Mjs9jqdBy/NhMaMMveA0/4RJdb7SWKp84LMDz83SNqkSTWpOl/ncPel8wq4xF6HG/48XfsjX4vW8fV0pdiQJD6EDwv1LjOE9p8eOvpveoYWxv7zOSekmN3jO1lk+P1oL55HN0Ldz6Lkl4QuOh+WZ2wHOxdaitJB0wkeiWPlGNJgjDnq8j3GKDpWBww7nBFW5ZYipctg4Ou5LmZgf/Ji0br6IOu+2yWiiZgXXCcciUsBaCtO6E7TC6NFSVdj64i74KVWHrDXD7TOqcaptOZWbI0tJFVxe36ZgfC2sy9yfH6eY46kdH/aPB+zSzWbMbxJoUrQjiSlux5JxKJwv5gB2Ia2F00oc4oxxLJpWcvOv3BxCb5GZnGW+UK/UkG5HBF1ffCvXiZio0KxUN9eeFGzQbmeG1If4N7aHYUEv27MCLGXTik/eU1LnlR2r9Aa5bZjf6AgAA')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\narz.ps1'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\narz.ps1').Length
+XX
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Chodz.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICIR/N2sCA0Nob2R6LmNzAJVV21IjNxB95ys688DOxGbWGGpD1sAWsHiLCrAUJskD8CCPZax4LLkkDYMhVOVr8mH5kpzWzODlUrkUD2O1TnerT3cf3r+nbGJG96m8k7Q9F35CUo+UvqFS4ffVLm1bU+iRww8/sVKMXLv+/vXHn7t0qaUvjZ3+rrSXVov8mj6Sn0gqRT4lM6axyUfSuiqcMzQTekFNJBJ6RIJcMWNoORGelIcLEgKD08hIR9rgh5zjXWR0CG4sYq4Ujt85WDgvZz369pQemDyXmVdGu/SL1NKq7AXisxI32jivMvfi5ujrC8OFvPON6VzeFLnwcjSYi0y+bU1/Re29lXkxzFVGzgskoSwXztEBc00PK0TPb8EenQilY+ctAl5ek0jogaoThbbskLjsXPcCtGoJTDikZ8I6GYvL9euk13iMlXUe97rI8x79YvJiJvsi845uYa3OLj1HE2IOng6KYeUZd9q0kSDQAagzOWqxystjpWUAUosi/LUoRpwqPH2i6FOErt+mfZcEwL0WUxVgTaYTYacOUabu7XxJD5QQOm8pDgXilWvrPXy362Lxu9VKGCFFNqGaKMLAaBDTvU4H81z5+F37XcLMqTHF7Nyh1VWAvtt5CQKXCWVGe6UL9JFbVhE0ZtpkubTEYGOcHkuPAcfd6/evB8BZ1SS+5mOf2/OMpNOL/qDhiRE/KQw03oXQ+ga+u7QBmLjc4BWK6r2KGBnYA7Tx2Vlec3n/lWQOdZAXmGm7v/CSI252fvzA5gvjRd4Y149pextXoWzh/F6WSefqjpzImbGLgUcbZuRNTda31vjDJvt3O0g48GZeCo+Gsf/TKR14Yf2pLJnbkcEqQDB40ABC2gs1k9gkTdm8gOXMGn4AFtkfFNZK7WtLnFQPr4/GsmM1SRT6N8iETs8LHfMb+0GJeOaljblBSZvGbShLLm+wuxgaK31h9VP398Zgil/42EalS2Qze/M25Qbfu/q74MF7fCviWOROhjjLhfVI3+10Os/wDQkuPczF3MlRVeCJynPlJMaVF+ExaWqsqRMYsH/xGaK3UJUhcN4AsGetWHBtvG0a1n3lsfK30qJm3B9pv9GNhxjuLt45+QfA1lJ1JuAWyEOdGf4Xkv580d/irg2qKQS4u4lgSwcWfgxQEI1S3uembAfZGDY7wRf7bZqbmdJK+gUGKagPZ6qXGd1CYQ8UXUWYPmf0VRQx01XSgPk6r/4TnBotkyb0WtjbmkHPjFXDx4QI1s7uJjJhl8uJAiKOYVylHxLWkk4CSKvVWwqWqp0hORoflqoqZusVc59DSmYDEVu0Rd+TYkrABcBRm4biN2/KUGiI0QtqVkt6pSfJk8LDrZmG15JdSyDEx5r7G3svy6kg1qAoCkqNZZw2mTCWo2M59nE3XH0M1jCPeHPdwahT+dHMEYbLL6p2xTyAaxU4eRtdLrSaopFhU0FacPt/i40M0IPk9XS/yhiHudqpOUL1oWSio9PTw6ouAFgPH9/gLDjhrl7dDqMeV/4GowiiQCgJAAA=')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Chodz.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Chodz.cs').Length
+XX
+ps <<XX
+cd C:\rs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /r:System.Core.dll /out:C:\rs\drzewo.exe C:\rs\Drzewo.cs
+powershell -ExecutionPolicy Bypass -File C:\rs\narz.ps1 s5 Chodz.cs
+$i=0; foreach($fs in 'exfat','refs','ntfs'){ $l='RST'[$i++]; $v="D:\d-$fs.vhdx"
+ "create vdisk file=$v maximum=61440 type=expandable","select vdisk file=$v","attach vdisk","create partition primary","format fs=$fs quick label=$fs","assign letter=$l" | Set-Content C:\rs\dp.txt; diskpart /s C:\rs\dp.txt | Select-Object -Last 1
+ $t=Get-Date; C:\rs\drzewo.exe "${l}:\d" 20000 5; "$fs $l zapis $([int]((Get-Date)-$t).TotalSeconds) s" }
+Get-Volume | ? DriveLetter -in 'R','S','T' | % { "$($_.DriveLetter) $($_.FileSystem) $($_.DriveType)" }
+XX

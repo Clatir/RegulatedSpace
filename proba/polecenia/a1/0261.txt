@@ -1,0 +1,7 @@
+klik 890 532
+czekaj 3
+zrzut
+klik 871 532
+czekaj 10
+zrzut
+ps Test-Path C:\Users\Test\AppData\Local\Programs\regulated-space; Test-Path C:\Users\Test\Desktop\RegulatedSpace.lnk; Get-Service RegulatedSpaceHelper -ea 0 | % {"$($_.Name) $($_.Status) $($_.StartType)"}; gci 'C:\Program Files\RegulatedSpace' -ea 0 | % Name; gci D:\ -Force | % Name; Get-ScheduledTask | ? TaskPath -match Regul | % { "$($_.TaskPath)$($_.TaskName)" }; gci C:\Users\Test\AppData\Roaming\RegulatedSpace | % Name

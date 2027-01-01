@@ -1,0 +1,25 @@
+> klik 618 611  [0.4 s]
+> spokoj 60  [5.1 s]
+> zrzut   [0.1 s]
+> migawka zainstalowany  [45.7 s]
+zapisana
+> limit 300  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rsz\z.tgz') | Out-Null …  [2.8 s]
+16567
+> ps if(!(Test-Path C:\rsb)){ git clone -q --depth 1 https://github.com/Clatir/RegulatedSpace C:\rsb 2>&1 | Out-String } …  [12.4 s]
+
+
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+
+
+
+
+FullName                                                                           Length LastWriteTime     
+--------                                                                           ------ -------------     
+C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe 721920 1.01.2027 11:12:08
+C:\rsz\oryginalny-rs-agent.exe                                                     718336 1.01.2027 08:17:40
+
+
+
+914564bc612fd6a91ca20f9796f0f44fa05c58501d270fbb816b479bbdaab9c1
+e11be0d15c477cf9a1e57b86f50fba68708709c585d675e9db1a6f6688131ebb

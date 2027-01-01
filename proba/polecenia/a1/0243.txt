@@ -1,0 +1,3 @@
+klawisz enter
+czekaj 3
+zrzut

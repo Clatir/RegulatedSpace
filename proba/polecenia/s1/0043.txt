@@ -1,0 +1,6 @@
+klik 1253 279
+czekaj 3
+klik 170 289
+czekaj 3
+zrzut
+host ls -A /proba/nas/Kopie /proba/nas /proba/nas/*siec

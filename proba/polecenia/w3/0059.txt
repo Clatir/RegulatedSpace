@@ -1,0 +1,9 @@
+limit 300
+klik 1135 797
+czekaj 1
+kolko 800 650 12
+czekaj 2
+zrzut
+kolko 800 650 12
+czekaj 2
+zrzut

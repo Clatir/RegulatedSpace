@@ -1,0 +1,25 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Zimny.cs') | Out-Null …  [0.3 s]
+3831
+> ps & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /platform:x64 /out:C:\rs\zimny.exe C:\rs\Zimny.cs 2>&1 | Out-String …  [53.9 s]
+MFT 1372 MB, fragmentow 8, kawalkow 1378
+przebieg 1, 1 naraz: 461 MB w 4358 ms = 106 MB/s (mediana kawalka 136, 21..162, 29)
+przebieg 1, 4 naraz: 462 MB w 4733 ms = 98 MB/s (mediana kawalka 118, 34..147, 29)
+przebieg 1, 8 naraz: 449 MB w 4785 ms = 94 MB/s (mediana kawalka 99, 44..165, 29)
+przebieg 2, 1 naraz: 461 MB w 1476 ms = 312 MB/s (mediana kawalka 398, 103..625, 29)
+przebieg 2, 4 naraz: 462 MB w 1810 ms = 255 MB/s (mediana kawalka 303, 128..469, 29)
+przebieg 2, 8 naraz: 449 MB w 1949 ms = 231 MB/s (mediana kawalka 321, 9..487, 29)
+
+DriveLetter FileSystem         Size SizeRemaining
+----------- ----------         ---- -------------
+            FAT32          99614720      63617024
+D           NTFS       236205371392  236057161728
+C           NTFS       160939618304   26509156352
+
+
+
+AMD EPYC 9V74 80-Core Processor                
+17174360064
+
+piątek, 1 stycznia 2027 10:44:50

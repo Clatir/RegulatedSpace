@@ -1,0 +1,12 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 10 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [0.3 s]
+04:25:09.822 cisza po 3523 ms
+04:25:33.424 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"duzy","dysk":"C→D","plikow":1,"bajtow":3000000000,"proba":3,"zimno":false,"ms":22148,"koniec":"Przeniesiono „pomiar-duzy”D:\\Cel\\pomiar-duzyKopia jest zgodna z oryginałem: 1 plik, 2,8 GB. Oryginał leży w kwarantannie. Miejsce na starym d
+04:25:35.469 === przenies:male:C:D:2
+04:26:23.626 cisza po 2528 ms
+04:26:38.487 cel: D:\Cel\pomiar-male | 
+04:26:41.045 cisza po 2530 ms
+04:27:38.397 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"male","dysk":"C→D","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":56090,"koniec":"Przeniesiono „pomiar-male”D:\\Cel\\pomiar-maleKopia jest zgodna z oryginałem: 30 000 plików, 245 MB. Oryginał leży w kwarantannie. Miejsce n
+04:28:20.822 cisza po 2507 ms
+04:28:35.584 cel: D:\Cel\pomiar-male | 
+04:28:38.131 cisza po 2519 ms
+> bez-zrzutu   [0.0 s]

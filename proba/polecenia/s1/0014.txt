@@ -1,0 +1,2 @@
+bez-zrzutu
+host date; find /proba/s415/zwykly; docker exec s415 smbstatus 2>/dev/null | tail -25

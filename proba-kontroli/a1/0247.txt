@@ -1,0 +1,33 @@
+> ps $p=Get-CimInstance Win32_Process -Filter 'ProcessId=3268'; if($p.CommandLine -match 'trzymaj'){Stop-Process -Id 3268}; gci N:\ -ea 0; gci \\nas\dane | % Name  [1.6 s]
+
+[błędy] gci : Odmowa dostępu
+ At line:2 char:135
+ + ... zymaj'){Stop-Process -Id 3268}; gci N:\ -ea 0; gci \\nas\dane | % Nam ...
+ +                                                    ~~~~~~~~~~~~~~
+     + CategoryInfo          : PermissionDenied: (\\nas\dane:String) [Get-ChildItem], UnauthorizedAccessException
+     + FullyQualifiedErrorId : ItemExistsUnauthorizedAccessError,Microsoft.PowerShell.Commands.GetChildItemCommand
+  
+ gci : Cannot find path '\\nas\dane' because it does not exist.
+ At line:2 char:135
+ + ... zymaj'){Stop-Process -Id 3268}; gci N:\ -ea 0; gci \\nas\dane | % Nam ...
+ +                                                    ~~~~~~~~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (\\nas\dane:String) [Get-ChildItem], ItemNotFoundException
+     + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+> psu gci N:\ | % { "$($_.Name) $($_.Length)" }  [4.3 s]
+Dokumenty 1
+Zdjecia 1
+Kopie 1
+Filmy 1
+> klik 400 438  [0.3 s]
+> klik 1315 822  [0.3 s]
+> czekaj 4  [4.0 s]
+> klik 978 271  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 955 150  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 72 119  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 238 123  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]

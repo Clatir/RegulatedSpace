@@ -1,0 +1,13 @@
+bez-zrzutu
+limit 200
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Kroki.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICJp5N2sCA0tyb2tpLmNzAL1VTW8aMRC98yumnLyFbOjHqUCkQpu0aj4kiNpDxMHsDmCtsZHthdIo/70z3iUhCZHaHgpCa8++mXnzZmyOj6FwtlAp/kToaQwB3ckH2CxkADuDsEAIaom8dihzZeaVTU41wtyiJyg6bAOu0W3DggEzZ5ewxKV120bp2TLe+oDLLuzv0qHVGrOgrPHpGRp0KnuC+KTk3FgfVOafvPl6tTOMcF5qGTAfr2SGh63pZZj5bmNVTrXKwAdJESHT0nv4xsXDbQPg8VtlAlxIZYQPjgLeTEAmcAvfrS6XeCqz4GEN/Xrv00vE/Ksh7YzUnEzIm84k2bERFWxsS5ch66jJ1eAG9u1inTxkGJHW6GDtHgErq+AAFHtgbRiTgNbBlJY18sEq1o5QF5IEc6dK43Xs2Q73xE7gdgxDLtoSZ0O4kI4wsy4n9VmPFTId8R56PXjbSeA4OtSYwTYg4c6VD70prW8mJyD1rtB9s6AUMyItYh7JhDpdfrZihh55VNs+71mTyhGmdbC4rVlMiNoMxCumIXMhQ5udqBQS02EonYE3XSaSfsxzMaXUd9Rr/uyClrPDYYc0l1Zj+sOpgOfKoGg6LKhSu4EmcTX0a1IibYvawlmGtjSkYZ0jlsnSuapIqg7e0aPV4rLGwa42MmQL8PT6fpeOg3ThEje1UCgJIe41UIYTJTAoZzN06UDbrBja1VZM29Bpcz3VMz1HMw8LipHbkjufEYjy+PSzliuPeXptg9QXSmvlqYWG2lzTBgKN0DMN5sAFzK3NqxpeZnT7F5zulVFVVEXKUONowdpwS6ux+hJHPr1aoRExjILXz8au/ZKlOgjRkkC/DxViuMCsSM+ooiTW1WrRVOxUspTpn1SqYlMXHdIlUs/UnlHUp8vHUc0WwtTSFv9PV8p9LQsUBYnIZ60Fqo5yWFbmWzySJ5D7n8pz4AQVdqVkPCw8jeQ8jteraHaaSXWe6GDJubYbupUZJmI/jiI8OYwPDn1WgSO7o9jDg2Anf+EyQhn5HAFU5tRtqQuM4dkgAc6Gu78qbvMdfeuLpRN3jd+PuPTAQwcAAA==')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Kroki.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Kroki.cs').Length
+XX
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\kroki.ps1') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICJp5N2sCA2tyb2tpLnBzMQBtkU9PAjEQxe98iklTDQj7h4AkriEh2YgxRg5i1EMvS3cWKm1n0+6CGD+8ixhjkOP8MvPevJkyc5lpc9vjutPi+ZiliXBecMuugRfjSfsWqyBdKZ3fVWiA8VysUJfohHdSpGQMWdY7wrOq8AyCR5S18wjBVOkKHVyE0sMnnMG01nqWGexA91hxjm6jJIpn0rXBOdVOYjPGms4TqyzqphK0ePuRYL9ezgf+IBUqW9A/59Y5NElflM1p68WDko48FVU4u3kS0+YkuCW3Hg3FZhjG4SAe9K+E9DLEd4TIkqYlQURlpYz6wC5E28zZJIZIUo5ltsRkdBnHfYhcMt/5Ztsw1/pPlZLDI/Rq9DdhEdVVcvjC2tFaBdzubRkc2P2e7eNMiiYDO9XIdesLQfyjxtcBAAA=')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\kroki.ps1'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\kroki.ps1').Length
+XX
+ps <<XX
+foreach($l in 'D','C'){ C:\rs\kroki.ps1 s1 $l 2>&1 | Out-String -Width 300 }
+XX

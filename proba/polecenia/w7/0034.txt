@@ -1,0 +1,7 @@
+bez-zrzutu
+limit 100
+psu <<XKX
+Get-Content C:\g\b102558.txt -Encoding utf8 | select -Last 12
+Get-Process rs-agent,node,narz -ea 0 | select Name,Id,CPU,StartTime | ft | Out-String
+Get-Counter '\PhysicalDisk(*)\Current Disk Queue Length','\Processor(_Total)\% Processor Time' | % CounterSamples | % { $_.Path.Split('\')[-2,-1] -join ' '; $_.CookedValue }
+XKX

@@ -1,0 +1,7 @@
+limit 400
+wroc stary
+czekaj 3
+psu! Get-Process WinStore.App -ea 0 | Stop-Process -Force; Start-Sleep 2; (New-Object -ComObject WScript.Shell).AppActivate('RegulatedSpace')
+ruch 700 500
+czekaj 3
+zrzut

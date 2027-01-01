@@ -1,0 +1,12 @@
+limit 300
+psu <<X
+$d='C:\Users\Test\Downloads'; copy "$d\7z2409-x64.exe" "$d\7z-kopia.exe"; $v='C:\Users\Test\.vscode\extensions'; foreach($n in 'proba-0.4.1','proba-0.4.2'){ mkdir "$v\$n\server" -Force | Out-Null; copy "$d\7z2409-x64.exe" "$v\$n\server\serwer-proba.exe" }
+fsutil file queryEA "$d\7z-kopia.exe" | sls 'Ea Name'; (Get-FileHash "$d\7z2409-x64.exe").Hash
+X
+klik 495 139
+czekaj 20
+klik 911 348
+czekaj 2
+klik 496 390
+czekaj 12
+zrzut

@@ -1,0 +1,10 @@
+wroc zainstalowany
+czekaj 2
+ps <<X
+$f=(gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace
+fsutil file createnew D:\zapas0.bin $f | Out-Null
+"wolne: $((gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace)"
+gci 'D:\$RECYCLE.BIN' -Recurse -Force -File | % { "$($_.Length) $($_.FullName)" }
+X
+klik 80 187
+czekaj 4

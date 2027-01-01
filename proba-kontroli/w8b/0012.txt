@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-t-s11.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f …  [0.3 s]
+Running 7 tests using 1 worker
+
+  ok 1 tests\windows\quarantine.spec.ts:2206:1 › zadanie chroni swój skrypt i folder startowy, ale nie dane obok, a wyłączone nie chroni niczego (8.7s)
+  ok 2 tests\windows\quarantine.spec.ts:2234:1 › zadanie dodane, wyłączone, włączone i usunięte między poleceniami: usługa wie o tym przy następnym (28.1s)
+  ok 3 tests\windows\quarantine.spec.ts:2266:1 › lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło, a po nieudanym czytaniu jeszcze raz (34.5s)
+zaplanowane zadania: 8 odmów w 2180 ms
+  ok 4 tests\windows\quarantine.spec.ts:2357:1 › czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna (8.3s)

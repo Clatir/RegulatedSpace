@@ -1,0 +1,5 @@
+ruch 1120 178
+czekaj 1
+zrzut
+klik 1298 178
+czekaj 2

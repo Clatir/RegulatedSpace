@@ -30,7 +30,7 @@ describe.skipIf(!able)('the changes of a disk', () => {
     head.writeBigInt64LE(BigInt(next))
     return Buffer.concat([head, ...records])
   }
-  const read = (b: Buffer, length = b.length): Answer => tool.ask({ of: 'changes', answer: Buffer.concat([b, Buffer.alloc(64)]).toString('base64'), length })[0]!
+  const read = (b: Buffer, length = b.length, room = 64): Answer => tool.ask({ of: 'changes', answer: Buffer.concat([b, Buffer.alloc(room)]).toString('base64'), length })[0]!
 
   it('each of them names the file and the folder it lies in', () => {
     expect(read(answer(4096, record(ref(77, 3), ref(5, 5)), record(ref(78), ref(77, 3), 'dłuższa nazwa.docx')))).toMatchObject({ next: 4096, touched: [[ref(77, 3), ref(5, 5)], [ref(78), ref(77, 3)]] })
@@ -45,6 +45,8 @@ describe.skipIf(!able)('the changes of a disk', () => {
     odd.writeUInt32LE(one.length - 4, 0)
     for (const b of [long, none, odd, record(ref(77), ref(5), 'x', 3)]) expect(read(answer(4096, one, b)).error, b.toString('hex', 0, 8)).toBeTruthy()
     for (const length of [0, 7, 8 + one.length - 1, 12]) expect(read(answer(4096, one), length).error, `${length}`).toBeTruthy()
+    // Cut off where the memory for it ends, too: an error the service knows, and not one that ends the whole command.
+    for (const rest of [1, 3, 8]) expect(read(answer(4096, one, one.subarray(0, rest)), undefined, 0).error, `${rest}`).toContain('nieznany zapis')
   })
 })
 

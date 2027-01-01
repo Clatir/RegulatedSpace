@@ -1,0 +1,14 @@
+bez-zrzutu
+limit 560
+ps <<XX
+mkdir C:\rs -Force | Out-Null
+git config --system --add safe.directory '*'
+git clone -q https://github.com/Clatir/RegulatedSpace C:\rs\base 2>&1 | Out-String
+cd C:\rs\base; git checkout -q bf412306; git log --oneline -1
+mkdir node_modules -Force | Out-Null
+node scripts/build-helper.mjs 2>&1 | Out-String
+icacls C:\rs /grant '*S-1-5-32-545:(OI)(CI)M' /T /Q | Out-Null
+Get-PhysicalDisk | ft FriendlyName,MediaType,BusType,Size | Out-String
+Get-Process TiWorker,TrustedInstaller -ea 0 | ft Name,Id | Out-String
+XX
+psu net use

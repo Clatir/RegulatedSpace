@@ -1,0 +1,6 @@
+migawki
+ps <<X
+Get-Date; (gp HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System) | select EnableLUA,ConsentPromptBehaviorAdmin,PromptOnSecureDesktop | fl
+Get-Volume | select DriveLetter,FileSystemLabel,FileSystem,Size,SizeRemaining | ft -auto
+gci C:\Users\Test -force | select Name; gci D:\ -force | select Name
+X

@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> psu (sls "Seen\(p\)" D:\bud\RegulatedSpace-claude-w-spis\helper\src\Inventory\ProcessTree.cs).Count; (sls "keptInProfile" D:\bud\RegulatedSpace-claude-w-s …  [5.9 s]
+2
+2

@@ -1327,6 +1327,30 @@ test('opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym raze
   await nothing()
 })
 
+test('prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają', async () => {
+  const v = await variety('Trzymany folder'), mine = new Mine()
+  for (const path of [`${HOLD}\\${v.file}`, `${HOLD}\\${groupOf(v.group[0]!)}`, `${HOLD}\\${groupOf(v.group[0]!)}\\item`]) {
+    const was = sddl(path)
+    // Somebody looks at it in a window of Explorer all the time: until he closes it, Windows notes each kind of change only once.
+    const fd = openSync(path, 'r')
+    try {
+      await mine.full()
+      for (let i = 0; i < 3; i++) {
+        ps(`icacls '${path}' /grant '*S-1-5-32-545:(OI)(CI)M'`)
+        expect(sddl(path), path).not.toBe(was)
+        await mine.since()
+        expect(sddl(path), `${path} ${i}`).toBe(was)
+      }
+    } finally {
+      closeSync(fd)
+    }
+    await mine.since()
+    await mine.right(path)
+  }
+  await back([...v.group, v.folder, v.file, v.named])
+  await nothing()
+})
+
 test('dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założony na nowo nie udaje starego', async () => {
   const v = await variety('Bez dziennika'), mine = new Mine()
   const usn = (...args: string[]): void => {

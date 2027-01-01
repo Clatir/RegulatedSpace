@@ -1,0 +1,7 @@
+klik 1012 246
+czekaj 5
+zrzut
+klik 618 611
+czekaj 10
+zrzut
+ps "D: wolne: $((gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace)"; gci 'D:\$RECYCLE.BIN' -Recurse -Force -File | % { "$($_.Length) $($_.Name)" }; $a=(gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace; fsutil file createnew D:\zapas1.bin $a | Out-Null; "znowu: $((gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace)"; Remove-Item 'D:\Archiwum\DSC_0050.jpg' -Force; "po usunieciu w Windowsie: $((gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace), jest: $(Test-Path 'D:\Archiwum\DSC_0050.jpg')"

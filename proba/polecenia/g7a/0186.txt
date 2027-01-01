@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\g\b165850.txt -Encoding utf8

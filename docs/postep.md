@@ -18,6 +18,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
   plików kilkoma odczytami naraz (kod jest, na Windowsie nieuruchomiony). Do sprawdzenia u właściciela: O67.
 - **1.1.5 i 1.2.0 (od 01.01.2027):** agent, który używał 1.1.3 jak człowiek na prawdziwych maszynach, zgłosił 11 błędów; 10 potwierdził drugi agent. Właściciel
   wybrał naprawę wszystkich i dalsze przyspieszenia (D59–D61). Punkty: `docs/gotowe.json` (P = 1.1.5, S = 1.2.0). Kontrakt: rozdz. 2, 6, 7.
+  1.1.5: T720–T749, przeglądy w `docs/pomiar-przegladow.md`, do sprawdzenia u właściciela O52 i O68. 1.2.0 w toku na gałęziach `claude/w-szybko-*`, T750–T789.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Przed etapem 1.1.5 i 1.2.0
@@ -103,7 +104,8 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   z ekranu „Kwarantanna” może rozdzielić bazę danych, bo ten ekran nie zna zestawów; cały plik ze znakiem przerwanego usuwania jest na tym ekranie
   i w dzienniku sieciowym opisany jak usunięty w części; dysk, który nie potwierdza zapisu: do pierwszego udanego porządku stary skan pokazuje
   usuniętą rzecz na miejscu, a gdy resztę po przerwanym usuwaniu usunięto albo przywrócono wcześniej, w Dzienniku brakuje wpisu o pierwszej części; program usunięty poza
-  RegulatedSpace po „Nie” w oknie zgody: wiersz kolejki jest prawdziwy, ale „Sprawdź foldery” odpowiada błędem.
+  RegulatedSpace po „Nie” w oknie zgody: wiersz kolejki jest prawdziwy, ale „Sprawdź foldery” odpowiada błędem; dysk sieciowy: gdy inny komputer przywróci
+  rzecz w chwili trwałego usuwania, a pomocnik padnie bez odpowiedzi, Dziennik mówi „usunięto”, choć rzecz wróciła na miejsce (`settle` w `net.ts`).
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

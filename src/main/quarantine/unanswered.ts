@@ -9,14 +9,17 @@ import { sameShare } from '@shared/shares'
 
 /** An id that no thing has: a question about it waits for its turn like any other and changes nothing. */
 export const NOBODY = '0'.repeat(32)
-/** A server may keep the time of a move in whole seconds; the clock the service reads moves in steps of 16 ms. */
+/**
+ * A server may keep the time of a move in whole seconds. The clock the service reads moves in steps of 16 ms, and that of the window
+ * follows it by its own count between two looks a minute apart, so it may run a little ahead while Windows slows the clock down.
+ */
 const ROUNDED_MS = 2000
-const STEP_MS = 16
+const AHEAD_MS = 100
 
 /** When a part was sent. Somebody may set the clock of the computer meanwhile, and the other one only goes forward. */
 export interface Began { at: number; tick: number }
 export const began = (): Began => ({ at: Date.now(), tick: performance.now() })
-export const earliest = (b: Began, far = false): number => Math.min(b.at, Date.now() - (performance.now() - b.tick)) - (far ? ROUNDED_MS : STEP_MS)
+export const earliest = (b: Began, far = false): number => Math.min(b.at, Date.now() - (performance.now() - b.tick)) - (far ? ROUNDED_MS : AHEAD_MS)
 
 /** A refusal comes before anything is touched, and what was never sent touches nothing. Without an answer, or after a failure in the middle, some of it may be done. */
 export const unanswered = (r: HelperReply): boolean => r.sent !== false && (r.ok || !r.code || r.code === 'blad')

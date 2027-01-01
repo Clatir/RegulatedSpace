@@ -1,0 +1,2 @@
+bez-zrzutu
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan2.ps1 20500

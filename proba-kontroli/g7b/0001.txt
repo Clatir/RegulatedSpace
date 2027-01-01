@@ -1,0 +1,29 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps mkdir C:\rs -Force | Out-Null …  [158.3 s]
+bf412306 Samba scalona: T730–T734, lista zmian i odbiór O52
+> regulated-space@1.1.5 preinstall
+> node scripts/check-node.mjs
+
+
+added 435 packages in 2m
+
+rs-service.exe 1.1.5: zbudowany, 152 plików
+rs-admin.exe 1.1.5: zbudowany, 99 plików
+rs-agent.exe 1.1.5: zbudowany, 173 plików
+rs-setup.exe 1.1.5: zbudowany, 97 plików
+
+rs-service.exe 1.1.5 (test): zbudowany, 152 plików
+rs-admin.exe 1.1.5 (test): zbudowany, 99 plików
+rs-agent.exe 1.1.5 (test): zbudowany, 173 plików
+rs-setup.exe 1.1.5 (test): zbudowany, 97 plików
+
+
+FriendlyName                  MediaType BusType         Size
+------------                  --------- -------         ----
+Microsoft NVMe Direct Disk v2 SSD       NVMe    236223201280
+Virtual_Disk NVME Premium     SSD       NVMe    161061273600
+
+
+
+AMD EPYC 9V45 96-Core Processor

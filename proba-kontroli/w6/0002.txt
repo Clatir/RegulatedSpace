@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.3 s]
+46510
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.3 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12261
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [1.2 s]
+piątek, 1 stycznia 2027 11:01:53
+> ps & C:\rs\base\build\helper\rs-setup.exe install | Out-Null; "setup $LASTEXITCODE" …  [14.9 s]
+setup 0
+BLAD System.FormatException: obcy właściciel pliku meta.json
+   at RegulatedSpace.QuarantineFile.Read(SafeFileHandle folder, String name, Int64 most, Boolean trusted)
+   at RegulatedSpace.Grupa.Read(String id)
+   at RegulatedSpace.Grupa.Cycle(String dir, Int32 n, Int32 part)
+   at RegulatedSpace.Grupa.Main(String[] a)
+
+BLAD System.FormatException: obcy właściciel pliku meta.json
+   at RegulatedSpace.QuarantineFile.Read(SafeFileHandle folder, String name, Int64 most, Boolean trusted)
+   at RegulatedSpace.Grupa.Read(String id)
+   at RegulatedSpace.Grupa.Cycle(String dir, Int32 n, Int32 part)
+   at RegulatedSpace.Grupa.Main(String[] a)

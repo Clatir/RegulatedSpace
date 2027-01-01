@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\prof.txt  [1.9 s]
+
+[błędy] Get-Content : Cannot find path 'C:\g\prof.txt' because it does not exist.
+ At line:2 char:1
+ + Get-Content C:\g\prof.txt
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (C:\g\prof.txt:String) [Get-Content], ItemNotFoundException
+     + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand

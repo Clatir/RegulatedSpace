@@ -50,8 +50,9 @@ export type Waiting = Pick<QuarantineItem, 'id' | 'path' | 'files' | 'bytes' | '
  * `stayed`: when only a part was removed (`czesciowo`), the paths that never left their place. `waiting`: nothing was removed, and
  * these lie in the quarantine: the person says whether to ask Windows once more or to put them back. `unsure`: a part may be gone, and
  * the quarantine itself says what is left.
+ * `nowhere`: what nobody knows the place of (`UNKNOWN`), whatever the code; no screen offers it again with the size it had.
  */
-export type Erasure = { ok: true; value: Erased } | { ok: false; error: string; code?: string; stayed?: string[]; waiting?: Waiting[]; unsure?: true }
+export type Erasure = { ok: true; value: Erased } | { ok: false; error: string; code?: string; stayed?: string[]; nowhere?: string[]; waiting?: Waiting[]; unsure?: true }
 
 export interface BinContent {
   items: QuarantineItem[]

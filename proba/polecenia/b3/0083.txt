@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+$s=[Security.Cryptography.SHA256]::Create(); function H($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','').Substring(0,16) + '  ' + (Get-Item $f).LastWriteTime + '  ' + $f }
+H 'C:\Program Files\RegulatedSpace Test\rs-service.exe'; H 'C:\rs-test\programy\helper-test\rs-service.exe'
+Get-ChildItem C:\rs\*\build\helper-test\rs-service.exe | ForEach-Object { H $_.FullName }
+XX

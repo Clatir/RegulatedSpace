@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> limit 95  [0.0 s]
+> psu C:\g\narz.exe gen male C:\g-dane\male-30000 30000 0 …  [67.0 s]
+{"rodzaj":"male","plikow":30000,"bajtow":199660904,"ms":14839}
+{"rodzaj":"male","plikow":30000,"bajtow":199660904,"ms":4294}
+small zimno 1 wątków: 4983 ms, 803 plików/s
+small zimno 2 wątków: 2783 ms, 1437 plików/s
+small zimno 4 wątków: 2547 ms, 1570 plików/s
+small zimno 8 wątków: 2450 ms, 1633 plików/s
+small zimno 16 wątków: 2110 ms, 1896 plików/s
+small zimno 32 wątków: 2422 ms, 1652 plików/s
+small zimno 1 wątków: 1036 ms, 3861 plików/s
+small zimno 2 wątków: 642 ms, 6231 plików/s
+small zimno 4 wątków: 632 ms, 6329 plików/s
+small zimno 8 wątków: 631 ms, 6339 plików/s
+small zimno 16 wątków: 662 ms, 6042 plików/s
+small zimno 32 wątków: 598 ms, 6689 plików/s
+small 1 wątków: 5310 ms, 5650 plików/s
+small 2 wątków: 2638 ms, 11372 plików/s
+small 4 wątków: 2482 ms, 12087 plików/s
+small 8 wątków: 2423 ms, 12381 plików/s
+small 16 wątków: 2572 ms, 11664 plików/s
+small 32 wątków: 2573 ms, 11660 plików/s

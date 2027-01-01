@@ -1,0 +1,2 @@
+bez-zrzutu
+ps $a=Get-Content C:\rs\nowe3-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select-String '^ +x |^KONIEC|Error: |^ +> | passed| failed|skipped' | Out-String -Width 250; $a | Select-Object -Last 1

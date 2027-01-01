@@ -1,0 +1,26 @@
+> klik 745 219  [0.3 s]
+> czekaj 2  [2.0 s]
+> host smbstatus -L 2>/dev/null | tail -n +5  [0.0 s]
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:36:06 2027
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:36:14 2027
+> siec off  [0.0 s]
+kabel sieciowy: off
+> czekaj 70  [70.0 s]
+> siec on  [0.0 s]
+kabel sieciowy: on
+> czekaj 15  [15.0 s]
+> limit 200  [0.0 s]
+> psu powershell -ExecutionPolicy Bypass -Command "& C:\ProgramData\kier\czas8.ps1 'N:\Kopie','P:\Kopie','S:\Kopie'"  [11.9 s]
+N:\Kopie ok 515 ms
+P:\Kopie ok 228 ms
+S:\Kopie ok 144 ms
+> host smbstatus -L 2>/dev/null | tail -n +5; smbstatus -p | grep -c 127.0.0.1  [0.1 s]
+37502        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:47:00 2027
+
+1
+> klik 75 153  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 58 85  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 600 140  [0.3 s]
+> czekaj 3  [3.0 s]

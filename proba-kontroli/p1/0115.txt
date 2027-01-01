@@ -1,0 +1,6 @@
+> limit 280  [0.0 s]
+> psu powershell -NoProfile -ExecutionPolicy Bypass -File C:\pomiar\instaluj.ps1 1.1.4  [30.8 s]
+suma zgodna: True
+instalator: 0
+program: 1.1.4.0
+> bez-zrzutu   [0.0 s]

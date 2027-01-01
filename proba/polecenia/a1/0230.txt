@@ -1,0 +1,7 @@
+ciagnij 500 400 800 600
+czekaj 1
+klik 700 10
+czekaj 1
+klik 528 123
+czekaj 8
+zrzut

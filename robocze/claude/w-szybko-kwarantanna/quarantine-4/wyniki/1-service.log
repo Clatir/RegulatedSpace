@@ -1,61 +1,61 @@
-2027-01-01T16:41:20.757Z INFO start 1.1.5, proces 9344
-2027-01-01T16:41:24.824Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass28.<>c__DisplayClass2b.<>c__DisplayClass2d.<Put>b__26()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
-2027-01-01T16:41:24.840Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 2d041cc110014e028a573f468320b192
-2027-01-01T16:41:24.842Z WARN wpis kwarantanny 2d041cc110014e028a573f468320b192: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T16:41:49.246Z WARN dysk dziennika: odpowiedź zmieniona przez test
-2027-01-01T16:41:52.752Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:41:53.167Z INFO start 1.1.5, proces 6964
-2027-01-01T16:41:55.117Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:41:56.894Z INFO start 1.1.5, proces 4300
-2027-01-01T16:42:00.358Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:00.754Z INFO start 1.1.5, proces 9160
-2027-01-01T16:42:02.694Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:04.464Z INFO start 1.1.5, proces 6264
-2027-01-01T16:42:07.935Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:08.523Z INFO start 1.1.5, proces 9960
-2027-01-01T16:42:10.199Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): folder kwarantanny: 0xC000007F  |    at RegulatedSpace.QuarantineStore.Open(VolumeFacts v, String testRoot, Boolean create, QuarantineGaps gaps)  |    at RegulatedSpace.QuarantineMover.StoreOf(VolumeFacts v, Boolean create)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass28.<>c__DisplayClass2b.<>c__DisplayClass2d.<Put>b__26()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
-2027-01-01T16:42:10.201Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): folder kwarantanny: 0xC000007F  |    at RegulatedSpace.QuarantineStore.Open(VolumeFacts v, String testRoot, Boolean create, QuarantineGaps gaps)  |    at RegulatedSpace.QuarantineMover.StoreOf(VolumeFacts v, Boolean create)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass28.<>c__DisplayClass2b.<>c__DisplayClass2d.<Put>b__26()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
-2027-01-01T16:42:10.528Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): wpis kwarantanny: 0xC000007F  |    at RegulatedSpace.QuarantineStore.Create()  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass28.<>c__DisplayClass2b.<>c__DisplayClass2d.<Put>b__26()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
-2027-01-01T16:42:10.558Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): restore.json: 0xC000007F  |    at RegulatedSpace.QuarantineFile.Made(SafeFileHandle folder, String name, Byte[] content, Boolean apart)  |    at RegulatedSpace.QuarantineFile.Write(SafeFileHandle folder, String name, JObj content, Boolean roomy)  |    at RegulatedSpace.QuarantineMover.Back(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, String agreed, Nullable`1 last, QuarantineSum rest)  |    at RegulatedSpace.QuarantineMover.GiveBack(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, SafeFileHandle& parent, List`1 gone, QuarantineAccess who, String path, Nullable`1 last, QuarantineContent was, List`1 siblings)  |    at RegulatedSpace.QuarantineMover.Restore(QuarantineStore store, QuarantineWayBack back, QuarantineAccess who)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6b.<>c__DisplayClass77.<>c__DisplayClass79.<Restore>b__67()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
-2027-01-01T16:42:10.599Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:12.366Z INFO start 1.1.5, proces 1648
-2027-01-01T16:42:13.767Z ERROR pełny dysk: brak miejsca z testu
-2027-01-01T16:42:13.767Z ERROR pieczęć: dysk C: jest całkiem pełny
-2027-01-01T16:42:13.931Z ERROR pełny dysk: brak miejsca z testu
-2027-01-01T16:42:13.931Z ERROR pieczęć: dysk T: jest całkiem pełny
-2027-01-01T16:42:14.099Z ERROR pełny dysk: brak miejsca z testu
-2027-01-01T16:42:14.099Z ERROR pieczęć: dysk C: jest całkiem pełny
-2027-01-01T16:42:17.922Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:18.402Z INFO start 1.1.5, proces 5032
-2027-01-01T16:42:22.836Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:24.591Z INFO start 1.1.5, proces 6312
-2027-01-01T16:42:28.092Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:28.501Z INFO start 1.1.5, proces 5588
-2027-01-01T16:42:30.301Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:32.090Z INFO start 1.1.5, proces 808
-2027-01-01T16:42:35.583Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:35.995Z INFO start 1.1.5, proces 7240
-2027-01-01T16:42:49.475Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:51.268Z INFO start 1.1.5, proces 7188
-2027-01-01T16:42:55.049Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:42:55.442Z INFO start 1.1.5, proces 7580
-2027-01-01T16:43:05.243Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:43:07.035Z INFO start 1.1.5, proces 7564
-2027-01-01T16:43:12.414Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:43:12.827Z INFO start 1.1.5, proces 10096
-2027-01-01T16:43:33.865Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:43:38.414Z INFO start 1.1.5, proces 1616
-2027-01-01T16:43:40.397Z ERROR dziennik: odpowiedź zmieniona przez test
-2027-01-01T16:43:40.426Z INFO dziennik uzupełniony po przerwaniu: usuniecie 11e593c2a2c94d7885b7233f860d4653
-2027-01-01T16:43:40.431Z INFO dziennik uzupełniony po przerwaniu: usuniecie 304dff1ef30a4b9eb6b9a865e8f77a88
-2027-01-01T16:43:45.838Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:43:46.247Z INFO start 1.1.5, proces 9572
-2027-01-01T16:44:00.538Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:44:08.976Z INFO start 1.1.5, proces 5048
-2027-01-01T16:44:23.627Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:44:32.618Z INFO start 1.1.5, proces 1936
-2027-01-01T16:44:46.245Z INFO dziennik uzupełniony po przerwaniu: usuniecie 2d826e5b05a34b96aba2f00b26e67cf7
-2027-01-01T16:44:46.295Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T16:44:50.826Z INFO start 1.1.5, proces 6976
-2027-01-01T16:44:56.021Z INFO naraz: 8
-2027-01-01T16:44:56.067Z INFO naraz: 8
+2027-01-01T17:04:07.236Z INFO start 1.1.5, proces 2900
+2027-01-01T17:04:11.551Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass28.<>c__DisplayClass2b.<>c__DisplayClass2d.<Put>b__26()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-01T17:04:11.566Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 508fc27f53c4484cae4621b5675792ab
+2027-01-01T17:04:11.568Z WARN wpis kwarantanny 508fc27f53c4484cae4621b5675792ab: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T17:04:35.083Z WARN dysk dziennika: odpowiedź zmieniona przez test
+2027-01-01T17:04:38.621Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:04:39.132Z INFO start 1.1.5, proces 1704
+2027-01-01T17:04:41.241Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:04:43.195Z INFO start 1.1.5, proces 9084
+2027-01-01T17:04:46.782Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:04:47.307Z INFO start 1.1.5, proces 7628
+2027-01-01T17:04:49.493Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:04:51.441Z INFO start 1.1.5, proces 8308
+2027-01-01T17:04:55.040Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:04:55.561Z INFO start 1.1.5, proces 2868
+2027-01-01T17:04:57.424Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): folder kwarantanny: 0xC000007F  |    at RegulatedSpace.QuarantineStore.Open(VolumeFacts v, String testRoot, Boolean create, QuarantineGaps gaps)  |    at RegulatedSpace.QuarantineMover.StoreOf(VolumeFacts v, Boolean create)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass28.<>c__DisplayClass2b.<>c__DisplayClass2d.<Put>b__26()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-01T17:04:57.426Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): folder kwarantanny: 0xC000007F  |    at RegulatedSpace.QuarantineStore.Open(VolumeFacts v, String testRoot, Boolean create, QuarantineGaps gaps)  |    at RegulatedSpace.QuarantineMover.StoreOf(VolumeFacts v, Boolean create)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass28.<>c__DisplayClass2b.<>c__DisplayClass2d.<Put>b__26()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-01T17:04:57.903Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): wpis kwarantanny: 0xC000007F  |    at RegulatedSpace.QuarantineStore.Create()  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass28.<>c__DisplayClass2b.<>c__DisplayClass2d.<Put>b__26()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-01T17:04:57.971Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): restore.json: 0xC000007F  |    at RegulatedSpace.QuarantineFile.Made(SafeFileHandle folder, String name, Byte[] content, Boolean apart)  |    at RegulatedSpace.QuarantineFile.Write(SafeFileHandle folder, String name, JObj content, Boolean roomy)  |    at RegulatedSpace.QuarantineMover.Back(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, String agreed, Nullable`1 last, QuarantineSum rest)  |    at RegulatedSpace.QuarantineMover.GiveBack(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, SafeFileHandle& parent, List`1 gone, QuarantineAccess who, String path, Nullable`1 last, QuarantineContent was, List`1 siblings)  |    at RegulatedSpace.QuarantineMover.Restore(QuarantineStore store, QuarantineWayBack back, QuarantineAccess who)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6b.<>c__DisplayClass77.<>c__DisplayClass79.<Restore>b__67()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-01T17:04:58.024Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:04:59.941Z INFO start 1.1.5, proces 7128
+2027-01-01T17:05:01.504Z ERROR pełny dysk: brak miejsca z testu
+2027-01-01T17:05:01.506Z ERROR pieczęć: dysk C: jest całkiem pełny
+2027-01-01T17:05:01.749Z ERROR pełny dysk: brak miejsca z testu
+2027-01-01T17:05:01.749Z ERROR pieczęć: dysk T: jest całkiem pełny
+2027-01-01T17:05:01.989Z ERROR pełny dysk: brak miejsca z testu
+2027-01-01T17:05:01.989Z ERROR pieczęć: dysk C: jest całkiem pełny
+2027-01-01T17:05:06.656Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:05:07.182Z INFO start 1.1.5, proces 10096
+2027-01-01T17:05:11.735Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:05:13.836Z INFO start 1.1.5, proces 9976
+2027-01-01T17:05:17.385Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:05:18.684Z INFO start 1.1.5, proces 7632
+2027-01-01T17:05:20.549Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:05:22.479Z INFO start 1.1.5, proces 5572
+2027-01-01T17:05:26.685Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:05:27.247Z INFO start 1.1.5, proces 2872
+2027-01-01T17:05:40.851Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:05:42.797Z INFO start 1.1.5, proces 2120
+2027-01-01T17:05:46.693Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:05:47.234Z INFO start 1.1.5, proces 5264
+2027-01-01T17:05:57.238Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:05:59.768Z INFO start 1.1.5, proces 2780
+2027-01-01T17:06:05.290Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:06:05.935Z INFO start 1.1.5, proces 7516
+2027-01-01T17:06:27.632Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:06:32.534Z INFO start 1.1.5, proces 9908
+2027-01-01T17:06:34.841Z ERROR dziennik: odpowiedź zmieniona przez test
+2027-01-01T17:06:34.875Z INFO dziennik uzupełniony po przerwaniu: usuniecie 699874c74392435e9653c2c043babfe2
+2027-01-01T17:06:34.903Z INFO dziennik uzupełniony po przerwaniu: usuniecie 9216f7b52c6f4163b7d38f6dc5c57573
+2027-01-01T17:06:40.380Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:06:40.883Z INFO start 1.1.5, proces 8132
+2027-01-01T17:06:55.717Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:07:04.255Z INFO start 1.1.5, proces 6460
+2027-01-01T17:07:19.413Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:07:27.937Z INFO start 1.1.5, proces 8620
+2027-01-01T17:07:41.724Z INFO dziennik uzupełniony po przerwaniu: usuniecie effde5b8a6cc4f738206624643ef7d15
+2027-01-01T17:07:41.786Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T17:07:47.037Z INFO start 1.1.5, proces 6012
+2027-01-01T17:07:52.559Z INFO naraz: 8
+2027-01-01T17:07:52.625Z INFO naraz: 8

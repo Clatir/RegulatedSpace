@@ -1,0 +1,7 @@
+limit 300
+klik 675 474
+czekaj 10
+zrzut
+klik 618 611
+czekaj 15
+zrzut

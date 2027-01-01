@@ -167,10 +167,17 @@ function setup(o: Options = {}) {
     })
     return ok({ results })
   }
+  /** These go for good: rs-admin writes each down, and what it has no time to, the service before its next list. */
+  const purged = (some: QuarantineItem[]): void => {
+    for (const q of some) {
+      lying.splice(lying.indexOf(q), 1)
+      back.unshift({ id: `u-${q.id}`, at: Date.now(), what: 'usuniecie', summary: '', path: q.path, files: q.files, bytes: q.bytes, ok: true, undo: null, item: q.id })
+    }
+  }
   const consent = async (ticketId: string): Promise<HelperReply> => {
     calls.push('ZGODA')
     const r = o.consent?.() ?? ok()
-    if (r.ok && ticketId === 'k') for (const q of leaving) lying.splice(lying.indexOf(q), 1)
+    if (r.ok && ticketId === 'k') purged(leaving)
     return r
   }
   const agent = async (cmd: string, args: Record<string, unknown> = {}, ms = 30_000): Promise<HelperReply> => {
@@ -222,7 +229,7 @@ function setup(o: Options = {}) {
     if (!r.ok) throw new Error(r.error)
     return r.value
   }
-  return { engine, clean, bin, calls, measures, removed, puts, lying, list, row, measure, seenOf, go, forGood }
+  return { engine, clean, bin, calls, measures, removed, puts, lying, purged, list, row, measure, seenOf, go, forGood }
 }
 const app = (o: Partial<RunningApp> = {}): RunningApp => ({ pid: 100, born: '1', name: 'chrome', title: 'Strona', windows: 1, guarded: false, ...o })
 const names = (items: PutItem[]): string[] => items.map((i) => i.path.split('\\').at(-1)!).sort()
@@ -911,6 +918,51 @@ describe('a database goes with all its files or not at all', () => {
   })
 })
 
+describe('a database that Windows was not allowed to remove', () => {
+  const db = { 'b.db': file(1), 'b.db-wal': file(1), c: file(1) }
+  const many = Object.fromEntries(Array.from({ length: 39 }, (_, i) => [`a${i}`, file(1)]))
+  const refused = (temp: TestDir, o: Options = {}) => setup({ consent: () => no('zgoda', 'Nie wyrażono zgody.'), disks: [{ letter: 'C', tree: local({ Temp: temp }) }], ...o })
+  const left = (t: ReturnType<typeof setup>): string[] => t.lying.map((q) => nameIn(q.path))
+  const nameIn = (path: string): string => path.split('\\').at(-1)!
+  const why = (d: CleanDone) => d.refused.map((r) => [nameIn(r.path), r.id, r.error])
+  const ALONE = 'Leży w kwarantannie, choć plik „b.db” z tej samej bazy danych jest na swoim miejscu. Przywróć go stamtąd, zanim otworzysz program.'
+
+  it.each(['blad', 'uprawnienia'] as const)('when a part of it does not go back, says which one and what to do (%s)', async (code) => {
+    const t = refused(db, { back: (p) => (p.endsWith('-wal') ? { code, error: 'Nie da się tam pisać.' } : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(left(t)).toEqual(['b.db-wal'])
+    expect(why(d!)).toEqual([['b.db-wal', t.lying[0]!.id, ALONE]])
+    expect(d).toMatchObject({ why: 'zgoda', ids: [t.lying[0]!.id], skipped: expect.stringMatching(/W kwarantannie zostało: b\.db-wal\.$/) as string })
+  })
+  it('when the service ends in the middle of the return, the rest of it is tried once more', async () => {
+    const t = refused(db, { dies: (cmd, call) => (cmd === 'q.restore' && call === 1 ? 1 : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(left(t)).toEqual(['c'])
+    expect(d!.ids).toEqual(t.lying.map((q) => q.id))
+    expect(why(d!)).toEqual([['c', t.lying[0]!.id, 'Usługa pomocnika przerwała połączenie.']])
+  })
+  it('„Przerwij” on the way back does not cut it in two', async () => {
+    let stop = (): void => undefined
+    const t = refused({ ...many, ...db }, { back: () => (stop(), undefined) })
+    stop = () => void t.bin.stop()
+    const [d] = await t.forGood('temp')
+    expect(left(t)).toEqual(['c'])
+    expect(why(d!)).toEqual([['c', t.lying[0]!.id, 'Przerwano, zanim przyszła na to kolej.']])
+  })
+  it('of a part that nobody knows of it does not say that it is at its place', async () => {
+    const t = refused(db, { back: (p) => (p.endsWith('b.db') ? { code: 'nie-wiadomo', error: 'Nie wiadomo, gdzie jest ta rzecz.' } : p.endsWith('-wal') ? { code: 'blad', error: 'Nie da się tam pisać.' } : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(why(d!).find(([name]) => name === 'b.db-wal')![2]).toBe('Leży w kwarantannie, ale nie wiadomo, gdzie jest plik „b.db” z tej samej bazy danych. Sprawdź to na ekranie „Kwarantanna”, zanim otworzysz program.')
+  })
+  it('after a part was removed, names all that is left or nothing', async () => {
+    const t: ReturnType<typeof setup> = setup({ consent: () => (t.purged(t.lying.slice(0, 1)), no('blad', 'Program rs-admin zakończył się kodem 1.')), disks: [{ letter: 'C', tree: local({ Temp: { ...many, 'z.1': file(1), 'z.2': file(1), 'z.3': file(1) } }) }], dies: (cmd, call) => (cmd === 'q.put' && call === 2 ? 1 : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(d).toMatchObject({ unsure: true, ids: t.lying.map((q) => q.id) })
+    expect(d!.skipped).toContain(`W kwarantannie zostało: ${left(t).slice(0, 3).join(', ')} i ${t.lying.length - 3} więcej.`)
+    expect(d!.refused.filter((r) => r.id)).toHaveLength(t.lying.length)
+  })
+})
+
 describe('the tools of Windows', () => {
   it('empties only the bin of this account, and only when nothing was thrown away after the scan', async () => {
     const t = setup()
@@ -1056,7 +1108,7 @@ describe('„Usuń trwale” instead of the quarantine', () => {
   })
 
   it('a removal that broke off half-way is not told as one that did nothing', async () => {
-    const t: ReturnType<typeof setup> = setup({ consent: () => (t.lying.splice(0, 1), no('blad', 'Program pomocniczy przestał działać.')) })
+    const t: ReturnType<typeof setup> = setup({ consent: () => (t.purged(t.lying.slice(0, 1)), no('blad', 'Program pomocniczy przestał działać.')) })
     const done = await t.forGood('temp', 'chrome-cache')
     for (const d of done) expect(d).toMatchObject({ unsure: true, removed: { files: 0 }, moved: { files: 0 }, skipped: expect.stringMatching(/^Nie wszystko dało się usunąć\. Usunięto trwale: 1/) })
     for (const d of done) expect(d.why).toBeUndefined()

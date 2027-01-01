@@ -1,0 +1,9 @@
+ps Get-Process msedge -ea 0 | Stop-Process -Force; "ok"
+czekaj 2
+migawka zainstalowany
+migawki
+ps <<X
+"explorer: $((gi C:\Windows\explorer.exe).Attributes)"; attrib C:\Windows\explorer.exe; fsutil reparsepoint query C:\Windows\explorer.exe; fsutil file queryEA C:\Windows\explorer.exe | select -first 6
+fsutil file queryEA C:\Windows\notepad.exe | select -first 4
+Get-Service RegulatedSpace* | ft Name,Status
+X

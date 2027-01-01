@@ -1,0 +1,8 @@
+host for p in $(pgrep smbd); do smbcontrol $p debug 10; done; date +%T; ss -tnop 'sport = :445' | cut -c1-150
+klik 1018 492
+czekaj 4
+zrzut
+host date +%T; ls -A /proba/nas/Kopie
+czekaj 9
+zrzut
+host date +%T; ls -A /proba/nas/Kopie; for p in $(pgrep smbd); do smbcontrol $p debug 0; done; ls -la /var/log/samba; grep -a -n -i 'break\|defer\|delay\|timeout' /var/log/samba/log.* | cut -c1-230 | tail -60

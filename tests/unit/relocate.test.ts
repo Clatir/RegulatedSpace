@@ -247,6 +247,7 @@ describe('przenoszenie na inny dysk', () => {
   }
   it('gdy kwarantanna odmawia, oryginał jest na swoim miejscu', async () => {
     expect(await moved({ put: () => ({ code: 'odmowa', error: 'Plik jest otwarty w innym programie.' }) })).toMatchObject({ ok: true, value: { original: 'place', why: 'Plik jest otwarty w innym programie.' } })
+    expect(await moved({ put: () => ({ code: 'uzywane', error: 'Inny program ma to otwarte.', detail: 'Edytor' }) })).toMatchObject({ ok: true, value: { original: 'place', why: 'Inny program ma to otwarte. Trzyma to program: Edytor.' } })
   })
   it('gdy kwarantanna nie znajduje oryginału, nie wiadomo, gdzie jest: „są teraz dwie” byłoby zmyślone', async () => {
     expect(await moved({ put: () => ({ code: 'brak', error: 'Nie ma takiego pliku ani folderu.' }) })).toMatchObject({ ok: true, value: { original: 'unknown', why: 'Nie ma takiego pliku ani folderu.' } })
@@ -419,6 +420,8 @@ describe('kopia po przerwanym przenoszeniu', () => {
     expect(await t.relocate.putLeft('inna')).toMatchObject({ ok: false, code: 'brak' })
     const no = setup({ left, put: () => ({ code: 'uzywane', error: 'Plik jest otwarty w innym programie.' }) })
     expect(await no.relocate.putLeft('0123')).toEqual({ ok: false, code: 'uzywane', error: 'Plik jest otwarty w innym programie.' })
+    const held = setup({ left, put: () => ({ code: 'uzywane', error: 'Inny program ma to otwarte.', detail: 'Edytor' }) })
+    expect(await held.relocate.putLeft('0123')).toEqual({ ok: false, code: 'uzywane', error: 'Inny program ma to otwarte. Trzyma to program: Edytor.' })
     const silent = setup({ left, results: [] })
     expect(await silent.relocate.putLeft('0123')).toMatchObject({ ok: false, error: expect.stringContaining('Nie wiadomo') })
   })

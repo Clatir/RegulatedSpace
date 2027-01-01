@@ -151,11 +151,17 @@ export function createRelocate(d: RelocateDeps): Relocate {
     return await ended
   }
 
+  /** The quarantine names the program that holds a thing apart from its sentence, and here only the sentence goes on. */
+  const put = async (items: PutItem[], reason: string): Promise<Outcome<PutResult[]>> => {
+    const r = await d.put(items, reason)
+    return r.ok ? { ok: true, value: r.value.map((x) => (x.error && x.detail ? { ...x, error: `${x.error} Trzyma to program: ${x.detail}.` } : x)) } : r
+  }
+
   /** Where the original is after the quarantine was asked to take it. */
   const putAway = async (m: MoveDone, before: PutItem, far: boolean): Promise<Pick<Relocated, 'original' | 'why'>> => {
     const since = Date.now()
     for (;;) {
-      const r = await d.put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to))
+      const r = await put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to))
       if (r.ok) {
         const [one] = r.value
         if (one?.error) return { original: one.id ? 'changed' : one.code === 'brak' ? 'unknown' : 'place', why: one.error }
@@ -263,7 +269,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
       if (it.path.startsWith('\\\\')) return { ok: false, code: 'offline', error: 'Ten folder na serwerze nie ma teraz litery dysku. Podłącz go pod literę, a potem spróbuj ponownie. Kopia zostaje na miejscu.' }
       const m = await measure(it.path)
       if (!m.ok) return m
-      const r = await d.put([m.value], it.from ? reasonOf(`${LEFT}: `, it.from) : `${LEFT}.`)
+      const r = await put([m.value], it.from ? reasonOf(`${LEFT}: `, it.from) : `${LEFT}.`)
       if (!r.ok) return r
       const [one] = r.value
       if (one?.error) return { ok: false, error: one.error, ...(one.code && { code: one.code }) }

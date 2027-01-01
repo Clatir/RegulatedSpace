@@ -1,0 +1,14 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 12 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [0.6 s]
+07:19:50.190 === wersja:1.1.4
+07:19:53.597 POMOCNIK Pomocnik jest zainstalowany, wersja 1.1.3.
+07:19:53.598 BŁĄD wersja:1.1.4 Error: pomocnik ma inną wersję
+    at Object.wersja (file:///C:/pomiar/zad.mjs:68:125)
+    at async main (file:///C:/pomiar/zad.mjs:332:11)
+07:19:54.613 === temp:10000:1:c
+07:20:02.698 cisza po 2515 ms
+07:20:11.756 Zaznaczone: 1 kategoria, 81,7 MB
+07:20:15.801 cisza po 4017 ms
+07:20:19.151 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":1924,"koniec":"1","etapy":[[3,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[63,"clean-measuring: Sprawdzam na dysku,
+07:20:19.152 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.81,7 MBMiejsca, z których to zniknie:C:\Users\runneradmin\AppData\Local\Temp10 000 rzeczy w tym folderze81,7 MBDo kwarantanny trafi 10 000 plików, 81,7 MB.
+07:20:21.688 cisza po 2507 ms
+> spokoj 2  [2.0 s]

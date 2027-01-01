@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\baza.txt -Tail 12 | Out-String -Width 200; Get-Process node | Measure-Object | % Count

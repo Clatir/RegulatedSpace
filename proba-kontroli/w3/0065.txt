@@ -1,0 +1,4 @@
+> limit 300  [0.0 s]
+> kolko 800 600 -5  [0.6 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

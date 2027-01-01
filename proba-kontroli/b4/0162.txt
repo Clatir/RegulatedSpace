@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0, [Math]::Min(160, $_.Length)) }  [0.3 s]
+07:14:57.165 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"srednie","dysk":"C","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":1575,"koniec":"U
+07:15:15.475 cisza po 2527 ms
+> bez-zrzutu   [0.0 s]

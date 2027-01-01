@@ -1,0 +1,18 @@
+> klik 1018 463  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> host ls -la /proba/nas/Kopie; du -sh /proba/nas/Kopie  [0.0 s]
+total 24
+drwxr-xr-x  4 nas root 4096 Jan  1 10:26 .
+drwxr-xr-x  6 nas root 4096 Jan  1 10:22 ..
+drwxrwxr-x+ 4 nas nas  4096 Jan 13  2017 Projekt
+drwxrwxr-x+ 2 nas nas  4096 Jan  1 10:26 ~RegulatedSpace 53eefaceaed4416198408eb375e714b6.tmp
+380M	/proba/nas/Kopie
+> klik 392 280  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> host ls -la /proba/nas/Kopie  [0.0 s]
+total 16
+drwxr-xr-x  3 nas root 4096 Jan  1 10:26 .
+drwxr-xr-x  6 nas root 4096 Jan  1 10:22 ..
+drwxrwxr-x+ 4 nas nas  4096 Jan 13  2017 Projekt

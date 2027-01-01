@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Kroki.cs') | Out-Null …  [0.2 s]
+1859
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\kroki.ps1') | Out-Null …  [0.2 s]
+471
+> ps foreach($l in 'D','C'){ C:\rs\kroki.ps1 s1 $l 2>&1 | Out-String -Width 300 }  [17.6 s]
+rekordow 813568, blokow 198
+kopia 40, + naglowki 28, + tresc 402, razem 469  dobrych 811000
+kopia 40, + naglowki 24, + tresc 416, razem 480  dobrych 811000
+kopia 37, + naglowki 19, + tresc 413, razem 469  dobrych 811000
+
+rekordow 1422848, blokow 347
+kopia 66, + naglowki 28, + tresc 477, razem 571  dobrych 1421304
+kopia 57, + naglowki 36, + tresc 445, razem 538  dobrych 1421304
+kopia 59, + naglowki 34, + tresc 447, razem 541  dobrych 1421304

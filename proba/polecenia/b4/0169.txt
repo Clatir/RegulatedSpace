@@ -1,0 +1,6 @@
+ps <<X
+Get-Process node, narz -ea 0 | Stop-Process -Force; sleep 1; Get-Process RegulatedSpace -ea 0 | Stop-Process -Force
+cmd /c 'rmdir /s /q C:\pomiar-srednie 2>nul & rmdir /s /q D:\Cel 2>nul'
+Add-Content C:\pomiar\bieg.log "przerwane przeze mnie: wydanie 1.1.4" -Encoding UTF8; "ok"
+X
+bez-zrzutu

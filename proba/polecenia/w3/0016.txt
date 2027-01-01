@@ -1,0 +1,7 @@
+klik 1014 377
+czekaj 9
+zrzut
+klik 618 611
+czekaj 14
+zrzut
+ps & C:\ProgramData\dowod\procff.ps1

@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\stare9-test.txt -Tail 1

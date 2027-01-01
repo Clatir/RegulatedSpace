@@ -1,0 +1,8 @@
+> klik 219 371  [0.3 s]
+> klik 219 443  [0.3 s]
+> klik 219 515  [0.3 s]
+> klik 219 587  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1373 824  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]

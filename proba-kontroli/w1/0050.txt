@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\koniec1-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select- …  [0.3 s]
+ok: 69
+
+  x   13 tests\windows\quarantine.spec.ts:697:1 › dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa (1.3s)
+
+
+
+  ok  70 tests\windows\quarantine.spec.ts:2621:1 › agent mówi zdaniem i kodem, dlaczego kwarantanna albo pomocnik zostały (1.1m)

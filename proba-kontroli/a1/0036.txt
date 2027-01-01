@@ -1,0 +1,26 @@
+> klik 327 93  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 240 93  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 400 256  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1224 822  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1010 241  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> klik 1047 271  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> ps 'zostalo: ' + @([IO.Directory]::EnumerateFiles('D:\$RegulatedSpace.Quarantine','*','AllDirectories')).Count  [1.5 s]
+
+[błędy] Exception calling "EnumerateFiles" with "3" argument(s): "Nie można odnaleźć części ścieżki „D:\$RegulatedSpace.Quarant
+ ine”."
+ At line:2 char:1
+ + 'zostalo: ' + @([IO.Directory]::EnumerateFiles('D:\$RegulatedSpace.Qu ...
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+     + FullyQualifiedErrorId : DirectoryNotFoundException

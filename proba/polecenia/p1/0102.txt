@@ -1,0 +1,128 @@
+limit 1500
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+ps <<X
+$e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmatch '=== KONIEC')) { sleep -Milliseconds 300 }; if (gps consent -ea 0) { sleep 1; 'zgoda ' + (Get-Date -f HH:mm:ss) } else { 'bez okna' }
+X
+klawisz alt-t
+ps <<X
+sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"
+X
+bez-zrzutu

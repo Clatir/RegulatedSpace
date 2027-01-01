@@ -109,6 +109,8 @@ zdarzenie {"type": "scan.progress", …}
 ```
 Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka chroniona albo spoza zakresu) · `odmowa-test` · `zajete` ·
 `brak` (nie ma takiej rzeczy) · `zgoda` (okno zgody odrzucone) · `blad`.
+Dwa pola dopisuje ten, kto odpowiada zamiast wykonawcy: `lost: true` = nikt nie odpowiedział, praca może trwać; `sent: false` = polecenie na pewno nie
+dotarło do wykonawcy (usługa nie wstała albo nie była gotowa na czas, folder pomocnika niegodny zaufania, agent nie ruszył), więc nic się nie zmieniło.
 
 **Agent** (pierwsza linia: `{"cmd":"init", …}`; `{"type":"alive"}` co 2 s; `quit`):
 | Polecenie | Argumenty | Odpowiedź |
@@ -407,6 +409,9 @@ Typy: `src/shared/quarantine.ts`.
 **Partia bez odpowiedzi** (połączenie urwane, usługa padła): okno czyta `q.list`, a przy przywracaniu też `journal.list`, i mówi, co się naprawdę stało z każdą rzeczą tej
 partii: leży w kwarantannie = przeniesiona, z `id`; nie ma jej tam = została. Listy nie da się odczytać: kod `nie-wiadomo` i zdanie. Ten sam kod daje agent
 (`net.put`, `net.restore`), gdy serwer zamilkł w trakcie zmiany nazwy. Takiej rzeczy okno nie liczy ani jako przeniesionej, ani jako pozostawionej. Nic nie jest wysyłane drugi raz (T538).
+Czekanie na pomocnika: jeden limit 2 minut na całą operację, „Przerwij” kończy je od razu. Przed listą idzie polecenie z nieistniejącym numerem (`q.allowBack`, w sieci `net.weigh`),
+które czeka na koniec cudzej pracy. Rzecz znana tylko z listy ma `id` (dla „Cofnij”), ale nie idzie do trwałego usunięcia ani do `waiting`: zostaje w kwarantannie i jest nazwana osobno.
+Odpowiedź z `sent: false` (agent albo okno: polecenie na pewno nie dotarło do tego, kto miał je wykonać) to zwykły błąd: nic się nie zmieniło, więc niczego się nie szuka.
 „Cofnij” obejmuje wszystko, co w ten sposób znalazło się w kwarantannie.
 
 **Dysk całkiem pełny**: gdy na opis rzeczy albo folder kwarantanny nie ma miejsca, kod `pelny` i zdanie, co zrobić (opróżnić Kosz tego dysku albo usunąć mały plik), nigdy goły kod Windowsa.

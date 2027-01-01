@@ -10,6 +10,8 @@ export interface HelperReply {
   error?: string
   /** Nobody answered: made by the window when the agent is not there, has crashed or keeps silent. What it was doing may still go on. */
   lost?: true
+  /** The command has certainly not reached the one who was to do it, so nothing has changed: said by the agent about the service, and by the window about the agent. */
+  sent?: false
   [key: string]: unknown
 }
 

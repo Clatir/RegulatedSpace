@@ -1,0 +1,2 @@
+bez-zrzutu
+ps gc C:\rs\fol1.txt,C:\rs\fol1.err -Encoding UTF8

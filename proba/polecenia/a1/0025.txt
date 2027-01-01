@@ -1,0 +1,8 @@
+klik 956 128
+czekaj 5
+klik 825 611
+czekaj 3
+klik 72 255
+czekaj 3
+zrzut
+ps gci D:\Filmy,N:\ -ea 0 | fl FullName,Length,CreationTime,LastWriteTime,LastAccessTime; fsutil behavior query disablelastaccess; Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Diagnostics-Performance/Operational';Id=100} -MaxEvents 3 -ea 0 | % { $x=[xml]$_.ToXml(); "$($_.TimeCreated) $(($x.Event.EventData.Data | ? {$_.Name -in 'BootTime','MainPathBootTime','BootPostBootTime'} | %{ $_.Name+'='+$_.'#text' }) -join ' ')" }

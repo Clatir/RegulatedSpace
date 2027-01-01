@@ -1,0 +1,23 @@
+> host rm -f ${DYSKI:?}/nas.tar; df -h / | tail -1  [0.1 s]
+/dev/mapper/cow-root  145G   62G   83G  43% /
+> psu net use; Get-ChildItem N:\ | % Name  [6.2 s]
+Nowe połączenia zostaną zapamiętane.
+
+
+Stan       Lokalny     Zdalny                    Sieć
+
+-------------------------------------------------------------------------------
+OK           N:        \\nas\dane                Microsoft Windows Network
+Polecenie zostało wykonane pomyślnie.
+
+Dokumenty
+Zdjecia
+Kopie
+Filmy
+> migawka czysta  [13.4 s]
+zapisana
+> migawki   [0.0 s]
+List of snapshots present on all disks:
+ID      TAG               VM_SIZE                DATE        VM_CLOCK     ICOUNT
+--      czysta           2.83 GiB 2027-01-01 02:00:14  0000:00:52.340         --
+/dev/mapper/cow-root  145G   65G   80G  45% /

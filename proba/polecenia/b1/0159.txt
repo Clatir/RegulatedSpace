@@ -1,0 +1,9 @@
+klik 1407 720
+czekaj 2
+ps <<X
+gci G:\ -force | select Name,Length,CreationTime,LastWriteTime | fl; gci D:\Filmy -force | select Name,Length
+certutil -hashfile 'G:\duzy film.mkv' SHA256 | select -index 1
+ri D:\obc -recurse -force -ea 0
+X
+klik 1067 106
+czekaj 5

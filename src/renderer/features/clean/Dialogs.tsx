@@ -11,7 +11,7 @@ import { cx, ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { askAgain } from '../quarantine/purge'
 import { listenToBin, restore, useBin } from '../quarantine/store'
-import { forGoodNote, goneWord, linksWords, progressWords, refusal } from '../quarantine/words'
+import { forGoodNote, goneWord, linksWords, progressWords, refusal, UNSURE } from '../quarantine/words'
 import { askClean, closeApp, closeQuestion, hideQuestion, leftToAsk, ownChoice, runClean, showQuestion, stopQuestion, useClean, type Question } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
@@ -220,10 +220,12 @@ export function DoneDialog() {
   const moved = done.reduce((a, d) => ({ files: a.files + d.moved.files, bytes: a.bytes + d.moved.bytes }), { files: 0, bytes: 0 })
   const removed = done.reduce((a, d) => a + d.removed.bytes, 0)
   const note = done.find((d) => d.removed.note)?.removed.note
-  const [lying, refused] = apart(done.flatMap((d) => d.refused))
+  const [lying, rest] = apart(done.flatMap((d) => d.refused))
+  const refused = rest.filter((r) => r.code !== UNSURE)
+  const lost = rest.filter((r) => r.code === UNSURE)
   return (
     <Dialog
-      title={unsure ? 'Sprawdź, co zostało usunięte' : moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `${goneWord(note)} ${formatSize(removed)}` : nothing ? 'Nic nie zostało usunięte' : 'Czyszczenie skończone'}
+      title={unsure ? 'Sprawdź, co zostało usunięte' : moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `${goneWord(note)} ${formatSize(removed)}` : nothing && !lost.length ? 'Nic nie zostało usunięte' : 'Czyszczenie skończone'}
       wide
       unasked={away}
       onClose={close}
@@ -304,6 +306,12 @@ export function DoneDialog() {
         <>
           <p className="leading-snug">Leży w kwarantannie, ale sprawdź:</p>
           <PathList label="Do sprawdzenia w kwarantannie" testId="clean-done-lying" rows={lying.map((r) => ({ path: r.path, note: r.error, bad: true }))} />
+        </>
+      )}
+      {lost.length > 0 && (
+        <>
+          <p className="leading-snug">Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie:</p>
+          <PathList label="O czym nie wiadomo, gdzie leży" testId="clean-done-unsure" rows={lost.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />
         </>
       )}
       {refused.length > 0 && (

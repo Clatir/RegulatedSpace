@@ -469,3 +469,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T712 | Listę zaplanowanych zadań usługa czyta ponownie po zgłoszeniu zmiany przez Windows i najpóźniej po 30 s; przez 2 s po zmianie za każdym razem. Gdy zgłoszenia nie działają albo któregoś zadania nie dało się odczytać, za każdym razem. Programy, usługi i procesy jak dotąd przed każdą partią. W 1000 prób harmonogram podawał nową treść najpóźniej po 30 ms. |
 | T713 | Opis i pieczęć dostają miejsce poza spisem plików, a na pełnym dysku zapisują się bez niego. Znak przywracania dostaje je tylko wtedy, gdy w chwili zapisu wolne jest więcej niż 64 MB i więcej niż 256 klastrów dysku, żeby nie zabrał ostatniego folderowi, do którego rzecz wraca. |
 | T714 | Wątki kwarantanny, które czekają na swoją kolej przy dysku, od razu śpią (`SleepingLock`): zwykły `lock` w .NET zajmuje wtedy procesor i zabierał ponad połowę czasu procesora przy przywracaniu. Ten sam wątek nie może wziąć takiej blokady drugi raz. |
+| T745 | Folder przeglądarki rozpoznaje stała lista wydawców i nazw. Profil jest na liście niezaznaczony, z ostrzeżeniem, a osobne pytanie jest tylko przed „Usuń trwale”. Folderów Microsoftu i Windowsa program po odinstalowaniu nie proponuje nigdy. |
+| T746 | „Czyszczenie” podaje najstarszą i najnowszą datę skanów tych dysków, z których coś jest na liście. |
+| T747 | Dziennik pisze „nie wiadomo” tylko tam, gdzie nikt nie policzył; policzone zero to „0 B”, a przerwane usunięcie to „usunięto część” z liczbą tego, co zniknęło i zostało. |
+| T748 | O rzeczy z kodem `nie-wiadomo` żadne okno nie mówi, gdzie leży. |
+| T749 | Deinstalator usuwa `move.json` tylko pusty: niepusty wskazuje niedokończone kopie. |

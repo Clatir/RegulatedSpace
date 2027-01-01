@@ -1,0 +1,6 @@
+> klik 219 261  [0.3 s]
+> klik 219 599  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1374 825  [0.3 s]
+> czekaj 8  [8.0 s]
+> spokoj 30  [1.3 s]

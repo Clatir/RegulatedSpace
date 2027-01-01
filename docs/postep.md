@@ -97,7 +97,11 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 - **1.1.0, pomiar startu:** zmianę zegara w trakcie poznajemy po dzienniku Windowsa; pewniejsze byłoby porównanie z zegarem, którego nikt nie przestawia.
 - **1.1.3:** plik otwarty do zapisu dokładnie w chwili ostatniego przeglądu nadal kończy przenoszenie na inny dysk odmową; skróty duplikatów giną
   po zamknięciu programu; Kosz, który zmienił się w trakcie pytania, trzeba policzyć od nowa całym skanem; przerwane liczenie na dysku sieciowym
-  agent kończy sam, w tle; okno otwarte przez pośrednika deinstalatora, który żył krócej niż 0,4 s, nie jest rozpoznane jako jego okno.
+  agent kończy sam, w tle.
+- **1.1.5:** jeden serwer podłączony pod dwiema nazwami to dla kwarantanny dwa serwery; po restarcie usługi porządek w dużej, przerwanej partii na dysku
+  talerzowym może nie zmieścić się w 2 minutach i daje wtedy „nie wiadomo” (SSD, 20 092 rzeczy: 7 s, na zimno 20 s); „Przerwij” przy przywracaniu
+  z ekranu „Kwarantanna” może rozdzielić bazę danych, bo ten ekran nie zna zestawów; cały plik ze znakiem przerwanego usuwania jest na tym ekranie
+  i w dzienniku sieciowym opisany jak usunięty w części.
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

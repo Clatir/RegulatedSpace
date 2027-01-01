@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> psu $a=@{}; Get-Process | % { $a[$_.Id]=$_.TotalProcessorTime.TotalMilliseconds }; $io=@{}; Get-CimInstance Win32_Process | % { $io[[int]$_.ProcessId]=$_. …  [26.5 s]
+
+N                 Id   ms MB
+-                 --   -- --
+rs-agent.exe    8152 5219 39
+powershell.exe 11148 1578  0
+narz.exe        3368  766  0
+TiWorker.exe    4260    0 82

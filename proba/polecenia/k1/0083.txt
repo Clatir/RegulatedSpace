@@ -1,0 +1,11 @@
+klik 391 171
+czekaj 1
+klik 242 832
+czekaj 2
+klik 920 267
+czekaj 3
+zrzut
+klik 618 606
+czekaj 7
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc.ps1 15 | sls 'helper.exe|uninst|Un_A|consent'

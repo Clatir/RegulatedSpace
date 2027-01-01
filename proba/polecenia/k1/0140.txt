@@ -1,0 +1,6 @@
+ps <<XKONIECX
+mkdir C:\ProgramData\kier -Force | Out-Null
+[IO.File]::WriteAllText('C:\ProgramData\kier\czas8.ps1',[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('IyBjemFzOC5wczEgPGZvbGRlcj4uLi4gOiBob3cgbG9uZyBhIHBsYWluIGNyZWF0ZSArIHJlbmFtZSArIGRlbGV0ZSB0YWtlcyB0aGVyZQpwYXJhbShbc3RyaW5nW11dJGYpCmZvcmVhY2goJGQgaW4gJGYpeyAkdz1bRGlhZ25vc3RpY3MuU3RvcHdhdGNoXTo6U3RhcnROZXcoKTsgdHJ5eyAkcD1Kb2luLVBhdGggJGQgJ2N6YXM4JzsgW3ZvaWRdW0lPLkRpcmVjdG9yeV06OkNyZWF0ZURpcmVjdG9yeSgkcCk7IFtJTy5GaWxlXTo6V3JpdGVBbGxUZXh0KCIkcFxhLnR4dCIsJ3gnKTsgW0lPLkZpbGVdOjpNb3ZlKCIkcFxhLnR4dCIsIiRwXGIudHh0Iik7IFtJTy5EaXJlY3RvcnldOjpEZWxldGUoJHAsJHRydWUpOyAiJGQgb2sgJCgkdy5FbGFwc2VkTWlsbGlzZWNvbmRzKSBtcyIgfWNhdGNoeyAiJGQgYmxhZCAkKCR3LkVsYXBzZWRNaWxsaXNlY29uZHMpIG1zOiAkKCRfLkV4Y2VwdGlvbi5Jbm5lckV4Y2VwdGlvbi5NZXNzYWdlKSIgfSB9Cg==')),(New-Object Text.UTF8Encoding $true))
+gci C:\ProgramData\kier\*.ps1 | % { "$($_.Name) $($_.Length)" }
+XKONIECX
+bez-zrzutu

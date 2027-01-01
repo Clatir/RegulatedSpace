@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-',''). …  [0.2 s]
+8E736C5B8D897952  01/01/2027 04:56:55  C:\Program Files\RegulatedSpace Test\rs-service.exe
+8E736C5B8D897952  01/01/2027 04:05:35  C:\rs-test\programy\helper-test\rs-service.exe
+6829E0455628AFF0  01/01/2027 03:09:35  C:\rs\base\build\helper-test\rs-service.exe
+A3CDA54C4EE4C465  01/01/2027 03:26:20  C:\rs\m1\build\helper-test\rs-service.exe
+8241CCDA9A6CCDB7  01/01/2027 03:48:53  C:\rs\m2\build\helper-test\rs-service.exe
+430A4E514C8CDBB5  01/01/2027 04:15:45  C:\rs\m5\build\helper-test\rs-service.exe
+C17A96044E0A0F68  01/01/2027 04:21:17  C:\rs\m6\build\helper-test\rs-service.exe
+3CE54866AEE7AB8B  01/01/2027 04:23:45  C:\rs\m7\build\helper-test\rs-service.exe
+16C4CA23BC0FAE82  01/01/2027 04:39:13  C:\rs\m8\build\helper-test\rs-service.exe
+18792BBF2DC3BD2C  01/01/2027 04:46:01  C:\rs\m9\build\helper-test\rs-service.exe

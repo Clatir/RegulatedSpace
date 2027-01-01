@@ -1,0 +1,21 @@
+ps <<X
+"select vdisk file=C:\ProgramData\kier\zewn.vhdx","attach vdisk" | sc C:\ProgramData\kier\dp3.txt -Encoding ASCII
+diskpart /s C:\ProgramData\kier\dp3.txt | select -last 1
+sleep 3
+"G: jest: $(Test-Path G:\)"
+X
+klik 80 51
+czekaj 2
+klik 80 255
+czekaj 3
+zrzut
+klik 327 93
+czekaj 3
+zrzut
+klik 242 93
+czekaj 1
+klik 500 257
+czekaj 1
+klik 1087 822
+czekaj 4
+ps gci G:\ | % { "$($_.Name) $($_.Length)" }

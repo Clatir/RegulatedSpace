@@ -23,9 +23,44 @@ namespace RegulatedSpace.MoveCli
                 case "together": return Crew.Together(args[1], int.Parse(args[2]));
                 case "between": return Crew.Between(args[1].Contains("serwer"), args[1].Contains("ramię"));
                 case "pace": return Crew.Pace(args[1], int.Parse(args[2]), int.Parse(args[3]));
+                case "streams": return Streams(args[1] == "serwer", args[2] == "urywa", int.Parse(args[3]));
                 case "again": return Again(args[1], int.Parse(args[2]));
                 default: return 2;
             }
+        }
+
+        /// <summary>A file with so many named streams, whose list Windows gives whole, or a server cuts without a word at the room it has.</summary>
+        static int Streams(bool server, bool cuts, int count)
+        {
+            List<byte[]> all = new List<byte[]>();
+            for (int i = 0; i <= count; i++)
+            {
+                string name = i == 0 ? "::$DATA" : ":strumień " + i.ToString("000") + ":$DATA";
+                byte[] one = new byte[(24 + name.Length * 2 + 7) / 8 * 8];
+                BitConverter.GetBytes(one.Length).CopyTo(one, 0);
+                BitConverter.GetBytes(name.Length * 2).CopyTo(one, 4);
+                BitConverter.GetBytes((long)i * 10).CopyTo(one, 8);
+                Encoding.Unicode.GetBytes(name).CopyTo(one, 24);
+                all.Add(one);
+            }
+            List<DataFacts> found = MoveStreams.List(delegate(byte[] into)
+            {
+                int at = 0, last = 0;
+                foreach (byte[] one in all)
+                {
+                    if (at + one.Length > into.Length)
+                    {
+                        if (!cuts) return 234;
+                        break;
+                    }
+                    one.CopyTo(into, last = at);
+                    at += one.Length;
+                }
+                BitConverter.GetBytes(0).CopyTo(into, last);
+                return 0;
+            }, server, 4096);
+            Console.WriteLine(found.Count - 1 + " z " + count + ", lista " + all.Sum(o => o.Length) + " bajtów, ostatni „" + found.Last().Name + "” ma " + found.Last().Size);
+            return 0;
         }
 
         /// <summary>

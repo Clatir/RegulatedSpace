@@ -112,6 +112,15 @@ describe('moving to another disk', () => {
     }
   })
 
+  it('finds every stream of a file, also where a server cuts a list that does not fit and says nothing', () => {
+    const streams = (of: string, how: string, count: number): string => execFileSync('dotnet', [program, 'streams', of, how, String(count)], { encoding: 'utf8' }).trim()
+    expect(streams('dysk', 'mówi', 0)).toBe('0 z 0, lista 40 bajtów, ostatni „” ma 0')
+    for (const [of, how] of [['dysk', 'mówi'], ['serwer', 'mówi'], ['serwer', 'urywa']] as const)
+      expect(streams(of, how, 40), `${of} ${how}`).toBe('40 z 40, lista 2600 bajtów, ostatni „strumień 040” ma 400')
+    // A disk of this computer says so at any length.
+    expect(streams('dysk', 'mówi', 1000)).toContain('1000 z 1000')
+  })
+
   const net = (texts: string[]): string[] => lines(['net'], texts)
 
   it('takes nothing a server keeps for itself, and from a disk with Windows nothing of Windows', () => {

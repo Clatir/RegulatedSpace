@@ -137,7 +137,7 @@ namespace RegulatedSpace.Files
         {
             return disk.Ask(delegate
             {
-                List<DataFacts> all = FileApi.Streams(Handle, cluster);
+                List<DataFacts> all = FileApi.Streams(Handle, cluster, false);
                 foreach (DataFacts d in all) Kind(d);
                 return all;
             });

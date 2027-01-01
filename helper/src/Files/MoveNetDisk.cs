@@ -407,7 +407,7 @@ namespace RegulatedSpace.Files
                 uint attributes = FileApi.Attributes(Handle, out tag);
                 bool folder = (attributes & Native.ATTR_DIRECTORY) != 0;
                 List<DataFacts> all;
-                try { all = FileApi.Streams(Handle, cluster); }
+                try { all = FileApi.Streams(Handle, cluster, true); }
                 catch (Win32Exception e)
                 {
                     // A disk that has streams must say which; one that has none does not know the question.

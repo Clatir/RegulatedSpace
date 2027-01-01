@@ -624,7 +624,7 @@ namespace RegulatedSpace.Files
                 Limits.Streams = Can("strumienie", delegate
                 {
                     using (Held s = Need(file, ":rs:$DATA", Native.FILE_READ_DATA | Native.FILE_WRITE_DATA, NtFile.FILE_CREATE, 0)) FileApi.SetEnd(s, 3);
-                    return FileApi.Streams(file, end.Cluster).Exists(delegate(DataFacts d) { return d.Name == "rs" && d.Size == 3; });
+                    return FileApi.Streams(file, end.Cluster, true).Exists(delegate(DataFacts d) { return d.Name == "rs" && d.Size == 3; });
                 });
                 Limits.Sparse = Can("puste miejsca", delegate
                 {

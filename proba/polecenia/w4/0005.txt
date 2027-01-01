@@ -1,0 +1,6 @@
+klik 808 337
+czekaj 45
+spokoj 40
+zrzut
+klik 170 221
+czekaj 4

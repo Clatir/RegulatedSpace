@@ -1,0 +1,21 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\kg.tgz') | Out-Null …  [0.3 s]
+72942
+> ps $d='C:\rs\kg'; $ErrorActionPreference='Continue' …  [128.5 s]
+> node scripts/check-node.mjs
+
+
+added 435 packages in 2m
+rs-service.exe 1.1.5: zbudowany, 156 plików
+rs-admin.exe 1.1.5: zbudowany, 102 plików
+rs-agent.exe 1.1.5: zbudowany, 176 plików
+rs-setup.exe 1.1.5: zbudowany, 100 plików
+rs-service.exe 1.1.5 (test): zbudowany, 156 plików
+rs-admin.exe 1.1.5 (test): zbudowany, 102 plików
+rs-agent.exe 1.1.5 (test): zbudowany, 176 plików
+rs-setup.exe 1.1.5 (test): zbudowany, 100 plików
+8628feb Grupa w kwarantannie: przeniesienie i powrót wielu plików naraz (T750–T757), stan pośredni
+ M tests/windows/quarantine.spec.ts
+?? tests/windows/quarantine-group.spec.ts
+?? tests/windows/quarantine-tools.ts

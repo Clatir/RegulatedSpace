@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps cd C:\rs\base; cmd /c "git fetch -q origin claude/w-dziennik 2>&1" …  [5.6 s]
+f4ced808 Test czyszczenia Windowsa zamyka wstrzymane narzędzie także po porażce
+rs-service.exe 1.1.5: zbudowany, 152 plików
+rs-admin.exe 1.1.5: zbudowany, 99 plików
+rs-agent.exe 1.1.5: zbudowany, 173 plików
+rs-setup.exe 1.1.5: zbudowany, 97 plików
+rs-service.exe 1.1.5 (test): zbudowany, 152 plików
+rs-admin.exe 1.1.5 (test): zbudowany, 99 plików
+rs-agent.exe 1.1.5 (test): zbudowany, 173 plików
+rs-setup.exe 1.1.5 (test): zbudowany, 97 plików

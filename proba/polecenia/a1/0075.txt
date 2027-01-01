@@ -1,0 +1,12 @@
+klik 773 239
+czekaj 2
+klik 607 123
+czekaj 6
+spokoj 60
+zrzut
+kolko 800 600 8
+czekaj 2
+zrzut
+kolko 800 600 8
+czekaj 2
+zrzut

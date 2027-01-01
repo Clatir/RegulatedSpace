@@ -1,0 +1,16 @@
+> host cd $DYSKI/nas; ls -la; find . -type f -exec md5sum {} + | sort -k2 > /root/nas1.txt; find . -printf '%p %y %s %T@ %m\n' | sort > /root/nas1s.txt; wc - …  [10.5 s]
+total 24
+drwxr-xr-x 6 nas    root 4096 Dec 31 23:22 .
+drwxr-xr-x 3 runner root 4096 Jan  1 01:00 ..
+drwxr-xr-x 2 nas    root 4096 Dec 31 23:22 Dokumenty
+drwxr-xr-x 2 nas    root 4096 Dec 31 23:26 Filmy
+drwxr-xr-x 2 nas    root 4096 Dec 31 23:22 Kopie
+drwxr-xr-x 4 nas    root 4096 Dec 31 23:22 Zdjecia
+  263 /root/nas1.txt
+  270 /root/nas1s.txt
+  533 total
+> klik 400 393  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

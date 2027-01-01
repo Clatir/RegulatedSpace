@@ -1,0 +1,18 @@
+> ps Select-String -Path C:\Windows\Logs\DISM\dism.log -Pattern 'Error|0x800' | select -Last 6 | % {$_.Line.Substring(0,[Math]::Min(230,$_.Line.Length))};  …  [1.6 s]
+2027-01-01 03:55:29, Error                 DISM   DISM Package Manager: PID=2588 TID=11652 Failed finalizing changes. - CDISMPackageManager::Internal_Finalize(hr:0x800f0806)
+2027-01-01 03:55:29, Error                 DISM   DISM Package Manager: PID=2588 TID=11652 The operation could not be completed due to pending operations. - GetCbsErrorMsg
+2027-01-01 03:55:29, Error                 DISM   DISM Package Manager: PID=2588 TID=11652 Failed processing package changes - CDISMPackageManager::StartComponentCleanupEx(hr:0x800f0806)
+2027-01-01 03:55:29, Error                 DISM   DISM Package Manager: PID=2588 TID=11652 The operation could not be completed due to pending operations. - GetCbsErrorMsg
+2027-01-01 03:55:29, Error                 DISM   DISM Package Manager: PID=2588 TID=11652 Failed to start component cleanup. - CPackageManagerCLIHandler::ProcessCmdLine_CleanupImage(hr:0x800f0806)
+2027-01-01 03:55:29, Error                 DISM   DISM Package Manager: PID=2588 TID=11652 Failed while processing command cleanup-image. - CPackageManagerCLIHandler::ExecuteCmdLine(hr:0x800f0806)
+pending: True
+> klik 1047 198  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 72 255  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 327 93  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 1323 10  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

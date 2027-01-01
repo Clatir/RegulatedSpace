@@ -1,0 +1,12 @@
+> ps & C:\ProgramData\dowod\okno.ps1  [3.5 s]
+
+[błędy] &amp; : The term 'C:\ProgramData\dowod\okno.ps1' is not recognized as the name of a cmdlet, function, script file, or opera
+ ble program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+ At line:2 char:3
+ + &amp; C:\ProgramData\dowod\okno.ps1
+ +   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (C:\ProgramData\dowod\okno.ps1:String) [], CommandNotFoundException
+     + FullyQualifiedErrorId : CommandNotFoundException
+> czekaj 2  [2.0 s]
+> ps (New-Object -ComObject WScript.Shell).CreateShortcut('C:\Users\Test\Desktop\RegulatedSpace.lnk').TargetPath  [3.4 s]
+> zrzut   [0.2 s]

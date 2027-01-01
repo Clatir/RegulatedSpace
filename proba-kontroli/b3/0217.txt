@@ -1,0 +1,32 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\stare6-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expe …  [0.2 s]
+
+  x  1 tests\windows\quarantine.spec.ts:2261:1 › lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło (34.4s)
+  x  2 tests\windows\quarantine.spec.ts:3211:1 › wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden (1.2s)
+  x  3 tests\windows\quarantine.spec.ts:3224:1 › gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rzecz i tak jest przywrócona (1.5s)
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: 0
+    Received: 1
+    > 2264 |   expect(r.code, r.out).toBe(0)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 3
+    + Received  + 3
+    +       0,
+    -       1117,
+    -     "waits": 1,
+    +     "waits": 2,
+    -       0,
+    +       6,
+    > 3216 |   expect(JSON.parse(r.out)).toEqual({
+      3217 |     file: { errors: [0, 0, refused], waits: 1 },
+      3218 |     disk: { errors: [broken, broken], waits: 1 },
+      3219 |     handle: { errors: [0, 0], waits: 2 },
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 2
+    +     "code": "blad",
+    +     "error": "Nie udało się: odpowiedź zmieniona przez test",
+    -     "path": "T:\\Dysk dziennika\\a.txt",
+    > 3228 |   try { expect(await restore(id)).toEqual([{ id, path }]) } finally { rmSync(POINT, { force: true }) }
+  3 failed
+KONIEC 1

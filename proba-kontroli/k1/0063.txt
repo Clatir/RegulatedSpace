@@ -1,0 +1,25 @@
+> wroc zainstalowany  [18.6 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> ps mkdir C:\ProgramData\kier -Force | Out-Null …  [7.6 s]
+
+DiskPart successfully assigned the drive letter or mount point.
+drugi.mkv 20971520
+wazny film.mkv 20971520
+
+Number FriendlyName      BusType            
+------ ------------      -------            
+     2 Msft Virtual Disk File Backed Virtual
+     0 QEMU HARDDISK     SATA               
+     1 QEMU HARDDISK     SATA
+> klik 80 51  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 58 85  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1067 105  [0.3 s]
+> czekaj 8  [8.0 s]
+> spokoj 30  [1.3 s]
+> klik 388 293  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 500 407  [0.3 s]
+> czekaj 1  [1.0 s]

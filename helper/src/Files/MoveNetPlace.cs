@@ -555,35 +555,53 @@ namespace RegulatedSpace.Files
             }
         }
 
-        /// <summary>Another folder each time: the last one may still be on its way out (Later).</summary>
+        /// <summary>
+        /// Another folder each time: the last one may still be on its way out (Later). From its second opening on it goes by itself
+        /// when it is closed. To be asked for that already as it is made, in a folder where one may add and not take away, a Samba
+        /// since 4.20 refuses, and leaves the folder it has made. Who has made it may still remove it, until it is closed.
+        /// </summary>
         void Begin()
         {
             Name = Start + Guid.NewGuid().ToString("N") + End;
             made = unsure = true;
-            try { folder = First(end.Handle, Name, Work, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose); }
+            SafeFileHandle first;
+            try { first = First(end.Handle, Name, Work, NtFile.FILE_DIRECTORY_FILE); }
             catch (DiskProblem p)
             {
                 unsure = p.Lost;
                 throw;
             }
-            // Samba may refuse a folder it has just made, and then it stays.
+            // A server may refuse a folder it has just made, and then it stays.
             catch (Refusal)
             {
                 unsure = false;
                 throw;
             }
             unsure = false;
-            Removable(end.Handle, Name, NtFile.FILE_DIRECTORY_FILE);
+            folder = first;
+            SafeFileHandle going;
+            int status = ask.Open(out going, delegate(out SafeFileHandle o) { return NtFile.Open(end.Handle, Name, Native.DELETE | Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose | Options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
+            if (status >= 0)
+            {
+                folder = going;
+                ask.Close(first);
+                return;
+            }
+            DiskProblem refusal = ask.Refused(status);
+            if (refusal.Lost) throw refusal;
+            if (refusal.Error != DiskProblem.AccessDenied) return;
+            // „There is none” would come from the memory of Windows, so what did not go counts as left (Dispose).
+            unsure = ask.Open(delegate { return NtFile.Delete(first); }) < 0;
+            throw No(NoRight);
         }
 
         /// <summary>
-        /// There are folders where an account may add and not take away. What it has opened from the first to be removed goes there all
-        /// the same, so another opening is asked for, before anything is made that can only go by one.
+        /// A right of its own for files: what is made to go by itself does, and the second name of the file could not be removed.
         /// </summary>
-        void Removable(SafeFileHandle root, string name, uint kind)
+        void Removable(string file)
         {
             SafeFileHandle h = null;
-            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(root, name, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, kind | Options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
+            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(folder, file, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | Options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
             if (h != null) ask.Close(h);
             if (status >= 0) return;
             DiskProblem p = ask.Refused(status);
@@ -600,7 +618,7 @@ namespace RegulatedSpace.Files
             using (Held file = new Held(ask, First(folder, Item, Work | FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose)))
             using (Held inner = new Held(ask, First(folder, Inner, Work, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose)))
             {
-                Removable(folder, Item, NtFile.FILE_NON_DIRECTORY_FILE);
+                Removable(Item);
                 ItemFacts first = ask.Ask(delegate { return FileApi.Facts(file, false); }), other = ask.Ask(delegate { return FileApi.Facts(inner, false); });
                 ask.Do(delegate { FileApi.SetEnd(file, 1); });
                 Limits.Streams = Can("strumienie", delegate

@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps mkdir C:\g -Force | Out-Null; [IO.File]::WriteAllBytes('C:\g\Obciaz.cs',[Convert]::FromBase64String('Ly8gb2JjaWF6IDxmb2xkZXI+IDxjb3VudD46IHdhbGwgYW5kI …  [2.2 s]
+c:\g\Obciaz.cs(10,78): warning CS0649: Do pola "P.end" nie zostanie nigdy przypisana warto�� i zawsze b�dzie u�ywana domy�lna warto�� tego pola: false.

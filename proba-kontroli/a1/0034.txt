@@ -1,0 +1,14 @@
+> klik 400 256  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1098 822  [0.3 s]
+> czekaj 5  [5.0 s]
+> limit 300  [0.0 s]
+> ps & C:\ProgramData\dowod\odcisk.ps1 'D:\Archiwum' C:\ProgramData\dowod\arch3.txt …  [83.2 s]
+D:\Archiwum : rzeczy 100, bajtow 1282034979, odcisk 341907501CD68ED4
+40000
+> klik 72 85  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 759 106  [0.3 s]
+> czekaj 8  [8.0 s]
+> klik 650 150  [0.3 s]
+> czekaj 2  [2.0 s]

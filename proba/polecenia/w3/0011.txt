@@ -1,0 +1,14 @@
+klik 733 348
+czekaj 2
+zrzut
+klik 885 348
+czekaj 1
+tekst 7z2409-x64.exe
+czekaj 3
+zrzut
+klik 400 480
+czekaj 1
+zrzut
+klik 169 221
+czekaj 5
+spokoj 30

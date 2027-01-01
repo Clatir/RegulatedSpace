@@ -1,0 +1,27 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.2 s]
+Running 44 tests using 1 worker
+
+  ok  1 tests\windows\quarantine-group.spec.ts:237:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (4.8s)
+  ok  2 tests\windows\quarantine-group.spec.ts:290:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem (1.5s)
+  ok  3 tests\windows\quarantine-group.spec.ts:311:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana (3.2s)
+uchwyty usługi: 510 przed, 2354 i 2359 w trakcie, 357 po
+  ok  4 tests\windows\quarantine-group.spec.ts:330:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (11.5s)
+  ok  5 tests\windows\quarantine-group.spec.ts:369:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (23.4s)
+  ok  6 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (25.8s)
+  ok  7 tests\windows\quarantine-group.spec.ts:447:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich (2.4s)
+  ok  8 tests\windows\quarantine-group.spec.ts:472:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam (11.8s)
+dowiązanie w trzymanym pustym folderze: 0
+  ok  9 tests\windows\quarantine-group.spec.ts:509:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie (8.5s)
+  ok 10 tests\windows\quarantine-group.spec.ts:536:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.5s)
+  ok 11 tests\windows\quarantine-group.spec.ts:558:1 › rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a ruszona w kwarantannie nie wraca (12.9s)
+  ok 12 tests\windows\quarantine-group.spec.ts:593:1 › ktoś dostaje prawa do jednej z rzeczy administratora w trakcie ich przenoszenia: ona jedna zostaje i nie wraca za zgodą (15.4s)
+  ok 13 tests\windows\quarantine-group.spec.ts:611:1 › gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód (7.0s)
+  ok 14 tests\windows\quarantine-group.spec.ts:632:1 › zanik prądu w połowie rzeczy administratora: bez znacznika zostaje najwyżej osiem, reszta wraca za zgodą (44.5s)
+  ok 15 tests\windows\quarantine-group.spec.ts:663:1 › jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno (9.5s)
+  ok 16 tests\windows\quarantine-group.spec.ts:690:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować (3.6s)
+  ok 17 tests\windows\quarantine-group.spec.ts:711:1 › prawa zmienione przez „Kontynuuj” wracają, a opis, który konto mogło poprawić, nie wstawia pliku tam, gdzie pisze tylko administrator (9.9s)
+  ok 18 tests\windows\quarantine-group.spec.ts:734:1 › pełny dziennik traci starszą połowę raz: rzeczy, które dalej leżą w kwarantannie, nie zapełniają go od nowa (5.6s)
+  ok 19 tests\windows\quarantine-group.spec.ts:794:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na innym dysku niż dziennik: liczby jak na liście, a dziennik zna każdą rzecz (3.3s)
+  ok 20 tests\windows\quarantine-group.spec.ts:794:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na dysku z dziennikiem: liczby jak na liście, a dziennik zna każdą rzecz (4.0s)
+  ok 21 tests\windows\quarantine-group.spec.ts:827:1 › rzecz zmieniona po pytaniu o zgodę zostaje z powodem, a reszta tej samej grupy znika (3.3s)

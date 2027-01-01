@@ -404,29 +404,37 @@ namespace RegulatedSpace
 
         static string MarkOf(string body) { return QuarantineMeta.HashOf(Encoding.UTF8.GetBytes(body)).Substring(0, Mark); }
 
-        /// <summary>A line to be written at `End`, and remembered. It begins with the end of a line: what lies before it may be one that was cut off.</summary>
-        public byte[] Add(string what, long atMs, ICollection<int> things, IDictionary<int, string> names)
+        /// <summary>
+        /// A line to be written at `End`, and remembered; with very many new names more than one, for an object of our JSON has no more than
+        /// 256 keys. It begins with the end of a line: what lies before it may be one that was cut off.
+        /// </summary>
+        public byte[] Add(string what, long atMs, IEnumerable<int> things, IDictionary<int, string> names)
         {
-            JObj o = new JObj().Set("what", what).Set("at", atMs).Set("n", QuarantineRanges.Write(things));
-            if (names != null && names.Count > 0)
+            const int mostNames = 200;
+            List<int> plain = new List<int>(), named = new List<int>();
+            foreach (int n in new SortedSet<int>(things)) (names != null && names.ContainsKey(n) ? named : plain).Add(n);
+            List<byte> all = new List<byte>();
+            for (int at = 0; at == 0 || at < named.Count; at += mostNames)
             {
+                List<int> some = named.GetRange(at, Math.Min(mostNames, named.Count - at));
                 JObj as_ = new JObj();
-                foreach (int n in new SortedSet<int>(names.Keys)) as_.Set(n.ToString(CultureInfo.InvariantCulture), names[n]);
-                o.Set("as", as_);
+                foreach (int n in some) as_.Set(n.ToString(CultureInfo.InvariantCulture), names[n]);
+                if (at == 0) some.AddRange(plain);
+                JObj o = new JObj().Set("what", what).Set("at", atMs).Set("n", QuarantineRanges.Write(some));
+                string body = Json.Write(as_.Count == 0 ? o : o.Set("as", as_));
+                all.AddRange(Encoding.UTF8.GetBytes("\n" + MarkOf(body) + " " + body + "\n"));
+                foreach (int n in some)
+                {
+                    Word w = new Word();
+                    w.What = what;
+                    w.AtMs = atMs;
+                    if (names != null) names.TryGetValue(n, out w.Name);
+                    words[n] = w;
+                }
             }
-            string body = Json.Write(o);
-            byte[] line = Encoding.UTF8.GetBytes("\n" + MarkOf(body) + " " + body + "\n");
-            foreach (int n in things)
-            {
-                Word w = new Word();
-                w.What = what;
-                w.AtMs = atMs;
-                if (names != null) names.TryGetValue(n, out w.Name);
-                words[n] = w;
-            }
-            End += line.Length;
+            End += all.Count;
             Length = Math.Max(Length, End);
-            return line;
+            return all.ToArray();
         }
 
         public static QuarantineGroupLog Read(byte[] file)
@@ -499,13 +507,22 @@ namespace RegulatedSpace
             return names;
         }
 
-        /// <summary>A whole new file with the last word about each thing and nothing else.</summary>
-        public byte[] Anew(out QuarantineGroupLog log)
+        /// <summary>
+        /// A whole new file with the last word about each thing and nothing else, and with some room behind it. When it ended for the journal
+        /// does not matter any more, so all of those fit in one line. `lies`: this thing lies there, so what was about to happen to it did
+        /// not; without the line nobody takes it for done, should the thing ever go without this program.
+        /// </summary>
+        public byte[] Anew(Func<int, bool> lies, out QuarantineGroupLog log)
         {
+            const int spare = Room / 2;
             SortedDictionary<string, List<int>> same = new SortedDictionary<string, List<int>>(StringComparer.Ordinal);
+            long closed = 0;
             foreach (KeyValuePair<int, Word> w in words)
             {
-                string key = w.Value.AtMs.ToString("d19", CultureInfo.InvariantCulture) + w.Value.What;
+                if (lies(w.Key)) continue;
+                bool over = w.Value.What == Closed;
+                if (over) closed = Math.Max(closed, w.Value.AtMs);
+                string key = (over ? "" : w.Value.AtMs.ToString("d19", CultureInfo.InvariantCulture)) + w.Value.What;
                 List<int> those;
                 if (!same.TryGetValue(key, out those)) same[key] = those = new List<int>();
                 those.Add(w.Key);
@@ -514,11 +531,12 @@ namespace RegulatedSpace
             List<byte> all = new List<byte>();
             foreach (List<int> those in same.Values)
             {
+                Word first = words[those[0]];
                 Dictionary<int, string> names = new Dictionary<int, string>();
                 foreach (int n in those) if (words[n].Name != null) names[n] = words[n].Name;
-                all.AddRange(log.Add(words[those[0]].What, words[those[0]].AtMs, those, names));
+                all.AddRange(log.Add(first.What, first.What == Closed ? closed : first.AtMs, those, names));
             }
-            if (all.Count < Room) all.AddRange(Empty(Room - all.Count));
+            all.AddRange(Empty((all.Count + spare + Room - 1) / Room * Room - all.Count));
             log.Length = all.Count;
             return all.ToArray();
         }

@@ -74,7 +74,8 @@ namespace RegulatedSpace.QuarantineCli
                 if (file.Length < log.Length) Array.Resize(ref file, log.Length);
                 line.CopyTo(file, at);
             }
-            if (Json.Bool(q, "anew", false)) file = log.Anew(out log);
+            HashSet<int> lies = new HashSet<int>(Numbers(q, "lies"));
+            if (Json.Bool(q, "anew", false)) file = log.Anew(lies.Contains, out log);
             int cut = (int)Json.Long(q, "cut", file.Length);
             for (int i = cut; i < file.Length; i++) file[i] = (byte)'\n';
             List<int> damage = Numbers(q, "damage");

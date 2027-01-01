@@ -24,6 +24,13 @@ namespace RegulatedSpace
         public long Item;
         /// <summary>The last change of the folder of the entry (DiskLog) from before its rights were checked: another one later, and somebody may have been let in.</summary>
         public long Last;
+        /// <summary>It lies in this group under the number `N`, and `Folder` is null; the group is closed with its store. null = it has a folder of its own.</summary>
+        public QuarantineGroup Group;
+        public int N;
+
+        /// <summary>The folder the thing itself lies in, and its name there.</summary>
+        public SafeFileHandle Place { get { return Group == null ? Folder : Group.Items; } }
+        public string Name { get { return Group == null ? QuarantineMeta.Item : QuarantineGroupId.NameOf(N); } }
 
         /// <summary>It can be put back or removed.</summary>
         public bool Kept { get { return State == QuarantineState.Held || State == QuarantineState.PartlyPurged; } }
@@ -84,7 +91,7 @@ namespace RegulatedSpace
         const int AsideDigits = 8;
         const long MostMeta = 4 * 1024 * 1024, MostContent = 512L * 1024 * 1024;
         /// <summary>A description of somebody else is read only for one path in it.</summary>
-        const long MostForeign = 256 * 1024;
+        const long MostForeign = 256 * 1024, MostForeignGroup = 1024 * 1024;
 
         public readonly VolumeFacts Volume;
         readonly string testRoot;
@@ -93,6 +100,8 @@ namespace RegulatedSpace
         readonly Dictionary<string, string> origins = new Dictionary<string, string>();
         /// <summary>Several things may be counted at once, and all of them ask for the same store.</summary>
         readonly object asked = new object();
+        /// <summary>The groups that were opened, null = under this number lies none; for as long as this store, or until `Forget`.</summary>
+        readonly Dictionary<string, QuarantineGroup> groups = new Dictionary<string, QuarantineGroup>();
         string home;
 
         QuarantineStore(VolumeFacts volume, string testRoot, SafeFileHandle folder)
@@ -231,10 +240,19 @@ namespace RegulatedSpace
             foreach (string id in ids) gaps.Add(known == null || known.Contains(id), delegate() { return Foreign(folder, id, full, null, gaps); });
         }
 
-        /// <summary>What the journal says lies in the quarantine; null = it cannot be read.</summary>
+        /// <summary>What the journal says lies in the quarantine, and the groups these things would lie in; null = it cannot be read.</summary>
         internal static HashSet<string> Known()
         {
-            try { return new QuarantineTold(QuarantineJournal.Read()).Kept(); }
+            try
+            {
+                HashSet<string> kept = new QuarantineTold(QuarantineJournal.Read()).Kept();
+                foreach (string id in new List<string>(kept))
+                {
+                    string group = Tickets.ValidId(id) ? QuarantineGroupId.GroupOf(id) : null;
+                    if (group != null) kept.Add(group);
+                }
+                return kept;
+            }
             catch (IOException e) { Log.Warn("dziennik: " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("dziennik: " + e.Message); }
             return null;
@@ -259,25 +277,54 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// Where a thing lies that the program neither gives back nor removes, and where it came from. That is read from a file
-        /// anybody may have written, so it is only words.
+        /// Where a thing lies that the program neither gives back nor removes, or a whole group of them, and where it came from. That is read
+        /// from a file anybody may have written, so it is only words.
         /// </summary>
         static string Foreign(SafeFileHandle folder, string id, string full, string why, QuarantineGaps gaps)
         {
             const int most = 300;
-            string from = null;
+            string from = null, place = id + "\\" + QuarantineMeta.Item;
+            int many = 0;
             SafeFileHandle h;
-            if (NtFile.OpenExact(folder, id, Look, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, out h) >= 0)
-                using (h)
-                    try { from = QuarantineMeta.Parse(new UTF8Encoding(false, true).GetString(QuarantineFile.ReadAny(h, QuarantineMeta.File, MostForeign) ?? new byte[0]).TrimEnd('\n'), id).Path; }
-                    catch (FormatException) { }
-                    catch (DecoderFallbackException) { }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                    catch (Win32Exception) { }
+            if (NtFile.OpenExact(folder, id, Look, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, out h) >= 0) using (h) from = FromOf(h, id, -1, out many);
+            else if (QuarantineGroupId.GroupOf(id) != null && NtFile.OpenExact(folder, QuarantineGroupId.GroupOf(id), Look, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, out h) >= 0)
+            {
+                int n = QuarantineGroupId.NumberOf(id);
+                place = QuarantineGroupId.GroupOf(id) + "\\" + QuarantineMeta.Item + "\\" + QuarantineGroupId.NameOf(n);
+                using (h) from = FromOf(h, QuarantineGroupId.GroupOf(id), n, out many);
+            }
             if (from != null) from = full.Substring(0, 2) + from;
-            return "Program nie przywróci ani nie usunie rzeczy z „" + full + "\\" + id + "\\item”" + (why == null ? "" : ", bo " + why) + ". "
-                + (from == null ? "Nie wiadomo, skąd pochodzi." : gaps.OfOthers(from) ? "Według opisu należy do innego konta Windowsa." : "Według opisu pochodzi z „" + QuarantineWords.Shown(from, most) + "”.") + " Nadal tam leży: możesz ją skopiować w Eksploratorze.";
+            bool others = from != null && gaps.OfOthers(from);
+            string begin = "Program nie przywróci ani nie usunie rzeczy z „" + full + "\\" + place + "”" + (why == null ? "" : ", bo " + why) + ". ";
+            if (many > 1) return begin + "Według opisu " + (others ? "należą do innego konta Windowsa." : "było ich " + many + ", na przykład „" + QuarantineWords.Shown(from, most) + "”.") + " Nadal tam leżą: możesz je skopiować w Eksploratorze.";
+            return begin + (from == null ? "Nie wiadomo, skąd pochodzi." : others ? "Według opisu należy do innego konta Windowsa." : "Według opisu pochodzi z „" + QuarantineWords.Shown(from, most) + "”.") + " Nadal tam leży: możesz ją skopiować w Eksploratorze.";
+        }
+
+        /// <summary>The path in the description without the letter; null = there is none to be read. `n`: a thing of a group; -1 = all of what lies there, and `many` says how many a group had.</summary>
+        static string FromOf(SafeFileHandle folder, string id, int n, out int many)
+        {
+            many = 1;
+            try
+            {
+                if (QuarantineGroupId.IsGroup(id))
+                {
+                    string hash;
+                    QuarantineGroupMeta all = QuarantineGroupMeta.Read(id, null, delegate(string name) { return QuarantineFile.ReadAny(folder, name, MostForeignGroup); }, out hash);
+                    if (all != null)
+                    {
+                        if (n < 0) many = all.Things.Count;
+                        QuarantineThing t = n < 0 ? all.Things[0] : all.Thing(n);
+                        return t == null ? null : all.PathOf(t);
+                    }
+                }
+                return QuarantineMeta.Parse(new UTF8Encoding(false, true).GetString(QuarantineFile.ReadAny(folder, QuarantineMeta.File, MostForeign) ?? new byte[0]).TrimEnd('\n'), id).Path;
+            }
+            catch (FormatException) { }
+            catch (DecoderFallbackException) { }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (Win32Exception) { }
+            return null;
         }
 
         internal static List<string> Entries(List<FolderItem> items)
@@ -399,8 +446,7 @@ namespace RegulatedSpace
             List<string> ids = Entries(QuarantineContent.List(s.folder));
             entries = ids.Count > 0;
             bool ours = QuarantineFile.OfWindows(s.folder);
-            for (int i = 0; i < ids.Count && !ours; i++)
-                using (QuarantineEntry e = s.OpenOrTell(ids[i], null)) ours = e != null && e.Meta != null;
+            for (int i = 0; i < ids.Count && !ours; i++) ours = s.Described(ids[i]);
             if (!ours) return false;
             SafeFileHandle own;
             int status = NtFile.Open(top, FolderName, Native.WRITE_DAC | Native.WRITE_OWNER | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, null, out own);
@@ -415,6 +461,22 @@ namespace RegulatedSpace
             if (still != null) throw new Refusal(Codes.Failed, "uprawnień folderu nie udało się przywrócić: " + still);
             Log.Warn("folder kwarantanny na " + s.Volume.Letter + " dostał z powrotem swoje uprawnienia, było: " + why);
             return true;
+        }
+
+        /// <summary>A folder in the quarantine with a description only Windows could have written.</summary>
+        bool Described(string name)
+        {
+            try
+            {
+                QuarantineGroup g = Group(name);
+                if (g != null) return g.Meta != null;
+            }
+            catch (Win32Exception e)
+            {
+                Log.Warn("grupa w kwarantannie " + name + ": " + e.Message);
+                return false;
+            }
+            using (QuarantineEntry e = OpenOrTell(name, null)) return e != null && e.Meta != null;
         }
 
         static void SetAside(SafeFileHandle top, VolumeFacts v, string why)
@@ -432,7 +494,11 @@ namespace RegulatedSpace
             if (status < 0) throw DiskFull.Refused(NtFile.Error(status, "zmiana nazwy"), v.Letter, "Na dysku " + v.Letter + ": jest cudzy folder o nazwie kwarantanny i nie dało się go odsunąć (", ").");
         }
 
-        public void Dispose() { folder.Dispose(); }
+        public void Dispose()
+        {
+            Forget();
+            folder.Dispose();
+        }
 
         /// <summary>
         /// The folder goes as soon as it is empty: its name in the root of a disk then says that something lies there, and that is
@@ -489,7 +555,24 @@ namespace RegulatedSpace
 
         // ------------------------------------------------------------ the entries
 
+        /// <summary>The numbers of all that lies here, each thing of a group by its own.</summary>
         public List<string> Ids(QuarantineGaps gaps)
+        {
+            List<string> ids = new List<string>();
+            foreach (string name in FolderNames(gaps))
+            {
+                QuarantineGroup g = null;
+                try { g = Group(name); }
+                // Whoever opens it next by this number is told why it cannot be.
+                catch (Win32Exception e) { Log.Warn("grupa w kwarantannie " + name + ": " + e.Message); }
+                if (g == null) ids.Add(name);
+                else g.Ids(ids);
+            }
+            return ids;
+        }
+
+        /// <summary>The folders in the quarantine that look like an entry or a group.</summary>
+        internal List<string> FolderNames(QuarantineGaps gaps)
         {
             List<FolderItem> items = new List<FolderItem>();
             try { items = QuarantineContent.List(folder); }
@@ -505,6 +588,71 @@ namespace RegulatedSpace
         /// a time, and those who queue there wait many times longer than it would take them all one after another.
         /// </summary>
         static readonly SleepingLock Turn = new SleepingLock();
+
+        // ------------------------------------------------------------ the groups
+
+        /// <summary>null = no group lies under this number, or `why` it is not used.</summary>
+        QuarantineGroup Group(string id, out string why)
+        {
+            why = null;
+            if (!QuarantineGroupId.IsGroup(id)) return null;
+            lock (groups)
+            {
+                QuarantineGroup g;
+                if (groups.TryGetValue(id, out g)) return g;
+                g = QuarantineGroup.Open(folder, id, out why);
+                // One whose rights were changed may get them back.
+                if (why == null) groups[id] = g;
+                return g;
+            }
+        }
+
+        public QuarantineGroup Group(string id)
+        {
+            string why;
+            QuarantineGroup g = Group(id, out why);
+            if (why != null) Log.Warn("grupa w kwarantannie " + id + ": " + why);
+            return g;
+        }
+
+        /// <summary>The next one who asks about a group has it read anew.</summary>
+        public void Forget()
+        {
+            lock (groups)
+            {
+                foreach (QuarantineGroup g in groups.Values) if (g != null) g.Dispose();
+                groups.Clear();
+            }
+        }
+
+        void Forget(string id)
+        {
+            lock (groups)
+            {
+                QuarantineGroup g;
+                if (groups.TryGetValue(id, out g) && g != null) g.Dispose();
+                groups.Remove(id);
+            }
+        }
+
+        /// <summary>A new group, all of it on the disk before the first thing comes. `text` = `m` as it goes to the file.</summary>
+        public QuarantineGroup CreateGroup(QuarantineGroupMeta m, byte[] text)
+        {
+            QuarantineGroup g = QuarantineGroup.Create(folder, m, text, Rights);
+            lock (groups) groups[g.Id] = g;
+            return g;
+        }
+
+        /// <summary>As `Clear`, for a group in which nothing lies any more.</summary>
+        public void Clear(QuarantineGroup g)
+        {
+            if (!g.Empty) throw new InvalidOperationException("grupa nie jest pusta");
+            QuarantineSeal.Remove(g.Id);
+            g.Remove(folder);
+            Forget(g.Id);
+        }
+
+        // ------------------------------------------------------------ one thing
 
         public QuarantineEntry Create()
         {
@@ -561,7 +709,29 @@ namespace RegulatedSpace
             return e;
         }
 
+        /// <summary>`why`: as for OpenOrTell. A healthy group is no thing itself, only what lies in it is.</summary>
         QuarantineEntry Open(string id, out string why)
+        {
+            string home = QuarantineGroupId.GroupOf(id);
+            QuarantineGroup g = null;
+            // Most things of a full quarantine lie in a group that is open already: no need to look for a folder of their own first.
+            if (home != null) lock (groups) groups.TryGetValue(home, out g);
+            if (g != null)
+            {
+                why = null;
+                return g.Entry(id, QuarantineGroupId.NumberOf(id));
+            }
+            g = Group(id, out why);
+            if (g != null) return g.Whole();
+            if (why != null) return null;
+            QuarantineEntry e = Alone(id, out why);
+            if (e != null || why != null || home == null) return e;
+            g = Group(home, out why);
+            return g == null ? null : g.Entry(id, QuarantineGroupId.NumberOf(id));
+        }
+
+        /// <summary>The same for one with a folder of its own.</summary>
+        QuarantineEntry Alone(string id, out string why)
         {
             why = null;
             QuarantineEntry e = new QuarantineEntry();
@@ -597,12 +767,23 @@ namespace RegulatedSpace
         {
             SafeFileHandle h;
             int status = NtFile.Open(folder, id, Look | Native.WRITE_DAC, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, null, out h);
-            if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_NOT_A_DIRECTORY) return;
+            if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_NOT_A_DIRECTORY)
+            {
+                string group = QuarantineGroupId.GroupOf(id);
+                // A thousand things may ask for the same one.
+                if (group == null) return;
+                lock (groups) if (groups.ContainsKey(group) && groups[group] != null) return;
+                Mend(group);
+                Group(group);
+                return;
+            }
             if (status < 0) throw NtFile.Error(status, "wpis kwarantanny");
             using (h)
             {
                 uint tag;
-                if ((Folders.Attributes(h, out tag) & Native.ATTR_REPARSE) != 0 || !QuarantineFile.OfWindows(h)) return;
+                if ((Folders.Attributes(h, out tag) & Native.ATTR_REPARSE) != 0) return;
+                if (QuarantineGroupId.IsGroup(id) && QuarantineGroup.Mend(h, id, Rights)) return;
+                if (!QuarantineFile.OfWindows(h)) return;
                 string why = Folders.Distrust(h);
                 string[] files = { QuarantineMeta.File, QuarantineMeta.Content };
                 foreach (string name in files)
@@ -645,6 +826,7 @@ namespace RegulatedSpace
         /// <summary>What was inside when the thing came.</summary>
         public static HashSet<long> ContentOf(QuarantineEntry e)
         {
+            if (e.Group != null) return new HashSet<long> { e.Meta.Reference };
             byte[] b = QuarantineFile.Read(e.Folder, QuarantineMeta.Content, MostContent);
             if (b == null) throw new Refusal(Codes.Changed, "Brakuje spisu tego, co było w środku, więc program niczego stąd nie usunie.");
             try { return QuarantineMeta.ReadContent(b); }
@@ -657,6 +839,7 @@ namespace RegulatedSpace
         /// </summary>
         public void Clear(QuarantineEntry e)
         {
+            if (e.Group != null) throw new InvalidOperationException("rzecz grupy nie ma własnego wpisu");
             if (e.Item != 0 && ItemOf(e.Folder) != 0) throw new InvalidOperationException("wpis nie jest pusty");
             QuarantineSeal.Remove(e.Id);
             // The marks last: while they are there, the entry still says how it ended.
@@ -676,7 +859,7 @@ namespace RegulatedSpace
         /// <summary>Counted under the name the thing had before, so that its files with more names count as they did there.</summary>
         public static QuarantineContent Count(QuarantineEntry e, QuarantineVolume volume)
         {
-            return Count(e.Folder, QuarantineMeta.Item, e.Meta, volume, 0);
+            return Count(e.Place, e.Name, e.Meta, volume, 0);
         }
 
         /// <summary>The same for wherever the thing lies now: `name` in `folder`. `except`: as for QuarantineContent.Count.</summary>
@@ -712,6 +895,8 @@ namespace RegulatedSpace
             {
                 id = EntryOf(path);
                 if (id == null) return path;
+                QuarantineGroup g = Group(id);
+                if (g != null) return g.Origin(path.Substring(Home.Length + id.Length)) ?? path;
                 if (!origins.TryGetValue(id, out was)) using (QuarantineEntry e = Open(id)) origins[id] = was = e == null || e.Meta == null ? null : e.Meta.Path;
             }
             string below = path.Substring(Home.Length + id.Length);

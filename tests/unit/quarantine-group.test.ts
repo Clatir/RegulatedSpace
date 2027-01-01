@@ -231,10 +231,38 @@ describe.skipIf(!able)('what happened to the things of a group', () => {
   it('written anew it is short and says the same', () => {
     const steps: Step[] = Array.from({ length: 300 }, (_, i) => ({ what: ['powrot', 'koniec', 'usuwanie'][i % 3]!, at: i, n: [i % 50, 50 + (i % 7)], ...(i % 3 === 0 ? { names: { [String(i % 50)]: `nazwa ${i}` } } : {}) }))
     const a = log(steps), anew = tool.ask({ of: 'group.log', steps: steps.map((s) => ({ ...s, n: s.n.map(String) })), anew: true })[0] as unknown as typeof a
-    expect(anew.words).toEqual(a.words)
+    // When a thing was over for the journal is of no use to anybody any more.
+    const said = (w: Record<string, Word>): unknown => Object.entries(w).map(([n, one]) => (one.what === 'koniec' ? [n, one.what] : [n, one]))
+    expect(said(anew.words)).toEqual(said(a.words))
     expect(Object.keys(a.words).length).toBe(57)
     expect(anew.end).toBeLessThan(a.end / 4)
-    expect(anew.length).toBeGreaterThanOrEqual(4096)
+    expect(anew.length % 4096).toBe(0)
+  })
+
+  const written = (steps: Step[], lies: number[] = []): ReturnType<typeof log> => tool.ask({ of: 'group.log', steps: steps.map((s) => ({ at: 5, ...s, n: s.n.map(String) })), anew: true, lies: lies.map(String) })[0] as never
+
+  it('written anew it has room for the next lines, and all that is over takes one line however often it came', () => {
+    for (const steps of [1, 20, 60, 300]) {
+      const a = written(Array.from({ length: steps }, (_, i) => ({ what: 'powrot', at: i, n: [i] })))
+      expect(a.length - a.end, String(steps)).toBeGreaterThanOrEqual(1024)
+    }
+    const over = written(Array.from({ length: 500 }, (_, i) => ({ what: 'koniec', at: i, n: [i * 2] })))
+    expect(text(over.bytes).split('\n').filter(Boolean).length).toBe(1)
+    expect(over.words[998]).toEqual({ what: 'koniec', at: 499 })
+  })
+
+  it('more new names than one line can hold are told in several, also when it is written anew', () => {
+    const part = (from: number): Step => ({ what: 'powrot', at: 7, n: Array.from({ length: 250 }, (_, i) => from + i), names: Object.fromEntries(Array.from({ length: 240 }, (_, i) => [String(from + i), `nazwa ${from + i}`])) })
+    const steps = [0, 250, 500, 750].map(part)
+    for (const a of [log(steps), written(steps)]) {
+      expect(Object.keys(a.words).length).toBe(1000)
+      expect(Object.entries(a.words).filter(([n, w]) => w.name !== (Number(n) % 250 < 240 ? `nazwa ${n}` : undefined))).toEqual([])
+    }
+  })
+
+  it('what was about to happen to a thing that lies there all the same is not said any more', () => {
+    const a = written([{ what: 'powrot', n: [0, 1, 2] }, { what: 'usuwanie', n: [3, 4] }, { what: 'koniec', n: [5] }], [1, 3])
+    expect(Object.keys(a.words)).toEqual(['0', '2', '4', '5'])
   })
 })
 

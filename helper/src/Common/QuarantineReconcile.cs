@@ -24,7 +24,7 @@ namespace RegulatedSpace
             QuarantineJournal.Owed = false;
             if (others) lock (Right) Right.Clear();
             List<KeyValuePair<QuarantineStore, string>> all = new List<KeyValuePair<QuarantineStore, string>>();
-            foreach (QuarantineStore s in stores) foreach (string id in s.Ids(null)) all.Add(new KeyValuePair<QuarantineStore, string>(s, id));
+            foreach (QuarantineStore s in stores) foreach (string id in s.FolderNames(null)) all.Add(new KeyValuePair<QuarantineStore, string>(s, id));
             if (all.Count == 0) return;
             QuarantineTold journal = null;
             try { journal = new QuarantineTold(QuarantineJournal.Read()); }
@@ -40,7 +40,10 @@ namespace RegulatedSpace
                     try
                     {
                         all[i].Key.Mend(id);
-                        if (journal != null) One(all[i].Key, id, journal, tables);
+                        if (journal == null) return;
+                        QuarantineGroup g = all[i].Key.Group(id);
+                        if (g != null) QuarantineGroupTidy.Run(all[i].Key, g, journal);
+                        else One(all[i].Key, id, journal, tables);
                     }
                     catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
                     catch (IOException e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }

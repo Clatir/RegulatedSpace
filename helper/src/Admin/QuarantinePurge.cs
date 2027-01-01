@@ -169,6 +169,8 @@ namespace RegulatedSpace
             {
                 x.Entry = s.Open(x.Id);
                 if (x.Entry == null || !x.Entry.Kept) x.Stayed = "nie ma tego w kwarantannie";
+                // TODO(1.2.0): step 3 of the group format. Until then nothing of a group may be marked the way a single thing is.
+                else if (x.Entry.Group != null) x.Stayed = "ta wersja nie usuwa jeszcze rzeczy przeniesionych razem";
                 else
                 {
                     x.Path = x.Letter + ":" + x.Entry.Meta.Path;

@@ -27,7 +27,7 @@ namespace RegulatedSpace
         public string Id, Path, Meta;
     }
 
-    public sealed class QuarantineMover : IDisposable
+    public sealed partial class QuarantineMover : IDisposable
     {
         const int WaitMs = 100, Attempts = 10, MostNames = 1000;
 
@@ -282,12 +282,14 @@ namespace RegulatedSpace
         }
 
         /// <summary>The folder `name` in `at`, itself and not what it leads to; null = there is none.</summary>
-        static SafeFileHandle Step(SafeFileHandle at, string name)
+        static SafeFileHandle Step(SafeFileHandle at, string name) { return Step(at, name, Native.SHARE_ALL); }
+
+        static SafeFileHandle Step(SafeFileHandle at, string name, uint share)
         {
             const uint access = Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL | Native.FILE_TRAVERSE;
             SafeFileHandle h;
-            int status = NtFile.OpenExact(at, name, access, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, Native.SHARE_ALL, out h);
-            if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) status = NtFile.Open(at, name, access, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, Native.SHARE_ALL, null, out h);
+            int status = NtFile.OpenExact(at, name, access, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, share, out h);
+            if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) status = NtFile.Open(at, name, access, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, share, null, out h);
             if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) return null;
             if (status < 0) throw PathGuard.Failure(status);
             uint tag;
@@ -372,8 +374,11 @@ namespace RegulatedSpace
         {
             if (who == null) return;
             using (SafeFileHandle above = Above(g))
-                if (!who.MayTake(g.Handle, above)) throw new Refusal(QuarantineExit.Rights, "To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.");
+                if (!who.MayTake(g.Handle, above)) throw NoRightToTake();
         }
+
+        static Refusal NoRightToTake() { return new Refusal(QuarantineExit.Rights, "To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa."); }
+        static Refusal NoRightToPut() { return new Refusal(QuarantineExit.Rights, "W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa."); }
 
         /// <summary>The folder the thing lies in; once the thing is claimed, nobody can change it for another one.</summary>
         static SafeFileHandle Above(GuardedPath g)
@@ -704,9 +709,15 @@ namespace RegulatedSpace
             catch (Refusal x) { stays = x.Message; }
             catch (Win32Exception x) { stays = x.Message; }
             catch (IOException x) { stays = x.Message; }
-            why += ". Rzecz leży w kwarantannie" + (c.Administrators ? "" : " i można ją stamtąd przywrócić") + ". Nie wróciła sama: " + stays;
-            bool never = c.Administrators && stays != QuarantineSeal.Touched && (c.Log == null || QuarantineSeal.Unfinished(e.Id));
-            return new QuarantineStranded(e.Id, never ? why + " Nie ma zapisu, jaka tu trafiła, więc program nie wstawi jej w miejsce administratora. Możesz ją skopiować jako administrator." : why);
+            return Stayed(e.Id, why, stays, c.Administrators, c.Administrators && (c.Log == null || QuarantineSeal.Unfinished(e.Id)));
+        }
+
+        /// <summary>It did not go back, for the reason `stays`. `unsealed`: nobody can say any more what it was like when it came.</summary>
+        static Refusal Stayed(string id, string why, string stays, bool administrators, bool unsealed)
+        {
+            why += ". Rzecz leży w kwarantannie" + (administrators ? "" : " i można ją stamtąd przywrócić") + ". Nie wróciła sama: " + stays;
+            bool never = administrators && stays != QuarantineSeal.Touched && unsealed;
+            return new QuarantineStranded(id, never ? why + " Nie ma zapisu, jaka tu trafiła, więc program nie wstawi jej w miejsce administratora. Możesz ją skopiować jako administrator." : why);
         }
 
         // ------------------------------------------------------------ the other names of a file
@@ -895,7 +906,7 @@ namespace RegulatedSpace
                 SafeFileHandle parent = Parent(store.Volume, e.Meta, out gone);
                 try
                 {
-                    if (who != null && !who.MayPut(parent, e.Meta.Directory || gone.Count > 0)) throw new Refusal(QuarantineExit.Rights, "W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa.");
+                    if (who != null && !who.MayPut(parent, e.Meta.Directory || gone.Count > 0)) throw NoRightToPut();
                     // The same for a file with more names: another one may lie here under a seal that has to be made anew.
                     bool alone = who == null || (e.Meta.Shared && !e.Meta.Directory);
                     using (SafeFileHandle item = Item(e, alone ? Alone(e) : Native.SHARE_ALL))
@@ -1001,14 +1012,16 @@ namespace RegulatedSpace
         /// <summary>Nobody else may write to it or move it, nor open a file at all.</summary>
         static uint Alone(QuarantineEntry e) { return e.Meta.Directory ? 3u : 0; }
 
-        static SafeFileHandle Item(QuarantineEntry e, uint share)
+        static SafeFileHandle Item(QuarantineEntry e, uint share) { return Item(e, share, Attempts); }
+
+        static SafeFileHandle Item(QuarantineEntry e, uint share, int tries)
         {
             SafeFileHandle h = null;
             int status = 0;
-            for (int i = 0; i < Attempts; i++)
+            for (int i = 1; ; i++)
             {
-                status = NtFile.OpenExact(e.Folder, QuarantineMeta.Item, Native.DELETE | Attributes | Native.FILE_WRITE_ATTRIBUTES, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, share, out h);
-                if (status != NtFile.STATUS_SHARING_VIOLATION) break;
+                status = NtFile.OpenExact(e.Place, e.Name, Native.DELETE | Attributes | Native.FILE_WRITE_ATTRIBUTES, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, share, out h);
+                if (status != NtFile.STATUS_SHARING_VIOLATION || i >= tries) break;
                 Thread.Sleep(WaitMs);
             }
             if (status == NtFile.STATUS_SHARING_VIOLATION) throw new QuarantineBusy(null);

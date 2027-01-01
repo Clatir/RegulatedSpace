@@ -363,10 +363,17 @@ namespace RegulatedSpace
                 {
                     using (QuarantineCrew crew = new QuarantineCrew(config, QuarantineCrew.Waiting))
                     {
+                        Dictionary<int, QuarantineOutcome> together = crew.Mover.PutTogether(order.Wishes, order.Reason, order.Keep, who);
                         for (int i = 0; i < results.Count; i++)
                         {
                             QuarantineWish w = order.Wishes[i];
                             JObj one = (JObj)results[i];
+                            QuarantineOutcome went;
+                            if (together.TryGetValue(i, out went))
+                            {
+                                Step(one, LetterOf(w.Path), delegate() { one.Set("id", Ended(went).Id); });
+                                continue;
+                            }
                             crew.Do(w.Path, crew.Mover.Apart(w), delegate(QuarantineMover mover)
                             {
                                 Step(one, LetterOf(w.Path), delegate()
@@ -385,6 +392,12 @@ namespace RegulatedSpace
             });
             r.Set("results", results);
             return null;
+        }
+
+        static QuarantineOutcome Ended(QuarantineOutcome went)
+        {
+            if (went.Why != null) throw went.Why;
+            return went;
         }
 
         /// <summary>The places of „nie ruszać” and of code. The list has to be there: without it nobody knows whether the window asked.</summary>
@@ -756,23 +769,61 @@ namespace RegulatedSpace
             {
                 int text = 0;
                 QuarantineHomes homes = new QuarantineHomes(stores, config.Owner);
+                // The things of a group go together, in the place of the last of them: what was asked for before it may have made their folders.
+                Dictionary<string, int> last = new Dictionary<string, int>();
+                for (int i = 0; i < order.Count; i++) last[QuarantineGroupId.GroupOf(order[i].Id) ?? ""] = i;
+                Dictionary<QuarantineGroup, List<int>> groups = new Dictionary<QuarantineGroup, List<int>>();
+                Dictionary<QuarantineGroup, QuarantineStore> on = new Dictionary<QuarantineGroup, QuarantineStore>();
                 using (QuarantineCrew crew = new QuarantineCrew(config, QuarantineCrew.Waiting))
                 {
+                    Action<string> together = delegate(string id)
+                    {
+                        foreach (QuarantineGroup g in new List<QuarantineGroup>(groups.Keys))
+                        {
+                            if (g.Id != id) continue;
+                            crew.Finish();
+                            List<int> some = groups[g];
+                            groups.Remove(g);
+                            QuarantineOutcome[] went = crew.Mover.RestoreTogether(on[g], g, some.ConvertAll<QuarantineWayBack>(delegate(int i) { return order[i]; }), who);
+                            for (int k = 0; k < went.Length; k++)
+                            {
+                                JObj one = (JObj)results[some[k]];
+                                QuarantineOutcome it = went[k];
+                                Step(one, on[g].Volume.Letter, delegate() { one.Set("path", Ended(it).Path); });
+                                InWords(one);
+                            }
+                        }
+                    };
                     for (int i = 0; i < results.Count; i++)
                     {
                         QuarantineWayBack back = order[i];
                         JObj one = (JObj)results[i];
                         QuarantineStore s = null;
-                        Each(one, null, delegate() { s = homes.Of(back.Id); });
-                        if (s == null) continue;
+                        string home = QuarantineGroupId.GroupOf(back.Id);
+                        QuarantineGroup group = null;
+                        Each(one, null, delegate()
+                        {
+                            s = homes.Of(back.Id);
+                            if (home != null) using (QuarantineEntry e = s.Open(back.Id)) group = e == null ? null : e.Group;
+                        });
+                        if (group != null)
+                            Step(one, s.Volume.Letter, delegate()
+                            {
+                                NeedPlace(back, s, text);
+                                text += 3 * group.Meta.PathOf(group.Meta.Thing(QuarantineGroupId.NumberOf(back.Id))).Length;
+                                if (!groups.ContainsKey(group)) groups[group] = new List<int>();
+                                groups[group].Add(i);
+                                on[group] = s;
+                            });
+                        if (home != null && last[home] == i) together(home);
+                        if (s == null || group != null) continue;
                         // Asked after the one before it went back, if that one went alone: it may have made the folder of this one.
                         string from = crew.Mover.ApartBack(s, back.Id);
                         crew.Do(from, from != null, delegate(QuarantineMover mover)
                         {
                             Step(one, s.Volume.Letter, delegate()
                             {
-                                if (System.Threading.Thread.VolatileRead(ref text) > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
-                                if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");
+                                NeedPlace(back, s, System.Threading.Thread.VolatileRead(ref text));
                                 string path = mover.Restore(s, back, who);
                                 System.Threading.Interlocked.Add(ref text, 3 * path.Length);
                                 one.Set("path", path);
@@ -785,6 +836,13 @@ namespace RegulatedSpace
             });
             r.Set("results", results);
             return null;
+        }
+
+        /// <summary>`text`: how much of the answer is taken already.</summary>
+        static void NeedPlace(QuarantineWayBack back, QuarantineStore s, int text)
+        {
+            if (text > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
+            if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");
         }
 
         // ------------------------------------------------------------ q.ticket, q.purging, q.purgeStop
@@ -968,6 +1026,7 @@ namespace RegulatedSpace
                 Action look = delegate() { foreach (QuarantineStore s in stores) foreach (string id in s.Ids(null)) kept.Add(id); };
                 look();
                 lines = QuarantineJournal.Read();
+                foreach (QuarantineStore s in stores) s.Forget();
                 look();
             });
             List<object> entries = new List<object>();

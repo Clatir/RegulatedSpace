@@ -27,14 +27,15 @@ namespace RegulatedSpace
         public QuarantineStore Of(string id)
         {
             QuarantineStore found = null;
-            bool over = false;
+            bool over = false, lost = false;
             foreach (QuarantineStore s in stores)
                 using (QuarantineEntry e = s.Open(id))
                 {
                     if (e == null || e.State == QuarantineState.Unknown) continue;
                     if (!e.Kept)
                     {
-                        over = true;
+                        if (e.State == QuarantineState.Lost) lost = true;
+                        else over = true;
                         continue;
                     }
                     if (found != null) throw new Refusal(Codes.Refused, "Ta sama kwarantanna jest na dyskach " + found.Volume.Letter + ": i " + s.Volume.Letter + ":, bo jeden jest kopią drugiego. Odłącz jeden z nich i spróbuj jeszcze raz.");
@@ -42,6 +43,7 @@ namespace RegulatedSpace
                 }
             if (found != null) return found;
             if (over) throw QuarantineTold.Over();
+            if (lost) throw new Refusal(QuarantineExit.Unknown, "Nie wiadomo, gdzie jest ta rzecz: była w kwarantannie, ale zniknęła stamtąd bez udziału tego programu.");
             throw Missing(id);
         }
 

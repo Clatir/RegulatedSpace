@@ -1,0 +1,53 @@
+> bez-zrzutu   [0.0 s]
+> limit 180  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 120 <<'XPS' …  [6.2 s]
+Start-Process : Cannot convert 'System.Object[]' to the type 'System.String' required by parameter 'ArgumentList'. Określona metoda nie jest obsługiwana.
+At C:\ProgramData\proba\u617362.ps1:5 char:32
++ ... rgumentList '--headless','--convert-to','docx','--outdir',"`"$d\Word` ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Start-Process], ParameterBindingException
+    + FullyQualifiedErrorId : CannotConvertArgument,Microsoft.PowerShell.Commands.StartProcessCommand
+ 
+Get-ChildItem : Cannot find path 'C:\Users\Test\Documents\Word' because it does not exist.
+At C:\ProgramData\proba\u617362.ps1:6 char:91
++ ... ','pdf','--outdir',"`"$d\PDF`"",(Get-ChildItem $d\Word\*.docx | selec ...
++                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\Test\Documents\Word:String) [Get-ChildItem], ItemNotFoundExcep    tion
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+Start-Process : Cannot validate argument on parameter 'ArgumentList'. The argument is null, empty, or an element of the argument collection contains a null value. Supply a collection that does not contain any null values and then try the command again.
+At C:\ProgramData\proba\u617362.ps1:6 char:32
++ ... rgumentList '--headless','--convert-to','pdf','--outdir',"`"$d\PDF`"" ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidData: (:) [Start-Process], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationError,Microsoft.PowerShell.Commands.StartProcessCommand
+ 
+Get-ChildItem : Cannot find path 'C:\Users\Test\Documents\Word' because it does not exist.
+At C:\ProgramData\proba\u617362.ps1:7 char:49
++ ... s -ArgumentList '--writer',"`"$((Get-ChildItem $d\Word\*.docx)[0].Ful ...
++                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\Test\Documents\Word:String) [Get-ChildItem], ItemNotFoundExcep    tion
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+Cannot index into a null array.
+At C:\ProgramData\proba\u617362.ps1:7 char:48
++ ... ntList '--writer',"`"$((Get-ChildItem $d\Word\*.docx)[0].FullName)`""
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : NullArray
+ 
+Get-ChildItem : Cannot find path 'C:\Users\Test\Documents\Word' because it does not exist.
+At C:\ProgramData\proba\u617362.ps1:10 char:2
++ (Get-ChildItem $d\Word, $d\PDF).Count
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\Test\Documents\Word:String) [Get-ChildItem], ItemNotFoundExcep    tion
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+Get-ChildItem : Cannot find path 'C:\Users\Test\Documents\PDF' because it does not exist.
+At C:\ProgramData\proba\u617362.ps1:10 char:2
++ (Get-ChildItem $d\Word, $d\PDF).Count
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\Test\Documents\PDF:String) [Get-ChildItem], ItemNotFoundExcept    ion
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+0

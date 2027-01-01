@@ -1,0 +1,5 @@
+ps [IO.File]::Delete('\\?\D:\Dziwne\samotny surogat '+[char]0xD83C+'.txt'); & C:\ProgramData\dowod\dodcisk.ps1 | sc C:\ProgramData\dowod\dz2.txt; (gc C:\ProgramData\dowod\dz2.txt).Count
+klik 1016 333
+czekaj 7
+zrzut
+ps & C:\ProgramData\dowod\porcel.ps1

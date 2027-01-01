@@ -1,0 +1,8 @@
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]
+> klik 72 119  [0.3 s]
+> czekaj 4  [4.0 s]
+> klik 1330 195  [0.3 s]
+> tekst Teams  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

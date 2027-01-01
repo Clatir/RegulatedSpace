@@ -1,0 +1,6 @@
+> ps $q='C:\'+[char]36+'RegulatedSpace.Quarantine' …  [0.3 s]
+rzeczy: 128, plikow w item: 159, bajtow: 346064544
+> klik 996 532  [0.2 s]
+> czekaj 5  [5.0 s]
+> spokoj 20  [1.2 s]
+> zrzut   [0.2 s]

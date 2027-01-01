@@ -1,0 +1,36 @@
+> klik 1020 379  [0.3 s]
+> czekaj 5  [5.0 s]
+> host for p in $(ss -Htn 'sport = :445' | awk '{n=split($5,a,":"); print a[n]}'); do iptables -I INPUT -p tcp --sport $p --dport 445 -j DROP; iptables -I IN …  [0.0 s]
+10:43:13
+11
+> siec off  [0.0 s]
+kabel sieciowy: off
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> klik 392 280  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> siec on  [0.0 s]
+kabel sieciowy: on
+> ps gci 'D:\Z serwera' -Force -Recurse | select FullName | Out-String -Width 200; net use | Out-String  [2.2 s]
+
+FullName                                                                     
+--------                                                                     
+D:\Z serwera\~RegulatedSpace 249a569720184bbd9a73f0753b953444.tmp            
+D:\Z serwera\~RegulatedSpace 249a569720184bbd9a73f0753b953444.tmp\film 1.mkv 
+D:\Z serwera\~RegulatedSpace 249a569720184bbd9a73f0753b953444.tmp\film 10.mkv
+
+
+
+Nowe po��czenia zostan� zapami�tane.
+
+Na li�cie nie ma �adnych wpis�w.
+> host ls -A /proba/nas/Kopie  [0.0 s]
+Duży
+Projekt

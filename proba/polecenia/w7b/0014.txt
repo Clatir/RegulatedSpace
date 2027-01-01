@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<XX
+gc C:\rs\kg-test.txt -Encoding UTF8 | select -last 6; gci T:\ -Force -EA 0 | % { $_.Name }; gci C:\rs\kg\wyniki -EA 0 | % { $_.Name }; gci 'C:\ProgramData\RegulatedSpace Test' -EA 0 | % { $_.Name }; gwmi Win32_Process | ? { $_.Name -match 'node|rs-|diskpart|fsutil|powershell' } | % { $_.Name + ' ' + $_.CommandLine }
+gc C:\rs\kg\wyniki\grupa-*-service.log -Encoding UTF8 | select -last 60
+XX

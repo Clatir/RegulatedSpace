@@ -1,0 +1,6 @@
+klik 391 202
+czekaj 2
+klik 1264 47
+czekaj 4
+zrzut
+ps foreach($p in 'C:\Users\Test\AppData\Roaming\Mozilla','C:\Users\Test\AppData\Local\Mozilla','C:\ProgramData\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38'){$m=gci $p -Recurse -Force -File -ea 0|measure Length -Sum; "$p $($m.Count) $([math]::Round($m.Sum/1MB,1)) MB"; gci $p -Force | % {"   $($_.Name)"}}

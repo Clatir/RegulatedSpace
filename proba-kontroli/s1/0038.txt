@@ -1,0 +1,54 @@
+> host ss -K 'sport = :445' 'dport = :49388' | tail -1; ss -tno 'sport = :445'; rm -f /var/log/samba/log.smbd.old; for p in $(pgrep smbd); do smbcontrol $p d …  [0.2 s]
+tcp   ESTAB 0      0          127.0.0.1:microsoft-ds    127.0.0.1:49388
+State Recv-Q Send-Q Local Address:Port Peer Address:Port 
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030 timer:(keepalive,115min,0)
+
+[błędy] RTNETLINK answers: Invalid argument
+> klik 1018 492  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie;  ss -tn 'sport = :445'  [0.0 s]
+10:35:56
+Projekt
+~RegulatedSpace 6f3bf33db4cd49b49d33177f8ef43024.tmp
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+State Recv-Q Send-Q Local Address:Port Peer Address:Port 
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:54290
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:54286
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:54284
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:54304
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> host date +%T; for p in $(pgrep smbd); do smbcontrol $p debug 0; done; ls -A /proba/nas/Kopie;  ss -tn 'sport = :445';  grep -a -n 'sending oplock break\|d …  [0.3 s]
+10:36:06
+Projekt
+~RegulatedSpace 6f3bf33db4cd49b49d33177f8ef43024.tmp
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+State Recv-Q Send-Q Local Address:Port Peer Address:Port 
+ESTAB 0      84         10.1.0.51:445     10.1.0.51:54290
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:54286
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:54284
+ESTAB 0      84         10.1.0.51:445     10.1.0.51:54304
+/var/log/samba/log.smbd:21180:  defer_open: deferring mid 977
+/var/log/samba/log.smbd-21181-[2027/01/01 10:35:53.039307, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/lib/g_lock.c:445(g_lock_lock_cb_watch_data_send)
+--
+/var/log/samba/log.smbd:21184:  push_deferred_open_message_smb2: timeout at 2027/01/01 10:37:03.036382
+/var/log/samba/log.smbd-21185-[2027/01/01 10:35:53.039321, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=locking] source3/locking/share_mode_lock.c:682(share_mode_data_store)
+--
+/var/log/samba/log.smbd:21438:  break_from=7, break_to=3
+/var/log/samba/log.smbd-21439-[2027/01/01 10:35:53.039783, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=smb2] source3/smbd/smb2_break.c:459(send_break_message_smb2)
+/var/log/samba/log.smbd:21440:  send_break_message_smb2: sending oplock break for file Kopie/~RegulatedSpace proba e33f918674144c2b9637a7b75727f73a.tmp/a, fnum 1758153734, smb2 level 3
+/var/log/samba/log.smbd:21441:[2027/01/01 10:35:53.039792, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=smb2] source3/smbd/smb2_server.c:1278(smbXsrv_connection_get_rto_usecs)
+/var/log/samba/log.smbd:21442:  smbXsrv_connection_get_rto_usecs: tcpi_rto[201000] tcpi_rtt[240] tcpi_rttvar[40]
+/var/log/samba/log.smbd-21443-[2027/01/01 10:35:53.039824, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/lib/dbwrap/dbwrap_watch.c:995(dbwrap_watched_watch_remove_instance)
+--
+/var/log/samba/log.smbd:22753:[2027/01/01 10:35:53.042775, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=smb2] source3/smbd/smb2_create.c:2245(remove_deferred_open_message_smb2_internal)
+/var/log/samba/log.smbd:22754:  remove_deferred_open_message_smb2_internal: mid 977
+/var/log/samba/log.smbd-22755-[2027/01/01 10:35:53.042787, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/smbd/dosmode.c:285(parse_dos_attribute_blob)
+--
+/var/log/samba/log.smbd:24343:  break_from=3, break_to=1
+/var/log/samba/log.smbd-24344-[2027/01/01 10:35:53.046337, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=smb2] source3/smbd/smb2_break.c:459(send_break_message_smb2)
+/var/log/samba/log.smbd:24345:  send_break_message_smb2: sending oplock break for file Kopie/~RegulatedSpace proba e33f918674144c2b9637a7b75727f73a.tmp/a, fnum 1758153734, smb2 level 1
+/var/log/samba/log.smbd-24346-[2027/01/01 10:35:53.046361, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/lib/dbwrap/dbwrap_watch.c:995(dbwrap_watched_watch_remove_instance)

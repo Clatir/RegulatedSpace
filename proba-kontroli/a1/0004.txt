@@ -1,0 +1,74 @@
+> migawki   [0.0 s]
+List of snapshots present on all disks:
+ID      TAG               VM_SIZE                DATE        VM_CLOCK     ICOUNT
+--      czysta           2.83 GiB 2027-01-01 02:00:14  0000:00:52.340         --
+/dev/mapper/cow-root  145G   65G   80G  45% /
+
+> ps Get-Date; (gp HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System) | select EnableLUA,ConsentPromptBehaviorAdmin,PromptOnSecureDesktop | f …  [4.0 s]
+
+piątek, 1 stycznia 2027 02:01:17
+
+
+
+
+EnableLUA                  : 1
+ConsentPromptBehaviorAdmin : 5
+PromptOnSecureDesktop      : 1
+
+
+
+
+DriveLetter FileSystemLabel FileSystem         Size SizeRemaining
+----------- --------------- ----------         ---- -------------
+            SYSTEM          FAT32         268435456     233238528
+                            NTFS          739241984     121081856
+D           Dane            NTFS        85881516032   80593457152
+C           Windows         NTFS       170766888960  113598689280
+
+
+
+Name                                                                                        
+----                                                                                        
+.copilot                                                                                    
+.dbus-keyrings                                                                              
+.ms-ad                                                                                      
+.VirtualBox                                                                                 
+.vscode                                                                                     
+.vscode-shared                                                                              
+AppData                                                                                     
+Contacts                                                                                    
+Cookies                                                                                     
+Dane aplikacji                                                                              
+Desktop                                                                                     
+Documents                                                                                   
+Downloads                                                                                   
+Favorites                                                                                   
+Kod                                                                                         
+Links                                                                                       
+Menu Start                                                                                  
+Moje dokumenty                                                                              
+Music                                                                                       
+NetHood                                                                                     
+OneDrive                                                                                    
+Pictures                                                                                    
+PrintHood                                                                                   
+Recent                                                                                      
+Saved Games                                                                                 
+Searches                                                                                    
+SendTo                                                                                      
+Szablony                                                                                    
+Ustawienia lokalne                                                                          
+Videos                                                                                      
+VirtualBox VMs                                                                              
+NTUSER.DAT                                                                                  
+ntuser.dat.LOG1                                                                             
+ntuser.dat.LOG2                                                                             
+NTUSER.DAT{2161ab5d-0572-11f2-bac3-525400123456}.TM.blf                                     
+NTUSER.DAT{2161ab5d-0572-11f2-bac3-525400123456}.TMContainer00000000000000000001.regtrans-ms
+NTUSER.DAT{2161ab5d-0572-11f2-bac3-525400123456}.TMContainer00000000000000000002.regtrans-ms
+ntuser.ini                                                                                  
+$RECYCLE.BIN                                                                                
+Archiwum                                                                                    
+Filmy                                                                                       
+Kopia zdjęć                                                                                 
+System Volume Information

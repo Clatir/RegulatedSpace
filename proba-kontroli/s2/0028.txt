@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\dbg-test.txt -Encoding UTF8 | ? { $_ -match '^ +Error:' } | Out-String -Width 900 …  [0.3 s]
+    Error: C:\rs-test\samba\dysk\Album → T:\Album: {"type":"move.failed","moveId":"194c9735702545b4aeeccfa4d7d76811","code":"blad","error":"Kopia różni się od oryginału: nie udało się przenieść: atrybuty. (Album\\.ukryty jak w Linuksie) Oryginał leży tam, gdzie leżał."}
+    Error: C:\rs-test\samba\dysk\Album → T:\Album: {"type":"move.failed","moveId":"07e1c5abf853491a85c3884036fecd5d","code":"blad","error":"Kopia różni się od oryginału: nie udało się przenieść: atrybuty. (Album\\.ukryty jak w Linuksie) Oryginał leży tam, gdzie leżał."}
+    Error: expect(received).toBe(expected) // Object.is equality
+    Error: expect(received).toBe(expected) // Object.is equality
+
+
+helper\src\Files\MoveNetPlace.cs:594:                    using (Need(folder, ".a", Work, NtFile.FILE_CREATE, NtFile.FIL
+E_NON_DIRECTORY_FILE | DeleteOnClose)) return (Back(".a").Attributes & ItemFacts.Hidden) != 0;

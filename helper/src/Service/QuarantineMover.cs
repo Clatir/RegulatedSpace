@@ -43,6 +43,30 @@ namespace RegulatedSpace
             public void Lost() { Interlocked.Increment(ref lost); }
         }
 
+        /// <summary>
+        /// So many things may be between their rename and the word on the disk that says how it ended, a seal or a line of the
+        /// journal: a loss of power leaves no more than these for the next start to settle (T616), however many threads there are.
+        /// </summary>
+        static readonly SemaphoreSlim Middle = new SemaphoreSlim(8);
+        /// <summary>As QuarantineStore.Turn, for the folders things come from and go back to.</summary>
+        static readonly SleepingLock Turn = new SleepingLock();
+        /// <summary>This one is there. A mover works for one thread at a time.</summary>
+        bool middle;
+
+        /// <summary>Once for a thing, also when it has come and goes back at once.</summary>
+        void EnterMiddle()
+        {
+            if (middle) return;
+            Middle.Wait();
+            middle = true;
+        }
+
+        void LeaveMiddle()
+        {
+            if (middle) Middle.Release();
+            middle = false;
+        }
+
         /// <summary>A folder with more inside is counted alone: all it holds is kept in memory meanwhile.</summary>
         const int MostApart = 1000;
         /// <summary>One at a time: whoever finds a folder of somebody else under the name of the quarantine gives that name to a new one.</summary>
@@ -519,18 +543,21 @@ namespace RegulatedSpace
                     entry.Meta = m;
                     if (c.Log != null) entry.Last = DiskLog.End(entry.Folder);
                     QuarantinePoints.At("put.entry");
-                    QuarantineFile.Before(entry.Folder, QuarantineMeta.Content, QuarantineMeta.WriteContent(content.References));
-                    QuarantinePoints.At("put.content");
                     byte[] text = Lines.Bytes(m.ToJson());
                     entry.MetaHash = QuarantineMeta.HashOf(text);
                     List<Sibling> siblings;
                     string failed;
                     long last;
-                    using (FileStream meta = QuarantineFile.Create(entry.Folder, QuarantineMeta.File, text))
+                    using (FileStream list = QuarantineFile.Sent(entry.Folder, QuarantineMeta.Content, QuarantineMeta.WriteContent(content.References)))
+                    using (FileStream meta = QuarantineFile.Sent(entry.Folder, QuarantineMeta.File, text))
                     {
+                        QuarantinePoints.At("put.content");
+                        // Both, and the folder they are in, before the thing moves.
+                        DiskFlush.Lasting(list.SafeFileHandle, meta.SafeFileHandle);
                         failed = c.Log == null ? null : Written(delegate() { QuarantineSeal.Begin(m.Id, entry.MetaHash); });
                         if (failed != null) throw new Refusal(Codes.Failed, failed + ", więc nic nie zostało przeniesione.");
                         siblings = Siblings(store, volume, g.Handle, !g.Directory && content.Shared, g.Reference, m.Id, c.Log);
+                        EnterMiddle();
                         QuarantinePoints.At("put.checked");
                         int status = Rename(g.Handle, entry.Folder, QuarantineMeta.Item, patience);
                         if (status == NtFile.STATUS_ACCESS_DENIED && g.Directory) throw InUse(Inside(g.Volume, content));
@@ -543,13 +570,14 @@ namespace RegulatedSpace
                         QuarantinePoints.At("put.moved");
                         item = Held(entry);
                         // The rename is in the log of NTFS before this one; now that is on the disk too.
-                        failed = Written(delegate() { meta.Flush(true); });
+                        failed = Written(delegate() { DiskFlush.Lasting(meta.SafeFileHandle); });
                     }
                     QuarantinePoints.At("put.count");
                     Settle(store, volume, entry, item, content, c, last, siblings, failed);
                 }
                 finally
                 {
+                    LeaveMiddle();
                     if (item != null) item.Dispose();
                     if (!moved) store.Clear(entry);
                 }
@@ -731,7 +759,8 @@ namespace RegulatedSpace
         {
             for (int i = 1; ; i++)
             {
-                int status = NtFile.Move(thing, folder, name);
+                int status;
+                using (Turn.Take()) status = NtFile.Move(thing, folder, name);
                 if (status != NtFile.STATUS_ACCESS_DENIED && status != NtFile.STATUS_SHARING_VIOLATION) return status;
                 if (i >= patience.Tries)
                 {
@@ -862,7 +891,11 @@ namespace RegulatedSpace
                         return GiveBack(store, e, item, ref parent, gone, who, back.Path, who == null ? was.Last : (long?)null, was, siblings);
                     }
                 }
-                finally { parent.Dispose(); }
+                finally
+                {
+                    LeaveMiddle();
+                    parent.Dispose();
+                }
             }
         }
 
@@ -874,7 +907,7 @@ namespace RegulatedSpace
         {
             QuarantineVolume volume = VolumeOf(store.Volume);
             MakeAgain(ref parent, e.Meta, gone, store.Volume, who);
-            string full = store.Volume.Letter + ":" + Back(e, item, parent, path == null ? null : path.Substring(2), last);
+            string full = store.Volume.Letter + ":" + Back(store, e, item, parent, path == null ? null : path.Substring(2), last);
             QuarantinePoints.At("restore.moved");
             string name = full.Substring(full.LastIndexOf('\\') + 1);
             string unread;
@@ -899,7 +932,11 @@ namespace RegulatedSpace
                 QuarantineContent there = There(parent, name, e.Meta, volume, out unread);
                 if (there != null && there.Kept == was.Kept && there.Last == end) SealAgain(store, volume, siblings, e.Item, end);
             }
-            bool written = QuarantineJournal.TryAdd(QuarantineJournal.Restored, e.Id, full, e.Meta.Files, e.Meta.Bytes, true, Tickets.NowMs());
+            // The log of NTFS keeps the order on one disk. On another one than that of the journal the line could outlive the rename it tells of.
+            string unsettled = QuarantineJournal.On(store.Volume.Device) ? null : Written(delegate() { QuarantineFile.Settle(e.Folder, QuarantineMeta.Restoring); });
+            if (unsettled != null) QuarantineJournal.Owed = true;
+            bool written = unsettled == null && QuarantineJournal.TryAdd(QuarantineJournal.Restored, e.Id, full, e.Meta.Files, e.Meta.Bytes, true, Tickets.NowMs());
+            LeaveMiddle();
             QuarantinePoints.At("restore.journal");
             if (written) store.Clear(e);
             return full;
@@ -1049,14 +1086,16 @@ namespace RegulatedSpace
         /// The rename back; returns the path without the letter. What is there now is never replaced. `agreed` = the only path
         /// it may get; null = any that is free. `last`: as for GiveBack.
         /// </summary>
-        static string Back(QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, string agreed, long? last)
+        string Back(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, string agreed, long? last)
         {
             for (int i = 0; ; )
             {
                 string path = agreed ?? Free(parent, e.Meta, ref i);
                 // Says, should the program end right after the rename, that this was a restoring and where to.
                 QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
-                QuarantineFile.Write(e.Folder, QuarantineMeta.Restoring, new JObj().Set("path", path).Set("at", Tickets.NowMs()));
+                QuarantinePoints.At("restore.mark");
+                QuarantineFile.Write(e.Folder, QuarantineMeta.Restoring, new JObj().Set("path", path).Set("at", Tickets.NowMs()), store.Roomy);
+                EnterMiddle();
                 QuarantinePoints.At("restore.checked");
                 if (last != null && (DiskLog.Last(item) != last || DiskLog.Last(e.Folder) != e.Last)) throw No(QuarantineSeal.Touched);
                 int status = Rename(item, parent, path.Substring(path.LastIndexOf('\\') + 1));

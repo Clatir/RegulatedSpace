@@ -360,3 +360,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** W „Kwarantannie” kliknij „Opróżnij kwarantannę”, gdy leży tam coś młodszego niż 14 dni, i przeczytaj okno, zanim potwierdzisz. Potem otwórz „Co zamula” → „Autostart” niedługo po włączeniu komputera.
 - **Oczekiwany efekt:** Okno mówi, ile rzeczy nie ma jeszcze 14 dni, a Windows pyta o zgodę. Na górze autostartu są programy z największym czasem procesora przy ostatnim starcie, a niezmierzone na końcu. Po kliknięciu nagłówka „Program” kolejność zostaje także po ponownym uruchomieniu programu.
 - **Co oznacza błąd:** Lista jest po nazwie, choć w kolumnie „Przy ostatnim starcie” są liczby: pomiar przyszedł później niż po 3 sekundach. Napisz, ile minut minęło od włączenia komputera.
+
+### O67 Szybkość kwarantanny (1.1.4)
+- [ ] Odebrane
+- **Jak sprawdzić:** Przenieś do kwarantanny jeden plik. Potem „Czyszczenie” → pliki tymczasowe (kilkaset albo więcej) → „Wyczyść…”, „Cofnij”, jeszcze raz „Wyczyść…” i na końcu „Opróżnij kwarantannę”.
+- **Oczekiwany efekt:** Jeden plik znika prawie od razu. Przy wielu małych plikach odkładanie i trwałe usuwanie są wyraźnie krótsze niż w 1.1.3, a „Cofnij” nie dłuższe.
+- **Co oznacza błąd:** Dysk tego komputera potwierdza zapis inaczej niż dyski maszyn testowych. Napisz, ile było plików, który to dysk i ile trwało. Plikom nic nie grozi.

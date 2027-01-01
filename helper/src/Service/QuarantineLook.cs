@@ -55,7 +55,15 @@ namespace RegulatedSpace
         /// </summary>
         public static void Uses(QuarantineFacts f, string owner)
         {
-            QuarantineNames names = new QuarantineNames(f);
+            // Each writes lists of its own. The window waits for this before every part of what it takes.
+            Action<QuarantineNames>[] all = { delegate(QuarantineNames n) { Installed(f, owner, n); }, delegate(QuarantineNames n) { Services(f, n); }, delegate(QuarantineNames n) { Tasks(f, n); } };
+            AtOnce.Each(all.Length, delegate(int i) { all[i](new QuarantineNames(f)); });
+            // Last: a program that starts while the rest is read is seen as well.
+            Running(f);
+        }
+
+        static void Installed(QuarantineFacts f, string owner, QuarantineNames names)
+        {
             using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
             using (RegistryKey machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
             using (RegistryKey users = RegistryKey.OpenBaseKey(RegistryHive.Users, RegistryView.Registry64))
@@ -63,11 +71,7 @@ namespace RegulatedSpace
             {
                 foreach (RegistryKey root in new[] { machine, machine32, user }) if (root != null) Programs(root, f, names);
                 QuarantineGames.Add(machine32, user, f, names);
-                Services(machine, f, names);
             }
-            Tasks(f, names);
-            // Last: a program that starts while the rest is read is seen as well.
-            Running(f);
         }
 
         /// <summary>
@@ -78,7 +82,7 @@ namespace RegulatedSpace
         {
             try
             {
-                foreach (string[] task in Scheduler.Commands())
+                foreach (string[] task in TaskWatch.Commands())
                 {
                     string program = Exe(task[1], names);
                     Note(program == null || program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? f.Tasks : f.Scripts, program, task[0], f, names);
@@ -211,24 +215,25 @@ namespace RegulatedSpace
             return !Protected.Within(file, f.Windows) || WindowsPlaces.Allowed(file, f.Windows, f.ProgramData);
         }
 
-        static void Services(RegistryKey machine, QuarantineFacts f, QuarantineNames names)
+        static void Services(QuarantineFacts f, QuarantineNames names)
         {
-            Each(machine, "SYSTEM\\CurrentControlSet\\Services", delegate(string key, RegistryKey k)
-            {
-                string shown = Text(k, "DisplayName");
-                if (string.IsNullOrEmpty(shown) || shown[0] == '@') shown = key;
-                string dll = null;
-                using (RegistryKey p = k.OpenSubKey("Parameters")) dll = Text(p, "ServiceDll");
-                foreach (string raw in new[] { Text(k, "ImagePath"), dll })
+            using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                Each(machine, "SYSTEM\\CurrentControlSet\\Services", delegate(string key, RegistryKey k)
                 {
-                    if (raw == null) continue;
-                    string c = raw.Trim();
-                    if (c.StartsWith("system32\\", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (c.StartsWith("\\SystemRoot\\", StringComparison.OrdinalIgnoreCase)) c = f.Windows + c.Substring("\\SystemRoot".Length);
-                    string file = Exe(c, names);
-                    Note(f.Services, file, shown, f, names);
-                }
-            });
+                    string shown = Text(k, "DisplayName");
+                    if (string.IsNullOrEmpty(shown) || shown[0] == '@') shown = key;
+                    string dll = null;
+                    using (RegistryKey p = k.OpenSubKey("Parameters")) dll = Text(p, "ServiceDll");
+                    foreach (string raw in new[] { Text(k, "ImagePath"), dll })
+                    {
+                        if (raw == null) continue;
+                        string c = raw.Trim();
+                        if (c.StartsWith("system32\\", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (c.StartsWith("\\SystemRoot\\", StringComparison.OrdinalIgnoreCase)) c = f.Windows + c.Substring("\\SystemRoot".Length);
+                        string file = Exe(c, names);
+                        Note(f.Services, file, shown, f, names);
+                    }
+                });
         }
 
         static void Running(QuarantineFacts f)

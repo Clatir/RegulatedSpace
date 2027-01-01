@@ -22,3 +22,6 @@ paths:
 - `rs-admin` nie rozmawia z oknem: postęp, „Przerwij” i wynik to pliki obok biletu (`Common/PurgeSteps.cs`), a usługa podaje je tylko kontu z biletu.
 - Czekanie na wątki: pusty folder i praca bez żadnej rzeczy kończą się od razu. O tym, czy coś zostało, decyduje się po zakończeniu wszystkich wątków.
 - Odpowiedź musi zmieścić się w linii 1 MB: licz też zdania z powodem, nie tylko ścieżki. Rzecz, na którą brakło miejsca, ma w odpowiedzi chociaż `id`.
+- Czekanie na zapis wielu rzeczy tylko przez `DiskFlush.Lasting`. Wynik „zapisane” wolno podać dopiero po nim, a nieudanego zrzutu się nie ponawia (T710).
+- Kwarantannę sprawdzaj też przy dokładnie 0 B wolnego i na dysku z krótkimi nazwami: znak przywracania i usuwania musi się tam zmieścić (T713).
+- Kilka buildów na jednej maszynie: `prepare()` w `tests/windows/tools.ts` kopiuje pomocnika tylko raz. Usuń kopię, inaczej test sprawdza poprzedni.

@@ -10,6 +10,11 @@ namespace RegulatedSpace
         /// <summary>With fewer than these it is not worth the threads.</summary>
         public const int Few = 8;
         /// <summary>
+        /// For things that come or go back: those who wait for the disk at the same moment wait for it once (DiskFlush), so more of
+        /// them make the wait of each cheaper. Who only counts waits for no such thing, and more of them would only take more memory.
+        /// </summary>
+        public const int Waiting = 32, Counting = 8;
+        /// <summary>
         /// A path with more letters goes alone. Whoever asks may have made it up, and to keep every folder above one of a hundred
         /// thousand names would take all the memory there is.
         /// </summary>
@@ -22,7 +27,13 @@ namespace RegulatedSpace
         /// <summary>The paths of `waiting`, and every folder above one of them.</summary>
         readonly HashSet<string> paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase), above = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        public QuarantineCrew(Config config) { Mover = new QuarantineMover(config); }
+        readonly int threads;
+
+        public QuarantineCrew(Config config, int threads)
+        {
+            Mover = new QuarantineMover(config);
+            this.threads = threads;
+        }
 
         public void Dispose()
         {
@@ -72,7 +83,10 @@ namespace RegulatedSpace
                 foreach (Action<QuarantineMover> work in all) work(Mover);
                 return;
             }
-            AtOnce.Each(all.Length, delegate(int i)
+#if RS_TEST
+            Log.Info("naraz: " + threads);
+#endif
+            AtOnce.Each(all.Length, threads, delegate(int i)
             {
                 QuarantineMover m = null;
                 lock (idle) if (idle.Count > 0) m = idle.Pop();

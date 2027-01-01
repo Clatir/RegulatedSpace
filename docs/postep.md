@@ -4,7 +4,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
-- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie). Żaden etap nie jest otwarty.
+- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny). Żaden etap nie jest otwarty.
 - **1.1.2, szybkość:** okno czyszczenia stało minutami przy „ile tego jest teraz”, bo pomocnik przy każdej setce ścieżek czytał listę
   programów, usług i procesów. Poprawione razem z kwarantanną, dziennikiem i listami programów (T611–T618). Czasów pilnuje
   `tests/windows/system-czyszczenie-czas.spec.ts` i wypisuje je w dzienniku CI. Do sprawdzenia u właściciela: O62.
@@ -13,6 +13,9 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
   i poprawki: T619–T627 (kwarantanna), T640–T650 (programy, „Co zamula”), T660–T669 (skan, „Do zrobienia”), T680–T699 (czyszczenie, duplikaty, przenoszenie).
   Na prośbę właściciela doszły stały przycisk „Opróżnij kwarantannę” (D57, T700) i nowy układ „Co zamula” (D58, T701, T702). PR 12.
   Do sprawdzenia u właściciela: O63–O66. Dziennika programu z jego komputera nie czytano.
+- **1.1.4, szybkość kwarantanny (01.01.2027):** właściciel zlecił pomiar wszystkich operacji na plikach i przyspieszenie bez utraty jakości, z góry
+  zgodził się na wdrożenie i wydanie. Weszło to, co ma pomiar na przemian z 1.1.3 i dowód jakości: T710–T713. Do następnej wersji: czytanie spisu
+  plików kilkoma odczytami naraz (kod jest, na Windowsie nieuruchomiony). Do sprawdzenia u właściciela: O67.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Decyzje w trybie samodzielnym

@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, createHmac } from 'node:crypto'
-import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, statfsSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { F } from '../../src/shared/scanFormat'
@@ -401,6 +401,21 @@ test('pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z d
   expect(statSync(`${dir}\\dłuższa nazwa`).size).toBe(30_000)
   await back(half!.id!)
   expect(statSync(other).nlink).toBe(2)
+})
+
+test('we wpisie kwarantanny nie ma krótkich nazw, a rzecz wraca ze swoją', async () => {
+  const dir = fresh('Krotkie nazwy')
+  const path = file(`${dir}\\plik o dlugiej nazwie.json`, 'a')
+  const shortOf = (lines: string[], name: string): string | undefined => lines.find((l) => l.startsWith(`${name} | `))?.split(' | ')[3]
+  const before = shortOf(snap(path), '.')
+  // This disk gives them, or there would be nothing to see here.
+  expect(before).toMatch(/~/)
+  const [a] = await put(path)
+  const entry = snap(`${HOLD}\\${a!.id}`)
+  expect(entry.map((l) => l.split(' | ')[0]).sort()).toEqual(['.', '.\\content.bin', '.\\item', '.\\meta.json'])
+  for (const name of ['.', '.\\meta.json']) expect(shortOf(entry, name), name).toBe('')
+  await back(a!.id!)
+  expect(shortOf(snap(path), '.')).toBe(before)
 })
 
 test('lista mówi, że miejsce nie wróci w całości, gdy plik ma drugą nazwę poza folderem', async () => {
@@ -2211,6 +2226,44 @@ test('zadanie chroni swój skrypt i folder startowy, ale nie dane obok, a wyłą
   }
 })
 
+test('zadanie dodane, wyłączone, włączone i usunięte między poleceniami: usługa wie o tym przy następnym', async () => {
+  const dir = shared('Zadania w trakcie')
+  const path = file(`${dir}\\narzedzie testowe.exe`)
+  const free = async (when: string): Promise<void> => {
+    const r = await attempt(path)
+    expect(r, when).toEqual({ path, id: expect.any(String) })
+    await back(r.id!)
+  }
+  const kept = async (when: string): Promise<void> => expect(await attempt(path), when).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/Narzedzie testowe/) })
+  const named = `-TaskPath '\\rs-test\\' -TaskName 'Narzedzie testowe'`
+  const steps: [string, (when: string) => Promise<void>][] = [
+    [`Register-ScheduledTask ${named} -User 'SYSTEM' -Action (New-ScheduledTaskAction -Execute '${path}') | Out-Null`, kept],
+    [`Disable-ScheduledTask ${named} | Out-Null`, free],
+    [`Enable-ScheduledTask ${named} | Out-Null`, kept],
+    [`Set-ScheduledTask ${named} -Action (New-ScheduledTaskAction -Execute 'cmd.exe') | Out-Null`, free],
+    [`Set-ScheduledTask ${named} -Action (New-ScheduledTaskAction -Execute '${path}') | Out-Null`, kept],
+    [`Unregister-ScheduledTask ${named} -Confirm:$false`, free]
+  ]
+  try {
+    for (const [step, expected] of steps) {
+      // Longer than the service waits before it trusts a list, and the second time it goes by the one it has.
+      await sleep(2500)
+      for (let i = 0; i < 2; i++) await (expected === kept ? free : kept)(`przed: ${step}`)
+      ps(step)
+      await expected(`po: ${step}`)
+      await expected(`po, drugi raz: ${step}`)
+    }
+  } finally {
+    ps(`Get-ScheduledTask -TaskPath '\\rs-test\\' -EA 0 | Unregister-ScheduledTask -Confirm:$false; $s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').DeleteFolder('rs-test', 0)`)
+  }
+})
+
+test('lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło, a po nieudanym czytaniu jeszcze raz', () => {
+  test.setTimeout(5 * 60_000)
+  const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks'], {}, 4 * 60_000)
+  expect(r.code, r.out).toBe(0)
+})
+
 test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
   const dir = shared('Założył instalator')
   const folder = `${dir}\\Instalator\\dane`
@@ -3112,6 +3165,253 @@ test('zmyślona bardzo długa ścieżka: odmowa od razu, a usługa nie bierze na
   expect(r).toMatchObject({ code: 'odmowa', error: 'Ścieżka jest za długa.' })
   expect(peak() - before).toBeLessThan(200 * 1024 * 1024)
   expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+})
+
+test('wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu', () => {
+  test.setTimeout(5 * 60_000)
+  const disk = 'D:\\rs-zrzut.vhd', image = 'D:\\rs-zrzut-obraz.vhd', letter = 'V'
+  // The fixed kind: the disk as it is and one sector of its own at the end, so an image of the disk is a disk as well.
+  const text = (i: number): string => `opis ${i} `.padEnd(i % 3 === 0 ? 40 : i % 3 === 1 ? 700 + i * 7 : 5000 + i * 31, String.fromCharCode(97 + (i % 26)))
+  const read = (path: string): string | undefined => (existsSync(path) ? readFileSync(path, 'latin1') : undefined)
+  detach(disk)
+  detach(image)
+  try {
+    diskpart([`create vdisk file=${disk} maximum=80 type=fixed`])
+    copyFileSync(disk, image)
+    diskpart([`select vdisk file=${disk}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', `assign letter=${letter}`])
+    const number = ps(`(Get-Partition -DriveLetter ${letter}).DiskNumber`)
+    const r = run(exe('helper-test', 'rs-service'), ['selftest-flush', `${letter}:`, `\\\\.\\PhysicalDrive${number}`, image])
+    expect(r.code, r.out).toBe(0)
+    say(`wspólne czekanie na dysk: ${r.out.trim()}`)
+    const n = JSON.parse(r.out) as Record<'things' | 'asked' | 'rounds', number>
+    // Together, or there would be nothing here to check.
+    expect(n.rounds).toBeLessThan(n.asked / 2)
+    detach(disk)
+    diskpart([`select vdisk file=${image}`, 'attach vdisk', 'select partition 1', `assign letter=${letter}`])
+    const at = (i: number, name: string): string => `${letter}:\\wpis ${i}\\${name}`
+    const bad: string[] = []
+    let loose = 0
+    for (let i = 0; i < n.things; i++) {
+      if (read(at(i, 'content.bin')) !== text(i + 1)) bad.push(`spis ${i}`)
+      if (read(at(i, 'meta.json')) !== text(i)) bad.push(`opis ${i}`)
+      if (read(at(i, 'item')) === undefined || existsSync(`${letter}:\\rzecz ${i}`)) bad.push(`rzecz ${i}`)
+      if (read(`${letter}:\\luzem ${i}`) !== text(i)) loose++
+    }
+    expect(bad).toEqual([])
+    // The proof that the image is from that moment: what nobody waited for is not there yet.
+    expect(loose).toBeGreaterThan(0)
+    const check = run('chkdsk.exe', [`${letter}:`, '/f', '/x'])
+    expect(check.code, check.out).toBe(0)
+  } finally {
+    detach(image)
+    detach(disk)
+  }
+})
+
+test('wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden', () => {
+  const dir = fresh('Runda')
+  const r = run(exe('helper-test', 'rs-service'), ['selftest-round', dir])
+  expect(r.code, r.out).toBe(0)
+  const refused = 5, broken = 1117
+  expect(JSON.parse(r.out)).toEqual({
+    file: { errors: [0, 0, refused], waits: 1, sent: 3 },
+    disk: { errors: [broken, broken], waits: 1, sent: 2 },
+    handle: { errors: [0, 0], waits: 2, sent: 2 },
+    alone: { errors: [0], waits: 1, sent: 0 },
+    aloneDisk: { errors: [broken], waits: 1, sent: 0 },
+    aloneFile: { errors: [refused], waits: 1, sent: 0 },
+    volumes: ['\\Device\\HarddiskVolume3', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2', null, null, null, null, null]
+  })
+})
+
+test('gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rzecz i tak jest przywrócona', async () => {
+  const path = file(`${fresh('Dysk dziennika')}\\a.txt`)
+  const id = (await put(path))[0]!.id!
+  writeFileSync(POINT, JSON.stringify({ fail: 'journal.disk', passes: 0 }))
+  try { expect(await restore(id)).toEqual([{ id, path }]) } finally { rmSync(POINT, { force: true }) }
+  expect(readFileSync(path)).toHaveLength(5000)
+  expect(journalLines().filter((l) => l.item === id).map((l) => l.what)).toContain('przywrocenie')
+  expect((await page()).items.map((i) => i.id)).not.toContain(id)
+})
+
+const journalLines = (): { what: string; item: string }[] => readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { what: string; item: string })
+
+/** A small disk of its own, for a test that fills it or looks at it past Windows. `shortNames`: as the disk with Windows has them; others as a rule do not. */
+async function smallDisk(file: string, letter: string, shortNames: boolean, body: () => Promise<void>, megabytes = 80): Promise<void> {
+  detach(file)
+  try {
+    diskpart([`create vdisk file=${file} maximum=${megabytes} type=fixed`, `select vdisk file=${file}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', `assign letter=${letter}`])
+    run('fsutil.exe', ['8dot3name', 'set', `${letter}:`, shortNames ? '0' : '1'])
+    await ready(`${letter}:\\`)
+    await body()
+  } finally {
+    rmSync(POINT, { force: true })
+    await stopService(TEST)
+    detach(file)
+  }
+}
+
+/** Writes until nothing more fits. */
+function fillDisk(letter: string): void {
+  const h = openSync(`${letter}:\\zapychacz.bin`, 'a')
+  for (let size = 16 << 20; size >= 512; ) try { writeSync(h, Buffer.alloc(size)) } catch { size /= 2 }
+  fsyncSync(h)
+  closeSync(h)
+  expect(statfsSync(`${letter}:\\`).bfree).toBe(0)
+}
+
+for (const shortNames of [false, true]) test(`dysk zapełniony do ostatniego bajtu, ${shortNames ? 'z krótkimi nazwami' : 'bez krótkich nazw'}: przywracanie i trwałe usuwanie działają, plik i folder`, async () => {
+  test.setTimeout(3 * 60_000)
+  await smallDisk('D:\\rs-pelny.vhd', 'V', shortNames, async () => {
+    const dir = 'V:\\Pelny'
+    mkdirSync(`${dir}\\folder`, { recursive: true })
+    const paths = [file(`${dir}\\wraca.txt`, 5000), file(`${dir}\\znika.txt`, 5000), `${dir}\\folder`]
+    for (const n of ['a', 'b']) file(`${dir}\\folder\\${n}.txt`, 5000)
+    // Free places in the file table, as on every disk that has been used.
+    for (let i = 0; i < 100; i++) file(`${dir}\\chwila ${i}`, 10)
+    for (let i = 0; i < 100; i++) rmSync(`${dir}\\chwila ${i}`)
+    const ids = (await put(...paths)).map((r) => r.id!)
+    fillDisk('V')
+    await back(ids[0]!)
+    expect(readFileSync(paths[0]!)).toHaveLength(5000)
+    // Its entry has left some room.
+    fillDisk('V')
+    const t = await ticket(ids[1]!, ids[2]!)
+    expect(purge(t)).toBe(0)
+    expect(await page()).toMatchObject({ total: 0 })
+  })
+})
+
+test('ostatni wolny klaster zostaje dla folderu, do którego rzecz wraca: znak powrotu go nie zabiera', async () => {
+  test.setTimeout(3 * 60_000)
+  await smallDisk('D:\\rs-ostatni.vhd', 'V', false, async () => {
+    const dir = 'V:\\Ostatni', path = `${dir}\\${'w'.repeat(200)}`
+    mkdirSync(dir)
+    const id = (await put(file(path, 5000)))[0]!.id!
+    // One such name still lies in the folder's own record, two do not: then the folder needs a cluster.
+    file(`${dir}\\${'z'.repeat(200)}`, 0)
+    file('V:\\jeden.bin', 4096)
+    fillDisk('V')
+    rmSync('V:\\jeden.bin')
+    expect(statfsSync('V:\\').bfree).toBe(1)
+    await back(id)
+    expect(readFileSync(path)).toHaveLength(5000)
+    expect(statfsSync('V:\\').bfree).toBeGreaterThan(0)
+  })
+})
+
+test('dysk zapełnia się w trakcie przywracania: znak powrotu pyta o miejsce teraz, a nie na początku polecenia', async () => {
+  test.setTimeout(3 * 60_000)
+  await smallDisk('D:\\rs-zapelnia.vhd', 'V', false, async () => {
+    const dir = 'V:\\Ostatni', path = `${dir}\\${'w'.repeat(200)}`
+    mkdirSync(dir)
+    const id = (await put(file(path, 5000)))[0]!.id!
+    file(`${dir}\\${'z'.repeat(200)}`, 0)
+    file('V:\\jeden.bin', 4096)
+    expect(statfsSync('V:\\').bfree * 4096).toBeGreaterThan(64 << 20)
+    rmSync(`${POINT}.here`, { force: true })
+    writeFileSync(POINT, JSON.stringify({ pause: 'restore.mark', ms: 12_000 }))
+    let over = false
+    const asked = pipe.ask('q.restore', { ids: [id] }, LONG).finally(() => { over = true })
+    while (!existsSync(`${POINT}.here`)) await sleep(5)
+    fillDisk('V')
+    rmSync('V:\\jeden.bin')
+    expect({ free: statfsSync('V:\\').bfree, over }).toEqual({ free: 1, over: false })
+    expect(await asked).toMatchObject({ ok: true, results: [{ id, path }] })
+    expect(readFileSync(path)).toHaveLength(5000)
+  }, 160)
+})
+
+test('znak powrotu ma własne miejsce na dysku, na który czeka się wtedy krócej, ale tylko gdy miejsca jest z zapasem', async () => {
+  await smallDisk('D:\\rs-zapas.vhd', 'V', false, async () => {
+    mkdirSync('V:\\Zapas')
+    const ids = (await put(file('V:\\Zapas\\a.txt', 10), file('V:\\Zapas\\b.txt', 10))).map((r) => r.id!)
+    const places = async (id: string): Promise<number> => {
+      rmSync(`${POINT}.here`, { force: true })
+      writeFileSync(POINT, JSON.stringify({ pause: 'restore.checked', ms: 4000 }))
+      const asked = pipe.ask('q.restore', { ids: [id] }, LONG)
+      while (!existsSync(`${POINT}.here`)) await sleep(5)
+      const r = run('fsutil.exe', ['file', 'queryextents', `V:\\$RegulatedSpace.Quarantine Test\\${id}\\restore.json`])
+      expect(r.code, r.out).toBe(0)
+      expect(await asked).toMatchObject({ ok: true })
+      rmSync(POINT, { force: true })
+      return (r.out.match(/LCN/g) ?? []).length
+    }
+    expect(await places(ids[0]!)).toBe(1)
+    file('V:\\zajete.bin', statfsSync('V:\\').bfree * 4096 - (50 << 20))
+    expect(await places(ids[1]!)).toBe(0)
+  }, 160)
+})
+
+test('zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik', async () => {
+  test.setTimeout(3 * 60_000)
+  const image = 'D:\\rs-powrot-obraz.vhd', disk = 'D:\\rs-powrot.vhd', path = 'V:\\Powrot\\a.txt'
+  let id = ''
+  detach(image)
+  try {
+    diskpart([`create vdisk file=${image} maximum=80 type=fixed`])
+    await smallDisk(disk, 'V', true, async () => {
+      mkdirSync('V:\\Powrot')
+      id = (await put(file(path, 5000)))[0]!.id!
+      const number = ps('(Get-Partition -DriveLetter V).DiskNumber')
+      await sleep(3000)
+      writeFileSync(POINT, JSON.stringify({ pause: 'restore.journal', ms: 15_000 }))
+      const asked = pipe.ask('q.restore', { ids: [id] }, LONG)
+      while (!existsSync(`${POINT}.here`)) await sleep(5)
+      const r = run(exe('helper-test', 'rs-service'), ['selftest-image', `\\\\.\\PhysicalDrive${number}`, image])
+      expect(r.code, r.out).toBe(0)
+      expect(await asked).toMatchObject({ ok: true })
+    })
+    expect(journalLines().filter((l) => l.item === id).map((l) => l.what)).toContain('przywrocenie')
+    diskpart([`select vdisk file=${image}`, 'attach vdisk', 'select partition 1', 'assign letter=V'])
+    expect({ there: existsSync(path), held: existsSync(`V:\\$RegulatedSpace.Quarantine Test\\${id}\\item`) }).toEqual({ there: true, held: false })
+  } finally {
+    detach(image)
+  }
+})
+
+test('wątki, które czekają na swoją kolej przy zapisie, śpią, a nie zajmują procesora', () => {
+  const r = run(exe('helper-test', 'rs-service'), ['selftest-lock'])
+  // In hundredths of one processor: 0 to 3 here, and with a plain `lock` 24 to 50.
+  expect(r.code, r.out).toBeGreaterThanOrEqual(0)
+  expect(r.code, r.out).toBeLessThan(12)
+})
+
+test('liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis', async () => {
+  const dir = fresh('Watki')
+  const paths = Array.from({ length: 12 }, (_, i) => file(`${dir}\\${i}.txt`, 100))
+  const said = (): string[] => readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split('\n').flatMap((l) => /naraz: (\d+)/.exec(l)?.[1] ?? [])
+  await measure(...paths)
+  expect(said().at(-1)).toBe('8')
+  await back(...(await put(...paths)).map((r) => r.id!))
+  expect(said().at(-1)).toBe('32')
+})
+
+test('usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała', async () => {
+  const most = 8
+  for (const [what, n] of [['q.put', 200], ['q.put', 330], ['q.restore', 150], ['q.restore', 260]] as const) {
+    const v = victims('Wiele w polowie', 80, 1, `${what}${n}`)
+    const items = (await measure(...v.paths)).map(exact)
+    const ids = what === 'q.restore' ? (await moved(items)).map((r) => r.id!) : []
+    writeFileSync(POINT, JSON.stringify({ crash: n }))
+    await pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).catch(() => null)
+    const inside = held().filter((id) => existsSync(`${HOLD}\\${id}\\item`))
+    const there = v.paths.filter((p) => existsSync(p))
+    expect(inside.length + there.length, `${what} ${n}`).toBe(v.paths.length)
+    expect(inside.length, `${what} ${n}: przerwane w środku`).toBeGreaterThan(0)
+    expect(there.length, `${what} ${n}: przerwane w środku`).toBeGreaterThan(0)
+    const told = journalLines().filter((l) => l.what === 'przywrocenie').map((l) => l.item)
+    const half = what === 'q.put'
+      ? inside.filter((id) => !/"stamp"/.test(readFileSync(`${TEST.data}\\seals\\${id}.json`, 'utf8')))
+      : held().filter((id) => !inside.includes(id) && !told.includes(id))
+    say(`${what}, punkt ${n}: w kwarantannie ${inside.length}, na miejscu ${there.length}, w połowie ${half.length}`)
+    expect(half.length, `${what} ${n}`).toBeLessThanOrEqual(most)
+    await ready()
+    const kept = await list()
+    expect([...kept.map((i) => i.path), ...v.paths.filter((p) => existsSync(p))].sort(), `${what} ${n}`).toEqual([...v.paths].sort())
+    await back(...kept.map((i) => i.id))
+    expect(textsBelow(v.dir).sort()).toEqual([...v.texts].sort())
+  }
 })
 
 test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest dokładnie raz', async () => {

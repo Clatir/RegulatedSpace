@@ -2,9 +2,11 @@
 // to. A line cut off by a loss of power is skipped by the reader, and the entry of the quarantine still says what happened.
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
@@ -69,9 +71,26 @@ namespace RegulatedSpace
         static string File_ { get { return Places.Journal + "\\operations.jsonl"; } }
 
         /// <summary>For writing to the file, and for waiting until it is on the disk; of the two, `Turn` first.</summary>
-        static readonly object Gate = new object(), Turn = new object();
+        static readonly object Gate = new object();
+        static readonly SleepingLock Turn = new SleepingLock();
         /// <summary>Lines written by this program, under `Gate`, and how many of them are on the disk, under `Turn`.</summary>
         static long added, saved;
+
+        /// <summary>
+        /// The journal lies on this disk (`device` as in VolumeFacts); false also when nobody can say. Asked when a thing is back in
+        /// its place already, so it is no reason to say that it is not: after „false” its disk is waited for, which is never too much.
+        /// </summary>
+        public static bool On(string device)
+        {
+            try
+            {
+                QuarantinePoints.Asked("journal.disk");
+                using (SafeFileHandle folder = Folders.Look(Places.Journal)) return folder != null && device != null && string.Equals(DiskFlush.VolumeOf(folder), device, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Win32Exception e) { Log.Warn("dysk dziennika: " + e.Message); }
+            catch (IOException e) { Log.Warn("dysk dziennika: " + e.Message); }
+            return false;
+        }
 
         /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
         public static volatile bool Owed;
@@ -133,7 +152,7 @@ namespace RegulatedSpace
                 .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
             if (movedAtMs > 0) line.Set("movedAt", movedAtMs);
             byte[] b = Lines.Bytes(Json.Write(line));
-            if (Full()) lock (Turn) lock (Gate) Shorten();
+            if (Full()) using (Turn.Take()) lock (Gate) Shorten();
             lock (Gate)
             {
                 bool whole = false;
@@ -173,12 +192,12 @@ namespace RegulatedSpace
         /// </summary>
         static void Lasting(long line)
         {
-            lock (Turn)
+            using (Turn.Take())
             {
                 if (saved >= line) return;
                 long all;
                 lock (Gate) all = added;
-                using (FileStream f = Opened(FileMode.Open)) f.Flush(true);
+                using (FileStream f = Opened(FileMode.Open)) DiskFlush.Lasting(f.SafeFileHandle);
                 saved = all;
             }
         }

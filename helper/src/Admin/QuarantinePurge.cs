@@ -220,7 +220,7 @@ namespace RegulatedSpace
         static void Mark(QuarantineEntry e)
         {
             JObj mark = new JObj().Set("at", Tickets.NowMs());
-            if (e.Meta.Directory) QuarantineFile.Write(e.Folder, QuarantineMeta.Purging, mark);
+            if (e.Meta.Directory) QuarantineFile.Write(e.Folder, QuarantineMeta.Purging, mark, false);
             else QuarantineFile.Mark(e.Folder, QuarantineMeta.Purging, Lines.Bytes(Json.Write(mark)));
         }
 

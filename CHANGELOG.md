@@ -1,5 +1,18 @@
 # Zmiany
 
+## 1.1.4
+
+Szybsza kwarantanna i trwałe usuwanie, z tymi samymi zabezpieczeniami.
+
+- Do kwarantanny: jeden plik albo folder trafia tam prawie od razu, a setki małych plików w mniej więcej połowie poprzedniego czasu. W pomiarze
+  500 małych plików zeszło z 7,5 do 4 sekund na wolniejszym dysku i z 3,8 do 1,8 sekundy na szybkim.
+- „Usuń trwale” z kwarantanny: wiele drobnych plików na wolniejszym dysku znika około trzy razy szybciej. Okno zgody Windowsa jest jak dotąd.
+- „Cofnij” i „Przywróć”: wiele drobnych plików wraca trochę szybciej na wolniejszym dysku, a na szybkim tak jak wcześniej. Pomocnik zajmuje przy tym
+  procesor o połowę krócej.
+- Całkiem pełny dysk: rzecz z kwarantanny da się przywrócić także wtedy, gdy nie ma już ani jednego wolnego bajtu. Wcześniej na części dysków
+  kończyło się to błędem.
+- Zabezpieczenia się nie zmieniły: opis każdej rzeczy jest na dysku, zanim ona się ruszy, i po zaniku prądu jest cała w jednym z dwóch miejsc.
+
 ## 1.1.3
 
 Trwałe usuwanie, które kończy się i mówi, co zrobiło, oraz krótsze czekanie w całym programie.

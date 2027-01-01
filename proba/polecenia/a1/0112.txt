@@ -1,0 +1,7 @@
+host <<X
+cd $DYSKI/nas; mkdir Duzo; for d in $(seq 1 20); do mkdir Duzo/d$d; for i in $(seq 1 500); do head -c 6000 /dev/urandom > Duzo/d$d/p$i.bin; done; done; chown -R nas:root Duzo; find Duzo -type f | wc -l; df -h / | tail -1
+X
+klik 1067 106
+czekaj 8
+spokoj 60
+zrzut

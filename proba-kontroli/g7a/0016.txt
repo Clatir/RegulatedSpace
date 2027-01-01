@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b160714.txt -Encoding utf8  [1.3 s]
+{"scen":"male-3000@CD","build":"base","round":0,"ms":8587,"f.start":99,"f.check":259,"f.copy":5508,"f.compare":2721,"cpu":78,"C":{"odcz":6031,"zap":442,"MBo":43,"MBz":13},"D":{"odcz":3000,"zap":3199,"MBo":21,"MBz":43},"p.rs-agent":3688,"pliki":3000}
+{"scen":"male-3000@CD","build":"n1","round":0,"ms":13844,"f.start":90,"f.check":200,"f.copy":3491,"f.compare":10063,"cpu":36,"C":{"odcz":6008,"zap":224,"MBo":42,"MBz":1},"D":{"odcz":3000,"zap":3208,"MBo":21,"MBz":44},"p.rs-agent":3359,"pliki":3000}

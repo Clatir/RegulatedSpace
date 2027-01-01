@@ -750,22 +750,6 @@ namespace RegulatedSpace
         const uint Options = NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT;
         const string LocalSystem = "S-1-5-18";
 
-        /// <summary>Written and on the disk when it returns the open file; the caller closes it.</summary>
-        public static FileStream Create(SafeFileHandle folder, string name, byte[] content)
-        {
-            FileStream f = Sent(folder, name, content);
-            try
-            {
-                DiskFlush.Lasting(f.SafeFileHandle);
-                return f;
-            }
-            catch
-            {
-                f.Dispose();
-                throw;
-            }
-        }
-
         /// <summary>
         /// Waits for nothing. That there is such a file is in the log of NTFS before whatever is done on this disk after it, so when that
         /// is still there after a loss of power, the file is too. Its content may be missing: only for marks that say all by their name.
@@ -802,9 +786,22 @@ namespace RegulatedSpace
             }
         }
 
+        /// <summary>
+        /// On the disk when it returns. It asks for no place of its own: on a full disk a thing can still go back or be removed, and
+        /// that begins with such a mark.
+        /// </summary>
         public static void Write(SafeFileHandle folder, string name, JObj content)
         {
-            Create(folder, name, Lines.Bytes(Json.Write(content))).Dispose();
+            using (FileStream f = Made(folder, name, Lines.Bytes(Json.Write(content)), false)) DiskFlush.Lasting(f.SafeFileHandle);
+        }
+
+        /// <summary>What was done on this disk until now is there for good when it returns: for that one of its files is needed, this one.</summary>
+        public static void Settle(SafeFileHandle folder, string name)
+        {
+            SafeFileHandle h;
+            int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h);
+            if (status < 0) throw new IOException(NtFile.Error(status, name).Message);
+            using (h) DiskFlush.Lasting(h);
         }
 
         /// <summary>

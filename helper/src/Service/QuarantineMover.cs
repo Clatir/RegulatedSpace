@@ -932,7 +932,10 @@ namespace RegulatedSpace
                 QuarantineContent there = There(parent, name, e.Meta, volume, out unread);
                 if (there != null && there.Kept == was.Kept && there.Last == end) SealAgain(store, volume, siblings, e.Item, end);
             }
-            bool written = QuarantineJournal.TryAdd(QuarantineJournal.Restored, e.Id, full, e.Meta.Files, e.Meta.Bytes, true, Tickets.NowMs());
+            // The log of NTFS keeps the order on one disk. On another one than that of the journal the line could outlive the rename it tells of.
+            string unsettled = QuarantineJournal.On(store.Volume.Device) ? null : Written(delegate() { QuarantineFile.Settle(e.Folder, QuarantineMeta.Restoring); });
+            if (unsettled != null) QuarantineJournal.Owed = true;
+            bool written = unsettled == null && QuarantineJournal.TryAdd(QuarantineJournal.Restored, e.Id, full, e.Meta.Files, e.Meta.Bytes, true, Tickets.NowMs());
             LeaveMiddle();
             QuarantinePoints.At("restore.journal");
             if (written) store.Clear(e);

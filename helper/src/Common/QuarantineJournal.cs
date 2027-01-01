@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
@@ -72,6 +73,12 @@ namespace RegulatedSpace
         static readonly object Gate = new object(), Turn = new object();
         /// <summary>Lines written by this program, under `Gate`, and how many of them are on the disk, under `Turn`.</summary>
         static long added, saved;
+
+        /// <summary>The journal lies on this disk (`device` as in VolumeFacts); false also when nobody can say.</summary>
+        public static bool On(string device)
+        {
+            using (SafeFileHandle folder = Folders.Look(Places.Journal)) return folder != null && device != null && string.Equals(DiskFlush.VolumeOf(folder), device, StringComparison.OrdinalIgnoreCase);
+        }
 
         /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
         public static volatile bool Owed;

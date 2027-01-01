@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, createHmac } from 'node:crypto'
-import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, statfsSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { F } from '../../src/shared/scanFormat'
@@ -3155,6 +3155,100 @@ test('wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, 
   }
 })
 
+test('wspólne czekanie na dysk: błąd jednego pliku jest tylko jego, a dwa dyski dynamiczne to nie jeden', () => {
+  const dir = fresh('Runda')
+  const r = run(exe('helper-test', 'rs-service'), ['selftest-round', dir])
+  expect(r.code, r.out).toBe(0)
+  const refused = 5
+  expect(JSON.parse(r.out)).toEqual({
+    errors: [0, 0, refused],
+    volumes: ['\\Device\\HarddiskVolume3', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2', null, null, null, null, null]
+  })
+})
+
+const journalLines = (): { what: string; item: string }[] => readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { what: string; item: string })
+
+/** A small disk of its own, for a test that fills it or looks at it past Windows. `shortNames`: as the disk with Windows has them; others as a rule do not. */
+async function smallDisk(file: string, letter: string, shortNames: boolean, body: () => Promise<void>): Promise<void> {
+  detach(file)
+  try {
+    diskpart([`create vdisk file=${file} maximum=80 type=fixed`, `select vdisk file=${file}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', `assign letter=${letter}`])
+    run('fsutil.exe', ['8dot3name', 'set', `${letter}:`, shortNames ? '0' : '1'])
+    await ready(`${letter}:\\`)
+    await body()
+  } finally {
+    rmSync(POINT, { force: true })
+    await stopService(TEST)
+    detach(file)
+  }
+}
+
+test('dysk zapełniony do ostatniego bajtu: przywracanie i trwałe usuwanie działają, plik i folder', async () => {
+  test.setTimeout(3 * 60_000)
+  await smallDisk('D:\\rs-pelny.vhd', 'V', false, async () => {
+    const dir = 'V:\\Pelny'
+    mkdirSync(`${dir}\\folder`, { recursive: true })
+    const paths = [file(`${dir}\\wraca.txt`, 5000), file(`${dir}\\znika.txt`, 5000), `${dir}\\folder`]
+    for (const n of ['a', 'b']) file(`${dir}\\folder\\${n}.txt`, 5000)
+    // Free places in the file table, as on every disk that has been used.
+    for (let i = 0; i < 100; i++) file(`${dir}\\chwila ${i}`, 10)
+    for (let i = 0; i < 100; i++) rmSync(`${dir}\\chwila ${i}`)
+    const ids = (await put(...paths)).map((r) => r.id!)
+    const fill = (): void => {
+      const h = openSync('V:\\zapychacz.bin', 'a')
+      for (let size = 16 << 20; size >= 512; ) try { writeSync(h, Buffer.alloc(size)) } catch { size /= 2 }
+      fsyncSync(h)
+      closeSync(h)
+      expect(statfsSync('V:\\').bfree).toBe(0)
+    }
+    fill()
+    await back(ids[0]!)
+    expect(readFileSync(paths[0]!)).toHaveLength(5000)
+    // Its entry has left some room.
+    fill()
+    const t = await ticket(ids[1]!, ids[2]!)
+    expect(purge(t)).toBe(0)
+    expect(await page()).toMatchObject({ total: 0 })
+  })
+})
+
+test('zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik', async () => {
+  test.setTimeout(3 * 60_000)
+  const image = 'D:\\rs-powrot-obraz.vhd', disk = 'D:\\rs-powrot.vhd', path = 'V:\\Powrot\\a.txt'
+  let id = ''
+  detach(image)
+  try {
+    diskpart([`create vdisk file=${image} maximum=80 type=fixed`])
+    await smallDisk(disk, 'V', true, async () => {
+      mkdirSync('V:\\Powrot')
+      id = (await put(file(path, 5000)))[0]!.id!
+      const number = ps('(Get-Partition -DriveLetter V).DiskNumber')
+      await sleep(3000)
+      writeFileSync(POINT, JSON.stringify({ pause: 'restore.journal', ms: 15_000 }))
+      const asked = pipe.ask('q.restore', { ids: [id] }, LONG)
+      while (!existsSync(`${POINT}.here`)) await sleep(5)
+      const r = run(exe('helper-test', 'rs-service'), ['selftest-image', `\\\\.\\PhysicalDrive${number}`, image])
+      expect(r.code, r.out).toBe(0)
+      expect(await asked).toMatchObject({ ok: true })
+    })
+    expect(journalLines().filter((l) => l.item === id).map((l) => l.what)).toContain('przywrocenie')
+    diskpart([`select vdisk file=${image}`, 'attach vdisk', 'select partition 1', 'assign letter=V'])
+    expect({ there: existsSync(path), held: existsSync(`V:\\$RegulatedSpace.Quarantine Test\\${id}\\item`) }).toEqual({ there: true, held: false })
+  } finally {
+    detach(image)
+  }
+})
+
+test('liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis', async () => {
+  const dir = fresh('Watki')
+  const paths = Array.from({ length: 12 }, (_, i) => file(`${dir}\\${i}.txt`, 100))
+  const said = (): string[] => readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split('\n').flatMap((l) => /naraz: (\d+)/.exec(l)?.[1] ?? [])
+  await measure(...paths)
+  expect(said().at(-1)).toBe('8')
+  await back(...(await put(...paths)).map((r) => r.id!))
+  expect(said().at(-1)).toBe('32')
+})
+
 test('usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała', async () => {
   const most = 8
   for (const [what, n] of [['q.put', 200], ['q.put', 330], ['q.restore', 150], ['q.restore', 260]] as const) {
@@ -3168,7 +3262,7 @@ test('usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem,
     expect(inside.length + there.length, `${what} ${n}`).toBe(v.paths.length)
     expect(inside.length, `${what} ${n}: przerwane w środku`).toBeGreaterThan(0)
     expect(there.length, `${what} ${n}: przerwane w środku`).toBeGreaterThan(0)
-    const told = readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { what: string; item: string }).filter((l) => l.what === 'przywrocenie').map((l) => l.item)
+    const told = journalLines().filter((l) => l.what === 'przywrocenie').map((l) => l.item)
     const half = what === 'q.put'
       ? inside.filter((id) => !/"stamp"/.test(readFileSync(`${TEST.data}\\seals\\${id}.json`, 'utf8')))
       : held().filter((id) => !inside.includes(id) && !told.includes(id))

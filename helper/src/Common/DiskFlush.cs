@@ -51,7 +51,14 @@ namespace RegulatedSpace
             Waiter me = new Waiter();
             me.Files = files;
             Disk disk;
-            string name = DiskOf(files[0]);
+            string name = VolumeOf(files[0]);
+            if (name == null)
+            {
+                // Nobody knows with whom it could share the wait.
+                me.Error = Whole(files);
+                Need(me);
+                return;
+            }
             lock (Disks) if (!Disks.TryGetValue(name, out disk)) Disks[name] = disk = new Disk();
             List<Waiter> round;
             lock (disk)
@@ -100,8 +107,32 @@ namespace RegulatedSpace
                     if (own[i] == 0 && file != last) own[i] = Sent(file);
             // The log up to here and the memory of the disk, with all of the above in both.
             int common = FlushFileBuffers(last) ? 0 : Marshal.GetLastWin32Error();
-            for (int i = 0; i < own.Length; i++) round[i].Error = own[i] != 0 ? own[i] : common;
+            // What went wrong may be the matter of that one file alone. The others ask for themselves, as if nobody had been with them.
+            for (int i = 0; i < own.Length; i++) round[i].Error = own[i] != 0 ? own[i] : common != 0 && i < own.Length - 1 ? Whole(round[i].Files) : common;
         }
+
+        /// <summary>Each file by itself and all of it: its data, the log of NTFS and the memory of the disk.</summary>
+        static int Whole(SafeFileHandle[] files)
+        {
+            foreach (SafeFileHandle file in files) if (!FlushFileBuffers(file)) return Marshal.GetLastWin32Error();
+            return 0;
+        }
+
+#if RS_TEST
+        /// <summary>One round for these, in this order; the error each of them gets.</summary>
+        public static int[] Together(params SafeFileHandle[] files)
+        {
+            List<Waiter> round = new List<Waiter>();
+            foreach (SafeFileHandle f in files)
+            {
+                Waiter w = new Waiter();
+                w.Files = new[] { f };
+                round.Add(w);
+            }
+            Round(round);
+            return round.ConvertAll<int>(delegate(Waiter w) { return w.Error; }).ToArray();
+        }
+#endif
 
         static int Sent(SafeFileHandle file)
         {
@@ -111,18 +142,27 @@ namespace RegulatedSpace
             return FlushFileBuffers(file) ? 0 : Marshal.GetLastWin32Error();
         }
 
-        /// <summary>The disk itself and not its letter or number: two that are copies of each other have the same number.</summary>
-        static string DiskOf(SafeFileHandle file)
+        /// <summary>The volume itself and not its letter or number: two that are copies of each other have the same number. null = not known.</summary>
+        public static string VolumeOf(SafeFileHandle file)
         {
             const uint ofDevice = 2;
-            const string device = "\\Device\\";
             StringBuilder path = new StringBuilder(33000);
             uint n = Native.GetFinalPathNameByHandle(file, path, (uint)path.Capacity, ofDevice);
-            if (n == 0 || n >= path.Capacity) throw new IOException(new Win32Exception(Marshal.GetLastWin32Error()).Message);
-            string full = path.ToString();
-            int end = full.StartsWith(device, StringComparison.OrdinalIgnoreCase) ? full.IndexOf('\\', device.Length) : -1;
-            if (end < 0) throw new IOException("Nie wiadomo, na którym dysku leży zapisany plik.");
-            return full.Substring(0, end);
+            return n == 0 || n >= path.Capacity ? null : VolumeOf(path.ToString());
+        }
+
+        /// <summary>
+        /// Of the path of a file as Windows itself names it. A volume of a dynamic disk has two names after the common one, its
+        /// group and its own: cut off too early, two volumes would be one here, and only one of them would be waited for.
+        /// </summary>
+        public static string VolumeOf(string path)
+        {
+            const string device = "\\Device\\", dynamic = "\\Device\\HarddiskDmVolumes\\";
+            bool group = path.StartsWith(dynamic, StringComparison.OrdinalIgnoreCase);
+            int end = path.IndexOf('\\', group ? dynamic.Length : Math.Min(device.Length, path.Length));
+            if (group && end > 0) end = path.IndexOf('\\', end + 1);
+            string name = end < 0 ? null : path.Substring(0, end);
+            return Volumes.RealDisk(name) ? name : null;
         }
     }
 }

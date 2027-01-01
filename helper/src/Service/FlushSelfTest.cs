@@ -3,6 +3,7 @@
 // is what a loss of power at this moment would leave; the test attaches the image and looks for everything.
 #if RS_TEST
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Text;
@@ -49,10 +50,41 @@ namespace RegulatedSpace
             int rounds = DiskFlush.Rounds - begun;
             for (int i = 0; i < Things; i++) File.WriteAllBytes(folder + "\\luzem " + i, Text(i));
             Copy(drive, image);
+            return Say(new JObj().Set("things", Things).Set("asked", 2 * Things).Set("rounds", rounds));
+        }
+
+        static int Say(JObj what)
+        {
             StreamWriter say = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
             say.AutoFlush = true;
-            say.WriteLine(Json.Write(new JObj().Set("things", Things).Set("asked", 2 * Things).Set("rounds", rounds)));
+            say.WriteLine(Json.Write(what));
             return 0;
+        }
+
+        /// <summary>The disk as it is at this moment, past NTFS; `image` as for `Run`.</summary>
+        public static int Image(string drive, string image)
+        {
+            Copy(drive, image);
+            return 0;
+        }
+
+        /// <summary>One wait for three files of which the last cannot be waited for, and what volume each of these paths is said to be on.</summary>
+        public static int Round(string folder)
+        {
+            const uint read = 0x80000000, write = 0x40000000, always = 2;
+            string[] names = { folder + "\\a", folder + "\\b", folder + "\\c" };
+            foreach (string name in names) File.WriteAllText(name, "a");
+            List<object> errors = new List<object>(), volumes = new List<object>();
+            using (SafeFileHandle a = Native.CreateFile(names[0], write, Native.SHARE_ALL, IntPtr.Zero, always, 0, IntPtr.Zero))
+            using (SafeFileHandle b = Native.CreateFile(names[1], write, Native.SHARE_ALL, IntPtr.Zero, always, 0, IntPtr.Zero))
+            using (SafeFileHandle c = Native.CreateFile(names[2], read, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+                foreach (int error in DiskFlush.Together(a, b, c)) errors.Add((long)error);
+            foreach (string path in new[]
+            {
+                "\\Device\\HarddiskVolume3\\Filmy\\a.txt", "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1\\a.txt", "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2\\a.txt",
+                "\\Device\\HarddiskDmVolumes\\PcDg0", "\\Device\\Mup\\serwer\\dane\\a.txt", "\\Device\\", "a.txt", ""
+            }) volumes.Add(DiskFlush.VolumeOf(path));
+            return Say(new JObj().Set("errors", errors).Set("volumes", volumes));
         }
 
         static void Copy(string drive, string image)

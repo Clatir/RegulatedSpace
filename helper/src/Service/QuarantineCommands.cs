@@ -332,7 +332,7 @@ namespace RegulatedSpace
             {
                 try
                 {
-                    using (QuarantineCrew crew = new QuarantineCrew(config))
+                    using (QuarantineCrew crew = new QuarantineCrew(config, QuarantineCrew.Waiting))
                     {
                         for (int i = 0; i < results.Count; i++)
                         {
@@ -432,7 +432,7 @@ namespace RegulatedSpace
                     if (clock.ElapsedMilliseconds > seconds * 1000) throw new Refusal(Codes.Failed, "Liczenie trwało za długo, więc program je przerwał i to zostaje na miejscu.");
                 };
                 object[] items = new object[paths.Count];
-                using (QuarantineCrew crew = new QuarantineCrew(config))
+                using (QuarantineCrew crew = new QuarantineCrew(config, QuarantineCrew.Counting))
                 {
                     crew.Mover.Going = going;
                     if (beside != null)
@@ -740,7 +740,7 @@ namespace RegulatedSpace
             Alone(order.ConvertAll<string>(delegate(QuarantineWayBack back) { return back.Id; }), delegate(List<QuarantineStore> stores)
             {
                 int text = 0;
-                using (QuarantineCrew crew = new QuarantineCrew(config))
+                using (QuarantineCrew crew = new QuarantineCrew(config, QuarantineCrew.Waiting))
                 {
                     for (int i = 0; i < results.Count; i++)
                     {

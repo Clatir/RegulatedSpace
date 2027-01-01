@@ -28,6 +28,7 @@ namespace RegulatedSpace
         public const int STATUS_OBJECT_NAME_COLLISION = unchecked((int)0xC0000035);
         public const int STATUS_OBJECT_PATH_NOT_FOUND = unchecked((int)0xC000003A);
         public const int STATUS_SHARING_VIOLATION = unchecked((int)0xC0000043);
+        public const int STATUS_DISK_FULL = unchecked((int)0xC000007F);
         public const int STATUS_ACCESS_DENIED = unchecked((int)0xC0000022);
         public const int STATUS_NOT_A_DIRECTORY = unchecked((int)0xC0000103);
         public const int STATUS_FILE_IS_A_DIRECTORY = unchecked((int)0xC00000BA);
@@ -89,11 +90,13 @@ namespace RegulatedSpace
 
         /// <summary>
         /// A file to be waited for with others (DiskFlush): it gets its place on the disk at once, for at least a cluster. A small one
-        /// would lie in the file table otherwise, and to send it the disk first has to take the log of NTFS: for each file again.
+        /// would lie in the file table otherwise, and to send it the disk first has to take the log of NTFS: for each file again. On a
+        /// full disk it lies there all the same.
         /// </summary>
         public static int OpenApart(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, int bytes, out SafeFileHandle handle)
         {
-            return Open(root, name, access, disposition, options, share, security, OBJ_CASE_INSENSITIVE, Math.Max(4096, bytes), out handle);
+            int status = Open(root, name, access, disposition, options, share, security, OBJ_CASE_INSENSITIVE, Math.Max(4096, bytes), out handle);
+            return status == STATUS_DISK_FULL ? Open(root, name, access, disposition, options, share, security, out handle) : status;
         }
 
         /// <summary>For a name read from the folder itself: in a folder where „a” and „A” are two files, it is this one.</summary>

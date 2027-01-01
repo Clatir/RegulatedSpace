@@ -1,0 +1,9 @@
+bez-zrzutu
+ps <<X
+dir C:\rs, C:\rs\base -EA 0 | select Name | Out-String
+where.exe node; node -v; git --version
+whoami; $env:USERPROFILE
+(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory
+net use
+$env:WSL_UTF8='1'; wsl -l -v
+X

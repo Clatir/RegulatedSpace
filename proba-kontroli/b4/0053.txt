@@ -1,0 +1,62 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 60 | % { $_.Substring(0, [Math]::Min(330, $_.Length)) }  [1.6 s]
+03:45:42.233 BŁĄD przenies:pliczek:D:C:1 Error: nie da się kliknąć: q('detail-move')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async Object.przenies (file:///C:/pomiar/zad.mjs:214:57)
+    at async main (file:///C:/pomiar/zad.mjs:284:11)
+03:45:43.251 === otworz:C:1
+03:45:48.370 cisza po 2513 ms
+03:45:57.553 WYNIK {"op":"otwarcie-zapisanego-skanu","dysk":"C","zimno":false,"juz":true,"ms":399}
+03:45:57.553 === kosz:1000:1
+03:46:01.130 cisza po 2522 ms
+03:46:09.982 Zaznaczone: 1 kategoria, 8,2 MB
+03:46:12.520 cisza po 2508 ms
+03:46:14.252 WYNIK {"op":"kosz-liczenie","dane":"male","dysk":"D","plikow":1000,"bajtow":6647148,"proba":1,"zimno":false,"ms":15,"koniec":"1","etapy":[[3,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[15,"okno: Wyczyścić 1 kategorię?"]],"pts":[[3,"clean-measuring: Sprawdzam na dysku,
+03:46:14.252 Wyczyścić 1 kategorię?Twój KoszPlików z Kosza nie będzie można przywrócić.8,2 MBBez cofnięcia: Twój Kosz (D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500): 1 000 plików, 8,2 MB. Usuwa to Windows i przedtem zapyta o zgodę.AnulujUsuń trwale: 8,2 MB
+03:46:16.796 cisza po 2518 ms
+03:46:18.893 WYNIK {"op":"kosz-oproznienie","dane":"male","dysk":"D","plikow":1000,"bajtow":6647148,"proba":1,"zimno":false,"ms":799,"koniec":"Czyszczenie skończoneTwój KoszWyczyszczone. Wolnego miejsca jest więcej o 8,4 MB.Zamknij","etapy":[[3,"clean-progress: Zaczynam… ¦ okno: Trwa czyszczenie"],[5,"clean-progress: Twój Kosz: 
+03:46:23.740 cisza po 3535 ms
+03:46:24.344 UWAGA powershell.exe -NoProfile -Command Clear-RecycleBin -Force kod 1 Clear-RecycleBin : The system cannot find the path specified
+At line:1 char:1
++ Clear-RecycleBin -Force
++ ~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (RecycleBin:String) [Clear-RecycleBin], Win32Exception
+    + FullyQualifiedErrorId : FailedToClearRecycleBin,Microsof
+03:46:24.529 WYNIK {"op":"odniesienie","dane":"male","dysk":"D","plikow":1000,"bajtow":6647148,"proba":1,"co":"Clear-RecycleBin","ms":603,"sam-powershell":185}
+03:46:24.530 === resztki:500:1
+03:46:40.346 cisza po 2527 ms
+03:46:44.944 WYNIK {"op":"odinstaluj-i-szukaj-resztek","dane":"male","dysk":"C","plikow":700,"bajtow":3322606,"proba":1,"zimno":false,"ms":3228,"koniec":"1","etapy":[[2,""],[3228,"okno: Odinstalowano „Pomiar Program”"]],"pts":[[3228,"okno: Odinstalowano „Pomiar Program”"],[3687,"okno: Odinstalowano „Pomiar Program”"]],"zasoby":{
+03:46:44.945 Odinstalowano „Pomiar Program”Programu nie ma już na liście zainstalowanych.Zostały te foldery. Zaznacz te, które chcesz usunąć. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsce wróci dopiero po opróżnieniu kwarantanny.„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. Windows zapyta o zgodę.C:\Use
+03:46:47.495 cisza po 2525 ms
+03:47:18.242 BŁĄD resztki:500:1 Error: nie da się kliknąć: q('leftovers-move')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async op (file:///C:/pomiar/zad.mjs:23:14)
+    at async Object.resztki (file:///C:/pomiar/zad.mjs:273:7)
+    at async main (file:///C:/pomiar/zad.mjs:284:11)
+03:47:19.256 === wiele:D:500:1
+03:47:19.257 BŁĄD wiele:D:500:1 TypeError: Cannot read properties of undefined (reading '1')
+    at gen (file:///C:/pomiar/zad.mjs:10:123)
+    at mk (file:///C:/pomiar/zad.mjs:128:70)
+    at Object.wiele (file:///C:/pomiar/zad.mjs:128:108)
+    at main (file:///C:/pomiar/zad.mjs:284:21)
+03:47:20.266 === duplikaty:D:1:40
+03:47:24.315 cisza po 2504 ms
+03:47:27.665 cisza po 2515 ms
+03:47:29.466 WYNIK {"op":"duplikaty","dane":"kopie","dysk":"D","plikow":40,"bajtow":320000000,"proba":1,"zimno":false,"ms":280,"koniec":"20 grup, do odzyskania 153 MB. Dwuklik albo Enter pokazuje plik w Eksploratorze. Czego nie porównano ","etapy":[[1,"doubles-progress: Szukam plików o tej samej długości…Przerwij"],[7,"doubles-p
+03:47:30.815 WYNIK {"op":"duplikaty-drugi-raz","dane":"kopie","dysk":"D","plikow":40,"bajtow":320000000,"proba":1,"zimno":false,"ms":33,"koniec":"20 grup, do odzyskania 153 MB. Dwuklik albo Enter pokazuje plik w Eksploratorze. Czego nie porównano ","etapy":[[1,"doubles-progress: Szukam plików o tej samej długości…Przerwij"],[7,"
+03:47:33.437 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-1-sha","ms":642.6,"plikow":40,"bajtow":320000000}
+03:47:37.448 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-4-sha","ms":931.1,"plikow":40,"bajtow":320000000}
+03:47:39.053 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-8-sha","ms":696.3,"plikow":40,"bajtow":320000000}
+03:47:39.124 === szukaj:C:1
+03:47:42.716 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"dll","ms":463,"suma":"138 667 pozycji i 13 554 dalsze nazwy, razem na dysku 33,8 GB. Miejsce dalszych nazw liczy się przy głównej nazwie pliku. Lista pokazuje 5 000 największych."}
+03:47:44.187 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"RegulatedSpace","ms":382,"suma":"8 pozycji, razem na dysku 544 MB."}
+03:47:45.813 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"*.png","ms":558,"suma":"140 516 pozycji i 4 188 dalszych nazw, razem na dysku 647 MB. Miejsce dalszych nazw liczy się przy głównej nazwie pliku. Lista pokazuje 5 000 największych."}
+03:47:45.813 === widoki:C:1
+03:47:49.983 WYNIK {"op":"widoki-skanu","dysk":"C","Foldery":13,"Mapa":12,"Największe pliki":6,"Małe pliki":126,"Rodzaje":8}
+03:47:49.995 === listy:1
+03:47:56.495 cisza po 2528 ms
+03:48:28.185 WYNIK {"op":"listy-pierwszy-raz","zimno":false,"programy":60,"co-zamula":9,"startup":1,"tasks":2127,"services":5377,"addons":242,"live":2276,"diagnosis":655,"sensors":29}
+03:48:28.185 === start:1
+03:48:33.297 cisza po 2515 ms
+03:48:35.271 WYNIK {"op":"start-programu","zimno":false,"ms":1965}
+03:48:35.271 === KONIEC
+> spokoj 3  [1.3 s]

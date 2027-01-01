@@ -1,0 +1,19 @@
+host systemctl restart smbd; sleep 1; date +%T
+klik 880 349
+czekaj 2
+psu Test-Path N:\Pelny; gci N:\ | select Name | Out-String
+klik 400 479
+prawy 400 479
+czekaj 2
+klik 485 639
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst N:\Pelny
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+czekaj 2
+zrzut

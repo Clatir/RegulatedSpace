@@ -1,0 +1,13 @@
+limit 180
+ps <<X
+$ProgressPreference='SilentlyContinue'
+"$((gcim Win32_OperatingSystem).Caption) | $((gcim Win32_Processor).Name) x $env:NUMBER_OF_PROCESSORS | $([math]::Round((gcim Win32_ComputerSystem).TotalPhysicalMemory/1GB,1)) GB"
+gcim Win32_LogicalDisk | % { "$($_.DeviceID) $($_.FileSystem) $([math]::Round($_.Size/1GB)) GB wolne $([math]::Round($_.FreeSpace/1GB)) GB" }
+Get-PhysicalDisk | % { "$($_.DeviceId) $($_.FriendlyName) $($_.MediaType) $($_.BusType)" }
+"Defender: $((Get-MpComputerStatus).RealTimeProtectionEnabled) node $(node --version)"
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.3/RegulatedSpace-Setup.exe -OutFile C:\pomiar\RegulatedSpace-Setup.exe
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.3/SHA256SUMS.txt -OutFile C:\pomiar\SHA256SUMS.txt
+$h=(certutil -hashfile C:\pomiar\RegulatedSpace-Setup.exe SHA256)[1]; "suma zgodna: " + [bool]((gc C:\pomiar\SHA256SUMS.txt) -match $h)
+$p=Start-Process C:\pomiar\RegulatedSpace-Setup.exe -ArgumentList '/S' -PassThru -Wait; "instalacja kod $($p.ExitCode)"
+X
+bez-zrzutu

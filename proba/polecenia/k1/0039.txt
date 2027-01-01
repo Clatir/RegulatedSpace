@@ -1,0 +1,2 @@
+kolko 1250 600 -4
+czekaj 1

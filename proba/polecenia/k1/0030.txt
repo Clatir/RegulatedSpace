@@ -1,0 +1,5 @@
+kolko 1250 600 12
+czekaj 1
+zrzut
+klik 80 51
+czekaj 5

@@ -357,13 +357,16 @@ namespace RegulatedSpace.Files
         public readonly NetEnd End;
         protected readonly MoveAsk ask;
 
-        public NetItem(SafeFileHandle handle, NetEnd end, bool dated) : base(handle, end.Ask, dated, end.Cluster, null)
+        public NetItem(SafeFileHandle handle, NetEnd end, bool dated, uint main) : base(handle, end.Ask, dated, end.Cluster, null, main)
         {
             End = end;
             ask = end.Ask;
         }
 
-        public override ItemFacts Facts() { return ask.Ask(delegate { return FileApi.Facts(Handle, End.Journal); }); }
+        /// <summary>How long its extended attributes are, when Facts have said it; −1 = not yet.</summary>
+        int extra = -1;
+
+        public override ItemFacts Facts() { return ask.Ask(delegate { return FileApi.Facts(Handle, End.Journal, out extra); }); }
 
         /// <summary>After List: what the folder says of the place it lies in, and all that its list said, until somebody has looked at it.</summary>
         public FolderPlace Place;
@@ -391,7 +394,7 @@ namespace RegulatedSpace.Files
 
         public override byte[] Extra()
         {
-            return ask.Ask(delegate { return FileApi.ExtraBytes(Handle) == 0 ? null : FileApi.Extra(Handle, MoveAsk.MostExtra); });
+            return ask.Ask(delegate { return (extra >= 0 ? extra : FileApi.ExtraBytes(Handle)) == 0 ? null : FileApi.Extra(Handle, MoveAsk.MostExtra); });
         }
 
         public override List<DataFacts> Data()
@@ -418,7 +421,9 @@ namespace RegulatedSpace.Files
             });
         }
 
-        protected override IMoveData DataOf(SafeFileHandle h) { return new NetData(h, ask, null); }
+        protected override IMoveData DataOf(SafeFileHandle h, bool own, bool direct) { return new NetData(h, ask, null, own); }
+
+        protected override bool Direct(bool large) { return false; }
     }
 
     /// <summary>A copy on a server.</summary>
@@ -428,7 +433,7 @@ namespace RegulatedSpace.Files
         /// <summary>Told the date of creation the server gives it from now on.</summary>
         readonly Action<long> born;
 
-        public NetCopy(SafeFileHandle handle, NetEnd end, MoveLimits limits, Action<long> born) : base(handle, end, false)
+        public NetCopy(SafeFileHandle handle, NetEnd end, MoveLimits limits, Action<long> born, uint main) : base(handle, end, false, main)
         {
             this.limits = limits;
             this.born = born;
@@ -438,7 +443,7 @@ namespace RegulatedSpace.Files
 
         public override byte[] Extra() { return limits.Extra ? base.Extra() : null; }
 
-        protected override IMoveData DataOf(SafeFileHandle h) { return new NetData(h, ask, limits); }
+        protected override IMoveData DataOf(SafeFileHandle h, bool own, bool direct) { return new NetData(h, ask, limits, own); }
 
         public override void Finish(ItemFacts like)
         {
@@ -457,7 +462,7 @@ namespace RegulatedSpace.Files
         readonly MoveAsk ask;
         readonly MoveLimits limits;
 
-        public NetData(SafeFileHandle h, MoveAsk ask, MoveLimits limits) : base(h, ask)
+        public NetData(SafeFileHandle h, MoveAsk ask, MoveLimits limits, bool own) : base(h, ask, own, false)
         {
             this.ask = ask;
             this.limits = limits;
@@ -532,7 +537,7 @@ namespace RegulatedSpace.Files
         /// <summary>Only Windows on the server knows who has it open.</summary>
         protected override string UsedBy(SafeFileHandle root, string text, uint options) { return ""; }
 
-        protected override DiskItem Item(SafeFileHandle h, bool dated) { return new NetItem(h, end, dated); }
+        protected override DiskItem Item(SafeFileHandle h, bool dated, uint main) { return new NetItem(h, end, dated, main); }
 
         /// <summary>Not its rights, which mean nothing here.</summary>
         protected override uint Reading { get { return Native.FILE_READ_DATA | FileApi.FILE_READ_EA | Native.FILE_READ_ATTRIBUTES; } }
@@ -582,20 +587,21 @@ namespace RegulatedSpace.Files
 
         SafeFileHandle Of(IMoveItem folder) { return folder == null ? end.Handle : ((DiskItem)folder).Handle; }
 
-        DiskItem Item(SafeFileHandle h, long number) { return new NetCopy(h, end, limits, delegate(long created) { lock (made) if (!made[number].Contains(created)) made[number].Add(created); }); }
+        DiskItem Item(SafeFileHandle h, long number, uint main) { return new NetCopy(h, end, limits, delegate(long created) { lock (made) if (!made[number].Contains(created)) made[number].Add(created); }, main); }
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use, long reference)
         {
             SafeFileHandle h = null;
             uint access = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES | (use == Use.Remove ? Native.DELETE : limits.Extra ? FileApi.FILE_READ_EA : 0);
-            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name.Name, access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
+            uint main = use == Use.Copy && !name.Folder ? Native.FILE_READ_DATA : 0, options = Options | (main != 0 ? FileApi.FILE_NO_INTERMEDIATE_BUFFERING : 0);
+            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name.Name, access, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
             if (status < 0) throw ask.Refused(status);
             bool same = false;
             try
             {
                 same = Same(h, reference);
                 if (!same) throw ask.Problem(DiskProblem.FileNotFound);
-                return Item(h, reference);
+                return Item(h, reference, main);
             }
             finally { if (!same) ask.Close(h); }
         }
@@ -612,7 +618,7 @@ namespace RegulatedSpace.Files
             reference = 0;
             SafeFileHandle h = null;
             uint access = Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | FileApi.FILE_APPEND_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES | Native.DELETE | (limits.Extra ? FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA : 0);
-            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, null, out o); });
+            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE | FileApi.FILE_SEQUENTIAL_ONLY, Native.SHARE_ALL, null, out o); });
             if (status < 0) throw ask.Refused(status);
             bool ready = false;
             try
@@ -626,7 +632,7 @@ namespace RegulatedSpace.Files
                 }
                 if (folder == null) top = reference;
                 ready = true;
-                return Item(h, reference);
+                return Item(h, reference, isFolder ? 0 : Native.FILE_WRITE_DATA);
             }
             finally
             {

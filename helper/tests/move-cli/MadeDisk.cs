@@ -209,7 +209,7 @@ namespace RegulatedSpace.MoveCli
             }
         }
 
-        public IMoveData Open(string stream, bool write)
+        public IMoveData Open(string stream, bool write, bool large)
         {
             using (world.In())
             {

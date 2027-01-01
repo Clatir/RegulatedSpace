@@ -184,7 +184,7 @@ namespace RegulatedSpace.Files
         {
             Entry from = new Entry();
             from.Name = top;
-            Dictionary<string, byte[]> rights = new Dictionary<string, byte[]>();
+            Dictionary<string, byte[]> rights = use == Use.Alone ? new Dictionary<string, byte[]>() : null;
             Walk(from, delegate(Entry e, Step up) { return Take(e, up, use, rights); }, null, null, true);
             return InOrder(from);
         }
@@ -276,7 +276,7 @@ namespace RegulatedSpace.Files
             if (f.Created <= 0 || f.Written <= 0 || f.Accessed <= 0) throw No("Windows nie potrafi nadać kopii pustej daty, a tutaj jedna z dat jest pusta." + Where());
         }
 
-        /// <summary>What it holds besides other files, and why the new disk could not have it.</summary>
+        /// <summary>What it holds besides other files, and why the new disk could not have it. `rights` null = its data alone.</summary>
         void Content(Entry e, IMoveItem item, Dictionary<string, byte[]> rights)
         {
             e.Data = item.Data();
@@ -287,6 +287,8 @@ namespace RegulatedSpace.Files
             foreach (DataFacts d in e.Data)
                 if (d.Compressed && !target.CanCompress && !limits.Unpacks) throw No("Dysk " + target.Disk + " nie obsługuje kompresji plików, a ten plik jest skompresowany, więc kopia zajęłaby więcej miejsca." + Where());
             if ((e.Facts.Attributes & ItemFacts.Compressed) != 0 && !target.CanCompress && !limits.Unpacks) throw No("Dysk " + target.Disk + " nie obsługuje kompresji plików, a to jest skompresowane." + Where());
+            // The last look only tells whether anything has changed, and a change of these shows in the dates.
+            if (rights == null) return;
             if (limits.Rights) e.Rights = Once(rights, item.Rights());
             e.Extra = item.Extra();
             if (e.Extra != null && !limits.Extra) throw No("Serwer nie przechowuje atrybutów rozszerzonych, a tutaj są. W kopii by ich zabrakło." + Where());
@@ -759,8 +761,8 @@ namespace RegulatedSpace.Files
 
         void CopyData(IMoveItem from, IMoveItem to, DataFacts d)
         {
-            using (IMoveData input = from.Open(d.Name, false))
-            using (IMoveData output = to.Open(d.Name, true))
+            using (IMoveData input = from.Open(d.Name, false, false))
+            using (IMoveData output = to.Open(d.Name, true, d.Size >= Alongside && !d.Sparse && !d.Compressed))
             {
                 output.Shape(d);
                 // Zeros read where a server says nothing certain are not written: there the copy has a hole.
@@ -988,8 +990,8 @@ namespace RegulatedSpace.Files
 
         void CompareData(IMoveItem from, IMoveItem to, DataFacts d, ItemFacts was)
         {
-            using (IMoveData input = from.Open(d.Name, false))
-            using (IMoveData output = to.Open(d.Name, false))
+            using (IMoveData input = from.Open(d.Name, false, false))
+            using (IMoveData output = to.Open(d.Name, false, false))
             {
                 List<Span> pieces = Pieces(Joined(Parts(input, d), output.Parts()), d.Size);
                 if (d.Size < Alongside)
@@ -1061,7 +1063,7 @@ namespace RegulatedSpace.Files
         /// </summary>
         HashSet<Entry> Unchanged(bool may)
         {
-            List<Entry> now = Tree(Use.Read);
+            List<Entry> now = Tree(Use.Again);
             HashSet<Entry> changed = null;
             for (int i = 0; i < Math.Min(now.Count, all.Count); i++)
             {

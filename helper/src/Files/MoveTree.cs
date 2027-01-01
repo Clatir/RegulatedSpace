@@ -173,7 +173,8 @@ namespace RegulatedSpace.Files
         byte[] Extra();
         /// <summary>In this folder „a” and „A” are two files.</summary>
         bool LetterCase();
-        IMoveData Open(string stream, bool write);
+        /// <summary>`large`: so much will be written, and all of it, that the memory of Windows is only in the way.</summary>
+        IMoveData Open(string stream, bool write, bool large);
 
         // Only for a copy.
         void SetExtra(byte[] extra);
@@ -194,6 +195,8 @@ namespace RegulatedSpace.Files
         Alone,
         /// <summary>For reading, while nobody may write.</summary>
         Read,
+        /// <summary>The last look: nobody may write, and nothing in it is read.</summary>
+        Again,
         /// <summary>A copy, for comparing and finishing.</summary>
         Copy,
         /// <summary>A copy that is being removed.</summary>

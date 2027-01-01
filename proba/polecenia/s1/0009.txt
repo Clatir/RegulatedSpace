@@ -1,0 +1,17 @@
+psu Stop-Process -Name firefox -EA 0
+host <<X
+docker rm -f s48; docker run -d --name s48 --network host -v /proba/s48:/dane alpine:3.9 sleep 99999
+docker cp s415:/etc/samba/smb.conf /tmp/s.conf; sed -i 's/4415/4448/' /tmp/s.conf
+docker exec s48 sh -c "apk add --no-cache samba-server samba-common-tools | tail -1; adduser -D -H nas; mkdir -p /dane/zwykly /dane/pelny /var/lib/samba/private /run/samba; chown -R nas /dane"
+docker cp /tmp/s.conf s48:/etc/samba/smb.conf
+docker exec s48 sh -c "printf 'nas12345\nnas12345\n' | smbpasswd -s -a nas; smbd -D; sleep 1; smbd --version"
+ss -ltn | grep 4448
+X
+psu Start-Process 'C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe'
+czekaj 10
+klik 145 119
+czekaj 2
+klik 759 139
+czekaj 3
+spokoj 60
+zrzut

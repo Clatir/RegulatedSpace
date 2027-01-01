@@ -1,0 +1,4 @@
+klik 763 271
+czekaj 7
+zrzut
+ps gc C:\ProgramData\RegulatedSpace\log\service.log | select -last 1 | % { $_.Substring(0,[Math]::Min(700,$_.Length)) }; fsutil volume diskfree E: | select -first 1; Test-Path E:\film.mkv

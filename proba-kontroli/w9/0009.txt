@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content "C:\ProgramData\RegulatedSpace Test\log\admin.log" -Encoding UTF8 -Tail 60 | Out-String -Width 400  [0.3 s]
+[błędy] Get-Content : Cannot find path 'C:\ProgramData\RegulatedSpace Test\log\admin.log' because it does not exist.
+At C:\ProgramData\proba-s.ps1:2 char:1
++ Get-Content "C:\ProgramData\RegulatedSpace Test\log\admin.log" -Encod ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\ProgramData\...t\log\admin.log:String) [Get-Content], ItemNotFoundEx 
+   ception
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand

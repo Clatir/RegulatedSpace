@@ -1,0 +1,15 @@
+ps Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\dowod\wolne.ps1 1500'
+klik 980 279
+czekaj 6
+klik 618 611
+czekaj 10
+zrzut
+psu Start-Process 'C:\Program Files\Google\Chrome\Application\chrome.exe' 'https://example.com'
+czekaj 15
+zrzut
+psu Start-Process 'C:\Program Files\Mozilla Firefox\firefox.exe' 'https://example.com'
+czekaj 15
+zrzut
+psu Start-Process msedge 'https://example.com'
+czekaj 15
+zrzut

@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000
+XX

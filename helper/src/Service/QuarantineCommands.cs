@@ -112,6 +112,7 @@ namespace RegulatedSpace
             {
                 if (held == null) throw new Refusal(Codes.Busy, "Trwa inna operacja na kwarantannie. Poczekaj, aż się skończy.");
                 QuarantinePoints.Begin();
+                CleanJournal.Collect();
                 using (QuarantineJournal.Many())
                 try
                 {
@@ -140,6 +141,7 @@ namespace RegulatedSpace
             using (QuarantineLock held = QuarantineLock.Take(0))
             {
                 if (held == null) return -1;
+                CleanJournal.Collect();
                 InOrder(stores, held, anew);
                 QuarantineStore.Tidy(stores);
                 return changes;

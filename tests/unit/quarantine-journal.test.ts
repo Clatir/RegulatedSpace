@@ -46,4 +46,16 @@ describe.skipIf(!able)('the journal of the quarantine', () => {
     // A line of an older version has the numbers of the whole thing and not what stayed; nor can anybody say it when it could not be counted.
     for (const unknown of [partly(), partly(null)]) expect(told([moved, unknown], { now: { files: 4, bytes: 250 } }), unknown).toMatchObject({ rest: null, owes: false })
   })
+
+  it('a cleaning of Windows is told as it ended, and not at all when its tool never started', () => {
+    const cleaned = (kind: string, exit: number, letters = ['C']): Answer => tool.ask({ of: 'cleaned', kind, exit, letters })[0]!
+    const [ok, unexpected, noTool, still, busy, selection] = [0, 1, 62, 68, 69, 67]
+    expect(cleaned('recycle-bin', ok!)).toMatchObject({ text: 'Opróżniono Kosz na dysku C:', worked: true, ok: true })
+    expect(cleaned('recycle-bin', ok!, ['C', 'D'])).toMatchObject({ text: 'Opróżniono Kosz na dyskach C:, D:' })
+    expect(cleaned('windows-old', ok!)).toMatchObject({ text: 'Usunięto poprzedniego Windowsa z dysku C:' })
+    expect(cleaned('component-cleanup', ok!)).toMatchObject({ text: 'Posprzątano zastąpione wersje składników Windowsa na dysku C:' })
+    expect(cleaned('recycle-bin', unexpected!, ['C', 'D'])).toMatchObject({ text: 'Opróżnianie Kosza na dyskach C:, D: nie udało się w całości', worked: true, ok: false })
+    for (const kind of ['windows-old', 'component-cleanup']) expect(cleaned(kind, still!), kind).toMatchObject({ text: expect.stringMatching(/ (na|z) dysku C: \(Windows jeszcze pracował, gdy program przestał czekać\)$/), worked: true, ok: true })
+    for (const never of [noTool, busy, selection]) expect(cleaned('windows-old', never!).worked, String(never)).toBe(false)
+  })
 })

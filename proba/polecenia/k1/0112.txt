@@ -1,0 +1,12 @@
+wroc z7
+czekaj 2
+klik 1315 822
+czekaj 3
+klik 762 271
+czekaj 6
+klik 618 611
+czekaj 3
+klik 1047 260
+czekaj 4
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan7.ps1

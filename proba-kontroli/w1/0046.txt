@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\koniec1-test.txt -Encoding utf8; $i=($a | Select-String "^::error" | Select-Object -First 1); $i.Line -replace "%0A","`n"; "ok: " …  [0.3 s]
+::error file=tests\windows\quarantine.spec.ts,title=tests\windows\quarantine.spec.ts%3A697%3A1 › dysk z exFAT dostaje odmowę ze zdaniem%2C że kwarantanna tam nie działa,line=45,col=3::  1) tests\windows\quarantine.spec.ts:697:1 › dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa 
+    Error: EBUSY: resource busy or locked, unlink 'D:\rs-kwarantanna-exfat.vhdx'
+
+      43 |   if (!existsSync(file)) return
+      44 |   try { diskpart([`select vdisk file=${file}`, 'detach vdisk']) } catch { /* it was not attached */ }
+    > 45 |   rmSync(file, { force: true })
+         |   ^
+      46 | }
+      47 | function attach(file: string, letter: string, fs: string): void {
+      48 |   detach(file)
+        at detach (C:\rs\koniec1\tests\windows\quarantine.spec.ts:45:3)
+        at attach (C:\rs\koniec1\tests\windows\quarantine.spec.ts:48:3)
+        at C:\rs\koniec1\tests\windows\quarantine.spec.ts:699:3
+ok: 43
+  ok  44 tests\windows\quarantine.spec.ts:1912:1 › rzecz cofnięta zaraz po przeniesieniu wraca na swoje miejsce, choćby ktoś zmienił jej opis na dysku (9.7s)

@@ -1,0 +1,41 @@
+> migawki   [0.0 s]
+List of snapshots present on all disks:
+ID      TAG               VM_SIZE                DATE        VM_CLOCK     ICOUNT
+--      czysta           2.83 GiB 2027-01-01 02:00:14  0000:00:52.340         --
+--      zainst           7.82 GiB 2027-01-01 02:11:03  0000:10:39.758         --
+--      zegar0           7.82 GiB 2027-01-01 03:45:31  0001:12:57.477         --
+/dev/mapper/cow-root  145G  103G   43G  71% /
+
+> wroc zainst  [18.0 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> limit 200  [0.0 s]
+> ps auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}","{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable …  [4.4 s]
+The command was successfully executed.
+
+
+EnableLUA                  : 1
+ConsentPromptBehaviorAdmin : 5
+PromptOnSecureDesktop      : 1
+
+
+
+
+
+
+RealTimeProtectionEnabled : True
+AntivirusEnabled          : True
+IsTamperProtected         : True
+
+
+
+
+Intel(R) Xeon(R) 6975P-C
+4
+24H2
+1.1.3.0
+> psu @(Get-Process firefox,RegulatedSpace -EA 0) | group Name | select Name,Count | ft -auto | out-string  [4.3 s]
+
+Name           Count
+----           -----
+firefox            9
+RegulatedSpace     4

@@ -1,0 +1,115 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-reszta2.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.2 s]
+3a973666 Lista zmian: dymki przy otwartym oknie
+programow 4
+testowych 4
+=== s11 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 677 ms, rs-admin 4530 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 134 ms, rs-admin 3438 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (46.0s)
+
+  1 passed (47.7s)
+=== base tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 945 ms, rs-admin 4331 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 130 ms, rs-admin 3728 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (48.0s)
+
+  1 passed (49.7s)
+=== p15 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 654 ms, rs-admin 4230 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 136 ms, rs-admin 3485 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (45.2s)
+
+  1 passed (47.0s)
+=== s11 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 628 ms, rs-admin 4346 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 135 ms, rs-admin 3395 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (45.8s)
+
+  1 passed (47.5s)
+=== base tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 655 ms, rs-admin 4352 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 131 ms, rs-admin 3357 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (46.1s)
+
+  1 passed (47.7s)
+=== p15 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 911 ms, rs-admin 4470 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 156 ms, rs-admin 3523 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (46.7s)
+
+  1 passed (48.3s)
+=== s11 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 650 ms, rs-admin 4224 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 148 ms, rs-admin 3581 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (46.3s)
+
+  1 passed (47.9s)
+=== base tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 648 ms, rs-admin 4076 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 137 ms, rs-admin 3553 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (46.0s)
+
+  1 passed (47.6s)
+=== p15 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 666 ms, rs-admin 4255 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 152 ms, rs-admin 3346 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (45.9s)
+
+  1 passed (47.5s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 15 tests using 1 worker
+
+files.measure = skan: \ 608/2027520, \Strumienie 1/1474560, \Strumienie\a 1/1421312, \Nazwy 2/40960, \Nazwy\Głębiej 0/0, \Nazwy\w środku 1 1/20480, \Nazwy\Głębiej\w środku 2 0/0, \Nazwy\krótszy na zewnątrz 0/0, \x 1/20480, \Nazwy\y 1/20480, \dłuższy na zewnątrz 0/0, \Kompresja 1/126976, \Kompresja\tekst 1/126976, \WOF 1/73728, \WOF\tekst 1/73728, \Dziury 1/131072, \Dziury\d 1/131072, \Duży 600/159744, \Pusty 0/0, \Dowiązania 1/0
+  ok  1 tests\windows\quarantine.spec.ts:506:1 › files.measure podaje te same liczby co skan: strumienie, twarde dowiązania, kompresja, WOF, dziury (5.7s)
+  ok  2 tests\windows\quarantine.spec.ts:558:1 › files.measure mówi, kiedy ostatnio coś tam powstało albo się zmieniło, także głęboko i przy starej dacie zmiany (3.7s)
+  ok  3 tests\windows\quarantine.spec.ts:576:1 › straż ścieżek odmawia tekstom, które mówią co innego, niż otwierają (4.5s)
+  ok  4 tests\windows\quarantine.spec.ts:604:1 › straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury (5.0s)
+dowiązania: 6 odmów w 265 ms
+  ok  5 tests\windows\quarantine.spec.ts:659:1 › program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a dowiązanie do sieci nikogo nie zatrzymuje (5.6s)
+  ok  6 tests\windows\quarantine.spec.ts:962:1 › files.measure przed przeniesieniem: folder programu znanego tylko z ikony jest odrzucany od razu, a sam pomiar dalej działa (2.1s)
+  ok  7 tests\windows\quarantine.spec.ts:981:1 › files.measure przed przeniesieniem odmawia tam, gdzie kwarantanna potem nie weźmie oryginału: repozytorium i folder w zgodzie z chmurą (2.7s)
+  ok  8 tests\windows\quarantine.spec.ts:2553:1 › przywrócenie nie idzie przez dowiązanie ani do folderu, do którego właściciel nie ma już dostępu (4.6s)
+  ok  9 tests\windows\quarantine.spec.ts:3004:1 › długa operacja na kwarantannie nie zatrzymuje reszty rozmowy z usługą (7.4s)
+  ok 10 tests\windows\quarantine.spec.ts:3099:1 › pomocnika nie da się odinstalować, dopóki coś leży w kwarantannie albo nie da się tego sprawdzić (19.0s)
+  ok 11 tests\windows\quarantine.spec.ts:3193:1 › wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zależy, w swojej kolejności (33.1s)
+  ok 12 tests\windows\quarantine.spec.ts:3235:1 › wiele rzeczy naraz przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz (3.0s)
+q.put, punkt 200: w kwarantannie 14, na miejscu 66, w połowie 0
+q.put, punkt 330: w kwarantannie 30, na miejscu 50, w połowie 5
+q.restore, punkt 150: w kwarantannie 59, na miejscu 21, w połowie 0
+q.restore, punkt 260: w kwarantannie 45, na miejscu 35, w połowie 2
+  ok 13 tests\windows\quarantine.spec.ts:3622:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała (5.4s)
+  ok 14 tests\windows\quarantine.spec.ts:3827:1 › wersja testowa odmawia wszystkiego poza miejscem testu (7.1s)
+  ok 15 tests\windows\quarantine.spec.ts:3859:1 › zwykła wersja robi to samo na całym dysku T:, a jej odinstalowania pilnuje jej własna kwarantanna (3.8s)
+
+  15 passed (2.6m)
+KONIEC

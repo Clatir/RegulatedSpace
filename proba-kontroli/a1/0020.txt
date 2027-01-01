@@ -1,0 +1,69 @@
+> klik 488 190  [0.3 s]
+> klik 907 295  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> host echo $DYSKI; find $DYSKI/nas | head -60; du -sh $DYSKI/nas  [0.0 s]
+/proba
+/proba/nas
+/proba/nas/Dokumenty
+/proba/nas/Zdjecia
+/proba/nas/Zdjecia/2025-Tatry
+/proba/nas/Zdjecia/2025-Tatry/DSC_0084.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0081.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0114.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0015.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0048.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0053.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0096.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0079.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0103.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0104.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0045.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0105.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0007.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0002.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0021.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0054.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0042.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0009.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0022.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0113.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0016.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0077.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0080.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0044.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0030.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0068.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0049.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0031.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0118.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0119.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0057.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0014.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0101.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0063.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0050.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0025.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0005.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0028.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0058.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0072.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0024.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0069.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0029.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0116.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0033.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0013.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0034.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0074.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0055.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0100.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0027.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0120.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0020.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0061.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0099.jpg
+/proba/nas/Zdjecia/2025-Tatry/DSC_0071.jpg
+5.1G	/proba/nas
+> spokoj 60  [1.2 s]
+> czekaj 5  [5.0 s]

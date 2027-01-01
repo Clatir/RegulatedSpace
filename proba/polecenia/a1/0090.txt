@@ -1,0 +1,8 @@
+host <<X
+cd $DYSKI/nas; ls -la; find . -type f -exec md5sum {} + | sort -k2 > /root/nas1.txt; find . -printf '%p %y %s %T@ %m\n' | sort > /root/nas1s.txt; wc -l /root/nas1.txt /root/nas1s.txt
+X
+klik 400 393
+czekaj 1
+klik 1315 822
+czekaj 3
+zrzut

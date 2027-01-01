@@ -1,0 +1,4 @@
+bez-zrzutu
+psu <<X
+cmd /c rd /s /q "\\nas\dane\g\male-1000"; Get-ChildItem \\nas\dane\g | % FullName
+X

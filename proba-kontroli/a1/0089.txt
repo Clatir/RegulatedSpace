@@ -1,0 +1,28 @@
+> klawisz esc  [0.1 s]
+> klawisz esc  [0.1 s]
+> klik 1268 151  [0.3 s]
+> klawisz win-d  [0.1 s]
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [4.3 s]
+> czekaj 10  [10.0 s]
+> psu Get-PSDrive N | select Name,Root,Used,Free | fl …  [4.6 s]
+
+
+Name : N
+Root : N:\
+Used : 103250690048
+Free : 51742982144
+
+
+
+N:\Dokumenty 0 
+N:\Zdjecia 0 
+N:\Kopie 0 
+N:\Filmy 3 3081501550
+N:\Zdjecia\2024-Mazury 140 823883408
+N:\Zdjecia\2025-Tatry 120 1553982437
+> klik 72 85  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1067 106  [0.3 s]
+> czekaj 15  [15.0 s]
+> spokoj 120  [1.2 s]
+> zrzut   [0.1 s]

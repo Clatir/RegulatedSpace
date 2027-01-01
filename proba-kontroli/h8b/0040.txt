@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-siec2ms.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [2.9 s]
+=== 2 ms
+W:\male\ NTFS znaki False
+rozgrzewka watkow  a: 5521 ms listy, 24 ms wynik, procesor 5547
+watkow  a: 5024 ms listy, 18 ms wynik, procesor 5484
+watkow  8: 6995 ms listy, 11 ms wynik, procesor 4719
+watkow 32: 9354 ms listy, 31 ms wynik, procesor 5094
+watkow  a: 9148 ms listy, 23 ms wynik, procesor 5078
+watkow  8: 11804 ms listy, 28 ms wynik, procesor 4563
+watkow 32: 7500 ms listy, 52 ms wynik, procesor 4625
+watkow  a: 6979 ms listy, 14 ms wynik, procesor 5266
+watkow  8: 19482 ms listy, 20 ms wynik, procesor 4531
+watkow 32: 9636 ms listy, 23 ms wynik, procesor 5313
+watkow  a: 7169 ms listy, 55 ms wynik, procesor 6047
+watkow  8: 11616 ms listy, 27 ms wynik, procesor 4516
+watkow 32: 7616 ms listy, 49 ms wynik, procesor 4547
+watkow  a: 7098 ms listy, 35 ms wynik, procesor 5078
+watkow  8: 12195 ms listy, 58 ms wynik, procesor 4625
+watkow 32: 6243 ms listy, 52 ms wynik, procesor 4813
+36211 wezlow, 2878320 B, pominietych 0, bajtow 131072000
+KONIEC

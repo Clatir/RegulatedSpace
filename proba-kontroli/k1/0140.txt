@@ -1,0 +1,4 @@
+> ps mkdir C:\ProgramData\kier -Force | Out-Null …  [2.2 s]
+czas8.ps1 478
+uchwyt.ps1 1291
+> bez-zrzutu   [0.0 s]

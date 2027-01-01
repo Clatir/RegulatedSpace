@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> limit 170  [0.0 s]
+> ps [IO.File]::WriteAllBytes('C:\rs\ps.tgz',[Convert]::FromBase64String('H4sIAAAAAAAAA+xc23IbR3r2tZ6iza24gFp4xLMswtQWTIk2N5LIkNSqKlEqasw0gBEH0/BMjyHQdNVWb …  [7.1 s]
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+helper\src\Files\Prof.cs(37,18): error CS0535: W elemencie „RegulatedSpace.Files.PItem” nie jest zaimplementowany członek interfejsu „RegulatedSpace.Files.IMoveItem.Open(string, bool, bool)”.
+helper\src\Files\MoveTree.cs(177,19): (Lokalizacja symbolu związanego z poprzednim błędem)
+powershell : node : rs-agent: kompilacja nie udała się (kod 1)
+At C:\ProgramData\proba\s.ps1:4 char:1
++ powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\mk.ps1 ps C ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node : rs-agent...ała się (kod 1):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+At C:\rs\mk.ps1:7 char:8
++ cd $d; node scripts/build-helper.mjs 2>&1; if($env:TESTB){ node scrip ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (rs-agent: kompi...ała się (kod 1):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError

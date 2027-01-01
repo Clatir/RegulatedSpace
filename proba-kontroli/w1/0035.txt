@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 1060  [0.0 s]
+> ps '@echo off …  [72.5 s]
+stare ustawienia: False, stara kopia: False
+
+recycle-bin: 0 s, {"re":6,"ok":false,"code":"odmowa","error":"Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz."}, zwolnione undefined
+  ok 1 tests\windows\system-czyszczenie.spec.ts:119:1 › the bin is emptied only when nothing was thrown away after the scan (6.1s)
+  ok 2 tests\windows\system-czyszczenie.spec.ts:182:1 › the previous Windows is refused when it is not the one from the screen (98ms)
+windows-old: 10 s, {"re":50,"ok":false,"code":"trwa","error":"Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie."}, zwolnione undefined
+windows-old: 10 s, {"re":56,"ok":false,"code":"zajete","error":"Oczyszczanie dysku już działa, a Windows nie uruchomi drugiego. Poczekaj, aż skończy, albo zamknij jego okno i spróbuj jeszcze raz."}, zwolnione undefined
+  ok 3 tests\windows\system-czyszczenie.spec.ts:224:1 › a Disk Cleanup that needs too long is left to work, and it is said so; the next try waits for it and is not blocked (40.1s)
+  ok 4 tests\windows\system-czyszczenie.spec.ts:260:1 › the previous Windows goes through the tool of Windows, which closes by itself (8.9s)
+  ok 5 tests\windows\system-czyszczenie.spec.ts:324:1 › the store of components is cleaned by DISM (10.7s)
+  ok 6 tests\windows\system-czyszczenie.spec.ts:330:1 › a result nobody asked about does not stay (493ms)
+  6 passed (1.2m)
+KONIEC 0

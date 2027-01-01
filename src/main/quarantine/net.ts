@@ -3,7 +3,7 @@
  * user, the service only has Windows ask, and the journal is written here.
  */
 import type { Outcome } from '@shared/api'
-import type { BinContent, RemovedTotals } from '@shared/bin'
+import { UNKNOWN, type BinContent, type RemovedTotals } from '@shared/bin'
 import { counted, formatSize, plural } from '@shared/format'
 import type { NetPurged, NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
@@ -39,6 +39,10 @@ const samePlace = (a: string, b: string): boolean => a.slice(2).toLowerCase() ==
 const ROUNDED_MS = 2000
 
 const moveKey = (m: NetMove): string => `${m.at} ${m.path}`
+
+/** What the agent says of a thing when the disk fell silent in the very middle of it (NetCommands.cs). Any other `blad` about one thing is a refusal. */
+const DOUBT = 'Nie wiadomo, czy ta rzecz'
+const doubted = (r: HelperReply): HelperReply => (Array.isArray(r.results) ? { ...r, results: (r.results as { code?: string; error?: string }[]).map((x) => (x.code === 'blad' && x.error?.includes(DOUBT) ? { ...x, code: UNKNOWN } : x)) } : r)
 
 const noteOf = (r: HelperReply): { note?: string } => (typeof r.note === 'string' && r.note ? { note: r.note } : {})
 
@@ -209,6 +213,8 @@ export function createNet(link: NetLink, books: NetBooks) {
     /** As they were when the agent last told them; null = it has not yet. */
     lastLetters: (): readonly NetLetter[] | null => last,
     list,
+    /** Whether the last list tells that something from there does not lie in the quarantine. */
+    sees: (path: string): boolean => clear(addressOf(last?.find((l) => l.letter === letterOf(path)) ?? { letter: letterOf(path), share: null })),
     /** Whether a thing of the last removal that the list does not show may lie there all the same. */
     unsure: (id: string): boolean => !asked.has(id) || !clear(asked.get(id)!.share),
     put: async (list: PutItem[], reason: string, keep: string[], at: readonly NetLetter[]): Promise<HelperReply> => {
@@ -243,7 +249,7 @@ export function createNet(link: NetLink, books: NetBooks) {
         await books.setBins(bins)
       }
       await tidy()
-      return r
+      return doubted(r)
     },
     /** `expect` as in `NetRestore`. */
     restore: async (ids: string[], expect: (string | null)[]): Promise<HelperReply> => {
@@ -253,7 +259,7 @@ export function createNet(link: NetLink, books: NetBooks) {
         const back = (r.results as RestoreResult[]).filter((x) => !x.error)
         await books.note(back.flatMap((x) => (x.path ?? was.get(x.id) ? [entry('przywrocenie', 'Przywrócono z kwarantanny', { files: was.get(x.id)?.files ?? 0, bytes: was.get(x.id)?.bytes ?? 0, path: x.path ?? was.get(x.id)!.path })] : [])))
       }
-      return r
+      return doubted(r)
     },
     weigh: async (ids: string[]): Promise<Outcome<NetWeighed>> => {
       const r = answered(await link.agent('net.weigh', { ids }, LONG_MS))

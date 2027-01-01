@@ -3,7 +3,7 @@
  * and compares with the user's own rights; the original then goes to the quarantine, so nothing is lost by a mistake.
  */
 import type { Outcome, Settings } from '@shared/api'
-import { STOPPED, type BinContent } from '@shared/bin'
+import { STOPPED, UNKNOWN, type BinContent } from '@shared/bin'
 import { MOVE_CODES, PROGRAM_WHY, type CloudFreed, type FilesApi, type LeftCopy, type MoveDone, type MoveEvent, type Relocated, type Relocation } from '@shared/files'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { LINKS_UNKNOWN } from '@shared/net'
@@ -158,7 +158,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
       const r = await d.put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to))
       if (r.ok) {
         const [one] = r.value
-        if (one?.error) return { original: one.id ? 'changed' : one.code === 'brak' ? 'unknown' : 'place', why: one.error }
+        if (one?.error) return { original: one.id ? 'changed' : one.code === 'brak' || one.code === UNKNOWN ? 'unknown' : 'place', why: one.error }
         if (one?.id) return { original: 'bin', why: null }
       }
       // Something else is on its way there: the copy is ready and can wait.

@@ -3,7 +3,7 @@
  * the disk before the question, and the cleaning held to exactly those numbers.
  */
 import type { Outcome, Settings } from '@shared/api'
-import { LEFT, STOPPED } from '@shared/bin'
+import { LEFT, STOPPED, UNKNOWN } from '@shared/bin'
 import { CATALOG, categoryOf, ownersOf, programName } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import { whereOf, type CleanApi, type CleanDone, type CleanReady, type CleanRow, type CleanStep, type Closed, type LeftWhy, type RunningApp } from '@shared/clean'
@@ -112,6 +112,8 @@ const names = (apps: readonly RunningApp[]): string => [...new Set(apps.map((a) 
 const mainFile = (path: string): string => path.replace(/(?<=[^\\])(-(wal|shm|journal))+$/i, '')
 const within = (path: string, top: string): boolean => `${low(path)}\\`.startsWith(`${low(top).replace(/\\$/, '')}\\`)
 const together = (name: string): string => `Zostaje razem z plikiem „${name}”, bo to jedna baza danych.`
+/** Of the other parts of a database, when of one nobody knows where it is: they are not carried to and fro on a guess. */
+const unknownMate = (name: string): string => `nie wiadomo, gdzie jest plik „${name}” z tej samej bazy danych`
 
 export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   const wait = d.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
@@ -366,12 +368,17 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     return m
   }
 
-  /** The sets of which a part stays, each with the first such part. What only waits for a consent has not stayed yet. */
-  const broken = (m: Moving): Map<string, string> => {
-    const out = new Map<string, string>()
+  /**
+   * The sets of which a part stays, each with the first such part; `known` = false: nobody knows whether it stays. What only waits
+   * for a consent has not stayed yet.
+   */
+  const broken = (m: Moving): Map<string, { path: string; known: boolean }> => {
+    const out = new Map<string, { path: string; known: boolean }>()
     for (const i of m.items) {
       const p = m.went.get(i.path)
-      if (!p?.id && p?.code !== ADMIN && p?.code !== 'brak' && !out.has(i.set)) out.set(i.set, i.path)
+      if (p?.id || p?.code === ADMIN || p?.code === 'brak' || out.get(i.set)?.known) continue
+      const known = p?.code !== UNKNOWN
+      if (known || !out.has(i.set)) out.set(i.set, { path: i.path, known })
     }
     return out
   }
@@ -400,28 +407,35 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   const mend = async (bin: BinSteps, all: readonly Moving[]): Promise<void> => {
     const torn = all.flatMap((m) => {
       const lost = broken(m)
-      return m.items.flatMap((i) => (lost.has(i.set) ? [{ m, i, p: m.went.get(i.path), why: nameOf(lost.get(i.set)!) }] : []))
+      return m.items.flatMap((i) => (lost.has(i.set) ? [{ m, i, p: m.went.get(i.path), known: lost.get(i.set)!.known, why: nameOf(lost.get(i.set)!.path) }] : []))
     })
     // Not asked about, because another part of it had stayed already.
-    for (const { m, i, p, why } of torn) if (p?.code === ADMIN) m.went.set(i.path, { path: i.path, code: 'zestaw', error: together(why) })
-    const away = torn.flatMap(({ p, ...x }) => (p?.id ? [{ ...x, p, id: p.id }] : []))
+    for (const { m, i, p, why, known } of torn) if (p?.code === ADMIN) m.went.set(i.path, { path: i.path, code: 'zestaw', error: known ? together(why) : `Zostaje na swoim miejscu, bo ${unknownMate(why)}.` })
+    const lying = torn.flatMap(({ p, ...x }) => (p?.id ? [{ ...x, p, id: p.id }] : []))
+    for (const { m, i, p, why, known } of lying) if (!known) m.went.set(i.path, { ...p, error: `Leży w kwarantannie, ale ${unknownMate(why)}. Sprawdź to na ekranie „Kwarantanna”, zanim otworzysz program.` })
+    const away = lying.filter((x) => x.known)
     if (!away.length) return
     // Without a question: what would need one stays in the quarantine, and the result says so.
     const r = await bin.restore(away.map((x) => x.id), away.map((x) => x.i.path), false)
     const back = new Map(r.ok ? r.value.map((b) => [b.id, b]) : [])
     for (const { m, i, p, id, why } of away) {
       const b = back.get(id)
-      if (!b || b.error) m.went.set(i.path, { ...p, error: `Leży w kwarantannie, choć plik „${why}” z tej samej bazy danych został na miejscu. Przywróć go stamtąd, zanim otworzysz program.` })
+      if (b?.code === UNKNOWN) m.went.set(i.path, { path: i.path, code: UNKNOWN, error: b.error! })
+      else if (!b || b.error) m.went.set(i.path, { ...p, error: `Leży w kwarantannie, choć plik „${why}” z tej samej bazy danych został na miejscu. Przywróć go stamtąd, zanim otworzysz program.` })
       else m.went.set(i.path, { path: i.path, code: 'zestaw', error: `Wróciło ${b.path && b.path !== i.path ? `jako „${nameOf(b.path)}”` : 'na swoje miejsce'}, bo plik „${why}” z tej samej bazy danych zostaje.` })
     }
   }
 
-  /** One that changed on its way is never removed for good, so the rest of its database stays with it. */
-  const keepWhole = (m: Moving): void => {
-    const odd = new Map(m.items.flatMap((i) => (m.went.get(i.path)?.id && m.went.get(i.path)!.error ? [[i.set, i.path] as const] : [])))
+  /** One that changed on its way, or only the list knows of, is never removed for good, so the rest of its database stays with it. */
+  const keepWhole = (bin: BinSteps, m: Moving): void => {
+    const odd = new Map<string, string>()
     for (const i of m.items) {
       const p = m.went.get(i.path)
-      if (p?.id && !p.error && odd.has(i.set)) m.went.set(i.path, { ...p, code: 'zestaw', error: `Leży w kwarantannie, bo plik „${nameOf(odd.get(i.set)!)}” z tej samej bazy danych zmienił się po drodze.` })
+      if (p?.id && (p.error || bin.found(p.id))) odd.set(i.set, `plik „${nameOf(i.path)}” z tej samej bazy danych ${p.error ? 'zmienił się po drodze' : 'też w niej został'}`)
+    }
+    for (const i of m.items) {
+      const p = m.went.get(i.path)
+      if (p?.id && !p.error && !bin.found(p.id) && odd.has(i.set)) m.went.set(i.path, { ...p, code: 'zestaw', error: `Leży w kwarantannie, bo ${odd.get(i.set)!}.` })
     }
   }
 
@@ -555,7 +569,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
         await mend(bin, moving)
         await askOnce(bin, moving)
         await mend(bin, moving)
-        if (forGood) moving.forEach(keepWhole)
+        if (forGood) for (const m of moving) keepWhole(bin, m)
         const done = moving.map(doneFrom)
         if (forGood) await eraseAll(bin, moving, done)
         return { ok: true, value: done }

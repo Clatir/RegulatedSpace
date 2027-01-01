@@ -1,0 +1,14 @@
+> klik 391 202  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1264 47  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> ps foreach($p in 'C:\Users\Test\AppData\Roaming\Mozilla','C:\Users\Test\AppData\Local\Mozilla','C:\ProgramData\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb …  [1.6 s]
+C:\Users\Test\AppData\Roaming\Mozilla 229 86.7 MB
+   Firefox
+C:\Users\Test\AppData\Local\Mozilla 2066 166.3 MB
+   Firefox
+C:\ProgramData\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38 3 0 MB
+   updates
+   Firefox_S-1-5-21-1157679980-3468891741-4040961370-1000_shortcuts.ini
+   profile_count_308046B0AF4A39CB.json

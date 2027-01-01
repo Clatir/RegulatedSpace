@@ -1,0 +1,29 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+65480
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [0.2 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+13503
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [0.2 s]
+1770
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.mjs') | Out-Null …  [0.2 s]
+10686
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.ps1') | Out-Null …  [0.2 s]
+624
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\foldery.ps1') | Out-Null …  [0.2 s]
+635
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [0.2 s]
+11348
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 12:33:17
+> ps Set-MpPreference -DisableRealtimeMonitoring $true -EA 0 …  [18.8 s]
+setup 0
+{"scen":"grupa","dysk":"C","n":1000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":1263,"cpu":766,"defender":0,"zapisy":57},"list":10,"listed":1000,"restore":{"ms":413,"cpu":344,"defender":0,"zapisy":40},"wrocilo":1000,"takie_same":1000,"purge":{"ms":212,"cpu":172,"defender":0,"zapisy":30},"usuniete":1000,"zostalo":0,"foldery":100,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":496,"p.foldery":196,"p.zajecie":372,"p.opis":19,"p.zrzut-opisu":97,"p.pieczec-wstepna":7,"p.nazwy":549,"p.zrzut-nazw":0,"p.porownanie":13,"p.pieczec":121,"p.dziennik":90,"r.zasady":3,"r.opis":4,"r.foldery":82,"r.otwarcie":26,"r.znak":27,"r.nazwy":224,"r.zrzut-nazw":0,"r.dziennik":36,"r.sprzatanie":5,"t.opis":8,"t.liczenie":7,"u.opis":7,"u.znak":29,"u.usuwanie":152,"u.zrzut":1,"u.dziennik":3,"u.sprzatanie":3}}
+
+== runda 0 dysk C 1.1.4 foldery 1000

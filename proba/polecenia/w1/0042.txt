@@ -1,0 +1,20 @@
+bez-zrzutu
+limit 140
+ps <<XX
+'@echo off
+chcp 65001 >nul
+cd /d C:\rs\pelne
+set CI=1
+call npx playwright test -c playwright.windows.config.ts tests/windows/quarantine.spec.ts -g "dziennik: strony|przerwane usuwanie: dziennik|rzeczy innego konta" > C:\rs\pelne-test.txt 2>&1
+echo KONIEC %errorlevel% >> C:\rs\pelne-test.txt' | Out-File C:\rs\pelne-test.tmp; [IO.File]::WriteAllText("C:\rs\pelne-test.cmd", (Get-Content C:\rs\pelne-test.tmp -Raw))
+Remove-Item C:\rs\pelne-test.txt -EA 0
+Remove-Item 'C:\ProgramData\RegulatedSpace Test\config.json' -Force -EA 0
+Remove-Item 'C:\rs-test\programy' -Recurse -Force -EA 0
+'stare ustawienia: ' + (Test-Path 'C:\ProgramData\RegulatedSpace Test\config.json') + ', stara kopia: ' + (Test-Path 'C:\rs-test\programy')
+schtasks /create /f /tn rs-testy-pelne /tr C:\rs\pelne-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-Null
+schtasks /run /tn rs-testy-pelne | Out-Null
+$end=(Get-Date).AddSeconds(80)
+while((Get-Date) -lt $end){ Start-Sleep 3; if((Test-Path C:\rs\pelne-test.txt) -and (Select-String -Path C:\rs\pelne-test.txt -Pattern '^KONIEC' -Quiet)){ break } }
+if(!(Select-String -Path C:\rs\pelne-test.txt -Pattern '^KONIEC' -Quiet)){ 'czas minal, koncze testy'; schtasks /end /tn rs-testy-pelne | Out-Null; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*C:\rs\pelne*' -and $_.Name -match 'node|cmd' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -EA 0 } }
+Get-Content C:\rs\pelne-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|rror: |passed|failed|KONIEC|Expected|Received|^ +>|w po.owie|^ +[+-] |ziarno|punkt' | Out-String -Width 260
+XX

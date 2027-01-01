@@ -1,0 +1,13 @@
+> klik 1015 398  [0.3 s]
+> czekaj 1  [1.0 s]
+> ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; "przed: $($s.State) pid $($s.ProcessId)"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId …  [6.4 s]
+przed: Running pid 9272
+po: Running pid 4728
+> zrzut   [0.1 s]
+> czekaj 15  [15.0 s]
+> spokoj 90  [1.2 s]
+> zrzut   [0.1 s]
+> ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; "teraz: $($s.State) pid $($s.ProcessId)"; 'w Temp: ' + @(gci C:\Users\Test\AppData\Local\ …  [1.9 s]
+teraz: Running pid 4728
+w Temp: 5760
+w kwarantannie: 248

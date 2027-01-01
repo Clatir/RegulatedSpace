@@ -1,0 +1,8 @@
+> klik 1010 494  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> ps powercfg /getactivescheme; gp 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' | select Active* | fl  [1.6 s]
+Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Wysoka wydajność)
+
+ActivePowerScheme          : 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
+ActiveOverlayAcPowerScheme : 00000000-0000-0000-0000-000000000000

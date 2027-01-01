@@ -1,0 +1,8 @@
+limit 300
+klik 968 348
+czekaj 3
+psu Test-Path 'C:\Users\Test\Downloads\7z2409-x64.exe','C:\Users\Test\.vscode\extensions\proba-0.4.1\server\serwer-proba.exe'
+zrzut
+klik 170 289
+czekaj 3
+zrzut

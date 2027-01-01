@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\dbg-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 30 | Out-String -Width 1500
+XX

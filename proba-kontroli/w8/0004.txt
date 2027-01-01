@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\baza.txt -Tail 12 | Out-String -Width 200; $d=Get-Volume -DriveLetter D; "D wolne: " + $d.SizeRemaining; (Get-MpComputerStatus).Real …  [20.6 s]
+v22.24.0
+
+D wolne: 236057161728
+False

@@ -1,0 +1,10 @@
+klik 745 237
+czekaj 1
+klik 960 150
+czekaj 2
+klik 390 392
+czekaj 2
+zrzut
+klik 400 490
+czekaj 1
+zrzut

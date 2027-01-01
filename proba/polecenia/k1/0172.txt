@@ -1,0 +1,7 @@
+klik 779 508
+czekaj 25
+zrzut
+klawisz enter
+czekaj 12
+zrzut
+psu foreach($p in "$env:APPDATA\Code","$env:USERPROFILE\.vscode","$env:LOCALAPPDATA\Programs\Microsoft VS Code"){ $f=@(Get-ChildItem $p -Recurse -Force -File -EA 0); "{0}: {1}, {2} plikow, {3:N1} MB" -f $p,(Test-Path $p),$f.Count,(($f|measure Length -Sum).Sum/1MB) }

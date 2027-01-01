@@ -1,0 +1,13 @@
+limit 300
+ps auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable | Out-Null; auditpol /set /subcategory:"{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable | Out-Null; "audyt wlaczony"
+klik 72 153
+czekaj 6
+klik 270 93
+tekst Firefox
+czekaj 2
+klik 290 243
+czekaj 2
+zrzut
+klik 243 832
+czekaj 3
+zrzut

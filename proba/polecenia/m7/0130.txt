@@ -1,0 +1,5 @@
+bez-zrzutu
+limit 200
+psu <<XKX
+C:\g\pytania.exe \\nas\dane\g\male-1000 400 2>&1
+XKX

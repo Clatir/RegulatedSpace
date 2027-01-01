@@ -1,0 +1,7 @@
+klik 346 453
+czekaj 1
+klik 568 453
+czekaj 25
+zrzut
+spokoj 200
+zrzut

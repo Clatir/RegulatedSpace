@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\stare-test.txt -Tail 80 -Encoding UTF8 | Out-String -Width 1500
+XX

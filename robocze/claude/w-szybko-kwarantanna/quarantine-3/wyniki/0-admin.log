@@ -1,0 +1,53 @@
+2027-01-01T16:48:33.243Z INFO bilet 10bea4832f1047cfa4af7ddaa4b57333, rodzaj purge
+2027-01-01T16:48:34.796Z INFO bilet 23f2ab563a104dd7aa834711e2a6769e, rodzaj purge
+2027-01-01T16:48:34.850Z ERROR nie usuwam 2507a8cb294e466390396690873afda8: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T16:48:35.164Z INFO bilet 2b33ebc0233247ddae4a066775b3b95d, rodzaj purge
+2027-01-01T16:49:38.238Z INFO bilet 7c92a03d7917408791928d6ad7c76a64, rodzaj purge
+2027-01-01T16:49:39.300Z WARN zostało w kwarantannie: 2507a8cb294e466390396690873afda8: b: otwarcie: 0xC0000043
+2027-01-01T16:49:40.906Z ERROR 30: bilet: 0xC0000034
+2027-01-01T16:49:40.967Z ERROR 31: wiek biletu 660043 ms
+2027-01-01T16:49:41.015Z ERROR 34: prawa biletu: obcy właściciel
+2027-01-01T16:49:41.128Z ERROR nie usuwam a993aff40e76417492821154ae5019f7: zawartość zmieniła się od pytania o zgodę
+2027-01-01T16:49:41.332Z ERROR nie usuwam fa2688f04526445499e3ca885639d81e: zawartość zmieniła się od pytania o zgodę
+2027-01-01T16:49:41.409Z ERROR 34: zawartość biletu
+2027-01-01T16:49:41.520Z ERROR nie usuwam fa2688f04526445499e3ca885639d81e: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T16:49:41.702Z ERROR 11: numer biletu
+2027-01-01T16:49:44.536Z WARN zostało w kwarantannie: c572120b0b3a46c7a078dc4dbc12a8d3: b: otwarcie: 0xC0000043
+2027-01-01T16:49:46.332Z ERROR nie usuwam 1f0fb4e524c8464ab13d969fcf476211: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T16:49:59.432Z WARN zostało w kwarantannie: 94ace4c82075461789798161289f3515: usuwanie zostało przerwane
+2027-01-01T16:50:02.827Z WARN zostało w kwarantannie: a6fa766158864866a99a4024ac9c90b7: 1: otwarcie: 0xC0000043
+2027-01-01T16:50:04.407Z WARN zostało w kwarantannie: 6df2a857f17945ad85a0c34131973ece: 1: otwarcie: 0xC0000043
+2027-01-01T16:50:14.596Z WARN zostało w kwarantannie: a3013fa71b41470d96ffea8984983e6f: 1: otwarcie: 0xC0000043
+2027-01-01T16:50:14.627Z ERROR dziennik po usuwaniu a3013fa71b41470d96ffea8984983e6f: System.InvalidOperationException: nieprzewidziany błąd z testu  |    at RegulatedSpace.QuarantinePoints.Asked(String point)  |    at RegulatedSpace.QuarantineTables.SumOf(String id, Func`1 count)  |    at RegulatedSpace.QuarantinePurge.Tell(Thing x, QuarantineStore s, QuarantineTables tables)
+2027-01-01T16:50:22.664Z WARN zostało w kwarantannie: c7d123cc58c4423da3fb42171767c202: 1: otwarcie: 0xC0000043
+2027-01-01T16:50:22.668Z WARN liczenie tego, co zostało, c7d123cc58c4423da3fb42171767c202: odpowiedź zmieniona przez test
+2027-01-01T16:50:30.653Z ERROR nie usuwam b0c55c914f2044e08d9f392054920005: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f392054920009: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f392054920006: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f392054920008: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f392054920003: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f39205492000d: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f39205492000e: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f39205492000f: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f392054920010: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f392054920011: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f392054920012: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.655Z ERROR nie usuwam b0c55c914f2044e08d9f39205492000a: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f392054920014: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f392054920015: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f392054920016: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f392054920017: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f392054920018: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f39205492000c: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f39205492001a: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f39205492001b: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f39205492001c: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f39205492001d: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f392054920013: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f39205492000b: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.657Z ERROR nie usuwam b0c55c914f2044e08d9f392054920019: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.659Z ERROR nie usuwam b0c55c914f2044e08d9f392054920004: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.659Z ERROR nie usuwam b0c55c914f2044e08d9f392054920001: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.659Z ERROR nie usuwam b0c55c914f2044e08d9f39205492001e: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.659Z ERROR nie usuwam b0c55c914f2044e08d9f392054920002: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem
+2027-01-01T16:50:30.659Z ERROR nie usuwam b0c55c914f2044e08d9f392054920007: ta wersja nie usuwa jeszcze rzeczy przeniesionych razem

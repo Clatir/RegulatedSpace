@@ -1,0 +1,5 @@
+2027-01-01T16:40:39.127Z INFO start 1.1.5, proces 7588
+2027-01-01T16:40:41.414Z INFO naraz: 8
+2027-01-01T16:40:42.922Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T16:40:43.140Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T16:40:43.141Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-bf4dfaad

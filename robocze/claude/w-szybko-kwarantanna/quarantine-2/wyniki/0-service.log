@@ -1,0 +1,25 @@
+2027-01-01T16:46:28.947Z INFO start 1.1.5, proces 2872
+2027-01-01T16:53:55.322Z INFO start 1.1.5, proces 5020
+2027-01-01T16:53:55.382Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 44c1c03e194a4d7d93c319fece426cf1
+2027-01-01T16:53:55.388Z WARN wpis kwarantanny 44c1c03e194a4d7d93c319fece426cf1: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T16:54:11.924Z WARN wpis kwarantanny de6528bac5784f79b56cfa2d33da06ca dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T16:55:13.896Z WARN wpis kwarantanny 4fa3d1a7902c46cea1ed43143d679a1a dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T16:56:20.590Z WARN rzecz po przeniesieniu 3e610f69f1bc4612bce37c9be4d1cc7f: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
+2027-01-01T16:56:46.200Z INFO naraz: 8
+2027-01-01T16:56:51.732Z INFO naraz: 8
+2027-01-01T16:56:57.301Z INFO naraz: 8
+2027-01-01T16:57:02.852Z INFO naraz: 8
+2027-01-01T16:57:19.192Z INFO naraz: 8
+2027-01-01T16:57:19.237Z INFO naraz: 8
+2027-01-01T16:57:19.285Z INFO naraz: 8
+2027-01-01T16:57:19.331Z INFO naraz: 8
+2027-01-01T16:57:19.379Z INFO naraz: 8
+2027-01-01T16:57:19.433Z INFO naraz: 8
+2027-01-01T16:57:33.499Z INFO naraz: 8
+2027-01-01T16:59:25.261Z WARN wpis kwarantanny b09836ca71f9433bbaa8b3c87378e3e1: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T16:59:25.261Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T16:59:25.317Z WARN wpis kwarantanny b09836ca71f9433bbaa8b3c87378e3e1: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T16:59:25.317Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T16:59:25.336Z WARN wpis kwarantanny b09836ca71f9433bbaa8b3c87378e3e1: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T16:59:25.336Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T16:59:35.292Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass53.<>c__DisplayClass5b.<AllowBack>b__52()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)

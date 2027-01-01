@@ -68,6 +68,17 @@ describe('moving to another disk', () => {
     for (const p of ['a:b', 'a\\\\b', 'a\\..\\b', 'a.\\b', 'a \\b', 'a*', 'a/b']) expect(net([`P ${p}`])[0], p).not.toBe('ok')
   })
 
+  it('says why the trial did not work, and not that the server cannot do it', () => {
+    const [right, busy, locked, other, mute] = net(['R 5|Odmowa dostępu.', 'R 32|Proces nie może uzyskać dostępu do pliku.', 'R 33|Plik zablokowany.', 'R 58|Określony serwer nie może wykonać żądanej operacji.', 'R 58|']) as [string, string, string, string, string]
+    expect(right).toContain('nie pozwala Twojemu kontu')
+    // Somebody has something open there for a moment: another place is not the only way out.
+    for (const t of [busy, locked]) expect(t).toMatch(/otwarte w innym programie.*Spróbuj jeszcze raz/)
+    expect(other).toContain('Odpowiedź serwera: Określony serwer nie może wykonać żądanej operacji. Wybierz')
+    expect(mute).not.toContain('Odpowiedź')
+    for (const t of [busy, other, mute]) expect(t).not.toMatch(/nie pozwala|nie umie/)
+    expect(net(['B 123|Nazwa jest niepoprawna.', 'B 5|Odmowa dostępu.'])).toEqual(['Serwer nie przyjmuje takiej nazwy: „CON”.', 'Serwer nie przyjmuje takiej nazwy: „CON”. Odpowiedź serwera: Odmowa dostępu.'])
+  })
+
   it('takes two ways for one place only when what it wrote there is seen from both', () => {
     // Folders as number/date from the root down; `f:t` = seen from that one of the first way below that one of the second.
     expect(net(['D 5/1,7/1|5/1,7/1,8/1|1:1'])[0]).toContain('do samej siebie')

@@ -1,0 +1,51 @@
+> klik 940 363  [0.3 s]
+> czekaj 1  [1.0 s]
+> ps Get-CimInstance Win32_Process | ? CommandLine -match 'trzymaj.ps1' | % { "$($_.ProcessId) $($_.Name)"; Invoke-CimMethod $_ Terminate | Out-Null }; Sta …  [4.0 s]
+3268 powershell.exe
+pocof1
+porest1
+porest2
+pozm1
+przed1
+start
+arch1.txt
+arch2.txt
+arch3.txt
+atryb.ps1
+cz1-LocalGoogleChromeUserDataDefaultCache.txt
+cz1-LocalMicrosoftEdgeUserDataDefaultCache.txt
+cz1-LocalMozillaFirefoxProfiles.txt
+cz1-LocalTemp.txt
+cz2-Temp.txt
+dane.ps1
+dane2.ps1
+dysk.ps1
+ea.ps1
+filmy1.txt
+filmy2.txt
+g1.txt
+ile.ps1
+kopia1.txt
+kwar.ps1
+licz.ps1
+obc.txt
+obc0.ps1
+obciaz.ps1
+odcisk.ps1
+porownaj.ps1
+pr1.txt
+proc.ps1
+przegl.ps1
+roznice.ps1
+stan.ps1
+trzymaj.ps1
+uchwyt.ps1
+
+[błędy] Invoke-CimMethod : Cannot bind parameter 'Arguments'. Cannot convert the "Terminate" value of type "System.String" to t
+ ype "System.Collections.IDictionary".
+ At line:2 char:124
+ + ... { "$($_.ProcessId) $($_.Name)"; Invoke-CimMethod $_ Terminate | Out-N ...
+ +                                                         ~~~~~~~~~
+     + CategoryInfo          : InvalidArgument: (:) [Invoke-CimMethod], ParameterBindingException
+     + FullyQualifiedErrorId : CannotConvertArgumentNoMessage,Microsoft.Management.Infrastructure.CimCmdlets.InvokeCimM 
+    ethodCommand

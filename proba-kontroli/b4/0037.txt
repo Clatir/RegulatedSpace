@@ -1,0 +1,62 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 60 | % { $_.Substring(0, [Math]::Min(190, $_.Length)) }  [0.2 s]
+03:08:28.507 === odniesienie:srednie:D:3
+03:09:22.471 cisza po 50972 ms
+03:09:33.341 cisza po 3026 ms
+03:10:20.022 cisza po 41883 ms
+03:10:30.857 cisza po 3006 ms
+03:11:33.721 cisza po 62073 ms
+03:11:34.139 WYNIK {"op":"odniesienie","dane":"srednie","dysk":"D","zimno":false,"plikow":1000,"bajtow":2000000000,"proba":1,"move":10.1,"zmiana-pewna":7.2,"rmdir":196,"usun-8-watkow":126,"r
+03:12:13.057 cisza po 37874 ms
+03:12:55.777 cisza po 40360 ms
+03:13:53.703 cisza po 57077 ms
+03:14:35.876 cisza po 41412 ms
+03:16:06.406 cisza po 89749 ms
+03:16:06.841 WYNIK {"op":"odniesienie","dane":"srednie","dysk":"D","zimno":false,"plikow":1000,"bajtow":2000000000,"proba":2,"move":9.3,"zmiana-pewna":7.3,"rmdir":200,"usun-8-watkow":118,"ro
+03:17:01.504 cisza po 51962 ms
+03:17:58.363 cisza po 56045 ms
+03:19:02.816 cisza po 63579 ms
+03:19:43.437 cisza po 39861 ms
+03:20:40.811 cisza po 56538 ms
+03:20:41.215 WYNIK {"op":"odniesienie","dane":"srednie","dysk":"D","zimno":false,"plikow":1000,"bajtow":2000000000,"proba":3,"move":9.5,"zmiana-pewna":8,"rmdir":181,"usun-8-watkow":119,"robo
+03:20:41.229 === folder:duzy:D:3
+03:21:02.328 cisza po 13106 ms
+03:21:05.480 cisza po 2525 ms
+03:21:08.589 WYNIK {"op":"do-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":1,"zimno":false,"ms":468,"koniec":"Przeniesiono do kwarantanny: „pomiar-duzy”, 2,8 G
+03:21:12.238 cisza po 2515 ms
+03:21:13.789 WYNIK {"op":"przywroc","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":1,"zimno":false,"ms":111,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Pr
+03:21:16.374 cisza po 2530 ms
+03:21:20.199 WYNIK {"op":"do-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":1,"drugi":true,"zimno":false,"ms":463,"koniec":"Przeniesiono do kwarantanny: „pomiar
+03:21:23.955 cisza po 2514 ms
+03:21:25.995 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":1,"zimno":false,"ms":452,"koniec":"Usunięto trwale: 1 plik, 2,8 GB.×","et
+03:22:07.017 cisza po 39358 ms
+03:22:10.135 cisza po 2525 ms
+03:22:13.728 WYNIK {"op":"usun-trwale-z-dysku","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":1,"zimno":false,"ms":932,"koniec":"Usunięto trwale: 1 plik, 2,8 GB.×","etapy":[
+03:22:55.694 cisza po 40412 ms
+03:22:58.826 cisza po 2518 ms
+03:23:01.942 WYNIK {"op":"do-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":495,"koniec":"Przeniesiono do kwarantanny: „pomiar-duzy”, 2,8 G
+03:23:05.616 cisza po 2506 ms
+03:23:07.159 WYNIK {"op":"przywroc","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":122,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Pr
+03:23:09.718 cisza po 2508 ms
+03:23:13.540 WYNIK {"op":"do-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"drugi":true,"zimno":false,"ms":461,"koniec":"Przeniesiono do kwarantanny: „pomiar
+03:23:17.320 cisza po 2525 ms
+03:23:19.370 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":451,"koniec":"Usunięto trwale: 1 plik, 2,8 GB.×","et
+03:23:58.903 cisza po 37869 ms
+03:24:01.987 cisza po 2507 ms
+03:24:05.588 WYNIK {"op":"usun-trwale-z-dysku","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":899,"koniec":"Usunięto trwale: 1 plik, 2,8 GB.×","etapy":[
+03:24:47.513 cisza po 40372 ms
+03:24:50.618 cisza po 2527 ms
+03:24:53.714 WYNIK {"op":"do-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":3,"zimno":false,"ms":481,"koniec":"Przeniesiono do kwarantanny: „pomiar-duzy”, 2,8 G
+03:24:57.386 cisza po 2515 ms
+03:24:59.175 WYNIK {"op":"przywroc","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":3,"zimno":false,"ms":119,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Pr
+03:25:01.751 cisza po 2523 ms
+03:25:05.586 WYNIK {"op":"do-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":3,"drugi":true,"zimno":false,"ms":462,"koniec":"Przeniesiono do kwarantanny: „pomiar
+03:25:09.399 cisza po 2526 ms
+03:25:11.445 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":3,"zimno":false,"ms":459,"koniec":"Usunięto trwale: 1 plik, 2,8 GB.×","et
+03:25:48.483 cisza po 35317 ms
+03:25:51.606 cisza po 2516 ms
+03:25:55.177 WYNIK {"op":"usun-trwale-z-dysku","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":3,"zimno":false,"ms":934,"koniec":"Usunięto trwale: 1 plik, 2,8 GB.×","etapy":[
+03:25:55.178 === odniesienie:duzy:D:3
+03:26:37.655 cisza po 40926 ms
+03:27:17.426 cisza po 37881 ms
+03:27:57.043 cisza po 37788 ms
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,17 @@
+> siec on  [0.0 s]
+kabel sieciowy: on
+> czekaj 50  [50.0 s]
+> klik 1009 289  [0.3 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.2 s]
+> klik 618 611  [0.4 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> siec off  [0.0 s]
+kabel sieciowy: off
+> host find $DYSKI/nas -name 'p*.bin' | wc -l  [0.0 s]
+9716
+> czekaj 60  [60.0 s]
+> zrzut   [0.1 s]
+> host find $DYSKI/nas -name 'p*.bin' | wc -l  [0.0 s]
+9716

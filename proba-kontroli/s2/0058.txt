@@ -1,0 +1,29 @@
+> bez-zrzutu   [0.0 s]
+> ps gci C:\rs-test | select Name | Out-String; cmd /c "rmdir /s /q C:\rs-test\siec-2"; cmd /c "net use * /delete /y" | Out-Null  [0.3 s]
+Name                                
+----                                
+cudze                               
+konta                               
+miejsce                             
+okno                                
+podstawiony                         
+programy                            
+przenoszenie-siec                   
+samba                               
+siec                                
+siec-2                              
+0123456789abcdef0123456789abcdef.rss
+diskpart-siec.txt                   
+dysk-fat.vhdx                       
+dysk-siec.vhdx                      
+siec-1.rss                          
+siec-2.rss                          
+siec-duzo.rss                       
+siec-nazwy.rss                      
+skan-exfat.rss                      
+skan-fat32.rss                      
+skan-refs.rss
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\nowe3`r`nset CI=1`r`nrmdir /s /q C:\rs-test\programy`r`ncall npx playwright test -c playwright.windows …  [0.3 s]
+SUCCESS: The scheduled task "rs-testy-nowe3" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-nowe3".

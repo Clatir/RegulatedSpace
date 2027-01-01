@@ -1,0 +1,13 @@
+bez-zrzutu
+limit 280
+ps <<X
+foreach($r in 1..5){
+ cmd /c rd /s /q D:\g-dane\ref 2>$null; C:\g\narz.exe zrzuc C D | Out-Null; Start-Sleep 1
+ $t=[Diagnostics.Stopwatch]::StartNew()
+ robocopy C:\g-dane\male-30000 D:\g-dane\ref /E /MT:16 /NFL /NDL /NJH /NJS /NP | Out-Null; $a=$t.ElapsedMilliseconds
+ C:\g\narz.exe zrzuc D | Out-Null; $b=$t.ElapsedMilliseconds
+ $p=@('C:\g-dane\male-30000','D:\g-dane\ref') | % { Start-Process C:\g\krzywa.exe "small $_ 8" -PassThru -WindowStyle Hidden }; $p | % { $_.WaitForExit() }; $c=$t.ElapsedMilliseconds
+ "kopia $a, zrzut $($b-$a), odczyt obu $($c-$b), razem $c"
+}
+cmd /c rd /s /q D:\g-dane\ref
+X

@@ -1,0 +1,7 @@
+> klawisz alt-f4  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 72 119  [0.3 s]
+> czekaj 4  [4.0 s]
+> klik 842 123  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

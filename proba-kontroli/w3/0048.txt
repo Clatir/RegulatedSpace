@@ -1,0 +1,30 @@
+> czekaj 15  [15.0 s]
+> psu Get-Process | ? { $_.Name -match 'Regulated|rs-|RS-|consent' } | select Name,Id,StartTime,Path | ft -AutoSize | Out-String -Width 200; (Get-Item 'C:\U …  [5.2 s]
+
+Name             Id StartTime          Path                                                                              
+----             -- ---------          ----                                                                              
+RegulatedSpace 2408 1.01.2027 11:09:48 C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe           
+RegulatedSpace 4072 1.01.2027 11:09:48 C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe           
+RegulatedSpace 4612 1.01.2027 11:09:48 C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe           
+RegulatedSpace 6700 1.01.2027 11:09:48 C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe           
+rs-agent       7092 1.01.2027 11:09:49 C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe
+rs-service     1264                                                                                                      
+RS-spis        6248 1.01.2027 11:21:37                                                                                   
+
+
+
+
+
+FullName      : C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe
+Length        : 250922496
+LastWriteTime : 1.01.2027 08:17:40
+
+FullName      : C:\Users\Test\AppData\Local\Programs\regulated-space\Uninstall RegulatedSpace.exe
+Length        : 139378
+LastWriteTime : 1.01.2027 08:17:42
+
+
+
+
+C:\Users\Test\AppData\Local\Programs\regulated-space
+C:\Program Files\RegulatedSpace

@@ -1,0 +1,16 @@
+klik 962 271
+czekaj 5
+zrzut
+host ls -la $DYSKI/nas; find $DYSKI/nas -maxdepth 4 | grep -v -e 2024-M -e 2025-T | head -20
+klik 72 255
+czekaj 4
+zrzut
+siec off
+czekaj 2
+klik 72 85
+czekaj 2
+klik 72 255
+czekaj 12
+zrzut
+czekaj 30
+zrzut

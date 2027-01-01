@@ -1,0 +1,48 @@
+> siec off  [0.0 s]
+kabel sieciowy: off
+> klik 1415 10  [0.3 s]
+> czekaj 4  [4.0 s]
+> ps Stop-Service w32time -Force -ea 0; Set-Service w32time -StartupType Disabled; Set-Date '2027-07-05 12:00:00'  [1.6 s]
+
+poniedziałek, 5 lipca 2027 12:00:00
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [10.6 s]
+> czekaj 15  [15.0 s]
+> klik 72 153  [0.3 s]
+> czekaj 10  [10.0 s]
+> klik 483 93  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 72 85  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 451 106  [0.3 s]
+> czekaj 20  [20.0 s]
+> spokoj 120  [1.2 s]
+> klik 657 314  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 412 472  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> ps Get-Date  [1.6 s]
+
+poniedziałek, 5 lipca 2027 12:01:11
+> klik 1415 10  [0.3 s]
+> czekaj 4  [4.0 s]
+> ps Set-Date '2028-01-02 00:10:00'  [1.6 s]
+
+niedziela, 2 stycznia 2028 00:10:00
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [19.0 s]
+> czekaj 15  [15.0 s]
+> klik 72 51  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> klik 72 221  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> klik 72 255  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 327 93  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> ps Get-Date  [2.0 s]
+
+niedziela, 2 stycznia 2028 00:10:56

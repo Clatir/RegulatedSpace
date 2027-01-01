@@ -1,0 +1,9 @@
+kolko 800 600 -40
+czekaj 1
+klik 984 699
+czekaj 6
+klik 989 595
+czekaj 6
+kolko 800 600 7
+czekaj 3
+zrzut

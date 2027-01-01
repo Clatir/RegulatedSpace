@@ -1,0 +1,4 @@
+bez-zrzutu
+psu <<X
+$env:RS='1'; $env:RSPROF='1';  cd C:\g; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c node przen.mjs 1 male-3000@CD p0=C:\rs\p0\build\helper  > C:\g\b162439.txt 2>&1 & echo KONIEC >> C:\g\b162439.txt'
+X

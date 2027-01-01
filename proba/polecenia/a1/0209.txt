@@ -1,0 +1,4 @@
+klik 618 606
+czekaj 15
+zrzut
+ps foreach($p in 'C:\Program Files\Google','C:\Users\Test\AppData\Local\Google\Chrome'){$m=gci $p -Recurse -Force -File -ea 0|measure Length -Sum; "$p $($m.Count) $([math]::Round($m.Sum/1MB,1)) MB"}

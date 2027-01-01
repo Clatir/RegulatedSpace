@@ -1,0 +1,44 @@
+> bez-zrzutu   [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\usn.ps1') | Out-Null …  [0.3 s]
+1853
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\usn.ps1 2>&1 | Out-String -Width 300  [1.2 s]
+=== trzymane: False
+po kroku 1
+3633803704 "f" "Security change"
+3633803768 "f" "Security change | Close"
+3633803832 "p.txt" "Security change"
+3633803904 "p.txt" "Security change | Close"
+3633803976 "p.txt" "Security change"
+3633804048 "p.txt" "Security change | Close"
+3633804120 "p.txt" "Data overwrite"
+3633804192 "p.txt" "Data overwrite | Close"
+po kroku 2
+3633804264 "f" "Security change"
+3633804328 "f" "Security change | Close"
+3633804392 "p.txt" "Security change"
+3633804464 "p.txt" "Security change | Close"
+3633804536 "p.txt" "Security change"
+3633804608 "p.txt" "Security change | Close"
+3633804680 "p.txt" "Data overwrite"
+3633804752 "p.txt" "Data overwrite | Close"
+po kroku 3
+3633804824 "f" "Security change"
+3633804888 "f" "Security change | Close"
+3633804952 "p.txt" "Security change"
+3633805024 "p.txt" "Security change | Close"
+3633805096 "p.txt" "Security change"
+3633805168 "p.txt" "Security change | Close"
+3633805240 "p.txt" "Data overwrite"
+3633805312 "p.txt" "Data overwrite | Close"
+zamkniÄ™te
+=== trzymane: True
+uchwyty 3048 3052
+po kroku 1
+3633805384 "f" "Security change"
+3633805448 "p.txt" "Security change"
+3633805520 "p.txt" "Data overwrite | Security change"
+po kroku 2
+po kroku 3
+zamkniÄ™te
+3633806016 "f" "Security change | Close"
+3633806080 "p.txt" "Data overwrite | Security change | Close"

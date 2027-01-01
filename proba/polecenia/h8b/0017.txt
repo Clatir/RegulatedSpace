@@ -1,0 +1,2 @@
+bez-zrzutu
+psu! Get-Process node,rs-agent,powershell,MsMpEng -EA 0 | select Id,Name,CPU,StartTime | ft -auto | Out-String; Get-ChildItem D:\pary -EA 0 | % { "$($_.Name) $((Get-ChildItem $_.FullName | measure).Count)" }; Get-Content C:\rs\out-sumy2.txt -Tail 5

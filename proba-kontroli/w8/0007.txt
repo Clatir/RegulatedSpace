@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> limit 500  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [0.2 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Pliki.cs') | Out-Null …  [0.2 s]
+1074
+> ps & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:C:\rs\pliki.exe C:\rs\Pliki.cs …  [86.0 s]
+5604dec1 Otwarcie skanu: końcówki nazw poznawane po literach, bez tworzenia tekstu z każdej
+programow 4
+[32m✓ built in 339ms[39m
+
+800000 plikow w 81364 ms

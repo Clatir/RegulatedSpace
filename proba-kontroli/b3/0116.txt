@@ -1,0 +1,30 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\baza4-test.txt -Encoding utf8 | Select-String "^ +(ok|x)|code|error.:|passed|failed|KONIEC|Expected|Received|^ +>" | Out-String -Width 260  [0.2 s]
+
+  x  1 tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy false: przywracanie i trwałe usuwanie działają, plik i folder (7.1s)
+::error file=tests\windows\quarantine.spec.ts,title=tests\windows\quarantine.spec.ts%3A3186%3A36 › dysk zapełniony do ostatniego bajtu%2C krótkie nazwy false%3A przywracanie i trwałe usuwanie działają%2C plik i folder,line=3204,col=38::  1) tests\windows\quara
+ntine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy false: przywracanie i trwałe usuwanie działają, plik i folder %0A    Error: expect(received).toBe(expected) // Object.is equality%0A%0A    Expected: 0%0A    Received: 1%0A%0A      3202 
+|     await back(ids[0]!)%0A      3203 |     expect(readFileSync(paths[0]!)).toHaveLength(5000)%0A    > 3204 |     expect(statfsSync('V:\\').bfree).toBe(0)%0A           |                                      ^%0A      3205 |     const t = await ticket(ids[1]!,
+ ids[2]!)%0A      3206 |     expect(purge(t)).toBe(0)%0A      3207 |     expect(await page()).toMatchObject({ total: 0 })%0A        at C:\rs\baza4\tests\windows\quarantine.spec.ts:3204:38%0A        at smallDisk (C:\rs\baza4\tests\windows\quarantine.spec.ts:317
+8:5)%0A        at C:\rs\baza4\tests\windows\quarantine.spec.ts:3188:3
+  x  2 tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy true: przywracanie i trwałe usuwanie działają, plik i folder (7.2s)
+::error file=tests\windows\quarantine.spec.ts,title=tests\windows\quarantine.spec.ts%3A3186%3A36 › dysk zapełniony do ostatniego bajtu%2C krótkie nazwy true%3A przywracanie i trwałe usuwanie działają%2C plik i folder,line=223,col=58::  2) tests\windows\quarant
+ine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy true: przywracanie i trwałe usuwanie działają, plik i folder %0A    Error: expect(received).toEqual(expected) // deep equality%0A%0A    - Expected  - 1%0A    + Received  + 7%0A%0A    - Ar
+ray []%0A    + Array [%0A    +   Object {%0A    +     "code": "blad",%0A    +     "error": "Nie udało się: restore.json: 0xC000007F",%0A    +     "id": "f8fab815cef54b399249ace8f85b7a2e",%0A    +   },%0A    + ]%0A%0A      221 | /** Everything has to come back.
+ */%0A      222 | async function back(...ids: string[]): Promise<void> {%0A    > 223 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])%0A          |                                                          ^%0A      224 | }%0A      225 | i
+nterface Page {%0A      226 |   items: QuarantineItem[]%0A        at back (C:\rs\baza4\tests\windows\quarantine.spec.ts:223:58)%0A        at C:\rs\baza4\tests\windows\quarantine.spec.ts:3202:5%0A        at smallDisk (C:\rs\baza4\tests\windows\quarantine.spec.t
+s:3178:5)%0A        at C:\rs\baza4\tests\windows\quarantine.spec.ts:3188:3
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: 0
+    Received: 1
+    > 3204 |     expect(statfsSync('V:\\').bfree).toBe(0)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 7
+    +     "code": "blad",
+    +     "error": "Nie udało się: restore.json: 0xC000007F",
+    > 223 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+  2 failed
+::notice title=🎭 Playwright Run Summary::  2 failed%0A    tests\windows\quarantine.spec.ts:3186:36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy false: przywracanie i trwałe usuwanie działają, plik i folder %0A    tests\windows\quarantine.spec.ts:3186:
+36 › dysk zapełniony do ostatniego bajtu, krótkie nazwy true: przywracanie i trwałe usuwanie działają, plik i folder 
+KONIEC 1

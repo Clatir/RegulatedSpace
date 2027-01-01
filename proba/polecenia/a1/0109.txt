@@ -1,0 +1,6 @@
+zrzut
+host date +%T; smbstatus -L 2>/dev/null | tail -12
+ps gci D:\ -Force | ft Name,LastWriteTime -auto | out-string
+czekaj 30
+zrzut
+host date +%T; smbstatus -L 2>/dev/null | tail -12

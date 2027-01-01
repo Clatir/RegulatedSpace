@@ -196,6 +196,7 @@ namespace RegulatedSpace.Files
                         e.Name = Marshal.PtrToStringUni(IntPtr.Add(b, at + 104), Marshal.ReadInt32(b, at + 60) / 2);
                         e.Attributes = (uint)Marshal.ReadInt32(b, at + 56);
                         e.Folder = (e.Attributes & Native.ATTR_DIRECTORY) != 0;
+                        e.Reference = Marshal.ReadInt64(b, at + 96);
                         // For a link this field holds its tag, otherwise the size of extended attributes.
                         if ((e.Attributes & Native.ATTR_REPARSE) != 0) e.Tag = (uint)Marshal.ReadInt32(b, at + 64);
                         if (e.Name != "." && e.Name != "..") all.Add(e);

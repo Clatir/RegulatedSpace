@@ -382,6 +382,8 @@ namespace RegulatedSpace.Files
                 l.Attributes = e.Attributes;
                 l.Folder = (e.Attributes & Native.ATTR_DIRECTORY) != 0;
                 if ((e.Attributes & Native.ATTR_REPARSE) != 0) l.Tag = e.ReparseTag;
+                // All ones: the number did not fit.
+                if (e.FileId != ulong.MaxValue) l.Reference = (long)e.FileId;
                 return l;
             });
         }

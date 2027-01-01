@@ -93,6 +93,8 @@ namespace RegulatedSpace.Files
             readonly Queue<KeyValuePair<Entry, Step>> ready = new Queue<KeyValuePair<Entry, Step>>();
             /// <summary>Names of a file whose name before them is not finished.</summary>
             readonly Dictionary<Entry, KeyValuePair<Entry, Step>> waiting = new Dictionary<Entry, KeyValuePair<Entry, Step>>();
+            /// <summary>Numbers of the files somebody is at, and their other names that wait: an opening may keep everybody else out.</summary>
+            readonly Dictionary<long, Queue<KeyValuePair<Entry, Step>>> taken = new Dictionary<long, Queue<KeyValuePair<Entry, Step>>>();
             int busy;
             bool over;
 
@@ -180,7 +182,7 @@ namespace RegulatedSpace.Files
                 while (ready.Count > 0)
                 {
                     KeyValuePair<Entry, Step> one = ready.Dequeue();
-                    if (Needless(one.Key)) continue;
+                    if (Needless(one.Key) || Taken(one)) continue;
                     e = one.Key;
                     up = one.Value;
                     return true;
@@ -199,6 +201,7 @@ namespace RegulatedSpace.Files
                             waiting[e.After] = new KeyValuePair<Entry, Step>(e, s);
                             continue;
                         }
+                        if (Taken(new KeyValuePair<Entry, Step>(e, s))) continue;
                         up = s;
                         return true;
                     }
@@ -206,6 +209,33 @@ namespace RegulatedSpace.Files
                 }
                 e = null;
                 return false;
+            }
+
+            /// <summary>Another name of this file is being looked at, so this one comes after it; otherwise it is taken now.</summary>
+            bool Taken(KeyValuePair<Entry, Step> one)
+            {
+                long number = one.Key.Name.Folder ? 0 : one.Key.Name.Reference;
+                if (number == 0) return false;
+                Queue<KeyValuePair<Entry, Step>> after;
+                if (!taken.TryGetValue(number, out after))
+                {
+                    taken[number] = null;
+                    return false;
+                }
+                if (after == null) taken[number] = after = new Queue<KeyValuePair<Entry, Step>>();
+                after.Enqueue(one);
+                return true;
+            }
+
+            void Released(Entry e)
+            {
+                Queue<KeyValuePair<Entry, Step>> after;
+                if (e.Name.Folder || e.Name.Reference == 0 || !taken.TryGetValue(e.Name.Reference, out after)) return;
+                taken.Remove(e.Name.Reference);
+                if (after == null) return;
+                // The next of them takes it over and the others wait for that one.
+                while (after.Count > 0) ready.Enqueue(after.Dequeue());
+                Monitor.PulseAll(gate);
             }
 
             void Open(Step s)
@@ -278,6 +308,7 @@ namespace RegulatedSpace.Files
                 lock (gate)
                 {
                     busy--;
+                    Released(e);
                     if (bad != null && !(bad is Stopped) && (failed == null || Before(e, failedAt)))
                     {
                         failed = bad;

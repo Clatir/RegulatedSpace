@@ -32,6 +32,12 @@ namespace RegulatedSpace.MoveCli
                     foreach (int f in new[] { 0, 4, 9 }) top.Inside["f" + f].Inside["n" + i.ToString("00")] = one;
                     one.Links = 3;
                 }
+            if (what == "jeden plik")
+            {
+                Made one = File(w, 200, 500);
+                foreach (Made folder in top.Inside.Values.ToList()) for (int i = 0; i < 30; i++) folder.Inside["o" + i.ToString("00")] = one;
+                one.Links = 300;
+            }
             if (what == "dwa otwarte") top.Inside["f8"].Inside["p00"].OpenElsewhere = top.Inside["f3"].Inside["p19"].OpenElsewhere = true;
             w.Takes = delegate { return 1; };
             w.Begun = new HashSet<int>();

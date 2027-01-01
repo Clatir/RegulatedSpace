@@ -56,6 +56,10 @@ describe('moving to another disk', () => {
     for (const what of ['nic', 'nazwy']) expect(crew(what, 1), what).toBe('przeniesione, taka sama, czytane 2/1, naraz 1')
   })
 
+  it('never has two names of one file open at once: each opening keeps everybody else out', () => {
+    for (const threads of [1, 2, 8, 16]) expect(crew('jeden plik', threads), String(threads)).toContain('przeniesione, taka sama, czytane 2/1')
+  })
+
   it('stops all of them at the first trouble, leaves no piece of a copy and says which file it was', () => {
     const disk = 'blad: Kopia różni się od oryginału: dysk D: zapisał inne dane niż te, które dostał. Sprawdź ten dysk. (Cel\\f5\\p07), naraz więcej'
     expect(crew('uszkodzona', 8)).toBe(disk)

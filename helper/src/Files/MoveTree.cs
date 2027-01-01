@@ -67,6 +67,8 @@ namespace RegulatedSpace.Files
         public string Name;
         public bool Folder;
         public uint Attributes, Tag;
+        /// <summary>The number of the file, the same for each of its names; 0 = not known.</summary>
+        public long Reference;
     }
 
     public struct Span

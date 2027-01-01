@@ -455,6 +455,9 @@ const many = (name: string): string => {
     for (let i = 0; i < 100; i++) writeFileSync(inside(f, i), `${f} ${i} `.repeat(600 + i * 7))
   }
   for (let f = 0; f < 40; f++) for (let i = 0; i < 100; i += 10) for (const other of [13, 27]) linkSync(inside(f, i), inside(f + other, 100 + i + other))
+  // One file under nine hundred names, side by side: whoever opens one of them keeps everybody out of the others.
+  writeFileSync(`${path}\\jeden.txt`, 'jeden '.repeat(400))
+  for (let i = 0; i < 900; i++) linkSync(`${path}\\jeden.txt`, `${path}\\jeden ${i}.txt`)
   for (let i = 0; i < 3; i++) writeFileSync(`${path}\\f0${i}\\długi.bin`, Buffer.alloc(9 * 1024 * 1024 + i * 4097, 65 + i))
   return path
 }
@@ -466,7 +469,7 @@ test('many files at once: names of one file, the reading back from the disk, and
   const target = `${DISK}Dużo naraz`
   wipe(target)
   // Before the picture: the folders remember that somebody has read their lists. Each file counts once, by its first name.
-  const first = (e: { name: string; isFile: () => boolean }): boolean => e.isFile() && !(Number.parseInt(e.name, 10) >= 100)
+  const first = (e: { name: string; isFile: () => boolean }): boolean => e.isFile() && !/^(1\d\d|jeden \d+)\.txt$/.test(e.name)
   const bytes = readdirSync(path, { recursive: true, withFileTypes: true }).filter(first).reduce((n, e) => n + statSync(join(e.parentPath, e.name)).size, 0)
   const before = exact(path)
   const was = picture(path)
@@ -491,7 +494,7 @@ test('many files at once: names of one file, the reading back from the disk, and
     const r = await move(path, target, { at: 'copied', then: () => void (read = fromDisk()) })
     read = fromDisk() - read
     console.log(`porównanie: ${read} B z dysku, kopia ma ${bytes} B`)
-    expect(r, JSON.stringify(r)).toMatchObject({ type: 'move.done', files: 4003 })
+    expect(r, JSON.stringify(r)).toMatchObject({ type: 'move.done', files: 4004 })
     expect(read).toBeGreaterThanOrEqual(bytes)
     same(picture(target), was, 'kopia wielu plików naraz')
     untouched(path, before, 'oryginał się zmienił')

@@ -19,6 +19,8 @@ namespace RegulatedSpace.MoveCli
         /// <summary>The disk will not remove it.</summary>
         public bool Stuck;
         public long Id, Created, Accessed, Written, Changed, Usn;
+        /// <summary>How many have it open so that nobody else may.</summary>
+        public int Alone;
         public uint Attributes;
         public int Links;
         public byte[] Rights, Extra;
@@ -117,6 +119,7 @@ namespace RegulatedSpace.MoveCli
         public Made Up;
         public string Name;
         public long Longest = long.MaxValue;
+        public bool Alone;
         readonly World world;
         readonly bool copy;
         /// <summary>A server keeps only what these say, and does not say when it leaves something out.</summary>
@@ -152,7 +155,7 @@ namespace RegulatedSpace.MoveCli
             {
                 Op();
                 if (copy) M.Accessed = world.Now += 10;
-                return M.Inside.Select(c => new Listed { Name = c.Key, Folder = c.Value.Folder, Attributes = c.Value.Attributes }).ToList();
+                return M.Inside.Select(c => new Listed { Name = c.Key, Folder = c.Value.Folder, Attributes = c.Value.Attributes, Reference = copy || !world.NoNumbers && !world.Renumbers ? c.Value.Id : 0 }).ToList();
             }
         }
 
@@ -225,7 +228,11 @@ namespace RegulatedSpace.MoveCli
             }
         }
 
-        public void Dispose() { }
+        public void Dispose()
+        {
+            if (Alone) Interlocked.Decrement(ref M.Alone);
+            Alone = false;
+        }
     }
 
     public sealed class MadeStream : IMoveData
@@ -382,8 +389,10 @@ namespace RegulatedSpace.MoveCli
                 Made m = top;
                 if (folder != null && !((MadeItem)folder).M.Inside.TryGetValue(name.Name, out m)) throw new DiskProblem(false, DiskProblem.FileNotFound, "nie ma");
                 if (use == Use.Look && m.Folder != name.Folder) throw new DiskProblem(false, DiskProblem.FileNotFound, "nie ma");
-                if (m.OpenElsewhere && use != Use.Look) throw new DiskProblem(false, DiskProblem.SharingViolation, "");
-                return new MadeItem(m, world, false);
+                if ((m.OpenElsewhere || m.Alone > 0) && use != Use.Look) throw new DiskProblem(false, DiskProblem.SharingViolation, "");
+                MadeItem item = new MadeItem(m, world, false) { Alone = use == Use.Alone && !m.Folder && !world.NoNumbers && !world.Renumbers };
+                if (item.Alone) Interlocked.Increment(ref m.Alone);
+                return item;
             }
         }
     }

@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','')  …  [0.2 s]
+ta sama usluga: True
+
+  ok 1 tests\windows\quarantine.spec.ts:3117:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (14.2s)
+  ok 2 tests\windows\quarantine.spec.ts:3158:1 › wspólne czekanie na dysk: błąd jednego pliku jest tylko jego, a dwa dyski dynamiczne to nie jeden (1.2s)

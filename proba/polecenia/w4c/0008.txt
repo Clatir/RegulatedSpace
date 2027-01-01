@@ -1,0 +1,2 @@
+kolko 714 500 -6
+czekaj 2

@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [0.3 s]
+06:29:18.659 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek","dysk":"C","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":328,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[13,"bin-progress: Czekam na odpowiedź w o
+06:29:21.507 cisza po 2508 ms
+> bez-zrzutu   [0.0 s]

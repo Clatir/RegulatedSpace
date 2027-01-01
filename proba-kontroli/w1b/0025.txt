@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps '@echo off …  [5.4 s]
+stare ustawienia: False, stara kopia: False
+SUCCESS: The scheduled task "rs-testy-nowe3" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-nowe3".
+
+
+Running 121 tests using 1 worker

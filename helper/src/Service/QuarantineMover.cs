@@ -561,7 +561,7 @@ namespace RegulatedSpace
                         QuarantinePoints.At("put.content");
                         // Both, and the folder they are in, before the thing moves.
                         DiskFlush.Lasting(list.SafeFileHandle, meta.SafeFileHandle);
-                        failed = c.Log == null ? null : Written(c, delegate() { QuarantineSeal.Begin(m.Id, entry.MetaHash); });
+                        failed = c.Log == null ? null : Written(c, OfSeals, delegate() { QuarantineSeal.Begin(m.Id, entry.MetaHash); });
                         if (c.Full != null) throw c.Full;
                         if (failed != null) throw new Refusal(Codes.Failed, failed + ", więc nic nie zostało przeniesione.");
                         siblings = Siblings(store, volume, g.Handle, !g.Directory && content.Shared, g.Reference, m.Id, c.Log);
@@ -578,7 +578,11 @@ namespace RegulatedSpace
                         QuarantinePoints.At("put.moved");
                         item = Held(entry);
                         // The rename is in the log of NTFS before this one; now that is on the disk too.
-                        failed = Written(c, delegate() { DiskFlush.Lasting(meta.SafeFileHandle); });
+                        failed = Written(c, store.Volume.Letter, delegate()
+                        {
+                            QuarantinePoints.Asked("put.settle");
+                            DiskFlush.Lasting(meta.SafeFileHandle);
+                        });
                     }
                     QuarantinePoints.At("put.count");
                     Settle(store, volume, entry, item, content, c, last, siblings, failed);
@@ -617,7 +621,7 @@ namespace RegulatedSpace
             bool reached = c.Log != null && (busy || DiskLog.Last(entry.Folder) != entry.Last || (now != null && (now.Last != last || now.Newest > last)));
             bool intact = now != null && !reached && now.Kept == content.Kept;
             bool differs = busy || (c.Same && now != null && !intact);
-            if (c.Log != null && now != null && !reached && failed == null) failed = Written(c, delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Seal, c.Log); });
+            if (c.Log != null && now != null && !reached && failed == null) failed = Written(c, OfSeals, delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Seal, c.Log); });
             if (!intact) siblings.Clear();
             else if (failed == null)
             {
@@ -632,11 +636,14 @@ namespace RegulatedSpace
             throw Withdrawn(store, entry, item, failed ?? changed, failed == null ? Codes.Changed : c.Full != null ? c.Full.Code : Codes.Failed, c, last, now ?? content, siblings);
         }
 
-        /// <summary>What went wrong with a seal, as the beginning of a sentence; null = it is on the disk.</summary>
-        static string Written(Action seal) { return Written(null, seal); }
+        /// <summary>The disk with the seals.</summary>
+        static string OfSeals { get { return Places.SystemDrive.Substring(0, 1); } }
 
-        /// <summary>The same; a full disk is told to `c` too, if there is one.</summary>
-        static string Written(Coming c, Action seal)
+        /// <summary>
+        /// What went wrong with a seal, or with the wait for the disk of the thing, as the beginning of a sentence; null = it is on the
+        /// disk. `letter` = that disk; that it is full is told to `c` too, if there is one.
+        /// </summary>
+        static string Written(Coming c, string letter, Action seal)
         {
             string why;
             try
@@ -649,7 +656,6 @@ namespace RegulatedSpace
                 why = e.Message;
                 if (DiskFull.Is(e))
                 {
-                    string letter = Places.SystemDrive.Substring(0, 1);
                     Log.Error("pełny dysk: " + why);
                     if (c != null) c.Full = new DiskFull(letter);
                     why = DiskFull.Words(letter);
@@ -927,7 +933,7 @@ namespace RegulatedSpace
         }
 
         /// <summary>In a mark: there are no numbers, which is not the same as the numbers of the day it came.</summary>
-        static readonly QuarantineSum Uncounted = new QuarantineSum(-1, -1);
+        static readonly QuarantineSum Uncounted = new QuarantineSum(-1, -1, -1);
 
         /// <summary>
         /// The way back of an open thing, under the name Windows has consented to or, `path` null, any that is free. With `last`,
@@ -938,7 +944,7 @@ namespace RegulatedSpace
             QuarantineVolume volume = VolumeOf(store.Volume);
             bool partial = e.State == QuarantineState.PartlyPurged;
             // After a removal that was broken off less comes back than had come, so that one is counted; the others are not, for it takes time.
-            QuarantineSum sum = !partial ? QuarantineSum.Came(e.Meta) : was != null ? new QuarantineSum(was.Files, was.Bytes) : QuarantineTables.SumOf(e.Id, delegate() { return QuarantineStore.Count(e, volume); });
+            QuarantineSum sum = !partial ? QuarantineSum.Came(e.Meta) : was != null ? was.Sum : QuarantineTables.SumOf(e.Id, delegate() { return QuarantineStore.Count(e, volume); });
             MakeAgain(ref parent, e.Meta, gone, store.Volume, who);
             string full = store.Volume.Letter + ":" + Back(store, e, item, parent, path == null ? null : path.Substring(2), last, partial ? sum ?? Uncounted : null);
             QuarantinePoints.At("restore.moved");
@@ -952,7 +958,7 @@ namespace RegulatedSpace
                     TakeBack(e, item, full);
                     if (there != null) throw No(QuarantineSeal.Touched);
                     // One that has just come has no seal that was checked: as if the program had ended before it got any.
-                    Written(delegate() { if (e.Seal == null) QuarantineSeal.Begin(e.Id, e.MetaHash); else QuarantineSeal.Doubt(e); });
+                    Written(null, OfSeals, delegate() { if (e.Seal == null) QuarantineSeal.Begin(e.Id, e.MetaHash); else QuarantineSeal.Doubt(e); });
                     throw No("Po przywróceniu nie udało się sprawdzić, czy to nadal ta sama rzecz (" + unread + "), więc wróciła do kwarantanny.");
                 }
             }
@@ -966,7 +972,7 @@ namespace RegulatedSpace
                 if (there != null && there.Kept == was.Kept && there.Last == end) SealAgain(store, volume, siblings, e.Item, end);
             }
             // The log of NTFS keeps the order on one disk. On another one than that of the journal the line could outlive the rename it tells of.
-            string unsettled = QuarantineJournal.On(store.Volume.Device) ? null : Written(delegate() { QuarantineFile.Settle(e.Folder, QuarantineMeta.Restoring); });
+            string unsettled = QuarantineJournal.On(store.Volume.Device) ? null : Written(null, store.Volume.Letter, delegate() { QuarantineFile.Settle(e.Folder, QuarantineMeta.Restoring); });
             if (unsettled != null) QuarantineJournal.Owed = true;
             bool written = unsettled == null && QuarantineJournal.TryAdd(QuarantineJournal.Restored, e.Id, full, sum, Tickets.NowMs(), 0);
             LeaveMiddle();

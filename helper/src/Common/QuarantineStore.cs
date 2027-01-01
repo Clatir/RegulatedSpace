@@ -953,8 +953,7 @@ namespace RegulatedSpace
             try
             {
                 QuarantinePoints.Asked("sum");
-                QuarantineContent now = count();
-                return new QuarantineSum(now.Files, now.Bytes);
+                return count().Sum;
             }
             catch (IOException e) { why = e.Message; }
             catch (UnauthorizedAccessException e) { why = e.Message; }

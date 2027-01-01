@@ -298,7 +298,12 @@ namespace RegulatedSpace
         }
 
         /// <summary>All that was done on its disk until now is there for good when this returns.</summary>
-        public void Settle() { DiskFlush.Lasting(Writing().SafeFileHandle); }
+        public void Settle()
+        {
+            // A list somebody has taken, or that says nothing, is no reason to wait for nothing.
+            if (log == null) Anew();
+            DiskFlush.Lasting(Writing().SafeFileHandle);
+        }
 
         /// <summary>The journal knows how it ended with these. Without this line the next look into the journal would only find the same once more.</summary>
         public void Over(IEnumerable<int> things)

@@ -25,6 +25,7 @@ from ntfs_surowy import Library, Raw  # noqa: E402
 
 MB = 1 << 20
 COMPRESSED, SPARSE, OFFLINE, SYSTEM, HIDDEN, RECALL, PINNED = 0x800, 0x200, 0x1000, 4, 2, 0x400000, 0x80000
+HAS_EA = 0x40000  # in a record of the file table only; in a list of a folder the same bit is RECALL_ON_OPEN
 TAG_WOF, TAG_CLOUD, TAG_JUNCTION, TAG_SYMLINK = 0x80000017, 0x9000601A, 0xA0000003, 0xA000000C
 LIST = {}
 
@@ -89,6 +90,17 @@ def write_at(path, pieces, length=None):
 
 def set_attributes(path, value):
     os.setxattr(path, 'system.ntfs_attrib_be', struct.pack('>I', value))
+
+
+def add_bits(image, bits):
+    """{number of a record: bits}: what the driver leaves out of `set_attributes` without a word, though Windows writes it."""
+    with Raw(image.path) as raw:
+        for number, more in bits.items():
+            b = raw.read(number)
+            at = raw.find(b, 0x10)[0]
+            at += struct.unpack_from('<H', b, at + 20)[0] + 32
+            struct.pack_into('<I', b, at, struct.unpack_from('<I', b, at)[0] | more)
+            raw.write(number, b)
 
 
 def set_reparse(path, tag, data):
@@ -455,10 +467,12 @@ def cloud(image):
             image.file(f, 'maly.txt', 100)
             marked += [(f + b'/tylko w chmurze.mp4', SPARSE | OFFLINE | RECALL), (f + b'/czesciowo.mp4', SPARSE | OFFLINE | RECALL), (f + b'/na dysku.docx', 0),
                        (f + b'/na zawsze.docx', PINNED), (f + b'/maly.txt', 0), (f, 0)]
+        bits = {record_of(path): attributes for path, attributes in marked}
         # Files first, folders last: the driver does not enter a folder with a tag it does not know.
         for path, attributes in marked + [(top, 0)]:
             set_attributes(path, attributes)
             set_reparse(path, TAG_CLOUD, struct.pack('<HH', 1, 200) + image.bytes(200))
+    add_bits(image, bits)
 
 
 @obraz('prawa', 'Pliki i foldery bez dostępu dla kogokolwiek, tysiąc różnych list uprawnień ($Secure z własnymi indeksami).')
@@ -485,12 +499,14 @@ def other_attributes(image):
             os.setxattr(image.file(f, 'obiekt %d' % i, 1), 'system.ntfs_object_id', image.bytes(16))
         g = folder(f, 'folder')
         image.file(g, 'w srodku.bin', 1)
+        bits = {record_of(path): HAS_EA for path in [f + b'/ea.bin', g]}
     ea = b''.join(struct.pack('<IBBH', 4096, 0, 3, 4084) + b'EA%d\0' % i + image.bytes(4084) for i in range(10))
     with Library(image.path) as lib:
         lib.write('/Atrybuty/ea.bin', 0xE0, '', ea)
         lib.write('/Atrybuty/folder', 0xE0, '', ea[:4096 * 3])
         lib.write('/Atrybuty/reparse.bin', 0xC0, '', struct.pack('<IHH', 0x80000099, 12000, 0) + image.bytes(12000))
         lib.write('/Atrybuty/logged.bin', 0x100, '$EFS', image.bytes(9000))
+    add_bits(image, bits)
 
 
 def extend(lib, image):

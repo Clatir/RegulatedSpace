@@ -1073,8 +1073,15 @@ namespace RegulatedSpace
             JObj entry = new JObj().Set("id", Json.Str(o, "id")).Set("at", Json.Long(o, "at", 0)).Set("what", what).Set("summary", summary).Set("path", other ? null : path)
                 .Set("files", Json.Long(o, "files", 0)).Set("bytes", Json.Long(o, "bytes", 0)).Set("ok", Json.Bool(o, "ok", false)).Set("undo", undo);
             if (!other && item != null && (what == QuarantineJournal.Moved || what == QuarantineJournal.Restored || what == QuarantineJournal.Purged)) entry.Set("item", item);
+            if (Json.Bool(o, "unsized", false)) entry.Set("unsized", true);
+            // Names of files went and no file did: then the numbers above are 0 and do not say so.
+            if (Json.Long(o, "names", 0) > 0) entry.Set("names", Json.Long(o, "names", 0));
             object stayed;
-            if (o.TryGetValue("stayed", out stayed)) entry.Set("stayed", stayed);
+            if (o.TryGetValue("stayed", out stayed))
+            {
+                QuarantineSum left = QuarantineSum.From(stayed as Dictionary<string, object>);
+                entry.Set("stayed", left == null ? null : left.Into(new JObj()));
+            }
             // Before 1.1.5 such a line had the numbers of the whole thing, and how much of it had gone nobody wrote down.
             else if (what == QuarantineJournal.Purged && !Json.Bool(o, "ok", false)) entry.Set("files", 0L).Set("bytes", 0L).Set("stayed", null);
             // On a disk that is not connected now, or cannot be read: nobody knows whether it can still go back.

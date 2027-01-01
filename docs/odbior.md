@@ -273,6 +273,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O52 Przeniesienie na NAS i z powrotem (1.1.0)
 - [ ] Odebrane
+- **Co już sprawdzono (1.1.5):** Samba 4.8, 4.15, 4.20 i 4.23 na Linuksie, w oknie na Windows 11: na serwer i z powrotem, zabity serwer, wyjęty kabel (4.23), pełny udział, folder bez praw. Zostaje prawdziwe urządzenie (Synology, QNAP) i dysk USB w nim.
 - **Jak sprawdzić:** „Przenieś na inny dysk” na folderze z kilkoma plikami, cel na dysku sieciowym. Potem w drugą stronę. Przy trzeciej próbie wyłącz Wi-Fi albo odłącz kabel w połowie i kliknij „Przerwij”. Jeśli używasz plików trybu offline, spróbuj też wtedy, gdy Windows pracuje bez połączenia. Jeśli do NAS-a jest podłączony dysk USB (exFAT), powtórz próbę na nim.
 - **Oczekiwany efekt:** Kopia jest porównana z oryginałem, a oryginał trafia do kwarantanny na swoim dysku. Po zerwaniu połączenia oryginał zostaje, program odpowiada zwykle do dwóch minut, najdłużej około trzech (po „Przerwij” do pół minuty) i mówi, gdzie leży niedokończona kopia. W trybie offline odmawia.
 - **Co oznacza błąd:** Brak oryginału i pełnej kopii naraz: nie używaj przenoszenia przez sieć i zgłoś. „Oryginał zmienił się” bez powodu: serwer numeruje pliki inaczej, niż zakładamy; zgłoś.

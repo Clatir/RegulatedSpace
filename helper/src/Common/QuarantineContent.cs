@@ -26,8 +26,11 @@ namespace RegulatedSpace
 
         /// <summary>Files and size on disk, each file with more than one name once and at its main name, as in the scan (T8).</summary>
         public long Files, Bytes;
+        /// <summary>How many names of files lie here, every one of them.</summary>
+        public long Names;
         /// <summary>Some file has another name elsewhere, so its space does not come back.</summary>
         public bool Shared;
+        public QuarantineSum Sum { get { return new QuarantineSum(Files, Bytes, Names); } }
         /// <summary>Every file and folder, the top one included.</summary>
         public readonly HashSet<long> References = new HashSet<long>();
         /// <summary>
@@ -312,6 +315,7 @@ namespace RegulatedSpace
         void Add(Asked asked, RecordFacts facts, long reference, string below)
         {
             bool again = !References.Add(reference);
+            if (!facts.Directory) Names++;
             if (!facts.Directory && facts.Names.Count > 1)
             {
                 ManyNames m;

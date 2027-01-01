@@ -12,10 +12,13 @@ namespace RegulatedSpace
     public static partial class ProcessTable
     {
         const int SystemProcessInformation = 5;
-        const uint LengthMismatch = 0xC0000004;
+        const int ProcessCommandLineInformation = 60;
+        const uint LengthMismatch = 0xC0000004, PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 
         [DllImport("ntdll.dll")]
         static extern uint NtQuerySystemInformation(int what, IntPtr buffer, int size, out int needed);
+        [DllImport("ntdll.dll")]
+        static extern int NtQueryInformationProcess(IntPtr process, int what, IntPtr buffer, int size, out int needed);
 
         [StructLayout(LayoutKind.Sequential)]
         struct MEMORYSTATUSEX
@@ -99,6 +102,28 @@ namespace RegulatedSpace
         {
             bool denied;
             using (HeldProcess h = HeldProcess.ToLook(pid, out denied)) return h == null ? null : h.Program;
+        }
+
+        /// <summary>null = Windows does not tell it of a process of another account, or the process has ended.</summary>
+        public static string CommandOf(long pid)
+        {
+            IntPtr h = Native.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+            if (h == IntPtr.Zero) return null;
+            // UNICODE_STRING and the text it points at, which is no longer than 64 KB.
+            const int Room = 16 + 65536;
+            IntPtr b = Marshal.AllocHGlobal(Room);
+            try
+            {
+                int got;
+                if (NtQueryInformationProcess(h, ProcessCommandLineInformation, b, Room, out got) != 0) return null;
+                IntPtr text = Marshal.ReadIntPtr(b, 8);
+                return text == IntPtr.Zero ? "" : Marshal.PtrToStringUni(text, (ushort)Marshal.ReadInt16(b) / 2);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(b);
+                Native.CloseHandle(h);
+            }
         }
 
         public static void Memory(out long total, out long used)

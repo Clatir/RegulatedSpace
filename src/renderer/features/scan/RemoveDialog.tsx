@@ -23,7 +23,7 @@ import { sizeOf } from './parts'
 import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
 import { useDisk, type DiskState } from './store'
 
-type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean; nowhere?: string[] } | { at: 'refused'; refused: PutResult[] }
+type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean; nowhere?: string[]; unsure?: true } | { at: 'refused'; refused: PutResult[] }
 
 function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
   const [step, setStep] = useState<Step>({ at: 'ask' })
@@ -71,7 +71,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
       if (!r.ok) {
         const lost = new Set(r.nowhere)
         if (lost.size) useDisk.setState((s) => ({ marked: s.marked.filter((m) => !lost.has(m.path)) }))
-        return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED, ...(lost.size && { nowhere: [...lost] }) })
+        return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED, ...(lost.size && { nowhere: [...lost] }), ...(r.unsure && { unsure: true }) })
       }
       const stayed = new Set(r.value.refused.map((x) => x.path))
       finish(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))) : null))
@@ -129,7 +129,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
         <NotMoved rows={step.refused} testId="remove-refused" otherwise="Nie udało się usunąć." />
       ) : (
         <>
-          <NotMoved rows={nowhereOf(nowhere)} testId="remove-refused" />
+          <NotMoved rows={nowhereOf(nowhere, step.at === 'failed' && step.unsure)} testId="remove-refused" />
           {listed.length > 0 && (
             <>
               {!nowhere.length && (

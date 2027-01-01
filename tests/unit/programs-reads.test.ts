@@ -251,7 +251,7 @@ describe('„Nie czekaj dalej”', () => {
     expect(t.asked).not.toContain('programs.uninstall.stop')
     await t.api.stopWaiting('Kosmos')
     const r = await all
-    expect(r).toMatchObject({ ok: true, value: { gone: true, waited: false, leftovers: [], gaps: [expect.stringMatching(/^Nie wiadomo, czy deinstalator programu „Kosmos” skończył\./)], recheck: true } })
+    expect(r).toMatchObject({ ok: true, value: { gone: true, waited: false, leftovers: [], gaps: [expect.stringMatching(/^RegulatedSpace przestał czekać na deinstalator programu „Kosmos”/)], recheck: true } })
     expect(t.steps.map((s) => s.at)).toEqual(['przygotowanie', 'deinstalator'])
     expect(t.times('files.measure')).toBe(0)
     expect(t.api.busy()).toBeNull()
@@ -357,10 +357,21 @@ describe('„Nie czekaj dalej”', () => {
     expect(await t.api.uninstall('Kosmos')).toMatchObject({ ok: true, value: { gone: false, waited: false } })
     expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: false } })
     t.there.delete('Kosmos')
-    expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: true, waited: false, leftovers: [], gaps: [expect.stringMatching(/^Nie wiadomo, czy deinstalator programu „Kosmos” skończył\./)], recheck: true } })
+    expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: true, waited: false, leftovers: [], gaps: [expect.stringMatching(/^RegulatedSpace przestał czekać na deinstalator programu „Kosmos”/)], recheck: true } })
     expect(t.times('files.measure')).toBe(0)
     // „Sprawdź foldery”: now somebody has asked.
     expect(await t.api.leftovers('Kosmos')).toMatchObject({ ok: true, value: { gone: true, leftovers: [{ path }] } })
+  })
+
+  it('a window left open after „Nie czekaj dalej” in a queue never says that the uninstaller may still work: by then it may have ended', async () => {
+    const { data } = leftBehind('Kosmos')
+    const t = computer({ dataFolders: [data], answer: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: false, waited: false }) : null) })
+    await t.api.uninstallMany(['Kosmos', 'Edytor'])
+    t.there.delete('Kosmos')
+    await t.api.leftovers('Kosmos')
+    const rows = await t.api.queue()
+    expect(rows).toMatchObject([{ id: 'Kosmos', state: 'odinstalowany', result: { recheck: true } }, { id: 'Edytor', state: 'pominiety' }])
+    for (const words of rows.flatMap((r) => [r.error ?? '', ...(r.result?.gaps ?? [])])) expect(words).not.toMatch(/nadal/)
   })
 
   it('and so it is when the helper was lost while the uninstaller worked, also in a queue', async () => {

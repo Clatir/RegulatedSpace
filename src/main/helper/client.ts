@@ -241,7 +241,7 @@ export class AgentClient {
 
   private ask(cmd: string, args: CommandArgs, timeoutMs: number): Promise<HelperReply> {
     const stdin = this.child?.stdin
-    if (!stdin || stdin.destroyed) return Promise.resolve(noReply(this.state.note ?? 'Program pomocniczy rs-agent.exe nie działa.'))
+    if (!stdin || stdin.destroyed) return Promise.resolve({ ...noReply(this.state.note ?? 'Program pomocniczy rs-agent.exe nie działa.'), sent: false })
     const id = this.nextId++
     return new Promise((settle) => {
       const off = afterAwake(timeoutMs, () => {

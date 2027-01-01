@@ -26,6 +26,8 @@ export interface RelocateDeps {
   settings(): Pick<Settings, 'keep' | 'problem'>
   /** To the quarantine, with numbers from now and not from a scan. */
   put(items: PutItem[], reason: string): Promise<Outcome<PutResult[]>>
+  /** „Przerwij” of whatever the quarantine is doing now. */
+  stopPut(): Promise<void>
   bin(): Promise<Outcome<BinContent>>
   /** Where the programs and games of the page „Programy” are. */
   programs(): Promise<ProgramFolders>
@@ -69,6 +71,8 @@ export function createRelocate(d: RelocateDeps): Relocate {
   let stopping = false
   /** The copy has its name; only the original is still on its way. */
   let copied = false
+  /** The quarantine is at it for this move, and not for somebody else. */
+  let putting = false
   /** The end of the move under way. */
   let end: ((r: Outcome<MoveDone>) => void) | null = null
   /** What the agent said before its answer with the number of the move was read. */
@@ -161,7 +165,8 @@ export function createRelocate(d: RelocateDeps): Relocate {
   const putAway = async (m: MoveDone, before: PutItem, far: boolean): Promise<Pick<Relocated, 'original' | 'why'>> => {
     const since = Date.now()
     for (;;) {
-      const r = await put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to))
+      putting = true
+      const r = await put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to)).finally(() => (putting = false))
       if (r.ok) {
         const [one] = r.value
         if (one?.error) return { original: one.id ? 'changed' : one.code === 'brak' || one.code === UNKNOWN ? 'unknown' : 'place', why: one.error }
@@ -173,12 +178,13 @@ export function createRelocate(d: RelocateDeps): Relocate {
         await d.pause()
         continue
       }
-      // The answer may have been lost after the move: only the quarantine itself knows.
+      // Of a thing that may have moved all the same the quarantine says so as its result.
+      if (!r.ok) return { original: 'place', why: r.error }
       const bin = await d.bin()
       if (bin.ok && bin.value.items.some((i) => lower(i.path) === lower(m.path) && i.movedAt >= since)) return { original: 'bin', why: null }
       // A silent server says nothing about the disks of this computer, nor they about it.
       const dark = !bin.ok || bin.value.gaps.some((g) => (bin.value.netGaps?.includes(g) ?? false) === far)
-      return { original: dark ? 'unknown' : 'place', why: r.ok ? 'Kwarantanna nie odpowiedziała, co zrobiła z oryginałem.' : r.error }
+      return { original: dark ? 'unknown' : 'place', why: 'Kwarantanna nie odpowiedziała, co zrobiła z oryginałem.' }
     }
   }
 
@@ -211,7 +217,8 @@ export function createRelocate(d: RelocateDeps): Relocate {
 
   const stop = async (): Promise<void> => {
     stopping = true
-    if (moveId !== null) await d.link.agent('move.cancel', { moveId })
+    if (putting) await d.stopPut()
+    else if (moveId !== null) await d.link.agent('move.cancel', { moveId })
   }
 
   return {

@@ -553,12 +553,12 @@ namespace RegulatedSpace
                             if (i == part.Count / 2) QuarantinePoints.At("group.half");
                         }
                         QuarantinePoints.At("group.moved");
-                        if (!near) failed = Written(c, g.Settle);
+                        if (!near) failed = Written(c, store.Volume.Letter, g.Settle);
                         QuarantinePoints.At("group.flushed");
                         part.RemoveAll(delegate(Arriving a) { return !a.Moved; });
                         bool touched = log != null && g.Touched;
                         foreach (Arriving a in part) Compare(a, volume, marks, log, items, touched);
-                        if (seal != null && failed == null) failed = Written(c, delegate()
+                        if (seal != null && failed == null) failed = Written(c, OfSeals, delegate()
                         {
                             string[] stamps = new string[to - from];
                             foreach (Arriving a in part) stamps[a.Thing.N - from] = a.Seal;
@@ -842,7 +842,7 @@ namespace RegulatedSpace
                 foreach (Returning r in going) r.LetGo();
                 List<Returning> back = going.FindAll(delegate(Returning r) { return r.Out; });
                 // The log of NTFS keeps the order on one disk. On another one than that of the journal the lines could outlive the renames they tell of.
-                string unsettled = back.Count == 0 || QuarantineJournal.On(store.Volume.Device) ? null : Written(g.Settle);
+                string unsettled = back.Count == 0 || QuarantineJournal.On(store.Volume.Device) ? null : Written(null, store.Volume.Letter, g.Settle);
                 QuarantinePoints.At("group.back.flushed");
                 bool written = unsettled == null;
                 using (QuarantineJournal.Many())
@@ -885,7 +885,7 @@ namespace RegulatedSpace
                 {
                     TakeBack(g, r);
                     if (there != null) throw No(QuarantineSeal.Touched);
-                    Written(delegate() { QuarantineSeal.DoubtOf(g.Id, r.Entry.N); });
+                    Written(null, OfSeals, delegate() { QuarantineSeal.DoubtOf(g.Id, r.Entry.N); });
                     throw No("Po przywróceniu nie udało się sprawdzić, czy to nadal ta sama rzecz (" + unread + "), więc wróciła do kwarantanny.");
                 }
             }

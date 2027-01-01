@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','')  …  [0.3 s]
+ta sama usluga: False
+
+
+[błędy] Exception calling "ReadAllBytes" with "1" argument(s): "Could not find a part of the path 'C:\Program Files\RegulatedSp
+ace Test\rs-service.exe'."
+At C:\ProgramData\proba-s.ps1:2 char:65
++ ... n Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAl ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException

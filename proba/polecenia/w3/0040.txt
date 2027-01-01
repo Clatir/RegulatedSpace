@@ -1,0 +1,2 @@
+bez-zrzutu
+psu Get-Content D:\bud\log.txt -Tail 5

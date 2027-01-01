@@ -1,0 +1,6 @@
+klik 307 265
+klik 307 715
+klik 1286 790
+czekaj 12
+spokoj 40
+zrzut

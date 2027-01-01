@@ -1,0 +1,4 @@
+bez-zrzutu
+host <<XX
+tc qdisc del dev lo root; tc qdisc show dev lo
+XX

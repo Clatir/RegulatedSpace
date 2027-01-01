@@ -1,0 +1,3 @@
+ps <<XX
+cd C:\rs\p3; git status --short | Select-Object -First 20; ls build\helper | Out-String
+XX

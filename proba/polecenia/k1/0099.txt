@@ -1,0 +1,7 @@
+klik 386 498
+czekaj 8
+spokoj 20
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan6.ps1
+klik 80 255
+czekaj 4

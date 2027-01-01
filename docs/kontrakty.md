@@ -414,6 +414,7 @@ partii: leży w kwarantannie = przeniesiona, z `id`; nie ma jej tam = została. 
 Czekanie na pomocnika: jeden limit 2 minut na całą operację, „Przerwij” kończy je od razu. Przed listą idzie polecenie z nieistniejącym numerem (`q.allowBack`, w sieci `net.weigh`),
 które czeka na koniec cudzej pracy. Rzecz znana tylko z listy ma `id` (dla „Cofnij”), ale nie idzie do trwałego usunięcia ani do `waiting`: zostaje w kwarantannie i jest nazwana osobno.
 Odpowiedź z `sent: false` (agent albo okno: polecenie na pewno nie dotarło do tego, kto miał je wykonać) to zwykły błąd: nic się nie zmieniło, więc niczego się nie szuka.
+Nieudane `erase` mają w `nowhere` rzeczy, o których nie ma dowodu, gdzie są, a w `unasked` te z nich, o których usunięcie nikt nie poprosił (nie mogły więc zniknąć).
 „Cofnij” obejmuje wszystko, co w ten sposób znalazło się w kwarantannie.
 
 **Dysk całkiem pełny**: gdy na opis rzeczy albo folder kwarantanny nie ma miejsca, kod `pelny` i zdanie, co zrobić (opróżnić Kosz tego dysku albo usunąć mały plik), nigdy goły kod Windowsa. Dotyczy dysków tego komputera; dysk sieciowy ma własne zdanie i kod `blad`.

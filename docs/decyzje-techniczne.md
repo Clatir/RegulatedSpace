@@ -491,7 +491,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T739 | Plik wykonywalny (`.exe`, biblioteki, `.node`, `.pyd`) w folderze profilu z kropką na początku albo w `scoop` jest „obok programu”: nigdy hurtem, pojedynczo wolno (RS-2, T431). |
 | T740 | Po partii bez odpowiedzi okno czeka na pomocnika do 2 minut, czyta listę i dziennik i dopasowuje rzeczy po ścieżce i czasie od początku partii. „Przerwij” kończy czekanie od razu, a po nim albo po limicie program nic więcej w tej operacji nie wysyła do milczącej strony. Zapas na różnicę zegarów: 2 s w sieci, 0,1 s na dyskach komputera. |
 | T741 | Przed tą listą idzie polecenie z nieistniejącym numerem, które czeka na koniec cudzej pracy i nic nie zmienia: inaczej lista pokazałaby pracę w połowie. |
-| T742 | Rzecz znana tylko z listy wraca przez „Cofnij”, ale nie trafia do trwałego usunięcia w tej samej operacji. |
+| T742 | Rzecz znana tylko z listy wraca przez „Cofnij”, ale nie trafia do trwałego usunięcia w tej samej operacji. Usunięta jest tylko rzecz potwierdzona przez pomocnika albo wpisem `usuniecie` z `ok` i jej numerem; brak na liście niczego nie dowodzi. |
 | T743 | Gdy nie wiadomo, gdzie jest jeden plik bazy danych, pozostałe zostają tam, gdzie są, ze zdaniem. |
 | T744 | Po partii bez odpowiedzi dalsze partie tej samej operacji nie są wysyłane; zostają na miejscu z powodem. |
 | T745 | Folder przeglądarki rozpoznaje stała lista wydawców i nazw. Profil jest na liście niezaznaczony, z ostrzeżeniem, a osobne pytanie jest tylko przed „Usuń trwale”. Folderów Microsoftu i Windowsa program po odinstalowaniu nie proponuje nigdy. |

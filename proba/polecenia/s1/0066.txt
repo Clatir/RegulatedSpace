@@ -1,0 +1,18 @@
+klik 745 271
+czekaj 1
+klik 400 575
+prawy 400 575
+czekaj 2
+zrzut
+klik 485 735
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst V:\
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+czekaj 5
+zrzut

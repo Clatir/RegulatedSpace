@@ -34,13 +34,20 @@ export function chooseCopies(groups: readonly DoubleGroup[], stay: Stay, disk: s
   })
 }
 
-/** How many files `chooseCopies` would have taken, were they not of a kind that is never chosen in bulk. */
-export function passedOver(groups: readonly DoubleGroup[], stay: Stay, disk: string): Record<ByHand, number> {
+export type PassedOver = Record<ByHand | 'inny-dysk', number>
+/** How many files `chooseCopies` left alone that somebody may still want to choose, each under the one reason that says how. */
+export function passedOver(groups: readonly DoubleGroup[], stay: Stay, disk: string): PassedOver {
   const taken = new Set(chooseCopies(groups, stay, disk))
   const plain = groups.map((g) => ({ ...g, files: g.files.map((f) => ({ ...f, byHand: null })) }))
   const all = new Set(chooseCopies(plain, stay, disk))
-  const out: Record<ByHand, number> = { wlasne: 0, 'obok-programu': 0 }
+  const out: PassedOver = { wlasne: 0, 'obok-programu': 0, 'inny-dysk': 0 }
   for (const f of groups.flatMap((g) => g.files)) if (f.byHand && all.has(f.id) && !taken.has(f.id)) out[f.byHand]++
+  for (const g of open(groups)) {
+    const far = present(g).filter((f) => !f.path.startsWith(disk))
+    // With nothing of the group here, one of them is the one that stays.
+    const copies = far.filter((f) => !f.keep).slice(far.length < present(g).length || far.some((f) => f.keep) ? 0 : 1)
+    for (const f of copies) out[f.byHand === 'obok-programu' ? f.byHand : 'inny-dysk']++
+  }
   return out
 }
 

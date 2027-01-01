@@ -62,7 +62,7 @@ let measures = env.RS_FAKE_PRESENTMON !== 'brak'
 const slow = createSlowData(env, (o) => out(o))
 const boot = createBootData(env)
 const programs = createProgramsData(env, out)
-const clean = createCleanData(env)
+const clean = createCleanData(env, programs.note)
 const net = createNetData(env, volumes)
 const files = createMoveData(env, (o) => out(o), programs.holds)
 /** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */

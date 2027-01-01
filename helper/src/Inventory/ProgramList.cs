@@ -405,7 +405,7 @@ namespace RegulatedSpace
         }
 
         /// <summary>A text of a package: a name inside the package's own resources (`ms-resource:Name`) is asked for with the package.</summary>
-        static string StoreText(string raw, string full, string name)
+        internal static string StoreText(string raw, string full, string name)
         {
             const string Scheme = "ms-resource:";
             if (raw == null || !raw.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase)) return ProgramFile.Text(raw);

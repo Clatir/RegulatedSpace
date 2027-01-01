@@ -9,19 +9,9 @@ namespace RegulatedSpace
 {
     public static class CleanTickets
     {
-        public const string Components = "component-cleanup", OldWindows = "windows-old", Bin = "recycle-bin";
+        public const string Components = CleanWords.Components, OldWindows = CleanWords.OldWindows, Bin = CleanWords.Bin;
 
         public static bool Known(string kind) { return kind == Components || kind == OldWindows || kind == Bin; }
-
-        /// <summary>What the consent window shows.</summary>
-        static string Summary(string what, string letter, List<BinOfDisk> bins)
-        {
-            if (what == Components) return "Sprzątanie zastąpionych wersji składników Windowsa, bez cofnięcia";
-            if (what == OldWindows) return "Usunięcie poprzedniego Windowsa z dysku " + letter + ":, bez cofnięcia";
-            List<string> disks = new List<string>();
-            foreach (BinOfDisk b in bins) disks.Add(b.Letter + ":");
-            return "Opróżnienie Kosza na dysku " + string.Join(", ", disks.ToArray()) + ", bez cofnięcia";
-        }
 
         /// <summary>The service's side of `clean.ticket`.</summary>
         public static void Create(Dictionary<string, object> args, JObj r)
@@ -29,14 +19,14 @@ namespace RegulatedSpace
             string what = Json.Str(args, "what");
             if (!Known(what)) throw new Refusal(Codes.Argument, "Nie ma takiego sprzątania.");
             JObj body = new JObj();
-            List<BinOfDisk> bins = null;
+            List<string> letters = new List<string>();
             if (what == Bin)
             {
-                bins = Bins(args);
                 List<object> list = new List<object>();
-                foreach (BinOfDisk b in bins)
+                foreach (BinOfDisk b in Bins(args))
                 {
                     Volumes.NeedInternalNtfs(b.Letter);
+                    letters.Add(b.Letter);
                     list.Add(new JObj().Set("letter", b.Letter).Set("seenAt", b.SeenAt));
                 }
                 body.Set("bins", list);
@@ -47,17 +37,17 @@ namespace RegulatedSpace
                 if (wait < LeastWait || wait > MostWait) throw new Refusal(Codes.Argument, "Nieprawidłowy czas czekania na narzędzie Windowsa.");
                 body.Set("waitSeconds", wait);
             }
-            string letter = null;
             if (what == OldWindows)
             {
-                letter = Json.Str(args, "letter");
+                string letter = Json.Str(args, "letter");
                 long seenAt = Json.Long(args, "seenAt", 0);
                 if (!Volumes.Letter(letter) || seenAt <= 0) throw new Refusal(Codes.Argument, "Brakuje dysku, z którego ma zniknąć poprzedni Windows.");
                 int code = CheckOldWindows(letter, seenAt);
                 if (code != ExitCode.Ok) throw new Refusal(ExitCode.ProtocolCode(code), ExitCode.Text(code));
                 body.Set("letter", letter).Set("seenAt", seenAt);
+                letters.Add(letter);
             }
-            string summary = Summary(what, letter, bins);
+            string summary = CleanWords.Asked(what, letters);
             r.Set("ticketId", Tickets.Create(what, summary, body).Id).Set("summary", summary);
         }
 

@@ -469,3 +469,32 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T712 | Listę zaplanowanych zadań usługa czyta ponownie po zgłoszeniu zmiany przez Windows i najpóźniej po 30 s; przez 2 s po zmianie za każdym razem. Gdy zgłoszenia nie działają albo któregoś zadania nie dało się odczytać, za każdym razem. Programy, usługi i procesy jak dotąd przed każdą partią. W 1000 prób harmonogram podawał nową treść najpóźniej po 30 ms. |
 | T713 | Opis i pieczęć dostają miejsce poza spisem plików, a na pełnym dysku zapisują się bez niego. Znak przywracania dostaje je tylko wtedy, gdy w chwili zapisu wolne jest więcej niż 64 MB i więcej niż 256 klastrów dysku, żeby nie zabrał ostatniego folderowi, do którego rzecz wraca. |
 | T714 | Wątki kwarantanny, które czekają na swoją kolej przy dysku, od razu śpią (`SleepingLock`): zwykły `lock` w .NET zajmuje wtedy procesor i zabierał ponad połowę czasu procesora przy przywracaniu. Ten sam wątek nie może wziąć takiej blokady drugi raz. |
+| T720 | Przerwane trwałe usunięcie zapisuje, ile zniknęło i ile zostało; od nowa liczone są tylko rzeczy po przerwanym usuwaniu. |
+| T721 | Gdy liczb nie da się ustalić, wpis ma `stayed: null`, a nie zero. Wpisy sprzed 1.1.5 o usunięciu części też, bo prawdziwych liczb nikt nie zapisał. |
+| T722 | Wpis o czyszczeniu nigdy nie psuje czyszczenia: przy blokadzie zajętej dłużej niż 2 s czeka w `tickets\<id>.cleaned` i dopisuje się później. |
+| T723 | O tym, czy rzecz jest na odłączonym dysku, decyduje dziennik: przyszła, nie wróciła, nie zniknęła. Kod `blad`, bo `brak` okno czyta jako „już jej nie ma”. |
+| T724 | „Nie ma tej rzeczy w kwarantannie” (`brak`) tylko wtedy, gdy dziennik zna jej koniec. |
+| T725 | Rzecz, o której dziennik milczy albo nie daje się odczytać, ma kod `nie-wiadomo`. |
+| T726 | Całkiem pełny dysk ma kod `pelny` i zdanie z radą; numer błędu idzie tylko do logu. Dysk systemowy też, z literą C:. |
+| T727 | Przy przenoszeniu do kwarantanny usługa mówi zdanie bez nazwy programu, a nazwę podaje w `detail`; w `q.restore`, `q.allow` i `q.allowBack` nazwa zostaje w zdaniu. |
+| T728 | `item` nie jest podawany przy rzeczy innego konta. |
+| T730 | Folder próbny na serwerze jest otwierany bez prawa usunięcia i usuwany osobnym otwarciem, w razie ciszy serwera ponawianym w tle: Samba odmawia zmian nazw w folderze, który ktoś trzyma z tym prawem. |
+| T731 | Gdy serwer odmówi przy próbie, okno podaje jego prawdziwy powód, a numer błędu idzie do logu. |
+| T732 | To, czy serwer ukrywa nazwy z kropką, program czyta z listy folderu, bo nowa Samba o świeżym pliku odpowiada z pamięci. |
+| T733 | Przenoszenie sprawdza w CI prawdziwa Samba w WSL2, stara (4.15) i nowa (4.23), z obrazów przypiętych sumą, jako osobny obszar „Samba”. |
+| T734 | `net.put` i `net.restore` dają `nie-wiadomo`, gdy serwer zamilkł w trakcie zmiany nazwy. |
+| T735 | Bit 0x40000 w tablicy plików znaczy „ma atrybut rozszerzony”, nie „w chmurze”. Znaczek chmury z tablicy plików to 0x401000 (także w rekordzie kwarantanny), a z listy folderu i z uchwytu 0x441000. |
+| T736 | Proces bez znanego rodzica należy do deinstalatora tylko, gdy wystartował po poprzednim spojrzeniu, rodzica nikt nie widział, a jego plik leży w folderze programu albo w Temp z poleceniem nazywającym ten folder. Nieczytelne polecenie z innego konta liczy się jako deinstalator: dwa naraz szkodzą bardziej niż dłuższe czekanie. |
+| T737 | Kolejka kończy się zaraz po ostatnim deinstalatorze, foldery dopisują się później bez utraty zaznaczeń, a „zainstalowany od nowa” to tylko wpis, którego nie było na początku. |
+| T738 | Nazwę aplikacji ze Sklepu rozwija lista w oknie; usługa i dziennik używają nazwy paczki, bo usługa nie ładuje cudzych plików. |
+| T739 | Plik wykonywalny w folderze profilu z kropką na początku jest „obok programu”: nigdy hurtem, pojedynczo wolno (RS-2, T431). |
+| T740 | Po partii bez odpowiedzi okno czeka na pomocnika do 2 minut, czyta listę i dziennik i dopasowuje rzeczy po ścieżce i czasie od początku partii. „Przerwij” kończy czekanie od razu, a po nim albo po limicie program nic więcej w tej operacji nie wysyła do milczącej strony. Zapas na różnicę zegarów: 2 s w sieci, 0,1 s na dyskach komputera. |
+| T741 | Przed tą listą idzie polecenie z nieistniejącym numerem, które czeka na koniec cudzej pracy i nic nie zmienia: inaczej lista pokazałaby pracę w połowie. |
+| T742 | Rzecz znana tylko z listy wraca przez „Cofnij”, ale nie trafia do trwałego usunięcia w tej samej operacji. |
+| T743 | Gdy nie wiadomo, gdzie jest jeden plik bazy danych, pozostałe zostają tam, gdzie są, ze zdaniem. |
+| T744 | Po partii bez odpowiedzi dalsze partie tej samej operacji nie są wysyłane; zostają na miejscu z powodem. |
+| T745 | Folder przeglądarki rozpoznaje stała lista wydawców i nazw. Profil jest na liście niezaznaczony, z ostrzeżeniem, a osobne pytanie jest tylko przed „Usuń trwale”. Folderów Microsoftu i Windowsa program po odinstalowaniu nie proponuje nigdy. |
+| T746 | „Czyszczenie” podaje najstarszą i najnowszą datę skanów tych dysków, z których coś jest na liście. |
+| T747 | Dziennik pisze „nie wiadomo” tylko tam, gdzie nikt nie policzył; policzone zero to „0 B”, a przerwane usunięcie to „usunięto część” z liczbą tego, co zniknęło i zostało. |
+| T748 | O rzeczy z kodem `nie-wiadomo` żadne okno nie mówi, gdzie leży. |
+| T749 | Deinstalator usuwa `move.json` tylko pusty: niepusty wskazuje niedokończone kopie. |

@@ -31,12 +31,14 @@ export interface TodoItem {
 /** Asked of Windows or of the quarantine a moment ago; every other number of bytes is as old as the scan. */
 export const takesNow = (item: TodoItem): boolean => item.id.startsWith('skan-') || item.id === 'kwarantanna'
 
-/** „według skanu z 28.12.2026” (D8); numbers of several disks may come from scans of different days. */
-export function scanWords({ scannedAt = [] }: Pick<TodoItem, 'scannedAt'>): string {
-  if (!scannedAt.length) return 'według skanu'
-  const [from, to] = [formatDate(Math.min(...scannedAt)), formatDate(Math.max(...scannedAt))]
-  return from === to ? `według skanu z ${from}` : `według skanów od ${from} do ${to}`
+/** „skanu z 28.12.2026”, after „ze” or „według”; numbers of several disks may come from scans of different days, and then both ends are said. */
+export function scansOf(scannedAt: readonly number[], date: (ms: number) => string = formatDate): string {
+  if (!scannedAt.length) return 'skanu'
+  const [from, to] = [date(Math.min(...scannedAt)), date(Math.max(...scannedAt))]
+  return from === to ? `skanu z ${from}` : `skanów od ${from} do ${to}`
 }
+/** (D8) */
+export const scanWords = ({ scannedAt = [] }: Pick<TodoItem, 'scannedAt'>): string => `według ${scansOf(scannedAt)}`
 
 /** The disk of Windows opens the other pages too, and a scan over the network takes hours. */
 const scanOrder = (v: VolumeInfo): number => (v.kind === 'network' ? 2 : v.system ? 0 : 1)

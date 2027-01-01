@@ -340,8 +340,10 @@ namespace RegulatedSpace
                     there = true;
                     bool expand;
                     string shown = RawKey.AsText(RawKey.Get(RawKey.Classes, who.Sid, Model + "Repository\\Packages\\" + full, "DisplayName"), out expand);
-                    // `@{…ms-resource…}` would load the package's own files; the name of the package does as well.
-                    e.Name = shown == null || shown.Trim().Length == 0 || shown[0] == '@' ? part[0] : shown.Trim();
+                    // `@{…ms-resource…}` and `ms-resource:…` would load the package's own files; the name of the package does as well.
+                    bool told = shown != null && shown.Trim().Length > 0 && shown[0] != '@' && !shown.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase);
+                    // As in the list (StartupList.cs): an older version and a part with the pictures have no name.
+                    if (told || e.Name == null) e.Name = told ? shown.Trim() : part[0];
                 }
             }
             if (!there) throw None();

@@ -6,6 +6,7 @@ import { powerSaveBlocker } from 'electron'
 import type { RsApi } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import type { Identity } from '@shared/identity'
+import type { DataRoot } from '@shared/leftovers'
 import { join } from 'node:path'
 import { createAwake } from './awake'
 import { createBin } from './quarantine'
@@ -80,7 +81,10 @@ export interface Features {
   files: FilesFeature
 }
 
-const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA, env.PROGRAMDATA].filter((x): x is string => !!x)
+const dataFolders = (env: NodeJS.ProcessEnv): DataRoot[] => [
+  ...[env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA].flatMap((path) => (path ? [{ path, whose: 'konto' as const }] : [])),
+  ...(env.PROGRAMDATA ? [{ path: env.PROGRAMDATA, whose: 'wszyscy' as const }] : [])
+]
 
 export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
@@ -124,7 +128,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     awake,
     log: deps.log
   })
-  const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
+  const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, stopPut: bin.stop, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
   const looking = createDoubles({ link: helper.link, engine, programs: folders, together, noErase, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
   // Whole files of many gigabytes may be read through the night.
   const doubles = { ...looking, find: (o: Parameters<typeof looking.find>[0]) => awake(() => looking.find(o)) }

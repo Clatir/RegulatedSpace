@@ -77,7 +77,7 @@ function Table({ row, places }: { row: CleanRow; places: CleanPlace[] }) {
   )
 }
 
-export function PickList({ row, at }: { row: CleanRow; at: number | null }) {
+export function PickList({ row, at }: { row: CleanRow; at: string }) {
   const days = useClean((s) => s.days)
   const asked = useAsked(`clean pick ${row.category.id} ${at} ${row.bytes} ${days}`, 0, () => window.rs.clean.places(row.category.id, days))
   const r = asked.data

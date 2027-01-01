@@ -62,10 +62,11 @@ namespace RegulatedSpace
                 if (p.Uninstall == null) throw new Refusal(Codes.Missing, "Ten program nie podaje, jak go odinstalować. Zrób to w jego własnym oknie.");
                 DateTime from = DateTime.UtcNow;
                 bool launcher = p.Uninstall.IndexOf("steam://", StringComparison.OrdinalIgnoreCase) >= 0;
+                Dictionary<long, ProcessState> before = ProcessTable.Read();
                 long pid = Start(p);
                 started();
                 // Steam goes on running afterwards, and asks in its own window.
-                bool waited = launcher || pid <= 0 || Wait(p, pid, from, Math.Max(0, Math.Min(Longest, longest)));
+                bool waited = launcher || pid <= 0 || Wait(p, pid, from, before, Math.Max(0, Math.Min(Longest, longest)));
                 r.Set("gone", !ProgramList.There(id)).Set("launcher", launcher).Set("waited", waited);
             }
             finally
@@ -102,11 +103,14 @@ namespace RegulatedSpace
         /// process opened by one of the tree belongs to it, also one that asked for more rights. Once the entry is gone, what it
         /// opened elsewhere is waited for no longer: a browser with a page of farewell stays open for hours. False = it still works.
         /// </summary>
-        static bool Wait(Installed p, long pid, DateTime from, long longest)
+        static bool Wait(Installed p, long pid, DateTime from, Dictionary<long, ProcessState> before, long longest)
         {
-            string[] own = OwnFolders(p);
+            string[] home = OwnFolders(p), own = WithTemp(home);
+            // A folder in which programs of many makers lie says nothing of one that nobody saw being opened.
+            home = Array.FindAll(home, delegate(string f) { return ProgramList.FolderOf(f) != null; });
             // A number is used again by Windows: none of the tree is older than the uninstallation.
-            ProcessTree tree = new ProcessTree(pid, OfLibrary(p) && Foreign(ProcessTable.PathOf(pid), own), from.AddSeconds(-2).ToFileTimeUtc(), delegate(long n) { return Foreign(ProcessTable.PathOf(n), own); });
+            ProcessTree tree = new ProcessTree(pid, OfLibrary(p) && Foreign(ProcessTable.PathOf(pid), own), from.AddSeconds(-2).ToFileTimeUtc(), before,
+                delegate(long n) { return Foreign(ProcessTable.PathOf(n), own); }, delegate(ProcessState s) { return Ours(s.Pid, home); });
             long begun = Awake(), quiet = begun, looked = begun;
             bool gone = false;
             while (true)
@@ -130,17 +134,51 @@ namespace RegulatedSpace
         /// <summary>A game of these is removed by the window of its library, which then stays open for the next game.</summary>
         static bool OfLibrary(Installed p) { return p.Source == "ubisoft" || p.Source == "riot"; }
 
-        /// <summary>
-        /// Where the program and its uninstaller lie; the second is often kept in a cache far from the first, and copies itself to the
-        /// temporary folder of the account, which may have been moved to a folder of any name. A wrong one could only make the wait longer.
-        /// </summary>
+        /// <summary>Where the program and its uninstaller lie; the second is often kept in a cache far from the first.</summary>
         static string[] OwnFolders(Installed p)
         {
             List<string> r = new List<string>();
             string file = p.Id.StartsWith("store:", StringComparison.Ordinal) || OfLibrary(p) ? null : ProgramFile.Of(p.Uninstall);
-            foreach (string f in new[] { p.Folder, p.Through, file == null || ServiceList.InWindows(file) ? null : Path.GetDirectoryName(file), ProgramFile.Long(Path.GetTempPath()) })
+            foreach (string f in new[] { p.Folder, p.Through, file == null || ServiceList.InWindows(file) ? null : Path.GetDirectoryName(file) })
                 if (!string.IsNullOrEmpty(f)) r.Add(f.TrimEnd('\\') + "\\");
             return r.ToArray();
+        }
+
+        static string Temp() { return ProgramFile.Long(Path.GetTempPath()).TrimEnd('\\') + "\\"; }
+
+        /// <summary>
+        /// An uninstaller copies itself to the temporary folder of the account, which may have been moved to a folder of any name. A wrong
+        /// one could only make the wait longer.
+        /// </summary>
+        static string[] WithTemp(string[] home)
+        {
+            List<string> r = new List<string>(home);
+            r.Add(Temp());
+            return r.ToArray();
+        }
+
+        static bool In(string path, string[] folders)
+        {
+            foreach (string f in folders) if (path.StartsWith(f, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// A process nobody saw being opened while the uninstaller worked. Another installer may have been opened meanwhile, and it
+        /// unpacks itself to the same temporary folder: there only one that is told the folder of this program is of its uninstaller.
+        /// </summary>
+        static bool Ours(long pid, string[] home)
+        {
+            string path = ProcessTable.PathOf(pid) ?? KnownProcesses.ImageName(pid);
+            if (path == null) return false;
+            if (In(path, home)) return true;
+            if (path.IndexOf("\\Temp\\", StringComparison.OrdinalIgnoreCase) < 0 && !In(path, new[] { Temp() })) return false;
+            string command = ProgramFile.LongIn(ProcessTable.CommandOf(pid));
+            // Another account's, when the consent was given with the password of an administrator. Counted as the uninstaller: two of them
+            // at once do more harm than a longer wait, which the person can end.
+            if (command == null) return true;
+            foreach (string f in home) if (ProcessTree.Names(command, f.TrimEnd('\\'))) return true;
+            return false;
         }
 
         /// <summary>
@@ -152,7 +190,7 @@ namespace RegulatedSpace
             if (path == null) return false;
             path = ProgramFile.Long(path);
             if (path.IndexOf("\\Temp\\", StringComparison.OrdinalIgnoreCase) >= 0) return false;
-            foreach (string f in own) if (path.StartsWith(f, StringComparison.OrdinalIgnoreCase)) return false;
+            if (In(path, own)) return false;
             return !ServiceList.InWindows(path) || string.Equals(path, Places.Windows + "\\explorer.exe", StringComparison.OrdinalIgnoreCase);
         }
 

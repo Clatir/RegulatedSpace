@@ -100,6 +100,34 @@ namespace RegulatedSpace.Files
             return null;
         }
 
+        // ------------------------------------------------------------ why the trial did not work
+
+        /// <summary>The words of Windows about it, for the end of a sentence; they end with a full stop.</summary>
+        public static string Said(string message) { return message.Length == 0 ? "" : " Odpowiedź serwera: " + message; }
+
+        /// <summary>Why a file of the trial did not get another name. `message`: what Windows says of this error.</summary>
+        public static string RenameReason(int error, string message)
+        {
+            const int denied = 5, writeProtected = 19, sharing = 32, locked = 33, deletePending = 303;
+            const string named = "a kopia dostaje swoją nazwę dopiero po sprawdzeniu";
+            switch (error)
+            {
+                case denied:
+                case writeProtected: return "Serwer nie pozwala Twojemu kontu zmieniać nazw w tym folderze, " + named + ". Wybierz inne miejsce docelowe.";
+                case sharing:
+                case locked:
+                case deletePending: return "Serwer nie zmienił nazwy pliku próbnego, bo coś w tym folderze jest teraz otwarte w innym programie. Spróbuj jeszcze raz za chwilę albo wybierz inne miejsce docelowe.";
+                default: return "Serwer nie zmienił nazwy pliku próbnego, " + named + "." + Said(message) + " Wybierz inne miejsce docelowe.";
+            }
+        }
+
+        /// <summary>The same of a name the server did not take.</summary>
+        public static string NameReason(string name, int error, string message)
+        {
+            const int invalid = 123;
+            return "Serwer nie przyjmuje takiej nazwy: „" + name + "”." + (error == invalid ? "" : Said(message));
+        }
+
         // ------------------------------------------------------------ one place by two ways
 
         /// <summary>

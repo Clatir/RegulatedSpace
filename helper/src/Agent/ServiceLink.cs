@@ -71,6 +71,8 @@ namespace RegulatedSpace
 
         void Pass(long id, Dictionary<string, object> call, Stopwatch since)
         {
+            // Until the first letter of it is written, nobody can have done anything; after that nothing is said for certain.
+            bool begun = false;
             try
             {
                 string cmd = Json.Str(call, "cmd");
@@ -90,6 +92,7 @@ namespace RegulatedSpace
                         sending = id;
                         cut = false;
                     }
+                    begun = true;
                     bool wrote = Write(to, line), unanswered;
                     lock (gate)
                     {
@@ -103,8 +106,16 @@ namespace RegulatedSpace
                 }
                 throw new Refusal(Codes.Failed, Broken);
             }
-            catch (Refusal e) { send(Json.Write(Lines.No(id, e.Code, e.Message))); }
-            catch (Exception e) { send(Json.Write(Lines.No(id, Codes.Failed, "Usługa pomocnika jest niedostępna: " + e.Message))); }
+            catch (Refusal e) { Refuse(id, e.Code, e.Message, begun); }
+            catch (Exception e) { Refuse(id, Codes.Failed, "Usługa pomocnika jest niedostępna: " + e.Message, begun); }
+        }
+
+        void Refuse(long id, string code, string error, bool begun)
+        {
+            JObj no = Lines.No(id, code, error);
+            // A command that is wrong itself says nothing about the service.
+            if (!begun && code != Codes.Argument) no.Set("sent", false);
+            send(Json.Write(no));
         }
 
         /// <summary>The open connection or a new one. The first word is ours: a service that is just ending accepts and hangs up, so once more then.</summary>

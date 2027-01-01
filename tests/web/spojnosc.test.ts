@@ -7,11 +7,14 @@ import type { NodeRow } from '@shared/api'
 import type { Relocated } from '@shared/files'
 import type { TaskEntry } from '@shared/slow'
 import { DoublesDialog } from '../../src/renderer/features/doubles/DoublesDialog'
-import { askDoubles } from '../../src/renderer/features/doubles/store'
+import { askDoubles, useDoubles } from '../../src/renderer/features/doubles/store'
 import { RemoveDialog } from '../../src/renderer/features/scan/RemoveDialog'
 import { useDisk } from '../../src/renderer/features/scan/store'
 import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
+import { MoveDialog } from '../../src/renderer/features/move/MoveDialog'
+import { MoveStrip } from '../../src/renderer/features/move/MoveStrip'
 import { startMove, useMove } from '../../src/renderer/features/move/store'
+import { BinProgress } from '../../src/renderer/features/quarantine/BinProgress'
 import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
 import { QuarantinePage } from '../../src/renderer/features/quarantine/QuarantinePage'
 import { OldPage } from '../../src/renderer/features/old/OldPage'
@@ -67,6 +70,57 @@ afterEach(async () => {
 
 const item = (id: string, path: string): QuarantineItem => ({ id, path, bytes: 4096, files: 1, dir: false, movedAt: 1, expired: false, reason: 'Usunięte z ekranu „Dysk”' })
 
+describe('czekanie na pomocnika', () => {
+  it('ma zdanie i działające „Przerwij” także przy jednej rzeczy i po wcześniejszym kliknięciu', async () => {
+    const stop = vi.fn(async () => undefined)
+    answers({ bin: rest({ stop }) })
+    const note = 'Pomocnik przerwał pracę. Trwa sprawdzanie, co już zostało zrobione.'
+    for (const total of [1, 900]) {
+      useBin.setState({ progress: { what: 'przeniesienie', done: 0, total } })
+      await show(h(BinProgress, { or: 'przeniesienie' }))
+      if (total > 1) await click(at('bin-stop'))
+      await act(async () => useBin.setState({ progress: { what: 'przeniesienie', done: 0, total, note } }))
+      expect(plain(at('bin-progress'))).toContain(note)
+      stop.mockClear()
+      await click(at('bin-stop'))
+      expect(stop, String(total)).toHaveBeenCalledTimes(1)
+      await act(async () => useBin.setState({ progress: null }))
+    }
+  })
+
+  it('przy przenoszeniu na inny dysk ma je i okno, i pasek, także po wcześniejszym „Przerwij”', async () => {
+    const stop = vi.fn(async () => undefined)
+    const row = { id: 3, name: 'Filmy', path: 'C:\\Users\\Test\\Filmy', alloc: 4096 } as NodeRow
+    const note = 'Pomocnik przerwał pracę. Trwa sprawdzanie, co już zostało zrobione.'
+    for (const [view, hidden] of [[MoveDialog, false], [MoveStrip, true]] as const) {
+      let over = (o: object): void => void o
+      answers({ files: rest({ stop, move: () => new Promise((r) => (over = r)), left: async () => ({ ok: true, value: [] }) }) })
+      useMove.setState({ asked: { scanId: 'C', row }, folder: 'D:\\', going: null, done: null, error: null, notes: [] })
+      const work = startMove()
+      await act(async () => useMove.setState({ hidden, stopping: true, progress: { name: 'Filmy', phase: 'quarantine', done: 0, total: 0 } }))
+      await show(h(view))
+      const halt = (): HTMLButtonElement => Array.from(document.querySelectorAll('button')).find((b) => /^Przer/.test(b.textContent!))!
+      expect(halt().disabled).toBe(true)
+      expect(at('move-looking')).toBeNull()
+      await act(async () => useBin.setState({ progress: { what: 'przeniesienie', done: 0, total: 1, note } }))
+      expect(plain(at('move-looking'))).toBe(note)
+      expect([halt().disabled, halt().textContent]).toEqual([false, 'Przerwij'])
+      stop.mockClear()
+      await click(halt())
+      expect(stop).toHaveBeenCalledTimes(1)
+      // Of somebody else's work on the quarantine the move says nothing while it copies.
+      await act(async () => useMove.setState({ stopping: false, progress: { name: 'Filmy', phase: 'copy', done: 1, total: 2 } }))
+      expect(at('move-looking')).toBeNull()
+      await act(async () => {
+        useBin.setState({ progress: null })
+        over({ ok: false, error: 'Przerwano.' })
+        await work
+      })
+    }
+    useMove.setState({ asked: null, folder: null, going: null, done: null, error: null, progress: null, hidden: false })
+  })
+})
+
 describe('kwarantanna', () => {
   afterEach(() => useBin.setState({ items: null, error: null, gaps: [] }))
 
@@ -92,6 +146,18 @@ describe('kwarantanna', () => {
     await click(Array.from(at('journal-details')!.querySelectorAll('button')).find((b) => b.textContent === 'Przejdź do „Zmian”')!)
     expect([useNav.getState().page, useSlow.getState().tab]).toEqual(['slow', 'changes'])
     go('todo')
+  })
+
+  it('usunięcie przerwane w starszej wersji nie ma w Dzienniku liczb, których nikt nie zapisał', async () => {
+    // As the service gives a line from before 1.1.5: its numbers were those of the whole thing.
+    const entry: JournalEntry = { id: 'j1', at: 1, what: 'usuniecie', summary: 'Nie udało się usunąć.', path: 'C:\\Gry\\Stara gra', files: 0, bytes: 0, ok: false, undo: null, stayed: null }
+    answers({ bin: rest({ journal: async () => ({ ok: true, value: { rows: [entry], total: 1 } }) }) })
+    await show(h(JournalTab))
+    const line = at('journal-table')!.querySelector<HTMLElement>('[data-testid="table-row"]')
+    expect(plain(line)).toMatch(/Usunięcie trwałenie wiadomo, ile zniknęło.*Stara granie wiadomonie$/)
+    await click(line)
+    expect(plain(at('journal-note'))).toBe('Nie wiadomo, ile z tego zniknęło, a ile zostało w kwarantannie.')
+    expect(plain(at('journal-details'))).not.toMatch(/0 B|0 plików|nie udało się/)
   })
 })
 
@@ -128,6 +194,65 @@ const buttons = (id: string): HTMLButtonElement[] => Array.from(at(id)!.querySel
 
 describe('okna przed przeniesieniem', () => {
   afterEach(() => useDisk.setState({ removal: null }))
+
+  it('rzecz o nieznanym losie ma w każdym oknie własny wiersz i nie jest nazwana nieusuniętą', async () => {
+    const lost = { path: 'C:\\Users\\Test\\a.bin', code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać.' }
+    const held = { path: 'C:\\Users\\Test\\b.bin', code: 'uzywane', error: 'Inny program ma to otwarte.' }
+    for (const results of [[lost], [lost, held]]) {
+      const title = results.length > 1 ? 'Nie wszystko udało się usunąć' : 'Sprawdź, gdzie to teraz leży'
+      const check = (dialog: string, list: string): void => {
+        expect(at(dialog)!.querySelector('h2')!.textContent, dialog).toBe(title)
+        expect(plain(at('unsure-paths')), dialog).toBe(`${lost.path}${lost.error}`)
+        expect(plain(at(dialog)), dialog).toContain('Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie: 1 pozycja.')
+        expect(at(list)?.textContent ?? null, dialog).toBe(results.length > 1 ? `${held.path}${held.error}` : null)
+      }
+      answers({ bin: rest({ put: async () => ({ ok: true, value: results }), list: async () => ({ ok: false, error: 'brak' }) }), doubles: rest({ last: async () => null, take: async () => ({ ok: true, value: { results, lost: [], removed: null, notRemoved: null } }) }) })
+      useDisk.setState({ removal: { scanId: 'C', volume, rows: [file(), file({ id: 2, name: 'b.bin', path: held.path })] } })
+      await show(h(RemoveDialog))
+      await click(at('remove-move'))
+      await settle()
+      check('remove-dialog', 'remove-refused')
+      const taken = { scanId: 'C', node: 1, alloc: 1, mtime: 1, ctime: 1, kind: 'inne' as const, keep: false, byHand: null, shared: false, away: false }
+      askDoubles({ run: 1, files: [lost, held].map((x, id) => ({ ...taken, id, path: x.path })), bytes: 1, disk: 'C:\\' })
+      await show(h(DoublesDialog))
+      await click(at('doubles-move'))
+      await settle()
+      check('doubles-dialog', 'doubles-refused')
+      await act(async () => useDoubles.setState({ asking: null, step: { at: 'ask' } }))
+    }
+  })
+
+  it('po nieudanym „Usuń trwale” rzecz o nieznanym losie nie stoi dalej wśród zaznaczonych ze starym rozmiarem', async () => {
+    const other = file({ id: 2, name: 'b.bin', path: 'C:\\Users\\Test\\b.bin' })
+    for (const code of ['przerwane', 'zgoda']) {
+      answers({ bin: rest({ erase: async () => ({ ok: false, code, error: 'Nic nie zostało usunięte.', nowhere: [file().path] }) }) })
+      for (const rows of [[file(), other], [file()]]) {
+        useDisk.setState({ marked: rows, removal: { scanId: 'C', volume, rows } })
+        await show(h(RemoveDialog))
+        await click(at('remove-erase'))
+        await settle()
+        expect(at('remove-paths')?.textContent ?? '', code).not.toContain(file().path)
+        expect(!!at('remove-paths'), code).toBe(rows.length > 1)
+        expect(at('remove-sum'), code).toBeNull()
+        expect(plain(at('unsure-paths')), code).toContain(file().path)
+        expect(plain(at('remove-error')), code).toBe('Nic nie zostało usunięte.')
+        expect(useDisk.getState().marked.map((m) => m.id), code).toEqual(rows.length > 1 ? [2] : [])
+        await act(async () => useDisk.setState({ removal: null }))
+      }
+    }
+  })
+
+  it('gdy nie wiadomo, czy coś zostało usunięte, mówi, że mogło już zniknąć na stałe', async () => {
+    for (const unsure of [true, undefined]) {
+      answers({ bin: rest({ erase: async () => ({ ok: false, code: 'blad', error: 'Nie wiadomo, czy coś zostało usunięte.', nowhere: [file().path], ...(unsure && { unsure }) }) }) })
+      useDisk.setState({ marked: [file()], removal: { scanId: 'C', volume, rows: [file()] } })
+      await show(h(RemoveDialog))
+      await click(at('remove-erase'))
+      await settle()
+      expect(plain(at('unsure-paths')).includes('mogło już zostać usunięte na stałe')).toBe(!!unsure)
+      await act(async () => useDisk.setState({ removal: null }))
+    }
+  })
 
   it('„Anuluj” stoi przy głównym przycisku, jak w każdym innym oknie, a fokus zostaje na głównym', async () => {
     useDisk.setState({ removal: { scanId: 'C', volume, rows: [file()] } })

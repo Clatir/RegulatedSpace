@@ -16,7 +16,11 @@ import { readFileSync } from 'node:fs'
 const ACCOUNT = 'S-1-5-21-1001'
 const SUMMARY = { 'component-cleanup': 'Sprzątanie składników Windowsa', 'windows-old': 'Usunięcie poprzedniego Windowsa z dysku C:, bez cofnięcia', 'recycle-bin': 'Opróżnienie Twojego Kosza' }
 
-export function createCleanData(env) {
+/** What rs-admin writes to the journal: what was done and on which disks. */
+const DONE = { 'component-cleanup': 'Posprzątano składniki Windowsa na dysku C:.', 'windows-old': 'Usunięto poprzedniego Windowsa z dysku C:.', 'recycle-bin': 'Opróżniono Kosz na dyskach C: i D:.' }
+
+/** `note` writes a line of the journal. */
+export function createCleanData(env, note = () => undefined) {
   let apps = env.RS_FAKE_APPS && env.RS_FAKE_APPS !== 'fail' ? JSON.parse(env.RS_FAKE_APPS) : []
   const tickets = new Map()
   const no = (code, error) => ({ ok: false, code, error })
@@ -58,7 +62,9 @@ export function createCleanData(env) {
         if (t.summary !== m.summary) return no('bilet', 'Bilet jest nieważny.')
         if (env.RS_FAKE_CONSENT === 'deny') return no('zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic się nie zmieniło.')
         t.done = env.RS_FAKE_CLEAN !== 'going'
-        return { delay: Number(env.RS_FAKE_CLEAN_MS ?? 0), reply: () => (t.done ? { ok: true } : no('trwa', 'Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie.')) }
+        return { delay: Number(env.RS_FAKE_CLEAN_MS ?? 0), reply: () => {
+          note('czyszczenie', t.done ? DONE[t.what] : `${DONE[t.what]} Windows jeszcze pracował.`, t.done && env.RS_FAKE_FREED ? { bytes: Number(env.RS_FAKE_FREED) } : {})
+          return t.done ? { ok: true } : no('trwa', 'Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie.') } }
       }
       default:
         return null
@@ -71,7 +77,7 @@ export function createCleanData(env) {
       const ticketId = randomBytes(8).toString('hex')
       const summary = SUMMARY[call.what]
       if (!summary) return no('argument', 'Nieznany rodzaj sprzątania.')
-      tickets.set(ticketId, { summary, done: false })
+      tickets.set(ticketId, { what: call.what, summary, done: false })
       return { ok: true, ticketId, summary }
     }
     if (call.cmd === 'clean.result') {

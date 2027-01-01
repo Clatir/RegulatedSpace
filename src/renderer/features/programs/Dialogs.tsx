@@ -1,5 +1,6 @@
 /** The windows of „Programy”: the question before an uninstall or a queue of them, what they left behind, and „Zostaw” with its reason. */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { nowhereOf } from '@shared/bin'
 import { builtInNote } from '@shared/builtin'
 import { counted, formatSize, shownName, UNKNOWN } from '@shared/format'
 import { isGame, KEEP_REASONS, queueOrder, type KeepReason, type Leftover, type ProgramRow, type QueueRow, type UninstallStep, type Unmeasured } from '@shared/programs'
@@ -13,11 +14,12 @@ import { errorText } from '../../lib/errors'
 import { keepFocus } from '../../lib/focus'
 import { useApp } from '../../store/app'
 import { BinProgress } from '../quarantine/BinProgress'
+import { NotMoved } from '../quarantine/NotMoved'
 import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { toastMoved, apartFromStopped, removedWords } from '../quarantine/store'
-import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
+import { apartFromLost, FOR_GOOD_NOTE } from '../quarantine/words'
 import { checkFolders, closeResult, forgetLeftovers, keepProgram, skipInQueue, stopChecking, stopQueue, stopWaiting, uninstall, uninstallMany, usePrograms } from './store'
-import { ESSENTIAL_WORDS, libraryWindow, queueWords, SOURCE_LABEL, totalWords } from './words'
+import { BROWSER_WORDS, ESSENTIAL_WORDS, libraryWindow, nothingFound, queueWords, SOURCE_LABEL, SURE_FOLDERS, totalWords } from './words'
 
 export const BUILT_IN_WORDS = 'Jest wbudowany w Windowsa. Po odinstalowaniu można go w każdej chwili pobrać ponownie ze Sklepu Microsoft.'
 
@@ -59,8 +61,8 @@ export function UninstallDialog({ program, guard, onClose }: { program: ProgramR
       <p className="leading-snug font-medium">Bez cofnięcia. Odinstalowanego programu nie da się przywrócić z kwarantanny.</p>
       <p className="leading-snug">
         {library
-          ? `Otworzy się ${SOURCE_LABEL[program.source]} i tam dokończysz odinstalowanie. Gdy gra zniknie z listy, RegulatedSpace pokaże foldery, które po niej zostały.`
-          : 'Uruchomi się własny deinstalator programu. Może zadać swoje pytania. Potem RegulatedSpace pokaże foldery, które po nim zostały.'}
+          ? `Otworzy się ${SOURCE_LABEL[program.source]} i tam dokończysz odinstalowanie. Gdy gra zniknie z listy, RegulatedSpace pokaże ${SURE_FOLDERS} po niej.`
+          : `Uruchomi się własny deinstalator programu. Może zadać swoje pytania. Potem RegulatedSpace pokaże ${SURE_FOLDERS} po nim.`}
       </p>
       {program.builtIn && <p className="leading-snug">{BUILT_IN_WORDS}</p>}
       {warnings && (
@@ -111,8 +113,8 @@ export function QueueDialog({ rows: chosen, onClose }: { rows: readonly ProgramR
     >
       <p className="leading-snug font-medium">Bez cofnięcia. Odinstalowanego programu nie da się przywrócić z kwarantanny.</p>
       <p className="leading-snug">
-        Deinstalatory uruchomią się jeden po drugim. Każdy może zadać swoje pytania albo od razu usunąć program. Błąd albo rezygnacja przy jednym nie zatrzymuje reszty. Na końcu zobaczysz, co się stało z każdym i jakie
-        foldery po nich zostały.
+        Deinstalatory uruchomią się jeden po drugim. Każdy może zadać swoje pytania albo od razu usunąć program. Błąd albo rezygnacja przy jednym nie zatrzymuje reszty. Na końcu zobaczysz, co się stało z każdym, i {SURE_FOLDERS} po
+        nich.
       </p>
       {rows.some(isGame) && (
         <p className="leading-snug">Gry z bibliotek są na końcu, po jednej, bo ich odinstalowanie dokończysz w oknie biblioteki. Kolejka poczeka, aż gra zniknie z listy. Jeśli nie chcesz czekać, klikniesz „Dalej”.</p>
@@ -300,14 +302,14 @@ interface Recheck {
   found: boolean
 }
 
-/** Another list of folders is another window: what was ticked in the last one was of other sizes. */
-const listKey = (rows: readonly { result?: { leftovers: readonly Leftover[] } }[]): string => rows.flatMap((r) => r.result?.leftovers.map((l) => `${l.path} ${l.bytes} ${l.files} ${l.stamp ?? ''}`) ?? []).join('\n')
+/** Measured again it is another folder: what was ticked before was of another size. */
+const leftKey = (l: Leftover): string => `${l.path} ${l.bytes} ${l.files} ${l.stamp ?? ''}`
 
 export function FinishedDialog() {
   const finished = usePrograms((s) => s.finished)
   const queue = usePrograms((s) => s.queueResult)
-  if (queue) return <QueueFinished key={listKey(queue)} rows={queue} />
-  return finished ? <Finished key={`${finished.program.id} ${finished.result.gone} ${listKey([finished])}`} {...finished} /> : null
+  if (queue) return <QueueFinished rows={queue} />
+  return finished ? <Finished key={`${finished.program.id} ${finished.result.gone}`} {...finished} /> : null
 }
 
 function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
@@ -339,7 +341,7 @@ function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
           )
         })}
       </ul>
-      {gone > 0 && !leftovers.length && !rows.some((r) => r.result?.gaps.length || r.result?.recheck) && <p className="text-muted">Nie widać folderów, które by po nich zostały.</p>}
+      {gone > 0 && !leftovers.length && !rows.some((r) => r.result?.gaps.length || r.result?.recheck) && <p className="text-muted">{nothingFound(true)}</p>}
     </Result>
   )
 }
@@ -348,7 +350,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
   const open = result.waited === false
   return (
     <Result
-      title={result.gone ? `Odinstalowano „${program.name}”` : open ? `Deinstalator programu „${program.name}” może nadal działać` : result.launcher ? 'Dokończ w bibliotece gier' : `„${program.name}” nadal jest zainstalowany`}
+      title={result.gone ? `Odinstalowano „${program.name}”` : open ? `Nie wiadomo, czy deinstalator programu „${program.name}” skończył` : result.launcher ? 'Dokończ w bibliotece gier' : `„${program.name}” nadal jest zainstalowany`}
       leftovers={result.leftovers.map((l) => ({ ...l, program: program.name }))}
       unmeasured={(result.unmeasured ?? []).map((l) => ({ ...l, program: program.name }))}
       recheck={result.recheck ? [{ id: program.id, name: program.name, found: !!result.unmeasured }] : []}
@@ -360,36 +362,56 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         {result.gone
           ? 'Programu nie ma już na liście zainstalowanych.'
           : open
-            ? 'Nie wiadomo, czy deinstalator skończył, bo RegulatedSpace przestał na niego czekać. Program jest wciąż na liście Windowsa. Jeśli okno deinstalatora jest otwarte, dokończ w nim. Gdy tu wrócisz, a program zniknie z listy, pokażą się foldery, które po nim zostały.'
+            ? 'RegulatedSpace przestał na niego czekać. Program jest wciąż na liście Windowsa. Jeśli okno deinstalatora jest otwarte, dokończ w nim. Gdy tu wrócisz, a program zniknie z listy, będzie tu można sprawdzić foldery, które po nim zostały.'
             : result.launcher
-            ? `${program.source === 'steam' ? 'Resztę zrobisz' : 'Gra jest wciąż na liście. Jeśli otworzyło się okno jej biblioteki, dokończ'} w oknie ${libraryWindow(program.source)}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się foldery, które po niej zostały.`
+            ? `${program.source === 'steam' ? 'Resztę zrobisz' : 'Gra jest wciąż na liście. Jeśli otworzyło się okno jej biblioteki, dokończ'} w oknie ${libraryWindow(program.source)}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się ${SURE_FOLDERS} po niej.`
             : 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa. Niczego więcej nie ruszono.'}
       </p>
-      {result.gone && !result.leftovers.length && !result.gaps.length && !result.recheck && <p className="text-muted">Nie widać folderów, które by po nim zostały.</p>}
+      {result.gone && !result.leftovers.length && !result.gaps.length && !result.recheck && <p className="text-muted">{nothingFound(false)}</p>}
     </Result>
   )
 }
 
-/** What became of one program or of a queue of them, and the folders that stayed, to be moved, removed or left. */
+/**
+ * What became of one program or of a queue of them, and the folders that stayed, to be moved, removed or left. Folders of a program
+ * that goes a moment later come while the window is open, also in the middle of moving others: what is ticked and under way stays.
+ */
 function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, onClose, children }: { title: string; leftovers: LeftOf[]; unmeasured: UnmeasuredOf[]; recheck: Recheck[]; gaps: readonly string[]; several?: boolean; note?: string; onClose: () => void; children: ReactNode }) {
   const kept = useApp((s) => s.settings?.keep ?? [])
   const checking = usePrograms((s) => s.checking)
   /** The sizes on view are being read again; those of another program are not in the way. */
   const measuring = checking !== null && recheck.some((p) => p.id === checking.id)
-  // Nothing is ticked: what stays behind is only a proposal to look at.
+  // Nothing is ticked: what stays behind is only a proposal to look at. Both by `leftKey`.
   const [ticked, setTicked] = useState<string[]>([])
-  const [left, setLeft] = useState<LeftOf[]>(leftovers)
+  const [dealtWith, setDealtWith] = useState<string[]>([])
+  const left = leftovers.filter((l) => !dealtWith.includes(leftKey(l)))
+  const now = useRef(leftovers)
+  useEffect(() => {
+    now.current = leftovers
+  }, [leftovers])
   const [refused, setRefused] = useState<PutResult[]>([])
   const [busy, setBusy] = useState(false)
   const [erasing, setErasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const chosen = left.filter((l) => ticked.includes(l.path))
+  const [asking, setAsking] = useState(false)
+  const chosen = left.filter((l) => ticked.includes(leftKey(l)))
   const sum = chosen.reduce((a, l) => a + l.bytes, 0)
+  const blockedNow = busy || !chosen.length || chosen.some((l) => l.program === checking?.name)
   const close = () => {
     if (!busy) onClose()
   }
 
-  const forget = (stayed: readonly string[]) => forgetLeftovers(chosen.map((l) => l.path).filter((p) => !stayed.includes(p)))
+  const drop = (gone: readonly LeftOf[]) => {
+    const keys = gone.map(leftKey)
+    forgetLeftovers(gone.map((l) => l.path))
+    setDealtWith((all) => [...all, ...keys])
+    setTicked((all) => all.filter((k) => !keys.includes(k)))
+  }
+  const forget = (stayed: readonly string[]) => {
+    drop(chosen.filter((l) => !stayed.includes(l.path)))
+    setTicked([])
+  }
+  const profiles = chosen.filter((l) => l.personal)
   const remove = async (forGood: boolean) => {
     setBusy(true)
     setErasing(forGood)
@@ -400,24 +422,23 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
       const reason = (of.size > 1 ? `Pozostałość po programach: ${[...of].join(', ')}` : `Pozostałość po programie „${chosen[0]!.program}”`).slice(0, 200)
       const done = (stayed: PutResult[]) => {
         const failed = apartFromStopped(stayed)
-        const still = new Set(stayed.filter((x) => !x.id).map((x) => x.path))
-        forget([...still])
-        if (!failed.length) return onClose()
+        // What nobody knows the place of is no longer offered with the size it had.
+        forget(apartFromLost(stayed)[0].filter((x) => !x.id).map((x) => x.path))
+        // Folders that came meanwhile nobody has seen yet.
+        if (!failed.length && now.current.every((l) => leftovers.some((was) => leftKey(was) === leftKey(l)))) return onClose()
         setRefused(failed)
-        setLeft(left.filter((l) => still.has(l.path) || !chosen.includes(l)))
-        setTicked([])
       }
       if (forGood) {
         const r = await window.rs.bin.eraseMeasured(items, reason)
         if (!r.ok) {
           if (r.waiting) askAgain(r.waiting, r.error)
           else setError(r.error)
+          const lost = new Set(r.nowhere)
+          setRefused(nowhereOf(r.nowhere, r.unsure))
           // What is not gone lies in the quarantine, apart from what never moved.
-          if (r.code === 'czesciowo' || r.waiting) {
-            forget(r.stayed ?? [])
-            setLeft(left.filter((l) => !chosen.includes(l) || r.stayed?.includes(l.path)))
-            setTicked([])
-          }
+          if (r.code === 'czesciowo' || r.waiting) forget(r.stayed ?? [])
+          // The others lie where they lay, still chosen.
+          else if (lost.size) drop(chosen.filter((l) => lost.has(l.path)))
         } else done(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed) : null))
       } else {
         const r = await window.rs.bin.putMeasured(items, reason)
@@ -447,10 +468,10 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           </button>
           {left.length > 0 && (
             <>
-              <button type="button" className="btn" onClick={() => void remove(true)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-erase">
+              <button type="button" className="btn" onClick={() => (profiles.length ? setAsking(true) : void remove(true))} disabled={blockedNow} data-testid="leftovers-erase">
                 {chosen.length ? `Usuń trwale: ${formatSize(sum)}` : 'Usuń trwale'}
               </button>
-              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-move">
+              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={blockedNow} data-testid="leftovers-move">
                 {chosen.length ? `Przenieś do kwarantanny: ${formatSize(sum)}` : 'Przenieś do kwarantanny'}
               </button>
             </>
@@ -475,8 +496,8 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
                       type="checkbox"
                       className="mt-0.5 accent-accent"
                       disabled={blocked || busy}
-                      checked={ticked.includes(l.path)}
-                      onChange={(e) => setTicked(e.target.checked ? [...ticked, l.path] : ticked.filter((p) => p !== l.path))}
+                      checked={ticked.includes(leftKey(l))}
+                      onChange={(e) => setTicked(e.target.checked ? [...ticked, leftKey(l)] : ticked.filter((k) => k !== leftKey(l)))}
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block leading-snug break-all">{shownName(l.path)}</span>
@@ -484,6 +505,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
                         {several && `„${shownName(l.program)}”: `}
                         {blocked ? 'Oznaczone „nie ruszać”.' : l.why}
                       </span>
+                      {l.personal && <BrowserNote />}
                     </span>
                     <span className="num shrink-0 text-right text-[12px] text-muted">
                       <span className="block">{formatSize(l.bytes)}</span>
@@ -508,6 +530,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
                     {several && `„${shownName(l.program)}”: `}
                     {l.why} {l.error}
                   </span>
+                  {l.personal && <BrowserNote />}
                 </span>
                 <span className="shrink-0 text-[12px] text-muted">{UNKNOWN}</span>
               </li>
@@ -515,11 +538,11 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           </ul>
         </>
       )}
-      {refused.length > 0 && <PathList label="Czego nie udało się usunąć" testId="leftovers-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
+      <NotMoved rows={refused} testId="leftovers-refused" />
       {gaps.length > 0 && (
         <ul className="text-[12px] leading-snug text-warn" data-testid="finished-gaps">
           {gaps.map((g) => (
-            <li key={g} className="break-all">
+            <li key={g} className="[overflow-wrap:anywhere]">
               {g}
             </li>
           ))}
@@ -558,6 +581,50 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           {error}
         </p>
       )}
+      {asking && (
+        <BrowserQuestion
+          folders={profiles}
+          sum={sum}
+          others={chosen.length - profiles.length}
+          onClose={() => setAsking(false)}
+          onYes={() => {
+            setAsking(false)
+            void remove(true)
+          }}
+        />
+      )}
+    </Dialog>
+  )
+}
+
+const BrowserNote = () => (
+  <span className="block text-[12px] leading-snug text-warn" data-testid="leftover-browser">
+    {BROWSER_WORDS}
+  </span>
+)
+
+/** Passwords and history go with these folders, so before „Usuń trwale” a tick beside them is not enough (D59). */
+function BrowserQuestion({ folders, sum, others, onClose, onYes }: { folders: readonly Leftover[]; sum: number; others: number; onClose: () => void; onYes: () => void }) {
+  return (
+    <Dialog
+      title="Usunąć trwale dane przeglądarki?"
+      onClose={onClose}
+      data-testid="browser-dialog"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={onClose} data-autofocus="">
+            Anuluj
+          </button>
+          <button type="button" className="btn btn-accent" onClick={onYes} data-testid="browser-confirm">
+            Usuń trwale: {formatSize(sum)}
+          </button>
+        </>
+      }
+    >
+      <p className="leading-snug font-medium">W tych folderach mogą być zapisane hasła, historia i zakładki:</p>
+      <PathList label="Foldery przeglądarki" testId="browser-folders" rows={folders.map((l) => ({ path: l.path, amount: formatSize(l.bytes) }))} />
+      {others > 0 && <p className="leading-snug">Razem z nimi: {counted(others, 'inny zaznaczony folder', 'inne zaznaczone foldery', 'innych zaznaczonych folderów')}.</p>}
+      <p className="leading-snug">Tego nie da się cofnąć. Haseł, których nie masz zapisanych gdzie indziej, nie odzyskasz. Windows zapyta o zgodę.</p>
     </Dialog>
   )
 }

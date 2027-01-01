@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CleanAsk, CleanRow } from '@shared/clean'
 import { counted, formatDateTime, formatSize, shownName } from '@shared/format'
+import { scansOf } from '@shared/todo'
 import { EmptyState, PageFrame, cx } from '../../components/ui'
 import { PathList } from '../../components/PathList'
 import { useToastLift } from '../../lib/useToastLift'
@@ -16,7 +17,7 @@ import { amountWords, chosenOf, closeWords, isEmpty, leftWords, runningWords, SH
 const places = (n: number): string => counted(n, 'miejsce', 'miejsca', 'miejsc')
 
 /** What the category would take, asked when somebody wants to see it. */
-function Places({ row, at }: { row: CleanRow; at: number | null }) {
+function Places({ row, at }: { row: CleanRow; at: string }) {
   const days = useClean((s) => s.days)
   const asked = useAsked(`clean places ${row.category.id} ${at} ${row.bytes}`, 0, () => window.rs.clean.places(row.category.id, days))
   const r = asked.data
@@ -26,7 +27,7 @@ function Places({ row, at }: { row: CleanRow; at: number | null }) {
   return <PathList label={`Miejsca: ${row.category.name}`} testId="clean-places" rows={[...r.value].sort((a, b) => b.bytes - a.bytes).map((p) => ({ path: p.path, amount: formatSize(p.bytes) }))} />
 }
 
-function Details({ row, at }: { row: CleanRow; at: number | null }) {
+function Details({ row, at }: { row: CleanRow; at: string }) {
   const c = row.category
   const days = useClean((s) => (c.pick ? s.days : c.minAgeDays))
   const special = specialWords(row.special)
@@ -83,7 +84,7 @@ function WhereLine({ id, testId }: { id: string; testId: string }) {
   )
 }
 
-function Row({ row, at }: { row: CleanRow; at: number | null }) {
+function Row({ row, at }: { row: CleanRow; at: string }) {
   const c = row.category
   const line = useRef<HTMLLIElement>(null)
   const shown = useClean((s) => s.shown === c.id)
@@ -242,7 +243,7 @@ export function CleanPage() {
   useEffect(() => void (data && askWhere(data)), [data])
   const rows = data?.rows ?? []
   const empty = rows.filter(isEmpty).length
-  const never = data !== null && data.scannedAt === null
+  const never = data !== null && !data.scannedAt.length
 
   return (
     <PageFrame
@@ -283,8 +284,8 @@ export function CleanPage() {
         <>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-4">
             <div className="flex max-w-[860px] flex-col gap-4">
-              <p className="leading-snug text-muted">
-                Liczby są ze skanu z {formatDateTime(data.scannedAt!)}. Pliki trafiają do kwarantanny, więc miejsce wróci dopiero po jej opróżnieniu. To, co oznaczone „bez cofnięcia”, Windows usuwa od razu.
+              <p className="leading-snug text-muted" data-testid="clean-scans">
+                Liczby są ze {scansOf(data.scannedAt, formatDateTime)}. Pliki trafiają do kwarantanny, więc miejsce wróci dopiero po jej opróżnieniu. To, co oznaczone „bez cofnięcia”, Windows usuwa od razu.
                 {data.gaps.map((g) => (
                   <span key={g} className="block text-warn" data-testid="clean-gap">
                     {g}
@@ -303,7 +304,7 @@ export function CleanPage() {
                     <p className="border-b border-line px-4 py-2 text-[12px] leading-snug text-muted">{s.hint}</p>
                     <ul>
                       {mine.map((r) => (
-                        <Row key={r.category.id} row={r} at={data.scannedAt} />
+                        <Row key={r.category.id} row={r} at={data.scannedAt.join()} />
                       ))}
                     </ul>
                   </section>

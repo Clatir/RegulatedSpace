@@ -1,0 +1,10 @@
+wroc zainstalowany
+czekaj 2
+ps <<X
+auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable
+auditpol /set /subcategory:"{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*,'Registry::HKEY_USERS\*\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -EA 0 | ? { $_.DisplayName -match 'Firefox|Node|7-Zip|VLC|Notepad|Git' } | % { "$($_.DisplayName) | $($_.UninstallString)" }
+X
+klik 75 153
+czekaj 6
+spokoj 20

@@ -1,0 +1,11 @@
+limit 100
+ps <<X
+$ProgressPreference='SilentlyContinue'
+"$((gcim Win32_OperatingSystem).Caption) $((gcim Win32_OperatingSystem).Version) | $((gcim Win32_Processor).Name) x $env:NUMBER_OF_PROCESSORS | $([math]::Round((gcim Win32_ComputerSystem).TotalPhysicalMemory/1GB,1)) GB"
+gcim Win32_LogicalDisk | % { "$($_.DeviceID) $($_.DriveType) $($_.FileSystem) $([math]::Round($_.Size/1GB)) GB wolne $([math]::Round($_.FreeSpace/1GB)) GB" }
+Get-PhysicalDisk | % { "$($_.DeviceId) $($_.FriendlyName) $($_.MediaType) $($_.BusType)" }
+"Defender: $((Get-MpComputerStatus).RealTimeProtectionEnabled) node: $((gcm node -ea 0).Source)"
+"UAC: $((gp HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).ConsentPromptBehaviorAdmin) konto $env:USERNAME"
+"program: " + (test-path "$env:LOCALAPPDATA\Programs\regulated-space\RegulatedSpace.exe")
+X
+psu "konto psu $env:USERNAME $env:LOCALAPPDATA"; net use

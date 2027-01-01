@@ -42,15 +42,23 @@ namespace RegulatedSpace
             }
             else letters.Add(Places.SystemDrive.Substring(0, 1));
             long before = Free(letters);
-            int code, most = CleanTickets.WaitSeconds(t.Body);
-            if (t.Kind == CleanTickets.Bin) code = EmptyBins(bins, sid);
-            else if (t.Kind == CleanTickets.OldWindows) code = RemoveOldWindows(letters[0], most);
-            else code = CleanComponents(most);
-            long after = Free(letters);
-            // Something else may have been writing meanwhile: less space than before says nothing about the cleaning.
-            // And while Windows is still at it, the number is not yet the one that was won.
-            if (code != ExitCode.StillWorking && before >= 0 && after >= before) CleanTickets.SaveFreed(t.Id, after - before);
-            Log.Info(t.Kind + ": kod " + code + ", wolne przed " + before + ", po " + after);
+            int code = ExitCode.Unexpected, most = CleanTickets.WaitSeconds(t.Body);
+            try
+            {
+                if (t.Kind == CleanTickets.Bin) code = EmptyBins(bins, sid);
+                else if (t.Kind == CleanTickets.OldWindows) code = RemoveOldWindows(letters[0], most);
+                else code = CleanComponents(most);
+            }
+            finally
+            {
+                long after = Free(letters);
+                // Something else may have been writing meanwhile: less space than before says nothing about the cleaning.
+                // And while Windows is still at it, the number is not yet the one that was won.
+                long? freed = code != ExitCode.StillWorking && before >= 0 && after >= before ? after - before : (long?)null;
+                if (freed != null) CleanTickets.SaveFreed(t.Id, freed.Value);
+                Log.Info(t.Kind + ": kod " + code + ", wolne przed " + before + ", po " + after);
+                if (CleanWords.Worked(code)) CleanJournal.Add(t.Id, t.Kind, letters, freed, code);
+            }
             return code;
 #endif
         }

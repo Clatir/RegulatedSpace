@@ -1,7 +1,7 @@
 /** The JSON lines between the window, rs-agent.exe and rs-service.exe (docs/kontrakty.md 3). */
 import type { ScanVolume } from './scanFormat'
 
-export type HelperCode = 'nieznane' | 'argument' | 'odmowa' | 'odmowa-test' | 'zajete' | 'brak' | 'zgoda' | 'blad' | 'ostrzezenie' | 'zmienione' | 'uzywane' | 'uprawnienia' | 'czesciowo' | 'trwa'
+export type HelperCode = 'nieznane' | 'argument' | 'odmowa' | 'odmowa-test' | 'zajete' | 'brak' | 'pelny' | 'zgoda' | 'blad' | 'ostrzezenie' | 'zmienione' | 'uzywane' | 'uprawnienia' | 'czesciowo' | 'trwa'
 
 export interface HelperReply {
   re: number

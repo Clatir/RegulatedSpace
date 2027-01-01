@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 100
+psu <<XKX
+mkdir C:\rs\base\node_modules -Force | Out-Null; "ok"
+Get-CimInstance Win32_Processor | % { $_.Name; $_.NumberOfLogicalProcessors }
+XKX

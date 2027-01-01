@@ -7,6 +7,10 @@ namespace RegulatedSpace
         public const string InUse = "uzywane";
         /// <summary>The account itself could not move it, or not put it there, so Windows has to consent (q.allow, q.allowBack).</summary>
         public const string Rights = "uprawnienia";
+        /// <summary>Its disk has not one free block, so nothing can be written there (DiskFull).</summary>
+        public const string Full = "pelny";
+        /// <summary>Nobody can say where the thing is; the window then says neither that it stayed nor that it is gone (src/shared/bin.ts, UNKNOWN).</summary>
+        public const string Unknown = "nie-wiadomo";
         /// <summary>Some of it is gone for good and the rest lies in the quarantine.</summary>
         public const string Partly = "czesciowo";
         /// <summary>The person has ended it; the same word as in src/shared/bin.ts (STOPPED).</summary>

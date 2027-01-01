@@ -109,6 +109,8 @@ zdarzenie {"type": "scan.progress", …}
 ```
 Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka chroniona albo spoza zakresu) · `odmowa-test` · `zajete` ·
 `brak` (nie ma takiej rzeczy) · `zgoda` (okno zgody odrzucone) · `blad`.
+Dwa pola dopisuje ten, kto odpowiada zamiast wykonawcy: `lost: true` = nikt nie odpowiedział, praca może trwać; `sent: false` = polecenie na pewno nie
+dotarło do wykonawcy (usługa nie wstała albo nie była gotowa na czas, folder pomocnika niegodny zaufania, agent nie ruszył), więc nic się nie zmieniło.
 
 **Agent** (pierwsza linia: `{"cmd":"init", …}`; `{"type":"alive"}` co 2 s; `quit`):
 | Polecenie | Argumenty | Odpowiedź |
@@ -395,18 +397,25 @@ Typy: `src/shared/quarantine.ts`.
 
 **Dziennik mówi, co się stało, a nie co było zamówione** (1.1.5):
 - Trwałe usunięcie przerwane w połowie: `ok: false`, `files` i `bytes` = ile zniknęło, `stayed: {files, bytes}` = ile zostało w kwarantannie. Gdy zginął sam
-  `rs-admin`, taki wpis dopisuje porządek po przerwanej operacji, raz. Nie da się policzyć: liczby 0 i `stayed: null`, czyli „nie wiadomo”.
+  `rs-admin`, taki wpis dopisuje porządek po przerwanej operacji, raz. Nie da się policzyć: liczby 0 i `stayed: null`, czyli „nie wiadomo”. `stayed: null` przy
+  `ok: true` = wróciła reszta, której nie dało się policzyć.
+- `unsized: true` = `files` i `bytes` to nie policzone zero, tylko brak liczby: okno pisze „nie wiadomo” (rzecz z dysku sieciowego, której rozmiaru nikt nie znał).
+- `item` = numer rzeczy przy `przeniesienie`, `przywrocenie` i `usuniecie` (bez rzeczy innego konta), żeby okno nie dopasowywało wpisów po ścieżce.
 - Następne usunięcie reszty i przywrócenie reszty mają liczby tej reszty, więc suma wpisów zgadza się z tym, co było na dysku.
 - `away: true` przy `przeniesienie`: rzecz nie wróciła i nie zniknęła według dziennika, a na podłączonych dyskach jej nie ma. „Da się cofnąć?” = „nie wiadomo”.
   `q.restore`, `q.allowBack` i `q.ticket` mówią wtedy, że leży na dysku, który nie jest podłączony; „nie ma w kwarantannie” tylko o rzeczy, której koniec jest znany.
 - `czyszczenie` (Kosz, `windows-old`, `component-cleanup`): dopisuje `rs-admin` po pracy Windowsa, także nieudanej (`ok: false`). `path: null`, `summary` = co i na których
-  dyskach, `bytes` = ta sama liczba co `clean.result.freed`, brak = `bytes: 0` i „nie wiadomo”. `files: 0`, `undo: null`. Praca, która trwa dalej (`trwa`), ma w `summary` „Windows jeszcze pracował”.
+  dyskach, `bytes` = ta sama liczba co `clean.result.freed`, brak = `bytes: 0` i „nie wiadomo”. `files: 0`, `undo: null`. Praca, która trwa dalej (`trwa`), ma `ok: true`, `bytes: 0` i w `summary` „Windows jeszcze pracował”.
 
 **Partia bez odpowiedzi** (połączenie urwane, usługa padła): okno czyta `q.list`, a przy przywracaniu też `journal.list`, i mówi, co się naprawdę stało z każdą rzeczą tej
-partii: leży w kwarantannie = przeniesiona, z `id`; nie ma jej tam = została. Listy nie da się odczytać: kod `nie-wiadomo` i zdanie. Nic nie jest wysyłane drugi raz (T538).
+partii: leży w kwarantannie = przeniesiona, z `id`; nie ma jej tam = została. Listy nie da się odczytać: kod `nie-wiadomo` i zdanie. Ten sam kod daje agent
+(`net.put`, `net.restore`), gdy serwer zamilkł w trakcie zmiany nazwy. Takiej rzeczy okno nie liczy ani jako przeniesionej, ani jako pozostawionej. Nic nie jest wysyłane drugi raz (T538).
+Czekanie na pomocnika: jeden limit 2 minut na całą operację, „Przerwij” kończy je od razu. Przed listą idzie polecenie z nieistniejącym numerem (`q.allowBack`, w sieci `net.weigh`),
+które czeka na koniec cudzej pracy. Rzecz znana tylko z listy ma `id` (dla „Cofnij”), ale nie idzie do trwałego usunięcia ani do `waiting`: zostaje w kwarantannie i jest nazwana osobno.
+Odpowiedź z `sent: false` (agent albo okno: polecenie na pewno nie dotarło do tego, kto miał je wykonać) to zwykły błąd: nic się nie zmieniło, więc niczego się nie szuka.
 „Cofnij” obejmuje wszystko, co w ten sposób znalazło się w kwarantannie.
 
-**Dysk całkiem pełny**: gdy na opis rzeczy albo folder kwarantanny nie ma miejsca, kod `pelny` i zdanie, co zrobić (opróżnić Kosz tego dysku albo usunąć mały plik), nigdy goły kod Windowsa.
+**Dysk całkiem pełny**: gdy na opis rzeczy albo folder kwarantanny nie ma miejsca, kod `pelny` i zdanie, co zrobić (opróżnić Kosz tego dysku albo usunąć mały plik), nigdy goły kod Windowsa. Dotyczy dysków tego komputera; dysk sieciowy ma własne zdanie i kod `blad`.
 
 **Dwa połączenia agenta z usługą**: usługa odpowiada na jednym po kolei, więc `q.put`, `q.allow`, `q.list`, `q.restore`, `q.allowBack`, `q.ticket`,
 `files.measure` i `journal.list` idą osobnym, a reszta (skan, „Co zamula”, `q.purging`, `q.purgeStop`) nie czeka na nie. `usage.system` idzie
@@ -475,7 +484,7 @@ znika, więc usunięte jest zawsze to, na co była zgoda, albo mniej (T619). Bil
 (co 300 ms, tylko dopóki pracuje), `.stop` (życzenie końca) i `.result` (rzecz po rzeczy: `ok` albo `stayed`). Kody wyjścia: 50 nic się nie zgadza
 (`zmienione`), 51 część została (`czesciowo`), 52 zajęte (`zajete`), 54 przerwane (`przerwane`).
 
-Kody dodatkowe: `pelny` · `nie-wiadomo` (okno, 1.1.5) · `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo) · `uprawnienia` · `czesciowo`.
+Kody dodatkowe: `pelny` · `nie-wiadomo` (okno, sieć; usługa w `q.restore`, `q.allowBack`, `q.ticket`, gdy dziennik o rzeczy milczy albo nie daje się odczytać; `brak` tylko, gdy zna jej koniec) · `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo) · `uprawnienia` · `czesciowo`.
 
 ## 7. Programy (0.3.0)
 

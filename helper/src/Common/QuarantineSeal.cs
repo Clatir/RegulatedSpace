@@ -43,7 +43,7 @@ namespace RegulatedSpace
                 SafeFileHandle h;
                 // Not by its path: a link somebody has put there under this name is refused.
                 int status = NtFile.OpenApart(folder, id + ".json", Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, overwriteIf, NtFile.FILE_NON_DIRECTORY_FILE, 0, null, b.Length, out h);
-                if (status < 0) throw new IOException(NtFile.Error(status, "pieczęć").Message);
+                if (status < 0) throw NtFile.IoError(status, "pieczęć");
                 using (FileStream f = new FileStream(h, FileAccess.Write, 4096, false))
                 {
                     f.Write(b, 0, b.Length);

@@ -11,7 +11,7 @@ import { useHelperInTheWay } from '../scan/HelperBanner'
 import { copyPath } from '../scan/store'
 import { openSlow } from '../slow/store'
 import { restore, useBin } from './store'
-import { journalRoom, journalUndo, journalWhat } from './words'
+import { FAILED, journalNote, journalOutcome, journalRoom, journalUndo, journalWhat } from './words'
 
 export function JournalTab() {
   const changes = useBin((s) => s.changes)
@@ -87,7 +87,7 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
       cell: (e) => (
         <span className="flex min-w-0 flex-col text-[12px] leading-tight">
           <span className="truncate">{journalWhat(e)}</span>
-          {!e.ok && <span className="text-danger">nie udało się</span>}
+          {!e.ok && <span className={journalOutcome(e) === FAILED ? 'text-danger' : 'text-warn'}>{journalOutcome(e)}</span>}
         </span>
       )
     },
@@ -101,10 +101,22 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
         </span>
       )
     },
-    { id: 'bytes', header: 'Miejsce', width: '108px', align: 'right', cell: (e) => <span className="text-[12px]">{journalRoom(e)}</span> },
-    { id: 'undo', header: 'Da się cofnąć?', width: '132px', cell: (e) => <span className="text-[12px]">{journalUndo(e, here)}</span> }
+    {
+      id: 'bytes',
+      header: 'Miejsce',
+      width: '116px',
+      align: 'right',
+      cell: (e) => (
+        <span className="flex min-w-0 flex-col items-end text-[12px] leading-tight whitespace-nowrap">
+          <span>{journalRoom(e)}</span>
+          {e.stayed && <span className="text-muted">zostało {formatSize(e.stayed.bytes)}</span>}
+        </span>
+      )
+    },
+    { id: 'undo', header: 'Da się cofnąć?', width: '132px', cell: (e) => <span className="text-[12px]" title={e.away ? (journalNote(e) ?? undefined) : undefined}>{journalUndo(e, here)}</span> }
   ]
   const undo = row?.undo
+  const note = row ? journalNote(row) : null
   return (
     <>
       <div className="flex min-h-[160px] flex-1 flex-col">
@@ -117,8 +129,13 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
               <div className="selectable font-medium break-words">{row.summary}</div>
               {row.path !== null && <div className="selectable text-[12px] break-all">{shownName(row.path)}</div>}
               <div className="num text-[12px] text-muted">
-                {[formatDateTime(row.at), journalWhat(row), row.files ? counted(row.files, 'plik', 'pliki', 'plików') : null, row.mayStay ? `rozmiar: ${formatSize(row.bytes)}` : null, `miejsce: ${journalRoom(row)}`, `da się cofnąć: ${journalUndo(row, here)}`].filter(Boolean).join(' · ')}
+                {[formatDateTime(row.at), journalWhat(row), row.files && !row.stayed ? counted(row.files, 'plik', 'pliki', 'plików') : null, row.mayStay ? `rozmiar: ${formatSize(row.bytes)}` : null, `miejsce: ${journalRoom(row)}`, `da się cofnąć: ${journalUndo(row, here)}`].filter(Boolean).join(' · ')}
               </div>
+              {note && (
+                <div className="num text-[12px] leading-snug" data-testid="journal-note">
+                  {note}
+                </div>
+              )}
               {row.mayStay && (
                 <div className="text-[12px] leading-snug text-muted" data-testid="journal-may-stay">
                   Serwer ma własny Kosz, więc miejsce mogło się nie zwolnić.

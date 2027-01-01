@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { ScanView } from '../../src/scan/view'
 import { buildScan, type TestDir } from '../helpers/rsscan'
 import { launch, test } from './app'
@@ -27,6 +27,16 @@ const E: TestDir = { 'stary obraz.iso': file(2, 900) }
 
 const shot = async (page: Page, name: string): Promise<void> => {
   if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/${name}.png` })
+}
+/** The same view at 150%, taken by the window itself: Playwright's own picture cuts an enlarged page. */
+const shotBig = async (app: ElectronApplication, page: Page, name: string): Promise<void> => {
+  const zoom = (by: number): Promise<void> => app.evaluate(({ BrowserWindow }, z) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(z), by)
+  if (!process.env.RS_SHOTS) return
+  await zoom(1.5)
+  await page.waitForTimeout(300)
+  const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString('base64'))
+  writeFileSync(`${process.env.RS_SHOTS}/${name}-150.png`, Buffer.from(png, 'base64'))
+  await zoom(1)
 }
 
 const paths = (letter: string, tree: TestDir): Record<string, number> => {
@@ -79,7 +89,9 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   await expect(page.getByTestId('doubles-chosen')).toHaveText('Zaznaczone: 2 pliki, 8,0 GB')
   await expect(row('Wakacje.mp4', 'Videos').getByRole('checkbox')).toBeDisabled()
   await expect(row('Koncert.mp4', 'Kopia zapasowa').getByRole('checkbox')).not.toBeChecked()
+  await expect(page.getByTestId('doubles-passed')).toContainText(/Nie zaznaczono: 1\skopia na innym dysku\. Na innym dysku może to być kopia zapasowa\./)
   await shot(page, 'duplikaty')
+  await shotBig(app, page, 'duplikaty')
   await row('inny film.mp4', 'Downloads').or(row('Wakacje (1).mp4', 'Downloads')).first().getByTestId('row-name').click()
   await expect(page.getByTestId('doubles-folder')).toBeVisible()
   await shot(page, 'duplikaty-folder')

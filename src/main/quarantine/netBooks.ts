@@ -24,7 +24,8 @@ const Entries: z.ZodType<JournalEntry[]> = z.array(
     ok: z.boolean(),
     undo: z.object({ kind: z.enum(['kwarantanna', 'zmiana']), id: z.string() }).nullable(),
     of: z.object({ id: z.string(), movedAt: z.number(), seenAs: z.string().optional() }).optional(),
-    mayStay: z.boolean().optional()
+    mayStay: z.boolean().optional(),
+    unsized: z.boolean().optional()
   })
 )
 

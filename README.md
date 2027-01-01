@@ -40,7 +40,9 @@ i historia zostają; żeby je usunąć, skasuj folder z danymi.
 
 - Dyski sieciowe i dyski bez NTFS są skanowane przez foldery: widać tylko to, do czego Twoje konto ma dostęp.
 - Skan dysku z ponad 20 milionami plików może się nie otworzyć.
-- Kwarantanna działa na dyskach wewnętrznych z NTFS. Z dysków sieciowych i USB program niczego nie usuwa.
+- Kwarantanna działa na dyskach wewnętrznych z NTFS i na dyskach sieciowych. Plik z dysku sieciowego czeka w kwarantannie na tym samym
+  dysku, a na stałe znika dopiero po Twoim kliknięciu i zgodzie Windowsa. Serwer z własnym Koszem może go tam jeszcze zatrzymać.
+- Dysków USB program nie skanuje i niczego z nich nie usuwa.
 - Najstarszy obsługiwany system to Windows 11 x64.
 
 Dokumenty: [specyfikacja](docs/specyfikacja.md), [decyzje](docs/decyzje.md), [plan](docs/plan.md), [postęp](docs/postep.md).

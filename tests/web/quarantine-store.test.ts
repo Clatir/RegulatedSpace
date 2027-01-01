@@ -162,6 +162,22 @@ describe('„Cofnij” of a move', () => {
   })
 })
 
+describe('a restoring nobody knows the end of', () => {
+  const LOST = { id: 'q1', code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać.' }
+  const undo = async (results: { id: string; path?: string; code?: string; error?: string }[]): Promise<void> => {
+    answer = async () => ({ ok: true, value: results })
+    toastMoved([{ path: 'C:\\a', id: 'q1' }, { path: 'C:\\b', id: 'q2' }], () => 1)
+    pressToast(useToasts.getState().toasts.findLast((t) => t.action)!.id)
+    await wait(20)
+  }
+  it('is not told as a thing that lies in the quarantine, with the sentence of the program beside it', async () => {
+    await undo([LOST, { id: 'q2', path: 'C:\\b' }])
+    expect(useToasts.getState().toasts.at(-1)!.text).toBe('Nie wiadomo, czy wróciło: C:\\a. Pomocnik przestał odpowiadać.')
+    await undo([LOST, { id: 'q2', code: 'pelny', error: 'Na dysku nie ma miejsca. Opróżnij Kosz tego dysku.' }])
+    expect(useBin.getState().stayed).toEqual([{ path: 'C:\\a', error: 'Pomocnik przestał odpowiadać.', gone: false, unsure: true }, { path: 'C:\\b', error: 'Na dysku nie ma miejsca. Opróżnij Kosz tego dysku.', gone: false }])
+  })
+})
+
 describe('the list in the window', () => {
   const item = (id: string, bytes = 4096) => ({ id, path: `C:\\${id}`, dir: false, files: 1, bytes, movedAt: 1, expired: false, reason: '' })
   it('takes what came with the change, and asks nobody a second time', async () => {

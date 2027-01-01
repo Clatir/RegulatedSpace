@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import type { NodeRow } from '@shared/api'
 import { counted, formatNumber, formatSize, shownName } from '@shared/format'
-import { STOPPED } from '@shared/bin'
+import { nowhereOf, STOPPED } from '@shared/bin'
 import { LINKS_UNKNOWN } from '@shared/net'
 import type { PutResult } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
@@ -13,16 +13,17 @@ import { PathList } from '../../components/PathList'
 import { cx } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { BinProgress } from '../quarantine/BinProgress'
+import { NotMoved } from '../quarantine/NotMoved'
 import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
-import { forGoodNote, linksWords, refusal } from '../quarantine/words'
+import { apartFromLost, forGoodNote, linksWords, LOST_TITLE } from '../quarantine/words'
 import { ownerOf, ownerWarning } from '../programs/owners'
 import { ownerOn } from './disks'
 import { sizeOf } from './parts'
 import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
 import { useDisk, type DiskState } from './store'
 
-type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean } | { at: 'refused'; refused: PutResult[] }
+type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean; nowhere?: string[] } | { at: 'refused'; refused: PutResult[] }
 
 function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
   const [step, setStep] = useState<Step>({ at: 'ask' })
@@ -67,7 +68,11 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
         useDisk.setState({ marked: [], removal: null })
         return askAgain(r.waiting, r.error)
       }
-      if (!r.ok) return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED })
+      if (!r.ok) {
+        const lost = new Set(r.nowhere)
+        if (lost.size) useDisk.setState((s) => ({ marked: s.marked.filter((m) => !lost.has(m.path)) }))
+        return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED, ...(lost.size && { nowhere: [...lost] }) })
+      }
       const stayed = new Set(r.value.refused.map((x) => x.path))
       finish(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))) : null))
     } catch (e) {
@@ -75,10 +80,15 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
     }
   }
 
+  const nowhere = (step.at === 'failed' && step.nowhere) || []
+  /** With the size each had, so without what nobody knows the place of. */
+  const listed = offered.filter((r) => !nowhere.includes(r.path))
   const amount = formatSize(sum.bytes)
   const title =
     step.at === 'refused'
-      ? 'Nie wszystko udało się usunąć'
+      ? apartFromLost(step.refused)[0].length
+        ? 'Nie wszystko udało się usunąć'
+        : LOST_TITLE
       : step.at === 'failed'
         ? 'Nie usunięto wszystkiego'
         : offered.length === 1
@@ -116,15 +126,19 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
       }
     >
       {step.at === 'refused' ? (
-        <PathList label="Czego nie udało się usunąć" testId="remove-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r, 'Nie udało się usunąć.'), bad: true }))} />
+        <NotMoved rows={step.refused} testId="remove-refused" otherwise="Nie udało się usunąć." />
       ) : (
         <>
-          {offered.length > 0 && (
+          <NotMoved rows={nowhereOf(nowhere)} testId="remove-refused" />
+          {listed.length > 0 && (
             <>
-              <p className="num" data-testid="remove-sum">
-                Liczba plików: {formatNumber(sum.files)}. Rozmiar na dysku: {amount}.
-              </p>
-              <PathList label={step.at === 'failed' ? 'Co było zaznaczone' : 'Co zniknie'} testId="remove-paths" rows={offered.map((r) => ({ path: r.path, amount: sizeOf(r), note: note(r) }))} />
+              {!nowhere.length && (
+                <p className="num" data-testid="remove-sum">
+                  Liczba plików: {formatNumber(sum.files)}. Rozmiar na dysku: {amount}.
+                </p>
+              )}
+              {nowhere.length > 0 && <p className="leading-snug">Pozostałe zaznaczone:</p>}
+              <PathList label={step.at === 'failed' ? 'Co było zaznaczone' : 'Co zniknie'} testId="remove-paths" rows={listed.map((r) => ({ path: r.path, amount: sizeOf(r), note: note(r) }))} />
               {step.at !== 'failed' && (
                 <>
                   <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>

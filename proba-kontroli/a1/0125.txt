@@ -1,0 +1,23 @@
+> ps Get-Date …  [2.8 s]
+
+piątek, 1 stycznia 2027 03:51:11
+01/01/2027 03:49:56 | Czas systemowy został zmieniony na ‎2027‎-‎01‎-‎01T02:49:56.550705500Z z ‎2027‎-‎07‎-‎05T10:00:18.093931600Z. Różnica czasu: -16009821543 ms Przyczyna zmiany: An application or system component changed the time. Proces: '\Device\HarddiskVolume3\Windows\System32\svchost.exe' (11048 PID). czas RTC: ‎2027‎-‎01‎-‎01T03:49:56.550705500Z Bieżący odchylenie strefy czasowej: -60 czas RTC to CZAS UTC: false Czas systemowy był oparty na czasie RTC: false
+07/05/2027 12:00:00 | Czas systemowy został zmieniony na ‎2027‎-‎07‎-‎05T10:00:00.000000000Z z ‎2027‎-‎07‎-‎05T10:00:00.001237700Z. Różnica czasu: -1 ms Przyczyna zmiany: An application or system component changed the time. Proces: '\Device\HarddiskVolume3\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' (12144 PID). czas RTC: ‎2027‎-‎07‎-‎05T12:00:00.000000000Z Bieżący odchylenie strefy czasowej: -120 czas RTC to CZAS UTC: false Czas systemowy był oparty na czasie RTC: false
+07/05/2027 12:00:00 | Czas systemowy został zmieniony na ‎2027‎-‎07‎-‎05T10:00:00.000000000Z z ‎2027‎-‎04‎-‎05T10:03:07.433544700Z. Różnica czasu: 7862212566 ms Przyczyna zmiany: An application or system component changed the time. Proces: '\Device\HarddiskVolume3\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' (12144 PID). czas RTC: ‎2027‎-‎07‎-‎05T12:00:00.000000000Z Bieżący odchylenie strefy czasowej: -120 czas RTC to CZAS UTC: false Czas systemowy był oparty na czasie RTC: false
+04/05/2027 12:00:00 | Czas systemowy został zmieniony na ‎2027‎-‎04‎-‎05T10:00:00.000000000Z z ‎2027‎-‎04‎-‎05T11:00:00.006181700Z. Różnica czasu: -3600006 ms Przyczyna zmiany: An application or system component changed the time. Proces: '\Device\HarddiskVolume3\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' (6516 PID). czas RTC: ‎2027‎-‎04‎-‎05T12:00:00.000000000Z Bieżący odchylenie strefy czasowej: -120 czas RTC to CZAS UTC: false Czas systemowy był oparty na czasie RTC: false
+04/05/2027 13:00:00 | Czas systemowy został zmieniony na ‎2027‎-‎04‎-‎05T11:00:00.000134700Z z ‎2027‎-‎04‎-‎05T11:00:00.000134700Z. Różnica czasu: 0 ms Przyczyna zmiany: System time adjusted to the new time zone. Proces: '' (4 PID). czas RTC: ‎2027‎-‎04‎-‎05T13:00:00.000134700Z Bieżący odchylenie strefy czasowej: -120 czas RTC to CZAS UTC: false Czas systemowy był oparty na czasie RTC: false
+04/05/2027 13:00:00 | Czas systemowy został zmieniony na ‎2027‎-‎04‎-‎05T11:00:00.000000000Z z ‎2027‎-‎01‎-‎01T02:46:28.136482400Z. Różnica czasu: 8151211863 ms Przyczyna zmiany: An application or system component changed the time. Proces: '\Device\HarddiskVolume3\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' (6516 PID). czas RTC: ‎2027‎-‎04‎-‎05T13:00:00.000000000Z Bieżący odchylenie strefy czasowej: -120 czas RTC to CZAS UTC: false Czas systemowy był oparty na czasie RTC: false
+01/01/2027 00:30:32 | Czas systemowy został zmieniony na ‎2026‎-‎12‎-‎31T23:30:32.762786800Z z ‎2026‎-‎12‎-‎31T23:30:32.761676600Z. Różnica czasu: 1 ms Przyczyna zmiany: An application or system component changed the time. Proces: '\Device\HarddiskVolume3\Windows\System32\svchost.exe' (1832 PID). czas RTC: ‎2027‎-‎01‎-‎01T00:30:32.762786800Z Bieżący odchylenie strefy czasowej: -60 czas RTC to CZAS UTC: false Czas systemowy był oparty na czasie RTC: false
+01/01/2027 00:30:31 | Czas systemowy został zmieniony na ‎2026‎-‎12‎-‎31T23:30:31.218159800Z z ‎2026‎-‎12‎-‎31T23:30:31.216807400Z. Różnica czasu: 1 ms Przyczyna zmiany: An application or system component changed the time. Proces: '\Device\HarddiskVolume3\Windows\System32\svchost.exe' (1832 PID). czas RTC: ‎2027‎-‎01‎-‎01T00:30:31.218159800Z Bieżący odchylenie strefy czasowej: -60 czas RTC to CZAS UTC: false Czas systemowy był oparty na czasie RTC: false
+
+
+
+
+Status    : Stopped
+StartType : Automatic
+
+
+
+\Microsoft\Windows\Time Synchronization\ForceSynchronizeTime Ready
+\Microsoft\Windows\Time Synchronization\SynchronizeTime Ready
+\Microsoft\Windows\Time Zone\SynchronizeTimeZone Ready

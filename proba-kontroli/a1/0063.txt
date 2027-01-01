@@ -1,0 +1,34 @@
+> ps & C:\ProgramData\dowod\kwar.ps1  [2.2 s]
+w kwarantannie pasujacych: 179, inne: 0, numery 113..291
+nie ma w Temp: 179, numery 113..291
+brak w obu miejscach: 0
+> klik 72 255  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> klik 202 182  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1175 182  [0.3 s]
+> czekaj 6  [6.0 s]
+> spokoj 60  [2.4 s]
+> klik 72 187  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1373 824  [0.3 s]
+> czekaj 4  [4.0 s]
+> klik 1015 398  [0.3 s]
+> czekaj 0.6  [0.6 s]
+> ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force; "zabita $(Get-Date -f HH:mm:ss.ff …  [3.4 s]
+zabita 02:42:20.036
+> czekaj 6  [6.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\kwar.ps1  [2.1 s]
+w kwarantannie pasujacych: 225, inne: 8, numery 1..225
+nie ma w Temp: 225, numery 1..225
+brak w obu miejscach: 0
+> klik 386 498  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\kwar.ps1  [2.2 s]
+w kwarantannie pasujacych: 113, inne: 0, numery 113..225
+nie ma w Temp: 113, numery 113..225
+brak w obu miejscach: 0

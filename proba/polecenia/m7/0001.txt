@@ -1,0 +1,7 @@
+bez-zrzutu
+ps <<XX
+hostname; whoami; (Get-PSDrive C,D -ea 0 | Out-String); ls C:\ | % Name; Get-Command node,git -ea 0 | % Source; (Get-MpComputerStatus).RealTimeProtectionEnabled; net use | Out-String; (gci C:\rs-test -ea 0).Name
+XX
+host <<XX
+ls -la $DYSKI/nas | head; nproc; free -m; which node npm; ls /opt /usr/local/bin | head -30; ls $DYSKI; df -h $DYSKI | tail -1
+XX

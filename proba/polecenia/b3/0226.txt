@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+foreach ($b in 'n8','stare7','n8','stare7') { & "C:\rs\$b\build\helper-test\rs-service.exe" selftest-lock | Out-Null; "$b $LASTEXITCODE" }
+XX

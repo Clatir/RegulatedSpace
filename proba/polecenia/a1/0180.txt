@@ -1,0 +1,4 @@
+ps & C:\ProgramData\dowod\przygot.ps1; & C:\ProgramData\dowod\dodcisk.ps1 | tee C:\ProgramData\dowod\dz1.txt
+klik 72 85
+czekaj 5
+zrzut

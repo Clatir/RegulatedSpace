@@ -1,0 +1,22 @@
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> czekaj 7  [7.0 s]
+> ps gc C:\ProgramData\kier\zabij.txt; (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+czekam: do 20100, rs-service 8936
+zabite przy 20114 o 12:27:03.232
+12:28:24

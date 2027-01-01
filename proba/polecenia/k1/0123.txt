@@ -1,0 +1,11 @@
+klik 385 521
+czekaj 3
+klik 1021 157
+czekaj 4
+tekst N:\Kopie
+czekaj 1
+klawisz enter
+czekaj 3
+zrzut
+klik 526 465
+czekaj 6

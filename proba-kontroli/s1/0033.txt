@@ -1,0 +1,20 @@
+> host ss -tnp 'sport = :445'; smbcontrol smbd debug 5; ls -la /var/log/samba | head; testparm -s 2>/dev/null | grep -i 'log\|multi'  [0.1 s]
+State Recv-Q Send-Q Local Address:Port Peer Address:Port Process                                    
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49180 users:(("smbd[127.0.0.1]",pid=5018,fd=27))
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030 users:(("smbd[127.0.0.1]",pid=5018,fd=30))
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49198 users:(("smbd[127.0.0.1]",pid=5018,fd=37))
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49208 users:(("smbd[127.0.0.1]",pid=5018,fd=49))
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49184 users:(("smbd[127.0.0.1]",pid=5018,fd=8)) 
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:49388 users:(("smbd[127.0.0.1]",pid=5018,fd=32))
+total 16
+drwxr-x---  3 root adm    4096 Jan  1 09:49 .
+drwxrwxr-x 16 root syslog 4096 Jan  1 09:49 ..
+drwx------  3 root root   4096 Jan  1 09:49 cores
+-rw-r--r--  1 root root   3432 Jan  1 10:32 log.smbd
+> klik 1018 510  [0.3 s]
+> czekaj 14  [14.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie; grep -a -n -i 'lease_break\|break\|defer\|delay' /var/log/samba/log.* | tail -40 | cut -c1-220  [0.0 s]
+10:32:34
+Projekt
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp

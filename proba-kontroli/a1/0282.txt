@@ -1,0 +1,9 @@
+> restart-windows   [89.8 s]
+pulpit jest
+> czekaj 50  [50.0 s]
+> klawisz win-d  [0.1 s]
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [8.7 s]
+> czekaj 25  [25.0 s]
+> klik 72 187  [0.4 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.2 s]

@@ -1,0 +1,33 @@
+> bez-zrzutu   [0.0 s]
+> limit 260  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 200 <<'XPS' …  [29.3 s]
+kosz: 42
+Get-ChildItem : Cannot find path 'C:\Program Files\GIMP 3\bin' because it does not exist.
+At C:\ProgramData\proba\u619248.ps1:17 char:7
++ $g = (Get-ChildItem 'C:\Program Files\GIMP 3\bin\gimp-3*.exe' | selec ...
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Program Files\GIMP 3\bin:String) [Get-ChildItem], ItemNotFoundExcept    ion
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+Start-Process : Cannot validate argument on parameter 'FilePath'. The argument is null or empty. Provide an argument that is not null or empty, and then try the command again.
+At C:\ProgramData\proba\u619248.ps1:18 char:15
++ Start-Process $g "`"$env:USERPROFILE\Pictures\2024-Mazury\IMG_0005.jp ...
++               ~~
+    + CategoryInfo          : InvalidData: (:) [Start-Process], ParameterBindingValidationException
+    + FullyQualifiedErrorId : ParameterArgumentValidationError,Microsoft.PowerShell.Commands.StartProcessCommand
+ 
+Start-Process : This command cannot be run due to the error: Nie można odnaleźć określonego pliku.
+At C:\ProgramData\proba\u619248.ps1:20 char:1
++ Start-Process 'C:\Program Files\Audacity\Audacity.exe'
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [Start-Process], InvalidOperationException
+    + FullyQualifiedErrorId : InvalidOperationException,Microsoft.PowerShell.Commands.StartProcessCommand
+ 
+
+Name                        Length LastWriteTime      
+----                        ------ -------------      
+7z2409-x64.exe             1637343 3.11.2025 00:00:00 
+node-v22.12.0-win-x64.zip 34872043 20.04.2026 00:00:00
+node-v22.12.0-x64 (1).msi 30818304 12.12.2025 00:00:00
+node-v22.12.0-x64.msi     30818304 12.12.2025 00:00:00
+npp.8.7.Installer.x64.exe  6637056 20.12.2026 00:00:00

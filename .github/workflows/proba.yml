@@ -107,4 +107,5 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: '1'
         run: python proba/maszyna_b.py "${{ matrix.m.nazwa }}" "${{ matrix.m.godziny }}"

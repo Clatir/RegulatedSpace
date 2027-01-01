@@ -1,0 +1,55 @@
+> klik 890 532  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 871 532  [0.3 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> ps Test-Path C:\Users\Test\AppData\Local\Programs\regulated-space; Test-Path C:\Users\Test\Desktop\RegulatedSpace.lnk; Get-Service RegulatedSpaceHelper - …  [2.8 s]
+False
+False
+RegulatedSpaceHelper Stopped Manual
+PresentMon-2.6.1-x64.exe
+rs-admin.exe
+rs-agent.exe
+rs-service.exe
+$RECYCLE.BIN
+$RegulatedSpace.Quarantine
+Archiwum
+Filmy
+Kopia zdjęć
+System Volume Information
+\RegulatedSpace\Steam (41bac0d7)
+blob_storage
+boot-run
+Cache
+Code Cache
+DawnGraphiteCache
+DawnWebGPUCache
+Extension State
+GPUCache
+GPUPersistentCache
+GrShaderCache
+Local Storage
+logs
+Network
+recordings
+scans
+Session Storage
+ShaderCache
+Shared Dictionary
+declarative_performance_observer.db
+declarative_performance_observer.db-journal
+DIPS
+disk-health.json
+Local State
+measurements.json
+net-bins.json
+net-journal.json
+net-moves.json
+net-purges.json
+Preferences
+settings.json
+startup-seen.json
+usage.json
+window.json
+zajetosc.json

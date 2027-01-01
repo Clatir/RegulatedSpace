@@ -1,0 +1,8 @@
+host rm /proba/nas/Pelny/cudzy.bin
+ps Test-Path N:\Pelny; gci N:\ | select Name | Out-String
+psu Test-Path N:\Pelny; gci N:\ | select Name | Out-String
+klawisz enter
+czekaj 1
+klik 738 499
+czekaj 2
+zrzut

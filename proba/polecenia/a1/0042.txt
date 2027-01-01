@@ -1,0 +1,13 @@
+migawka czysc0
+kolko 800 600 -40
+czekaj 1
+klik 990 595
+czekaj 6
+zrzut
+klik 985 595
+czekaj 1
+kolko 800 600 12
+czekaj 6
+zrzut
+ps Get-Process Discord,steam,steamwebhelper,firefox,msedge -ea 0 | group Name | % { "$($_.Name) $($_.Count)" }
+migawki

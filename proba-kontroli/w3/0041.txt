@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> czekaj 45  [45.0 s]
+> psu Get-Content D:\bud\log.txt -Tail 3; gci D:\bud\RegulatedSpace-claude-w-spis\release\*.exe | select Name,Length  [6.1 s]
+  â€˘ no code signing certificate configured, signing is skipped  path=release\win-unpacked\RegulatedSpace.exe
+  â€˘ building        target=nsis file=release\RegulatedSpace-Setup.exe archs=x64 oneClick=true perMachine=false
+  â€˘ downloaded      label=7zip-win-x64.tar.gz progress=100%

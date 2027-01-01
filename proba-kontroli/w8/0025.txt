@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [0.2 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\narz.ps1') | Out-Null …  [0.2 s]
+762
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\KoszP.cs') | Out-Null …  [0.2 s]
+1907
+> ps powershell -ExecutionPolicy Bypass -File C:\rs\zb.ps1 s5 origin/claude/w-szybko-skan …  [83.1 s]
+cc2e4f21 Opróżnienie Kosza: powłoka Windowsa woła się z wątku, na którym pracuje
+programow 4
+C:\rs\koszp-base.exe
+C:\rs\koszp-s5.exe
+== base
+program: 5877 ms, procesor 9063, zostalo 0
+program: 5628 ms, procesor 8984, zostalo 0
+== s5
+program: 1921 ms, procesor 5375, zostalo 0
+program: 1993 ms, procesor 5375, zostalo 0
+== base
+program: 5683 ms, procesor 8734, zostalo 0
+program: 5692 ms, procesor 8953, zostalo 0
+== s5
+program: 1948 ms, procesor 5578, zostalo 0
+program: 1946 ms, procesor 5453, zostalo 0
+== base
+program: 5676 ms, procesor 8734, zostalo 0
+program: 5694 ms, procesor 8625, zostalo 0
+== s5
+program: 2120 ms, procesor 6359, zostalo 0
+program: 2073 ms, procesor 5563, zostalo 0

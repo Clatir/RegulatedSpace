@@ -1,0 +1,15 @@
+siec on
+czekaj 15
+klik 72 85
+czekaj 2
+klik 72 255
+czekaj 15
+zrzut
+klik 400 256
+czekaj 2
+klik 1098 822
+czekaj 6
+zrzut
+host <<X
+cd $DYSKI/nas; ls -A; find . -type f -exec md5sum {} + | sort -k2 | diff /root/nas1.txt - && echo SUMY-OK; find . -printf '%p %y %s %T@ %m\n' | sort | diff /root/nas1s.txt - && echo DATY-OK
+X

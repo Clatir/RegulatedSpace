@@ -63,7 +63,7 @@ export function createCleanData(env, note = () => undefined) {
         if (env.RS_FAKE_CONSENT === 'deny') return no('zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic się nie zmieniło.')
         t.done = env.RS_FAKE_CLEAN !== 'going'
         return { delay: Number(env.RS_FAKE_CLEAN_MS ?? 0), reply: () => {
-          note('czyszczenie', t.done ? DONE[t.what] : `${DONE[t.what]} Windows jeszcze pracował.`, t.done && env.RS_FAKE_FREED ? { bytes: Number(env.RS_FAKE_FREED) } : {})
+          note('czyszczenie', t.done ? DONE[t.what] : `${DONE[t.what]} Windows jeszcze pracował.`, t.done && env.RS_FAKE_FREED ? { bytes: Number(env.RS_FAKE_FREED) } : { unsized: true })
           return t.done ? { ok: true } : no('trwa', 'Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie.') } }
       }
       default:

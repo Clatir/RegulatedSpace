@@ -140,13 +140,12 @@ export function journalNote(e: JournalEntry): string | null {
   return farPart(e) ? 'Nie wiadomo, ile z tego zniknęło. Reszta została w kwarantannie.' : null
 }
 
-/** What nobody counts when it happens: Windows, or the program's own uninstaller, does it. */
-const UNCOUNTED: readonly JournalEntry['what'][] = ['odinstalowanie', 'czyszczenie']
 /** How much space an entry is about; a change of a setting is about none, and no number is never written as 0. */
 export function journalRoom(e: JournalEntry): string {
   if (e.unsized || e.mayStay || e.stayed === null || farPart(e)) return UNKNOWN
   if (e.what === 'zmiana' || e.what === 'cofniecie') return NOT_APPLICABLE
-  return !e.bytes && !e.files && UNCOUNTED.includes(e.what) ? UNKNOWN : formatSize(e.bytes)
+  // The program's own uninstaller does it, and nobody counts.
+  return e.what === 'odinstalowanie' && !e.bytes && !e.files ? UNKNOWN : formatSize(e.bytes)
 }
 
 /** `inQuarantine`: the ids lying there now; null = the quarantine could not be read. */

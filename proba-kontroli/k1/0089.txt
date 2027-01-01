@@ -1,0 +1,10 @@
+> wroc zainstalowany  [18.1 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> ps $f=(gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace …  [2.2 s]
+wolne: 0
+78 D:\$RECYCLE.BIN\S-1-5-21-1157679980-3468891741-4040961370-1000\$ILQ7YRK.mp4
+451856867 D:\$RECYCLE.BIN\S-1-5-21-1157679980-3468891741-4040961370-1000\$RLQ7YRK.mp4
+129 D:\$RECYCLE.BIN\S-1-5-21-1157679980-3468891741-4040961370-1000\desktop.ini
+> klik 80 187  [0.3 s]
+> czekaj 4  [4.0 s]

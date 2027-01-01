@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe3-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 20 | Out-String -Width 1500  [0.2 s]
+       at windows\tools.ts:45
+
+      43 |   const r = spawnSync('powershell.exe', encoded(script), { encoding: 'utf8', timeout: 180_000, env: PLAIN })
+      44 |   // The log of CI is public: not even a password that dies with the machine belongs there.
+    > 45 |   if (r.status !== 0) throw new Error(`PowerShell (${r.status}): ${script.slice(0, 300)}\n${r.stdout}\n${r.stderr}`.replace(/Rs1!\w+/g, '***'))
+         |                             ^
+      46 |   return r.stdout.trim()
+      47 | }
+      48 |
+        at ps (C:\rs\nowe3\tests\windows\tools.ts:45:29)
+        at connect (C:\rs\nowe3\tests\windows\siec.spec.ts:49:73)
+        at C:\rs\nowe3\tests\windows\siec.spec.ts:64:3
+
+    Error Context: test-results\windows\windows-siec-sieć-dysk-któ-7f429-danie-a-nie-zawieszone-okno\error-context.md
+
+    Error Context: test-results\windows\windows-siec-sieć-dysk-któ-7f429-danie-a-nie-zawieszone-okno\error-context.md
+
+  1 failed
+    tests\windows\siec.spec.ts:920:1 › sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno 
+KONIEC 1

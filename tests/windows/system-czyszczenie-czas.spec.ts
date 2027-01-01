@@ -120,11 +120,13 @@ test('how long it takes: many small files are counted, moved, listed and brought
   say(`czas: q.list, ${files.length} rzeczy, strona po stronie: ${shown(pages)} ms`)
   // Only the first page opens every entry. The later ones and the journal did it too, so the time grew with the square of the number.
   expect(pages.length).toBeGreaterThan(3)
-  expect(middle(pages.slice(1)) * 4).toBeLessThan(pages[0]!)
+  // Things that came together are opened with their group, so the first page may be as quick as any; then only time nobody would wait says something.
+  const most = Math.max(pages[0]! / 4, 250)
+  expect(middle(pages.slice(1))).toBeLessThan(most)
   const lines: number[] = []
   for (let offset = 0; offset < 1500; offset += 500) lines.push((await service('journal.list', { offset, limit: 500 })).ms)
   say(`czas: journal.list po 500: ${shown(lines)} ms`)
-  expect(middle(lines) * 4).toBeLessThan(pages[0]!)
+  expect(middle(lines)).toBeLessThan(most)
 
   const back: number[] = []
   for (const some of parts(ids, PART)) {

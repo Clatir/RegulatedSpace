@@ -1,0 +1,22 @@
+klik 894 241
+czekaj 2
+klik 72 255
+czekaj 4
+klik 327 93
+czekaj 3
+klik 600 166
+czekaj 1
+zrzut
+klik 240 93
+czekaj 2
+klik 400 256
+czekaj 1
+klik 1098 822
+czekaj 6
+spokoj 60
+klik 327 93
+czekaj 3
+klik 600 166
+czekaj 1
+zrzut
+ps "w D:\Duzo2: " + @([IO.Directory]::EnumerateFiles('D:\Duzo2','*','AllDirectories')).Count; & C:\ProgramData\dowod\ile.ps1; gc C:\ProgramData\RegulatedSpace\journal\operations.jsonl -tail 2 | % { $_.Substring(0,[Math]::Min(700,$_.Length)) }

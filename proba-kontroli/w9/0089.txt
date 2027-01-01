@@ -1,0 +1,21 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.3 s]
+WYKRYTA pamiec bierze grupe otwarta do pisania
+     x  1 tests\windows\quarantine-group.spec.ts:1305:1 › opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem (2.3s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1305:1 › opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem
+     Error: T:\$RegulatedSpace.Quarantine Test\73ea681f74644579a05d1d635dca0000\meta.json 1
+NIEWYKRYTA pamiec po bledzie dziennika
+     ok 1 tests\windows\quarantine-group.spec.ts:1363:1 › dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założony na nowo nie udaje starego (2.0s)
+     1 passed (41.4s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (41.4s)
+WYKRYTA pamiec liczy plik z dwiema nazwami raz
+     x  1 tests\windows\quarantine-group.spec.ts:1216:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to (5.6s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1216:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jes
+     Error: druga nazwa pliku znika
+NIEWYKRYTA pamiec bez konca zapisu o prawach
+     ok 1 tests\windows\quarantine-group.spec.ts:1338:1 › prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają (13.4s)
+     1 passed (52.5s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (52.5s)
+0 KONIEC

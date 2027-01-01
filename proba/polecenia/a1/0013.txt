@@ -1,0 +1,5 @@
+klik 1240 560
+czekaj 3
+ps gci C:\Users\Test\Downloads | select Name,Length,LastWriteTime | ft -auto; gc C:\Users\Test\Downloads\RegulatedSpace-Setup.exe -Stream Zone.Identifier -ea 0
+psu Start-Process explorer C:\Users\Test\Downloads
+czekaj 4

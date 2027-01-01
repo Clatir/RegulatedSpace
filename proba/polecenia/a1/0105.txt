@@ -1,0 +1,11 @@
+klawisz esc
+czekaj 1
+klik 1000 150
+czekaj 3
+host ls -la --time-style=full-iso $DYSKI/nas/Kopie
+prawy 300 361
+czekaj 2
+zrzut
+klik 485 520
+czekaj 3
+zrzut

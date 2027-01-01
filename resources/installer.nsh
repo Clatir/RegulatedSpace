@@ -408,6 +408,19 @@ Var rsModules
     Push $R0
     Push $R1
     Push $R2
+    ; The agent's list of copies that are being moved stays as an empty file. One with something in it says where a copy
+    ; that was never finished lies, so that one is left for whoever installs the program again.
+    ClearErrors
+    FileOpen $R1 "$LOCALAPPDATA\RegulatedSpace\move.json" r
+    ${ifNot} ${Errors}
+      FileSeek $R1 0 END $R2
+      FileClose $R1
+      ${if} $R2 == "0"
+        Delete "$LOCALAPPDATA\RegulatedSpace\move.json"
+        RMDir "$LOCALAPPDATA\RegulatedSpace"
+      ${endIf}
+    ${endIf}
+    ClearErrors
     ReadRegStr $R0 HKLM "${RS_SERVICE_KEY}" "ImagePath"
     ${if} $R0 != ""
       ; With such a variable the consent would give the rights to whoever wrote it. The agent looks for it too, but here there is

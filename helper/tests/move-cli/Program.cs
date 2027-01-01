@@ -120,6 +120,10 @@ namespace RegulatedSpace.MoveCli
                     case 'U': string[] two = text.Split('|'); why = MoveNet.OneShare(of(two[0]), of(two[1])) ? "jeden" : "dwa"; break;
                     case 'Z': why = MoveNet.DoubtReason(text.Contains("mówi"), text.Contains("offline"), text.Contains("smb"), text.Contains("cel"), "Windows pracuje na kopii."); break;
                     case 'K': why = MoveRules.SourceReason(of(text).Unc, net); break;
+                    case 'R': why = MoveNet.RenameReason(int.Parse(text.Split('|')[0]), text.Split('|')[1]); break;
+                    case 'G': why = string.Join(" ", text.Split(' ').Select(int.Parse).Select(n => n + (RegulatedSpace.Walk.FolderReader.Gone(n) ? "+" : "-") + (new DiskProblem(true, n, "").Lost ? "+" : "-"))); break;
+                    case 'Y': why = string.Join(" ", text.Split(' ').Select(int.Parse).Select(n => n + ":" + RegulatedSpace.Walk.FolderReader.Reason(n))); break;
+                    case 'B': why = MoveNet.NameReason("CON", int.Parse(text.Split('|')[0]), text.Split('|')[1]); break;
                     case 'D':
                         string[] w = text.Split('|');
                         string[] seen = w[2].Split(' ');

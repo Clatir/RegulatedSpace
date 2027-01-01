@@ -68,8 +68,8 @@ nazwy u16[nameUnits]
 - `record` i `seq`: numer i sekwencja rekordu MFT; przy `source = "walk"` dolne 32 bity numeru pliku i 0.
 
 **Flagi**: 1 DIR · 2 REPARSE · 4 SPARSE · 8 COMPRESSED (NTFS) · 16 WOF · 32 ENCRYPTED · 64 SYSTEM · 128 HIDDEN · 256 CLOUD
-(znacznik chmury `0x9000?01A`) · 512 RECALL (treści nie ma na dysku: OFFLINE 0x1000, RECALL_ON_OPEN 0x40000 albo RECALL_ON_DATA_ACCESS
-0x400000) · 1024 LINK (dodatkowa nazwa) · 2048 MULTI (główny węzeł pliku z wieloma nazwami) · 4096 STREAMS (ma nazwany strumień
+(znacznik chmury `0x9000?01A`) · 512 RECALL (treści nie ma na dysku: OFFLINE 0x1000 albo RECALL_ON_DATA_ACCESS 0x400000;
+RECALL_ON_OPEN 0x40000 tylko przy `source = "walk"`, bo w rekordzie MFT ten sam bit znaczy „ma atrybut rozszerzony”) · 1024 LINK (dodatkowa nazwa) · 2048 MULTI (główny węzeł pliku z wieloma nazwami) · 4096 STREAMS (ma nazwany strumień
 `$DATA` poza `WofCompressedData`) · 8192 RESIDENT (główny strumień w MFT) · 16384 ORPHAN · 32768 DENIED (folder pominięty) · 65536
 PINNED (0x80000) · 131072 UNPINNED (0x100000) · 262144 SURROGATE (symlink, junction, punkt montowania) · 524288 READONLY.
 
@@ -109,6 +109,8 @@ zdarzenie {"type": "scan.progress", …}
 ```
 Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka chroniona albo spoza zakresu) · `odmowa-test` · `zajete` ·
 `brak` (nie ma takiej rzeczy) · `zgoda` (okno zgody odrzucone) · `blad`.
+Dwa pola dopisuje ten, kto odpowiada zamiast wykonawcy: `lost: true` = nikt nie odpowiedział, praca może trwać; `sent: false` = polecenie na pewno nie
+dotarło do wykonawcy (usługa nie wstała albo nie była gotowa na czas, folder pomocnika niegodny zaufania, agent nie ruszył), więc nic się nie zmieniło.
 
 **Agent** (pierwsza linia: `{"cmd":"init", …}`; `{"type":"alive"}` co 2 s; `quit`):
 | Polecenie | Argumenty | Odpowiedź |
@@ -391,7 +393,32 @@ Typy: `src/shared/quarantine.ts`.
 | `q.ticket` | `ids` (≤ 20 000 w części, 200 000 w bilecie), `more?`, `draft?` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian), `left: {id, path?, code?, error?}[]`: czego bilet nie obejmie i dlaczego. Każda taka rzecz ma `id`; powody i `paths` dzielą się miejscem w jednej linii protokołu, więc przy tysiącach rzeczy części z nich może nie być. Gdy nie zostało nic, odmową jest pierwszy z tych powodów. Z `more: true` to tylko część: zamiast biletu wraca `draft`, który podaje następna; `files` i `bytes` są narastające. Obcy albo stary `draft`: `zmienione` |
 | `q.purging` | `ticketId` | Jak daleko jest `rs-admin` z tym biletem: `state` = `zgoda` (jeszcze nie pracuje albo już nie), `kolejka` (czeka na blokadę), `sprawdzanie`, `usuwanie`, a przy nich `things`, `ofThings`, `files`, `ofFiles`. Po końcu `state: "koniec"`, `gone`, `files`, `bytes`, `left: {id, path, error}[]`, `moreLeft?`. Bez blokady; tylko dla konta, które prosiło o bilet |
 | `q.purgeStop` | `ticketId` | `stopping: boolean`. To, czego `rs-admin` jeszcze nie ruszył, zostaje |
-| `journal.list` | `offset`, `limit` (≤ 2000) | `entries: JournalEntry[]`, `total`. Wpis `usuniecie` ma `movedAt`: kiedy rzecz trafiła do kwarantanny |
+| `journal.list` | `offset`, `limit` (≤ 2000) | `entries: JournalEntry[]`, `total`. Wpis `usuniecie` ma `movedAt`: kiedy rzecz trafiła do kwarantanny. `files` i `bytes` mówią, co naprawdę zniknęło albo wróciło; `stayed`, `away` i `czyszczenie`: niżej |
+
+**Dziennik mówi, co się stało, a nie co było zamówione** (1.1.5):
+- Trwałe usunięcie przerwane w połowie: `ok: false`, `files` i `bytes` = ile zniknęło, `stayed: {files, bytes}` = ile zostało w kwarantannie. Gdy zginął sam
+  `rs-admin`, taki wpis dopisuje porządek po przerwanej operacji, raz. Nie da się policzyć: liczby 0 i `stayed: null`, czyli „nie wiadomo”. `stayed: null` przy
+  `ok: true` = wróciła reszta, której nie dało się policzyć. `names` (przy policzonych 0 i 0) = tyle nazw plików zniknęło; czy pliki
+  mają jeszcze inne, nie wiadomo, więc miejsce to „nie wiadomo”.
+- `unsized: true` = `files` i `bytes` to nie policzone zero, tylko brak liczby: okno pisze „nie wiadomo” (rzecz z dysku sieciowego, której rozmiaru nikt nie znał).
+- `item` = numer rzeczy przy `przeniesienie`, `przywrocenie` i `usuniecie` (bez rzeczy innego konta), żeby okno nie dopasowywało wpisów po ścieżce.
+- Następne usunięcie reszty i przywrócenie reszty mają liczby tej reszty, więc suma wpisów zgadza się z tym, co było na dysku.
+- `away: true` przy `przeniesienie`: rzecz nie wróciła i nie zniknęła według dziennika, a na podłączonych dyskach jej nie ma. „Da się cofnąć?” = „nie wiadomo”.
+  `q.restore`, `q.allowBack` i `q.ticket` mówią wtedy, że leży na dysku, który nie jest podłączony; „nie ma w kwarantannie” tylko o rzeczy, której koniec jest znany.
+- `czyszczenie` (Kosz, `windows-old`, `component-cleanup`): dopisuje `rs-admin` po pracy Windowsa, także nieudanej (`ok: false`). Tylko gdy narzędzie Windowsa
+  naprawdę ruszyło. Brak liczby (także przy `trwa`) to `bytes: 0` i `unsized: true`, a policzone 0 to samo 0. `path: null`, `summary` = co i na których
+  dyskach, `bytes` = ta sama liczba co `clean.result.freed`, brak = `bytes: 0` i „nie wiadomo”. `files: 0`, `undo: null`. Praca, która trwa dalej (`trwa`), ma `ok: true`, `bytes: 0` i w `summary` „Windows jeszcze pracował”.
+
+**Partia bez odpowiedzi** (połączenie urwane, usługa padła): okno czyta `q.list`, a przy przywracaniu też `journal.list`, i mówi, co się naprawdę stało z każdą rzeczą tej
+partii: leży w kwarantannie = przeniesiona, z `id`; nie ma jej tam = została. Listy nie da się odczytać: kod `nie-wiadomo` i zdanie. Ten sam kod daje agent
+(`net.put`, `net.restore`), gdy serwer zamilkł w trakcie zmiany nazwy. Takiej rzeczy okno nie liczy ani jako przeniesionej, ani jako pozostawionej. Nic nie jest wysyłane drugi raz (T538).
+Czekanie na pomocnika: jeden limit 2 minut na całą operację, „Przerwij” kończy je od razu. Przed listą idzie polecenie z nieistniejącym numerem (`q.allowBack`, w sieci `net.weigh`),
+które czeka na koniec cudzej pracy. Rzecz znana tylko z listy ma `id` (dla „Cofnij”), ale nie idzie do trwałego usunięcia ani do `waiting`: zostaje w kwarantannie i jest nazwana osobno.
+Odpowiedź z `sent: false` (agent albo okno: polecenie na pewno nie dotarło do tego, kto miał je wykonać) to zwykły błąd: nic się nie zmieniło, więc niczego się nie szuka.
+Nieudane `erase` mają w `nowhere` rzeczy, o których nie ma dowodu, gdzie są, a w `unasked` te z nich, o których usunięcie nikt nie poprosił (nie mogły więc zniknąć).
+„Cofnij” obejmuje wszystko, co w ten sposób znalazło się w kwarantannie.
+
+**Dysk całkiem pełny**: gdy na opis rzeczy albo folder kwarantanny nie ma miejsca, kod `pelny` i zdanie, co zrobić (opróżnić Kosz tego dysku albo usunąć mały plik), nigdy goły kod Windowsa. Dotyczy dysków tego komputera; dysk sieciowy ma własne zdanie i kod `blad`.
 
 **Dwa połączenia agenta z usługą**: usługa odpowiada na jednym po kolei, więc `q.put`, `q.allow`, `q.list`, `q.restore`, `q.allowBack`, `q.ticket`,
 `files.measure` i `journal.list` idą osobnym, a reszta (skan, „Co zamula”, `q.purging`, `q.purgeStop`) nie czeka na nie. `usage.system` idzie
@@ -460,7 +487,7 @@ znika, więc usunięte jest zawsze to, na co była zgoda, albo mniej (T619). Bil
 (co 300 ms, tylko dopóki pracuje), `.stop` (życzenie końca) i `.result` (rzecz po rzeczy: `ok` albo `stayed`). Kody wyjścia: 50 nic się nie zgadza
 (`zmienione`), 51 część została (`czesciowo`), 52 zajęte (`zajete`), 54 przerwane (`przerwane`).
 
-Kody dodatkowe: `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo) · `uprawnienia` · `czesciowo`.
+Kody dodatkowe: `pelny` · `nie-wiadomo` (okno, sieć; usługa w `q.restore`, `q.allowBack`, `q.ticket`, gdy dziennik o rzeczy milczy albo nie daje się odczytać; `brak` tylko, gdy zna jej koniec) · `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo) · `uprawnienia` · `czesciowo`.
 
 ## 7. Programy (0.3.0)
 
@@ -484,7 +511,8 @@ Typy: `src/shared/programs.ts`.
 - „Zostaw” z powodem (`raz w roku`, `na studia`, inny) zapisuje się w ustawieniach po identyfikatorze programu.
 - **Pozostałe foldery** szuka czysta funkcja nad świeżą listą folderów i listą programów: folder instalacji oraz foldery o dokładnie tej
   samej nazwie (po uproszczeniu) w `AppData` i `ProgramData`. Folder instalacji tylko wtedy, gdy nazywa się jak program. Folder
-  wydawcy z innym zainstalowanym programem (także z `hidden`) i wydawcy, którego nazwę nosi wiele programów, odpada. Przy `blind` nie
+  wydawcy z innym zainstalowanym programem (także z `hidden`) odpada. W folderze wydawcy, którego nazwę nosi wiele programów (Google, Mozilla, Adobe; nigdy Microsoft),
+  liczy się tylko folder nazwany jak program (D59). Folder przeglądarki ma `personal: 'przegladarka'`: okno mówi o hasłach, historii i zakładkach. Nic nie jest zaznaczone z góry. Przy `blind` nie
   ma żadnych propozycji i okno o tym mówi. Program, który po deinstalatorze został na liście (np. gra usuwana w oknie Steama), i foldery,
   których nie udało się zmierzyć: `programs.leftovers(id)` po powrocie do okna. `UninstallResult.unmeasured: {path, why, error?}[]` =
   znalezione, ale bez pomiaru, więc bez przenoszenia; `recheck` = jest jeszcze coś do sprawdzenia, `stopped` = przerwane, więc ważniejszy jest wcześniejszy wynik.
@@ -578,81 +606,4 @@ Typy: `src/shared/files.ts`.
 
 ## 10. Dyski sieciowe i zmiany ustawień (1.1.0)
 
-### Dyski sieciowe (D50)
-Typy: `src/shared/net.ts`, `PutItem.mtime`, `QuarantineItem.share`. Usługa działa na koncie SYSTEM i nie ma dostępu do cudzego komputera, więc wszystko na
-dysku sieciowym robi **agent prawami użytkownika**. Okno kieruje rzecz po rodzaju dysku: lokalna do usługi, sieciowa do agenta. Człowiek widzi
-jedną kwarantannę, jeden dziennik i te same słowa.
-
-- **Miejsce**: `X:\$RegulatedSpace.Quarantine.siec\<guid>\item` i `meta.json` na samym udziale, folder ukryty, znika z ostatnią rzeczą. Na udziale z dysku tego komputera obowiązują te same odmowy co lokalnie (dysk USB, exFAT, ReFS). Tylko zmiana nazwy w obrębie
-  udziału, nigdy kopiowanie. `meta.json`: `format`, `owner` (SID konta), `rel` (ścieżka od korzenia dysku), `share`, `movedAt`, `reason`, `files`, `bytes`, `stamp`, `dir`.
-  Zapisany i odłożony na dysk przed zmianą nazwy; `item` istnieje = w kwarantannie, sam `meta.json` = przeniesienie nie doszło i wpis się sprząta (tylko własny).
-- **Czyje**: na liście jest tylko to, co przeniosło to konto (`owner`). Cudze i nieczytelne to zdanie w `gaps` z folderem, w którym leżą; niczego w nich nie ruszamy.
-  Zastany folder o tej nazwie, który jest dowiązaniem, nie jest używany. Dwie litery do tego samego udziału to jedna kwarantanna, liczona raz. Nazwa jest inna niż w rozdz. 6, bo udział może być dyskiem
-  tego komputera, a wtedy usługa i agent miałyby jeden folder.
-- **Czyj to serwer**: `volumes` podaje `share` i `own` (serwerem jest ten komputer; nie wiadomo = `null`) i `ownFolder` (folder tego udziału na tym komputerze, `null` = nie wiadomo), dzięki któremu „nie ruszać” działa w obie strony. Udział tego komputera nie wchodzi do sum „wszystkie dyski”, „Do zrobienia” ani czyszczenia: te same
-  pliki są już na zwykłym dysku. Ten sam plik widziany dwiema drogami poznaje `mark` z `files.digest` (czas zmiany, utworzenia i zapisu co do 100 ns oraz rozmiar): równy = nie duplikat, brak = „nie wiadomo”.
-- **Ten sam plik**: numery rekordów w sieci nic nie znaczą (`record` i `seq` = 0). Zgadzać się muszą ścieżka, liczba plików, rozmiar i, dla pojedynczego pliku, `mtime` (do
-  pełnej sekundy); ze `stamp` z `files.measure` także każda nazwa, rozmiar, data i atrybut w środku. Inaczej `zmienione` i nic się nie rusza.
-- **Odmowy** jak w rozdz. 6 (`odmowa`): korzeń, kwarantanna, `System Volume Information`, `$Recycle.Bin`, kosze i migawki serwera (`#recycle`, `#snapshot`, `@eaDir`,
-  `.snapshot`), repozytorium, „nie ruszać”, znaki programów synchronizujących, a gdy udział jest dyskiem z Windowsem: także jego foldery z rozdz. 6. Dowiązań się nie otwiera.
-  Brak prawa na serwerze: `odmowa` ze zdaniem, że serwer na to nie pozwala (zgoda Windowsa na tym komputerze nic tu nie da).
-- **Trwałe usuwanie**: serwer Windows poznajemy po odpowiedzi na pytanie o statystyki systemu plików (NTFS, exFAT, FAT32 i ReFS odpowiadają, Samba nie). Na innym serwerze folder dostaje najpierw na chwilę nazwę z końcówką `~<8 znaków>`; „Przywróć” ją zdejmuje.
-  Co się nie da tak nazwać, zostaje, a wynik to mówi. Rzecz z drugą nazwą tego samego folderu obok to odmowa. Wpis, który leży gdzie indziej, niż mówi serwer, nie jest ani przywracany, ani sprzątany.
-- **Cisza**: każde pytanie do udziału ma termin; dysk, który nie odpowiada, to zdanie w `gaps`, a nie zawieszone okno. Zerwane połączenie w połowie: wynik mówi, co się stało, albo „nie wiadomo”.
-
-| Polecenie | Kto | Odpowiedź |
-| --- | --- | --- |
-| `net.put {items, reason, keep}` | agent | `results: PutResult[]`, `id` = `siec-<guid>` |
-| `net.list {offset}` | agent | `items`, `total`, `version`, `gaps` jak `q.list` i `gapsOf: {share, text, others?}[]` (`others` = cudze rzeczy: nie przeszkadzają domknąć usuwania); pyta wszystkie podłączone dyski sieciowe naraz |
-| `net.restore {ids, expect?}` | agent | `results: RestoreResult[]`; `expect` = ścieżki z pytania w tej samej kolejności (`null` = bez sprawdzania), inny cel w `meta.json` = `zmienione` i nic się nie rusza; brakujące foldery powstają na nowo, zajęta nazwa → `nazwa (przywrócone).ext` i `renamed` |
-| `net.weigh {ids}` | agent | `NetWeighed`: ile zniknie teraz, `proof` i `note` (serwer ma własny Kosz, więc miejsce może się nie zwolnić); okno mówi to przed zgodą |
-| `net.ticket {count, files, bytes, paths, morePaths?, proof}` | usługa | `ticketId`, `summary`; `admin.run` pokazuje okno zgody (D24), `rs-admin.exe` niczego nie usuwa, tylko zapisuje podpisaną zgodę |
-| `net.purge {ticketId, ids}` | agent | `NetPurged`. Waży jeszcze raz; agent sam pyta usługę `net.consent {ticketId, proof}` (zgoda jednorazowa, ważna 10 minut) i dopiero wtedy usuwa, wyłącznie wewnątrz `<guid>`. Też z `note` (usunięte z zastrzeżeniem = `ok` i `note`); kod `uwaga` = jeszcze nic nie usunięto |
-| `files.measure` | agent | przyjmuje też ścieżki sieciowe: `record` i `seq` = 0, `note`, gdy nie wiadomo, czy są tu skróty serwera; reszta bez zmian |
-
-- **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo. Zamiar jest zapisany przed `net.put` (`net-moves.json`). Rzecz bez wpisu
-  i zamiaru ma `QuarantineItem.foreign`: przeniósł ją inny komputer albo ktoś inny i „Przywróć” pyta osobno, z pełną ścieżką. `JournalEntry.mayStay` = pliki mogą leżeć w Koszu serwera.
-- **Przenoszenie**: `move.check` i `move.start` przyjmują dysk sieciowy jako źródło i jako cel (cel także `\\serwer\folder`). Porównanie bajt po bajcie zostaje. Czego serwer nie przyjmie
-  (uprawnienia, strumienie, daty), mówi `move.check` przed kopiowaniem, a treść ze strumienia, która by zginęła, to odmowa. Folder z serwera ma też uprzedzenie o dacie ostatniego otwarcia. Gdy serwer milknie, odpowiedź przychodzi po limicie, a przy nadawaniu nazwy mówi „nie wiadomo” i podaje obie nazwy. Oryginał z dysku sieciowego idzie do `net.put` z tamtym `stamp`.
-- **Reszta okna**: duplikaty, stare pliki, małe pliki, „co przybyło”, wykres zajętości, czyszczenie (miejsca `%DRIVE%`), „Do zrobienia” i „Odinstaluj” z dysku działają dla dysku sieciowego tak samo.
-  Nie dotyczą go i ekran mówi dlaczego: Kosz (Windows go tam nie ma), zdrowie dysku, „Trzyma Windows”, „Tylko w chmurze” i próg 0,1%.
-- **Odinstalowanie programu**: okno zapisuje `net-bins.json` (`share`, `letter`, `count`, `things`: do 8 `id`), a deinstalator i „Usuń pomocnika” mówią, że na tych dyskach coś leży.
-
-### Ustawienia Windowsa z „Cofnij” (D54)
-Typy: `src/shared/system.ts`. `Change.what`: `power`, `hibernation`, `wake`, `display`.
-| Polecenie | Kto | Uwagi |
-| --- | --- | --- |
-| `system.settings` | agent | `SystemSettings` bez `gaps` zgadywania: czego nie da się odczytać, to `null` i zdanie. Tylko odczyt. Urządzenia budzące Windows bywa, że podaje dopiero po kilku sekundach: wtedy reszta przychodzi od razu, a `wakeReading` (numer pytania) mówi, że odczyt trwa; okno pyta z tym numerem dalej (`slow.system(wakeReading?)`), a „nie wiadomo” jest dopiero po błędzie albo minucie ciszy |
-| `system.set {what: 'plan', plan}` · `{what: 'mode', mode, source}` · `{what: 'hibernation', on}` · `{what: 'wake', device, on: false}` | usługa | `change`. Wartość sprzed zmiany usługa czyta sama i zapisuje w dzienniku przed zmianą; urządzenie i plan muszą być na liście, którą usługa właśnie odczytała. Bez okna zgody (D24 dotyczy usuwania i usług). `change.undo` jak zawsze: zmienione gdzie indziej = `zmienione` |
-| `display.try {display, hz}` | agent | `RefreshTrial`: najpierw sprawdzenie bez zmiany, potem zmiana bez zapisu; po 15 s bez `display.keep` agent sam przywraca poprzednie, także po zamknięciu okna |
-| `display.keep` · `display.drop` | agent | zapisuje na stałe → `before`, `after` · przywraca od razu; odmowa `blad` = obraz jeszcze nie wrócił i agent ponawia, `zmienione` = zmienił go ktoś inny, `brak` = monitora nie widać. W trakcie ponawiania `display.try` → `zajete` |
-| `display.set {display, hz, from}` | agent | „Cofnij”: tylko gdy teraz jest `from`, inaczej `zmienione`; też z próbą 15 s |
-
-`mode` ma też `source` (prąd albo bateria) i `other` (wartość drugiego źródła), `WakeDevice` ma `model`, `system.settings` przyjmuje `only: 'displays'`, a „Cofnij” monitora oddaje `trial`. `source` w zmianie trybu (`prad`, `bateria`; `null` = prąd) inne niż teraz = `zmienione`. `displays[].device`
-i `hibernation.file` (`pelny`, `maly`, `null`) mówią, którego monitora i jakiego pliku dotyczy zdanie. Druga zmiana tej samej rzeczy przejmuje stan sprzed pierwszej, więc obowiązuje najwyżej jedna. Plan, tryb i monitor działają od razu i nie mają pomiaru „przed”.
-
-Hibernacja wyłączona usuwa `hiberfil.sys` i szybkie uruchamianie; pytanie mówi to przed zmianą i podaje rozmiar pliku. „Cofnij” przywraca też poprzedni rodzaj pliku. Gdy przerwie się w połowie, start usługi kończy je
-tylko wtedy, gdy stan jest dokładnie taki, jaki zostawił ostatni krok (`left` w części wpisu); inaczej wpis czeka na człowieka. Zmiany monitora należą do sesji
-użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`. `Listed.displayGaps` = braki, które dotyczą tylko tego dziennika. `reading: true` przy zmianie = stan urządzenia jeszcze się czyta; wtedy `Listed.wakeReading` to numer pytania usługi (inny niż w `system.settings`), z którym okno pyta dalej (`changes.list {wakeReading?}`). Jedno konto ma naraz najwyżej 4 zmiany w toku (`service.set`, `service.stop`, `system.set`, `change.undo`), piąta dostaje `zajete`.
-
-### Pomiar następnego startu (D51)
-Typy: `src/shared/bootRun.ts`. Usługa: `bootrun.arm`, `bootrun.disarm`, `bootrun.state` → `armed`, `armedAt`, `running`, `left` (zadanie, którego Windows nie oddał), `trouble`; agent kończy przez `bootrun.done {run, outcome}`. `arm` tworzy w `\RegulatedSpace\` jedno zadanie przy najbliższym
-logowaniu **tego konta**, bez podniesienia, które uruchamia `rs-agent.exe` z folderu pomocnika w trybie pomiaru. Pomiar trwa do spokoju (procesor i dyski poniżej 10% przez 30 s), najdłużej 5 minut, i zapisuje
-wynik w folderze danych użytkownika. Potem zadanie znika: usuwa je usługa po sygnale agenta, a gdy sygnału nie było, przy swoim najbliższym starcie; ma też datę końca. Jedno uzbrojenie = najwyżej jeden pomiar.
-W wyniku `at`, `startedAt` i `firstMs` mogą być `null`; kolejność wyznacza `savedAt`.
-Kody instalatora 28, 29 i 45: pomocnik odinstalowany, ale zadanie zostało (44: pliki zostały, a zmian nie da się policzyć); deinstalator programu czyta to z `HKLM\SOFTWARE\RegulatedSpace`, wartość `TaskLeft`. Bez okna i bez dźwięku; ≤ 2% procesora. Nic nie zostaje w tle.
-
-### Klatki gry (D55)
-`PresentMon-<wersja>-x64.exe` (GameTechDev, MIT) leży obok usługi, w folderze, do którego pisze tylko administrator; budowanie pobiera go i sprawdza SHA-256, instalator pomocnika i usługa sprawdzają ją jeszcze raz przed
-każdym uruchomieniem. Usługa: `frames.start` → `frames.take {from}` → `rows` (`[takty licznika QPC, pid, ms od poprzedniej, ms na ekranie, miejsce rysowania]`, −2 = nie wiadomo, czy trafiła na ekran), `next`, `more`, `lost: [[od, do]]` w taktach (zgubione dane), `ended`, a przy nim `why` · `frames.stop`. Agent: `rec.start {frames}`, zdarzenie
-`rec.frames {on, why}`; `SavedRecording.stutters` = liczba zacięć, `null` = nie wiadomo (końca klatek nie widać). Uruchamia go tylko w trakcie nagrywania, na koncie `LocalService`, bez okna, w jednym zadaniu
-systemowym, które kończy się razem z usługą; po 10 własnych spojrzeniach bez `frames.take` (sen się nie liczy) kończy go sama i zamyka sesję śledzenia. Agent zostawia tylko klatki programu na wierzchu i dopisuje je do nagrania (`Recording.frames`: też `front` = kto był na wierzchu, `until` = do kiedy klatki przyszły, `unmeasured` i `lost` w ms).
-Brak albo podmiana PresentMona: `helper.status` = `ready` z `detail`, okno daje „Zainstaluj ponownie”. Bez niego
-nagranie działa jak dotąd, a `why` mówi, dlaczego klatek nie ma. Nic nie jest wstrzykiwane do gry ani rysowane nad nią.
-
-### Kolejka odinstalowania i wielkość interfejsu (D52, D53)
-`programs.uninstallMany(ids)`: deinstalatory po kolei, każdy zwykłą drogą `programs.uninstall`; błąd albo rezygnacja przy jednym nie zatrzymuje reszty. `stopQueue` zostawia to, co już działa, człowiekowi i pomija resztę.
-Kolejkę prowadzi proces główny, więc przeżywa zmianę ekranu, a zamknięcie programu ostrzega. Działa jeden deinstalator naraz, także razem ze zwykłym „Odinstaluj”. Gdy nie doczekał się końca albo zginął
-agent, reszta jest pominięta z powodem. Gry z bibliotek idą na końcu i po jednej: kolejka czeka, aż gra zniknie z listy, albo na `skipInQueue` („Dalej”). RegulatedSpace nie wchodzi do kolejki. Wynik zostaje do
-następnej kolejki (`queue()` oddaje też ostatni). `programs.uninstall` agenta przyjmuje `waitMs` (najwyżej godzina, bez czasu snu) i oddaje `waited`; `HelperReply.lost` = odpowiedź wytworzyło okno, bo agent nie
-odpowiedział, a „Programy” oddają wtedy kod `agent`. `QueueRow` ma `source`, `inLibrary` i `code: 'agent'`. `Settings.zoom`: 0,8–2 (`ZOOMS`), Ctrl+Plus, Ctrl+Minus, Ctrl+0 i wybór w Ustawieniach.
+Osobny plik: `docs/kontrakty-siec.md` (dyski sieciowe, ustawienia z „Cofnij”, pomiar startu, klatki gry, kolejka odinstalowania).

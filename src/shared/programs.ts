@@ -94,10 +94,12 @@ export interface Leftover {
   record: number
   seq: number
   stamp?: string
+  /** The profile of a browser: passwords, history and bookmarks are inside (D59). */
+  personal?: 'przegladarka'
 }
 
 /** A folder left behind that is not measured. Only shown: what is moved or removed has to be the very thing that was measured. */
-export interface Unmeasured extends Pick<Leftover, 'path' | 'why'> {
+export interface Unmeasured extends Pick<Leftover, 'path' | 'why' | 'personal'> {
   /** Why, when it is about this folder alone: a full sentence. */
   error?: string
 }

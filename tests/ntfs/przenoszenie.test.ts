@@ -68,6 +68,29 @@ describe('moving to another disk', () => {
     for (const p of ['a:b', 'a\\\\b', 'a\\..\\b', 'a.\\b', 'a \\b', 'a*', 'a/b']) expect(net([`P ${p}`])[0], p).not.toBe('ok')
   })
 
+  it('says why the trial did not work, and not that the server cannot do it', () => {
+    const [right, busy, locked, other, mute] = net(['R 5|Odmowa dostępu.', 'R 32|Proces nie może uzyskać dostępu do pliku.', 'R 33|Plik zablokowany.', 'R 58|Określony serwer nie może wykonać żądanej operacji.', 'R 58|']) as [string, string, string, string, string]
+    expect(right).toContain('nie pozwala Twojemu kontu')
+    // Somebody has something open there for a moment: another place is not the only way out.
+    for (const t of [busy, locked]) expect(t).toMatch(/otwarte w innym programie.*Spróbuj jeszcze raz/)
+    expect(other).toContain('Odpowiedź serwera: Określony serwer nie może wykonać żądanej operacji. Wybierz')
+    expect(mute).not.toContain('Odpowiedź')
+    for (const t of [busy, other, mute]) expect(t).not.toMatch(/nie pozwala|nie umie/)
+    expect(net(['B 123|Nazwa jest niepoprawna.', 'B 5|Odmowa dostępu.'])).toEqual(['Serwer nie przyjmuje takiej nazwy: „CON”.', 'Serwer nie przyjmuje takiej nazwy: „CON”. Odpowiedź serwera: Odmowa dostępu.'])
+  })
+
+  it('calls a server gone for the same answers of Windows in the moving and in the quarantine', () => {
+    // The way is broken, the waiting was given up, the open file was lost with the connection.
+    const gone = [6, 51, 53, 54, 55, 58, 59, 64, 67, 70, 71, 121, 170, 240, 995, 1167, 1201, 1203, 1222, 1225, 1231, 1232, 1233, 1236, 1237, 1265, 1326, 1460, 2250, 2404]
+    expect(net([`G ${gone.join(' ')}`])).toEqual([gone.map((n) => `${n}++`).join(' ')])
+    // A refusal is an answer, and a bad disk of this computer is no server.
+    expect(net(['G 2 5 32 87 112 145 183', 'G 23 1117 1393'])).toEqual(['2-- 5-- 32-- 87-- 112-- 145-- 183--', '23-+ 1117-+ 1393-+'])
+  })
+
+  it('a scan does not take a folder on another server, which refuses this account, for the end of the disk', () => {
+    expect(net(['Y 5 1326 2 32 53 64 1460 50 1392'])).toEqual(['5:denied 1326:denied 2:changed 32:busy 53:offline 64:offline 1460:offline 50:damaged 1392:damaged'])
+  })
+
   it('takes two ways for one place only when what it wrote there is seen from both', () => {
     // Folders as number/date from the root down; `f:t` = seen from that one of the first way below that one of the second.
     expect(net(['D 5/1,7/1|5/1,7/1,8/1|1:1'])[0]).toContain('do samej siebie')

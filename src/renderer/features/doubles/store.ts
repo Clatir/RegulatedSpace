@@ -1,12 +1,13 @@
 /** The search for duplicates and what is chosen; it goes on while another page is shown. */
 import { create } from 'zustand'
 import { STOPPED } from '@shared/bin'
-import { freedBy, type ByHand, type DoubleFile, type DoublesFound, type DoublesProgress, type DoublesTaken } from '@shared/doubles'
+import { freedBy, type DoubleFile, type DoublesFound, type DoublesProgress, type DoublesTaken } from '@shared/doubles'
 import type { PutResult } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
 import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
+import type { PassedOver } from './model'
 
 /** The question with what it was asked about: the list below may change while it is open. */
 export interface Asked {
@@ -28,7 +29,7 @@ export interface DoublesState {
   error: string | null
   chosen: ReadonlySet<number>
   /** What „Zaznacz resztę” left alone and why; null = it was not pressed since. */
-  passed: Record<ByHand, number> | null
+  passed: PassedOver | null
   minBytes: number
   others: boolean
   /** The question, the work after it and what stayed. It lives beside the pages, so its window can be hidden and the end comes wherever the person is. */

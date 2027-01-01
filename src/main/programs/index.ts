@@ -4,7 +4,7 @@ import { lstat, readdir } from 'node:fs/promises'
 import type { Outcome, Settings, VolumeInfo } from '@shared/api'
 import { STOPPED } from '@shared/bin'
 import { builtInNote } from '@shared/builtin'
-import { fold, type FolderAt, leftoversOf } from '@shared/leftovers'
+import { type DataRoot, fold, type FolderAt, leftoversOf } from '@shared/leftovers'
 import type { NetMeasured } from '@shared/net'
 import { tooWide } from '@shared/owner'
 import { isGame, type InstalledPart, type Leftover, type ProgramEntry, type ProgramRow, type ProgramsApi, type ProgramsList, type UninstallResult, type UninstallStep, type Unmeasured, type UsageCoverage, type UsageTrace } from '@shared/programs'
@@ -15,7 +15,7 @@ import type { Busy } from '../features'
 import type { ProgramFolders } from '@scan/owned'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
-import { createQueue } from './queue'
+import { createQueue, NOT_OPENED } from './queue'
 
 /** An uninstaller waits for a person; the agent itself ends the waiting after an hour. */
 const UNINSTALL_MS = 65 * 60_000
@@ -65,7 +65,7 @@ export interface ProgramsDeps {
   ended(): void
   settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings> }
   /** Where programs keep their data: AppData\Local, LocalLow, Roaming and ProgramData. */
-  dataFolders: string[]
+  dataFolders: DataRoot[]
   /** The folder of this account. */
   profile: string | null
   now(): number
@@ -75,14 +75,17 @@ export interface ProgramsDeps {
 const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
 /** The folders one level below, each with what is one level below it; a folder that cannot be read is „empty”. */
-export async function foldersOf(roots: readonly string[], installation: string | null): Promise<FolderAt[]> {
+export async function foldersOf(roots: readonly DataRoot[], installation: string | null): Promise<FolderAt[]> {
   const inside = async (path: string): Promise<string[]> => (await readdir(path, { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory() && !e.isSymbolicLink()).map((e) => e.name)
   const out: FolderAt[] = []
   if (installation) {
     const at = installation.lastIndexOf('\\')
-    if ((await inside(installation.slice(0, at + 1))).some((n) => n.toLowerCase() === installation.slice(at + 1).toLowerCase())) out.push({ path: installation, inside: [] })
+    if ((await inside(installation.slice(0, at + 1))).some((n) => n.toLowerCase() === installation.slice(at + 1).toLowerCase())) {
+      const root = roots.find((r) => fold(installation).startsWith(`${fold(r.path)}\\`))
+      out.push({ path: installation, inside: [], ...(root && { root }) })
+    }
   }
-  for (const root of roots) for (const name of await inside(root)) out.push({ path: `${root}\\${name}`, inside: await inside(`${root}\\${name}`) })
+  for (const root of roots) for (const name of await inside(root.path)) out.push({ path: `${root.path}\\${name}`, inside: await inside(`${root.path}\\${name}`), root })
   return out
 }
 
@@ -255,7 +258,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     const r = await measured(found.map((f) => f.path), mine)
     if (!r?.ok || !Array.isArray(r.items)) {
       const why = r ? `Nie udało się zmierzyć pozostałych folderów. ${r.error ?? ''}`.trim() : 'Pomiar pozostałych folderów został przerwany, więc nie wiadomo, ile zajmują.'
-      return { leftovers: [], unmeasured: found.map(({ path, why }) => ({ path, why })), gaps: [why], recheck: true, ...(!r && { stopped: true }) }
+      return { leftovers: [], unmeasured: found, gaps: [why], recheck: true, ...(!r && { stopped: true }) }
     }
     const items = r.items as (Omit<Leftover, 'why'> & NetMeasured & { error?: string })[]
     const out: Leftover[] = []
@@ -263,8 +266,8 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     const gaps: string[] = []
     for (const f of found) {
       const m = items.find((x) => x.path === f.path)
-      if (!m || m.error) unmeasured.push({ path: f.path, why: f.why, error: m?.error ?? 'Nie udało się go zmierzyć.' })
-      else out.push({ path: m.path, why: f.why, bytes: m.bytes, files: m.files, record: m.record, seq: m.seq, ...(m.stamp && { stamp: m.stamp }) })
+      if (!m || m.error) unmeasured.push({ ...f, error: m?.error ?? 'Nie udało się go zmierzyć.' })
+      else out.push({ ...f, path: m.path, bytes: m.bytes, files: m.files, record: m.record, seq: m.seq, ...(m.stamp && { stamp: m.stamp }) })
       if (m?.note) gaps.push(`${f.path}: ${m.note}`)
     }
     return { leftovers: out, gaps, ...(unmeasured.length && { unmeasured, recheck: true }) }
@@ -288,20 +291,22 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
   }
   const leftoversAfter = (gone: ProgramEntry): Promise<Left> => watched(gone.id, (mine) => lookAfter(gone, mine))
 
-  /** None of the folders is offered until somebody asks. */
+  /** None of the folders is offered until somebody asks. On view until long after the uninstaller ended, so it says only what stays true. */
   const unendedOf = (program: ProgramEntry): Pick<UninstallResult, 'waited' | 'leftovers' | 'gaps' | 'recheck'> => ({
     waited: false,
     leftovers: [],
-    gaps: [`Nie wiadomo, czy deinstalator programu „${program.name}” skończył. Może nadal działać, więc foldery, które po nim zostały, nie były jeszcze sprawdzane.`],
+    gaps: [`RegulatedSpace przestał czekać na deinstalator programu „${program.name}”, więc nie sprawdził jeszcze folderów, które po nim zostały. Jeśli okno deinstalatora jest otwarte, najpierw w nim dokończ.`],
     recheck: true
   })
+
+  const notOpened = (why: string): { ok: false; code: string; error: string } => ({ ok: false, code: NOT_OPENED, error: `${why} Deinstalator się nie otworzył, więc z tym programem nic się nie stało.` })
 
   const uninstall = async (id: string): Promise<Outcome<UninstallResult>> => {
     // The agent reads the entry itself before it starts anything, so here the list on view is enough.
     let program = last.find((e) => e.id === id)
     if (!program) {
       const now = await installed()
-      if (!now.ok) return now
+      if (!now.ok) return now.code === 'agent' ? notOpened(now.error) : now
       program = now.value.entries.find((e) => e.id === id)
     }
     if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
@@ -311,10 +316,12 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       forget()
       if (!r.ok) {
         const no = said(r, 'Nie udało się uruchomić deinstalatora.')
+        if (r.sent === false) return notOpened(no.error)
         if (no.code !== 'agent') return no
         open.set(id, program)
         unended.add(id)
-        return { ...no, error: `${no.error} Nie wiadomo, czy deinstalator programu „${program.name}” się skończył. Jego okno może być nadal otwarte.` }
+        // It stays in the row of the queue, so only what will be true later as well.
+        return { ...no, error: `${no.error} RegulatedSpace przestał czekać na deinstalator programu „${program.name}”, więc nie wie, czy skończył. Jeśli jego okno jest otwarte, dokończ w nim.` }
       }
       const gone = r.gone === true
       const unsure = r.waited === false

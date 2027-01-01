@@ -5,10 +5,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Outcome } from '@shared/api'
 import { OWN_KEY, type ProgramRow, type ProgramsList, type QueueRow, type UninstallResult } from '@shared/programs'
-import { FinishedDialog, QueueDialog } from '../../src/renderer/features/programs/Dialogs'
+import { FinishedDialog, QueueDialog, UninstallDialog } from '../../src/renderer/features/programs/Dialogs'
 import { ProgramsPage } from '../../src/renderer/features/programs/ProgramsPage'
 import { loadPrograms, reloadPrograms, tick, tickRange, untick, usePrograms } from '../../src/renderer/features/programs/store'
-import { tickBlock } from '../../src/renderer/features/programs/words'
+import { queueWords, tickBlock } from '../../src/renderer/features/programs/words'
 import { installEscape } from '../../src/renderer/lib/escape'
 import { useApp } from '../../src/renderer/store/app'
 import { useNav } from '../../src/renderer/store/nav'
@@ -184,6 +184,95 @@ describe('wynik', () => {
     expect(document.activeElement).toBe(at('finished-dialog'))
   })
 
+  it('program, który zniknął po końcu kolejki, zmienia otwarte okno z wynikiem, a nie otwiera drugiego', async () => {
+    await show(h(FinishedDialog))
+    const stays = { gone: false, launcher: false, leftovers: [], gaps: [] }
+    await queue(queued('a', 'zostal', { result: stays }), queued('b', 'zostal', { result: stays }))
+    expect(at('queue-result')!.textContent).toContain('Program a')
+    calls.leftovers.mockImplementation(async (id: string) => ({ ok: true, value: id === 'a' ? gone('C:\\Dane\\a') : stays }))
+    rows = rows.filter((r) => r.id !== 'a')
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(usePrograms.getState().queueResult).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }, { id: 'b', state: 'zostal' }])
+    expect(at('leftover')!.textContent).toContain('C:\\Dane\\a')
+    await press([...document.querySelectorAll('button')].find((b) => b.textContent === 'Zamknij'))
+    expect(usePrograms.getState()).toMatchObject({ finished: null, queueResult: null })
+  })
+
+  describe('a program z tej kolejki znika z listy, gdy okno jest otwarte', () => {
+    const stays = { gone: false, launcher: false, leftovers: [], gaps: [] }
+    const folders = () => [...document.querySelectorAll('[data-testid="leftover"]')].map((x) => ({ path: /C:\\Dane\\[ab]/.exec(x.textContent!)![0], checked: x.querySelector('input')!.checked, disabled: x.querySelector('input')!.disabled }))
+    const button = () => at('leftovers-move') as HTMLButtonElement
+    let end: (v: unknown) => void
+    const back = async () => {
+      rows = rows.filter((r) => r.id !== 'b')
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+    }
+    beforeEach(async () => {
+      window.rs = { ...window.rs, bin: new Proxy({ putMeasured: () => new Promise((r) => (end = r)) }, { get: (t, k) => t[k as never] ?? (other as Record<string, unknown>)[k as string] }) } as never
+      await show(h(FinishedDialog))
+      await queue(queued('a', 'odinstalowany', { result: gone('C:\\Dane\\a') }), queued('b', 'zostal', { result: stays }))
+      await press(at('leftover')!.querySelector('input'))
+    })
+
+    it('jego foldery są dopisane, a to, co było zaznaczone, zostaje zaznaczone', async () => {
+      await back()
+      expect(folders()).toEqual([{ path: 'C:\\Dane\\a', checked: true, disabled: false }, { path: 'C:\\Dane\\b', checked: false, disabled: false }])
+      expect(button().disabled).toBe(false)
+    })
+
+    it('trwającego przenoszenia nie da się zacząć drugi raz, a jego odmowę widać', async () => {
+      await press(button())
+      await back()
+      expect(folders().map((f) => f.disabled)).toEqual([true, true])
+      expect(button().disabled).toBe(true)
+      await act(async () => end({ ok: true, value: [{ path: 'C:\\Dane\\a', error: 'Plik zajęty.', code: 'zajete' }] }))
+      await settle()
+      expect(at('leftovers-refused')!.textContent).toContain('Plik zajęty.')
+      expect(folders().map((f) => f.path)).toEqual(['C:\\Dane\\a', 'C:\\Dane\\b'])
+    })
+
+    it('udane przenoszenie nie zamyka okna, w którym są foldery, których nikt jeszcze nie widział', async () => {
+      await press(button())
+      await back()
+      await act(async () => end({ ok: true, value: [{ path: 'C:\\Dane\\a', id: 'q1' }] }))
+      await settle()
+      expect(folders()).toEqual([{ path: 'C:\\Dane\\b', checked: false, disabled: false }])
+    })
+
+    it('okno mówi to od razu po odczycie listy, a mierzenie jego folderów nie blokuje reszty', async () => {
+      let measured!: (r: unknown) => void
+      calls.leftovers.mockImplementation(() => new Promise((r) => (measured = r)))
+      rows = rows.filter((r) => r.id !== 'b')
+      await act(async () => void reloadPrograms())
+      await settle()
+      expect([...document.querySelectorAll('[data-testid="queue-row"]')].map((x) => x.textContent)).toEqual([expect.stringContaining('odinstalowany'), expect.stringMatching(/Program b.*odinstalowany/)])
+      expect(at('finished-dialog')!.textContent).toContain('Sprawdzam foldery.')
+      expect(at('recheck-stop')).not.toBeNull()
+      expect(button().disabled).toBe(false)
+      await act(async () => measured({ ok: true, value: gone('C:\\Dane\\b') }))
+      await settle()
+      expect(folders()).toEqual([{ path: 'C:\\Dane\\a', checked: true, disabled: false }, { path: 'C:\\Dane\\b', checked: false, disabled: false }])
+      expect(calls.leftovers).toHaveBeenCalledOnce()
+      expect(at('recheck-stop')).toBeNull()
+    })
+
+    it('zamknięte w trakcie mierzenia wraca z jego folderami', async () => {
+      let measured!: (r: unknown) => void
+      calls.leftovers.mockImplementation(() => new Promise((r) => (measured = r)))
+      rows = rows.filter((r) => r.id !== 'b')
+      await act(async () => void reloadPrograms())
+      await settle()
+      await press([...document.querySelectorAll('button')].find((b) => b.textContent === 'Zamknij'))
+      expect(at('finished-dialog')).toBeNull()
+      await act(async () => measured({ ok: true, value: gone('C:\\Dane\\b') }))
+      await settle()
+      expect(at('finished-dialog')!.textContent).toContain('Odinstalowano „Program b”')
+      expect(folders().map((f) => f.path)).toEqual(['C:\\Dane\\b'])
+    })
+  })
+
   it('zamknięty da się pokazać jeszcze raz, aż zacznie się następna kolejka', async () => {
     await show(h(ProgramsPage))
     expect(at('queue-last')).toBeNull()
@@ -238,10 +327,131 @@ describe('wynik', () => {
     expect(usePrograms.getState().lastQueue!.map((r) => r.state)).toEqual(['odinstalowany', 'odinstalowany', 'odinstalowany'])
   })
 
+  const nothing = { gone: true, launcher: false, leftovers: [], gaps: [] }
+  it('gdy nic nie znaleziono, nie mówi, że nic nie zostało (Z9)', async () => {
+    usePrograms.setState({ finished: { program: row('a'), result: nothing } })
+    await show(h(FinishedDialog))
+    expect(at('finished-dialog')!.textContent).toContain('Nie znaleziono folderów, o których wiadomo, że zostały po nim. Jego dane mogły zostać pod inną nazwą albo w folderze wydawcy.')
+    usePrograms.setState({ finished: null, queueResult: [queued('a', 'odinstalowany', { result: nothing }), queued('b', 'odinstalowany', { result: nothing })] })
+    await settle()
+    expect(at('finished-dialog')!.textContent).toContain('Nie znaleziono folderów, o których wiadomo, że zostały po nich. Ich dane mogły zostać pod inną nazwą albo w folderze wydawcy.')
+  })
+
+  it('przed odinstalowaniem obiecuje tylko foldery, o których wiadomo', async () => {
+    await show(h(UninstallDialog, { program: row('a'), onClose: () => undefined }))
+    expect(at('uninstall-dialog')!.textContent).toContain('Potem RegulatedSpace pokaże foldery, o których wiadomo, że zostały po nim.')
+    await show(h(UninstallDialog, { program: row('a', { source: 'steam' }), onClose: () => undefined }))
+    expect(at('uninstall-dialog')!.textContent).toContain('pokaże foldery, o których wiadomo, że zostały po niej.')
+    await show(h(QueueDialog, { rows: [row('a'), row('b')], onClose: () => undefined }))
+    expect(at('queue-dialog')!.textContent).toContain('co się stało z każdym, i foldery, o których wiadomo, że zostały po nich.')
+    expect(queueWords(queued('a', 'biblioteka')).note).toContain('o których wiadomo, że zostały po niej.')
+  })
+
+  it('profil przeglądarki: nic nie jest zaznaczone, hasła są nazwane przy wierszu i w pytaniu przed „Usuń trwale”, a do kwarantanny idzie od razu (D59)', async () => {
+    const putMeasured = vi.fn(async (items: { path: string }[]) => ({ ok: true, value: items.map((i) => ({ path: i.path, id: 'q1' })) }))
+    const eraseMeasured = vi.fn(async () => ({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' }))
+    ;(window.rs as unknown as { bin: unknown }).bin = { putMeasured, eraseMeasured }
+    const profile = { ...left('C:\\Users\\Test\\AppData\\Roaming\\Mozilla\\Firefox'), personal: 'przegladarka' as const }
+    const words = 'hasła, historia i zakładki'
+    await show(h(ProgramsPage))
+    await queue(queued('a', 'odinstalowany', { result: { ...nothing, leftovers: [profile, left('C:\\Dane\\a')], unmeasured: [{ path: 'C:\\b', why: 'x', personal: 'przegladarka' }], recheck: true } }))
+    const [browser, plain] = [...document.querySelectorAll<HTMLElement>('[data-testid="leftover"]')]
+    for (const box of document.querySelectorAll<HTMLInputElement>('[data-testid="leftover"] input')) expect(box.checked).toBe(false)
+    expect(browser!.textContent).toContain(words)
+    expect(plain!.textContent).not.toContain(words)
+    expect(at('leftover-unmeasured')!.textContent).toContain(words)
+
+    await press(browser!.querySelector('input'))
+    await press(at('leftovers-erase'))
+    expect(eraseMeasured).not.toHaveBeenCalled()
+    expect(at('browser-dialog')!.textContent).toContain(words)
+    expect(at('browser-dialog')!.textContent).toContain('Tego nie da się cofnąć.')
+    expect(document.activeElement!.textContent).toBe('Anuluj')
+    await press([...at('browser-dialog')!.querySelectorAll('button')].find((b) => b.textContent === 'Anuluj'))
+    expect(eraseMeasured).not.toHaveBeenCalled()
+    await press(at('leftovers-erase'))
+    await press(at('browser-confirm'))
+    expect(eraseMeasured).toHaveBeenCalledOnce()
+    expect(at('browser-dialog')).toBeNull()
+
+    await press(at('leftovers-move'))
+    expect(at('browser-dialog')).toBeNull()
+    expect(putMeasured).toHaveBeenCalledOnce()
+    expect(putMeasured.mock.calls[0]![0].map((i) => i.path)).toEqual([profile.path])
+    // The other folder goes as it always did.
+    await press(at('queue-last'))
+    await press(at('leftover')!.querySelector('input'))
+    await press(at('leftovers-move'))
+    expect(putMeasured).toHaveBeenCalledTimes(2)
+  })
+
+  it('folder o nieznanym losie znika z listy do usunięcia i ma własny wiersz', async () => {
+    const [lost, held, other] = ['C:\\Dane\\los', 'C:\\Dane\\zajety', 'C:\\Dane\\inny']
+    ;(window.rs as unknown as { bin: unknown }).bin = { putMeasured: async () => ({ ok: true, value: [{ path: lost, code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać.' }, { path: held, code: 'uzywane', error: 'Inny program ma to otwarte.' }] }) }
+    usePrograms.setState({ finished: { program: row('a'), result: { gone: true, launcher: false, leftovers: [left(lost!), left(held!), left(other!)], gaps: [] } } })
+    await show(h(FinishedDialog))
+    for (const box of [...document.querySelectorAll('[data-testid="leftover"] input')].slice(0, 2)) await press(box)
+    await press(at('leftovers-move'))
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="leftover"]')].map((r) => r.textContent)
+    expect(rows).toHaveLength(2)
+    expect(rows.join()).not.toContain(lost)
+    expect(at('unsure-paths')!.textContent).toBe(`${lost}Pomocnik przestał odpowiadać.`)
+    expect(at('leftovers-refused')!.textContent).toBe(`${held}Inny program ma to otwarte.`)
+  })
+
+  it('po usuwaniu, którego końca nie widać, na liście zostaje tylko to, co nie opuściło swojego miejsca', async () => {
+    const [gone, lies, lost, held] = ['C:\\Dane\\usuniety', 'C:\\Dane\\lezy', 'D:\\Dane\\los', 'C:\\Dane\\zajety']
+    for (const code of ['blad', undefined]) {
+      ;(window.rs as unknown as { bin: unknown }).bin = { eraseMeasured: async () => ({ ok: false, code, error: 'Usunięto trwale: 1 pozycja z 3.', unsure: true, nowhere: [lost], stayed: [held] }) }
+      usePrograms.setState({ finished: { program: row('a'), result: { gone: true, launcher: false, leftovers: [gone, lies, lost, held].map((p) => left(p!)), gaps: [] } } })
+      await show(h(FinishedDialog))
+      for (const box of document.querySelectorAll('[data-testid="leftover"] input')) await press(box)
+      await press(at('leftovers-erase'))
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="leftover"]')]
+      expect(rows.map((r) => [r.textContent!.includes(held!), r.querySelector('input')!.checked]), code).toEqual([[true, false]])
+      await show(null)
+    }
+  })
+
+  it('po nieudanym „Usuń trwale” folder o nieznanym losie też schodzi z listy, a reszta zostaje zaznaczona', async () => {
+    const [lost, back] = ['C:\\Dane\\los', 'C:\\Dane\\wrocil']
+    for (const code of ['przerwane', 'zgoda']) {
+      ;(window.rs as unknown as { bin: unknown }).bin = { eraseMeasured: async () => ({ ok: false, code, error: 'Nic nie zostało usunięte.', nowhere: [lost] }) }
+      const result: UninstallResult = { gone: true, launcher: false, leftovers: [left(lost!), left(back!)], gaps: [] }
+      usePrograms.setState({ finished: { program: row('a'), result }, lastQueue: [queued('a', 'odinstalowany', { result })] })
+      await show(h(FinishedDialog))
+      for (const box of document.querySelectorAll('[data-testid="leftover"] input')) await press(box)
+      await press(at('leftovers-erase'))
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="leftover"]')]
+      expect(rows.map((r) => [r.textContent!.includes(back!), r.querySelector('input')!.checked]), code).toEqual([[true, true]])
+      expect(at('unsure-paths')!.textContent, code).toContain(lost)
+      expect(at('unsure-paths')!.textContent, code).not.toContain('Nie udało się')
+      expect(at('finished-dialog')!.textContent, code).toContain('Nic nie zostało usunięte.')
+      expect(at('finished-dialog')!.textContent, code).toMatch(/Nie wiadomo, gdzie to leży: 1.pozycja/)
+      // The result of the queue, opened again, does not offer it either.
+      expect(usePrograms.getState().lastQueue![0]!.result!.leftovers.map((l) => l.path), code).toEqual([back])
+      await show(null)
+    }
+  })
+
+  it('gdy nie wiadomo, czy coś zostało usunięte, wiersz mówi także o tej możliwości', async () => {
+    const lost = 'C:\\Dane\\los'
+    for (const unsure of [true, undefined]) {
+      ;(window.rs as unknown as { bin: unknown }).bin = { eraseMeasured: async () => ({ ok: false, code: 'blad', error: 'Nie wiadomo, czy coś zostało usunięte.', nowhere: [lost], ...(unsure && { unsure }) }) }
+      usePrograms.setState({ finished: { program: row('a'), result: { gone: true, launcher: false, leftovers: [left(lost)], gaps: [] } } })
+      await show(h(FinishedDialog))
+      for (const box of document.querySelectorAll('[data-testid="leftover"] input')) await press(box)
+      await press(at('leftovers-erase'))
+      expect(at('unsure-paths')!.textContent!.includes('mogło już zostać usunięte na stałe')).toBe(!!unsure)
+      await show(null)
+    }
+  })
+
   it('deinstalator, na który nie doczekano się końca, nie jest nazwany zamkniętym', async () => {
     usePrograms.setState({ finished: { program: row('a'), result: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } } })
     await show(h(FinishedDialog))
-    expect(at('finished-dialog')!.textContent).toContain('nadal działa')
-    expect(at('finished-dialog')!.textContent).not.toContain('został zamknięty')
+    expect(at('finished-dialog')!.textContent).toContain('przestał na niego czekać')
+    // The window may stay open until long after it ended.
+    expect(at('finished-dialog')!.textContent).not.toMatch(/został zamknięty|nadal działa/)
   })
 })

@@ -208,7 +208,7 @@ describe('odinstalowanie, które się nie kończy', () => {
     await act(async () => end(result({ gone: false, waited: false })))
     await settle()
     expect(at('uninstalling')).toBeNull()
-    expect(at('finished-dialog')!.textContent).toContain('Nie wiadomo, czy deinstalator skończył')
+    expect(at('finished-dialog')!.textContent).toContain('Nie wiadomo, czy deinstalator programu „Program a” skończył')
     expect(now().waiting.map((w) => w.id)).toEqual(['a'])
   })
 
@@ -242,7 +242,7 @@ describe('foldery, których nie zmierzono', () => {
     expect(at('leftover-unmeasured')!.textContent).toContain('nie wiadomo')
     expect(document.querySelector('[data-testid="finished-dialog"] input')).toBeNull()
     expect(at('leftovers-move')).toBeNull()
-    expect(at('finished-dialog')!.textContent).not.toContain('Nie widać folderów')
+    expect(at('finished-dialog')!.textContent).not.toContain('Nie znaleziono folderów')
     calls.leftovers.mockResolvedValue(result({ leftovers: [left('C:\\Dane\\a')] }))
     await press(at('leftovers-recheck'))
     expect(calls.leftovers).toHaveBeenCalledExactlyOnceWith('a')
@@ -336,6 +336,38 @@ describe('program, który znika dopiero po chwili', () => {
     expect(now().stayed).toEqual([])
   })
 
+  it('druga kopia, która była na liście od początku, nie czyni z niego zainstalowanego od nowa', async () => {
+    const copy = row('a2', { name: 'Program a' })
+    store.loadPrograms()
+    await show()
+    await answer(listed([row('a'), copy]))
+    calls.uninstall.mockResolvedValue(result({ gone: false }))
+    calls.leftovers.mockResolvedValue(result({ gone: false }))
+    await act(async () => void store.uninstall(row('a')))
+    await answer(listed([row('a'), copy]))
+    await act(async () => store.closeResult())
+    await settle()
+    calls.leftovers.mockResolvedValue(result({ leftovers: [left('C:\\Dane\\a')] }))
+    await focus()
+    await answer(listed([copy]))
+    expect(at('finished-dialog')!.textContent).toContain('Odinstalowano „Program a”')
+  })
+
+  it('a którego brakuje tylko na niepełnej liście, zostaje w wyniku kolejki zainstalowany i jest dalej sprawdzany', async () => {
+    store.loadPrograms()
+    await show()
+    await answer(listed([row('a'), row('b')]))
+    const [a, b] = [{ id: 'a', name: 'Program a', source: 'windows' }, { id: 'b', name: 'Program b', source: 'windows' }] as const
+    await act(async () => tellQueue([{ ...a, state: 'trwa' }, { ...b, state: 'czeka' }]))
+    calls.leftovers.mockResolvedValue(result({ gone: false }))
+    await act(async () => tellQueue([{ ...a, state: 'zostal' }, { ...b, state: 'odinstalowany', result: { gone: true, launcher: false, leftovers: [], gaps: [] } }]))
+    await answer(listed([]))
+    expect(calls.leftovers).toHaveBeenCalledExactlyOnceWith('a')
+    expect(now().queueResult!.map((r) => r.state)).toEqual(['zostal', 'odinstalowany'])
+    expect(now().stayed.map((x) => x.id)).toEqual(['a'])
+    expect(useToasts.getState().toasts).toEqual([])
+  })
+
   it('odinstalowany za drugim razem do końca nie jest już sprawdzany i nie zgłasza błędu', async () => {
     await cancelled()
     calls.leftovers.mockReset()
@@ -347,6 +379,23 @@ describe('program, który znika dopiero po chwili', () => {
     expect(useToasts.getState().toasts).toEqual([])
     expect(calls.leftovers).not.toHaveBeenCalled()
     expect(now()).toMatchObject({ waiting: [], stayed: [] })
+  })
+
+  it('ma okno z „Sprawdź foldery” także wtedy, gdy zniknął, a jego folderów nie udało się sprawdzić', async () => {
+    await cancelled()
+    calls.leftovers.mockResolvedValue({ ok: false, error: 'Program pomocniczy nie działa.' })
+    // Nothing is known before the list says it: nothing is said either.
+    await focus()
+    expect(at('finished-dialog')).toBeNull()
+    expect(useToasts.getState().toasts).toEqual([])
+    act(() => void store.reloadPrograms())
+    await answer(listed([row('b')]))
+    expect(useToasts.getState().toasts.map((t) => t.text)).toEqual(['Nie udało się sprawdzić, co zostało po „Program a”. Program pomocniczy nie działa.'])
+    expect(at('finished-dialog')!.textContent).toContain('Odinstalowano „Program a”')
+    calls.leftovers.mockResolvedValue(result({ leftovers: [left('C:\\Dane\\a')] }))
+    await press(at('leftovers-recheck'))
+    expect(at('leftover')!.textContent).toContain('C:\\Dane\\a')
+    expect(now()).toMatchObject({ waiting: [], stayed: [], checking: null })
   })
 
   it('jest sprawdzany raz, choć okno wraca na wierzch, gdy trwa sprawdzanie innego', async () => {
@@ -361,14 +410,20 @@ describe('program, który znika dopiero po chwili', () => {
     const ends: Record<string, (r: Outcome<UninstallResult>) => void> = {}
     calls.leftovers.mockImplementation((id: string) => new Promise((r) => (ends[id] = r)))
     await act(async () => store.closeResult())
-    // The second look finds the first program taken and goes on to the next one.
     await focus()
+    expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a'])
+    await act(async () => ends.a!(result({ gone: false })))
+    await focus()
+    // The second look has added the first program behind the next one, which is being asked about now.
     expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a', 'b'])
+    await focus()
     await act(async () => ends.b!(result()))
     await answer(listed([row('a')]))
+    expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'a'])
     await act(async () => ends.a!(result({ gone: false })))
     await settle()
-    expect(calls.leftovers.mock.calls.map(([id]) => id)).toEqual(['a', 'b'])
+    expect(calls.leftovers).toHaveBeenCalledTimes(3)
+    expect(now().stayed.map((w) => w.id)).toEqual(['a'])
     expect(useToasts.getState().toasts).toEqual([])
   })
 

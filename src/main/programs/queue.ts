@@ -36,6 +36,8 @@ const NOT_LISTED = 'Tego programu już nie ma na liście zainstalowanych.'
 const OWN = 'RegulatedSpace nie odinstaluje się w środku własnej kolejki, bo jego deinstalator zamyka program. Odinstaluj go osobno.'
 const BY_PERSON = 'Kolejka została zatrzymana wcześniej, więc nic się z nim nie stało.'
 const UNTOUCHED = 'Z tym programem nic się nie stało.'
+/** The code of an uninstaller that was never opened, because there was no helper to open it. */
+export const NOT_OPENED = 'nie-otwarty'
 
 export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dispose(): void } {
   /** Stays after the end until the next queue begins. */
@@ -99,7 +101,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
     try {
       const r = await d.uninstall(row.id)
       if (r.ok) {
-        const halt = r.value.waited === false ? `Deinstalator programu „${row.name}” może nadal działać, a drugi nie może się otworzyć obok niego. ${UNTOUCHED}` : undefined
+        const halt = r.value.waited === false ? `RegulatedSpace przestał czekać na deinstalator programu „${row.name}”, a drugi nie może się otworzyć obok niego. ${UNTOUCHED}` : undefined
         if (r.value.gone) return { state: 'odinstalowany', result: r.value, halt }
         if (halt) return { state: 'zostal', error: 'Nie wiadomo, czy jego deinstalator skończył, bo RegulatedSpace przestał na niego czekać. Jeśli jego okno jest otwarte, dokończ w nim.', result: r.value, halt }
         return r.value.launcher ? await libraryOf(row) : { state: 'zostal' }
@@ -107,7 +109,8 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       // „Nie” in the window of consent is the person's choice, not a fault.
       if (r.code === 'zgoda') return { state: 'zostal', error: r.error }
       // Nobody watches the uninstaller any more, and the next one would only fail too.
-      if (r.code === 'agent') return { state: 'blad', code: 'agent', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator może być nadal otwarty. ${UNTOUCHED}` }
+      if (r.code === 'agent') return { state: 'blad', code: 'agent', error: r.error, halt: `Program pomocniczy przestał odpowiadać przy programie „${row.name}”, a jego deinstalator mógł zostać otwarty. ${UNTOUCHED}` }
+      if (r.code === NOT_OPENED) return { state: 'blad', error: r.error, halt: `Program pomocniczy nie działał, więc kolejka się zatrzymała. ${UNTOUCHED}` }
       if (r.code === 'brak') {
         const now = await d.names()
         // It was there when the queue began: another uninstaller took it along.
@@ -121,31 +124,40 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
     }
   }
 
-  /** Games whose removal was finished in their library while the rest of the queue went on. */
-  const lookAtLibraries = async (): Promise<void> => {
-    for (const row of rows.filter((r) => r.state === 'biblioteka')) {
-      const r = await d.leftovers(row.id).catch(() => null)
-      if (r?.ok && r.value.gone) Object.assign(row, { state: 'odinstalowany', result: r.value })
-    }
+  const isGone = (row: QueueRow, result: UninstallResult): void => {
+    delete row.error
+    delete row.code
+    Object.assign(row, { state: 'odinstalowany', result })
+  }
+
+  /** Under an entry that was not there when the queue began it was updated or installed again, not removed. Without the list only what is sure counts: its own entry is gone. The page says the same. */
+  const renewed = async (row: QueueRow): Promise<boolean> => {
+    const then = entries
+    const was = then.get(row.id)!
+    const now = await d.names()
+    return now.ok && now.value.some((p) => !then.has(p.id) && p.name === was.name && p.publisher === was.publisher)
   }
 
   return {
-    /** Also for the page: a game it finds gone later is written into the result kept here. */
+    /**
+     * Also for the page, which asks for every program that leaves the list after the end: what it learns is written into the result
+     * kept here. The queue itself does not wait for that, because the folders of one program may take minutes to measure.
+     */
     leftovers: async (id) => {
       const r = await d.leftovers(id)
       const row = taken === 'kolejka' ? undefined : rows.find((x) => x.id === id)
-      if (row && r.ok && r.value.gone) {
-        delete row.error
-        delete row.code
-        Object.assign(row, { state: 'odinstalowany', result: r.value.stopped && row.result?.gone ? row.result : r.value })
-      }
+      if (row && r.ok && r.value.gone && !(row.state === 'zostal' && (await renewed(row)))) isGone(row, r.value.stopped && row.result?.gone ? row.result : r.value)
       return r
     },
     uninstall: async (id) => {
       if (taken) return refused()
       taken = 'jeden'
       try {
-        return await d.uninstall(id)
+        const r = await d.uninstall(id)
+        // The last queue may have left it where it was.
+        const row = rows.find((x) => x.id === id)
+        if (row && r.ok && r.value.gone) isGone(row, r.value)
+        return r
       } finally {
         taken = null
       }
@@ -174,8 +186,6 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
           const { halt, ...end } = await outcome(row)
           if (halt) skip(halt)
           delete row.inLibrary
-          // While the last one still counts as working: the end is told once, with everything known.
-          if (!waits().length) await lookAtLibraries()
           Object.assign(row, end)
         }
       } finally {

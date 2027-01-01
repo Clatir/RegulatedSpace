@@ -5,7 +5,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import type { Outcome, ScanSummary } from '@shared/api'
-import { STOPPED, type AwayPlace } from '@shared/bin'
+import { LEFT, nowhereOf, STOPPED, type AwayPlace } from '@shared/bin'
 import { gainOf, type DoubleFile, type DoubleGroup, type DoublesApi, type DoublesFound, type DoublesProgress, type DoublesTaken, type LeftOut } from '@shared/doubles'
 import type { PutItem, PutResult } from '@shared/quarantine'
 import { behind, letterOf, netLetters, type NetLetter } from '@shared/shares'
@@ -518,7 +518,10 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     // A copy that may be the only one now stays in the quarantine, whatever the button said.
     const only = new Set(lost.map((l) => l.path))
     const r = await bin.eraseMoved(put.value.filter((p) => !only.has(p.path)))
-    if (!r.ok) return { ok: true, value: { ...done, notRemoved: r.error, ...(r.code && { code: r.code }), ...(r.unsure && { unsure: true }), ...(r.waiting && { waiting: r.waiting }) } }
+    const astray = new Map(r.ok ? [] : nowhereOf(r).map((p) => [p.path, p]))
+    // Not asked about with the others, so each has to say why it lies there.
+    const held = new Map((r.held ?? []).map(({ id, path, error }) => [id, { id, path, code: LEFT, error }]))
+    if (!r.ok) return { ok: true, value: { ...done, results: done.results.map((p) => (p.id && (astray.get(p.path) ?? held.get(p.id))) || p), notRemoved: r.error, ...(r.code && { code: r.code }), ...(r.unsure && { unsure: true }), ...(r.waiting && { waiting: r.waiting }) } }
     const lies = new Map(r.value.refused.flatMap((p) => (p.id ? [[p.id, p] as const] : [])))
     return { ok: true, value: { ...done, results: done.results.map((p) => (p.id && lies.get(p.id)) || p), removed: r.value.removed } }
   }

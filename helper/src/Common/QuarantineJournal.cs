@@ -20,9 +20,10 @@ namespace RegulatedSpace
         /// <summary>Somebody else held it last, or nobody knows who: what that one left behind may still have to be finished.</summary>
         public readonly bool AfterOther;
 
-        QuarantineLock(FileStream file)
+        QuarantineLock(FileStream file, bool mark)
         {
             this.file = file;
+            if (!mark) return;
             AfterOther = true;
             try
             {
@@ -47,13 +48,21 @@ namespace RegulatedSpace
         public static QuarantineLock Take(int waitMs) { return Take(waitMs, null); }
 
         /// <summary>The same; `enough` = the person does not want to wait any more.</summary>
-        public static QuarantineLock Take(int waitMs, Func<bool> enough)
+        public static QuarantineLock Take(int waitMs, Func<bool> enough) { return Take(waitMs, enough, true); }
+
+        /// <summary>
+        /// For a line of the journal about something else than the quarantine: its things are not touched, so the next one who takes the
+        /// lock has nothing to go through because of this.
+        /// </summary>
+        public static QuarantineLock ForJournal(int waitMs) { return Take(waitMs, null, false); }
+
+        static QuarantineLock Take(int waitMs, Func<bool> enough, bool mark)
         {
             // Without a buffer: a mark that could not be written would wait in it, and fail once more when the lock is given back.
             const int step = 100, unbuffered = 1, sharingViolation = unchecked((int)0x80070020);
             for (int waited = 0; ; waited += step)
             {
-                try { return new QuarantineLock(new FileStream(Places.Journal + "\\quarantine.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, unbuffered)); }
+                try { return new QuarantineLock(new FileStream(Places.Journal + "\\quarantine.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, unbuffered), mark); }
                 catch (IOException e) { if (System.Runtime.InteropServices.Marshal.GetHRForException(e) != sharingViolation) throw; }
                 if (waited >= waitMs || (enough != null && enough())) return null;
                 Thread.Sleep(step);
@@ -65,7 +74,8 @@ namespace RegulatedSpace
 
     public static class QuarantineJournal
     {
-        public const string Moved = "przeniesienie", Restored = "przywrocenie", Purged = "usuniecie";
+        public const string Moved = QuarantineTold.Moved, Restored = QuarantineTold.Restored, Purged = QuarantineTold.Purged;
+        const string Clean = "czyszczenie";
         const long MostBytes = 16 * 1024 * 1024;
 
         static string File_ { get { return Places.Journal + "\\operations.jsonl"; } }
@@ -94,6 +104,19 @@ namespace RegulatedSpace
 
         /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
         public static volatile bool Owed;
+
+        /// <summary>
+        /// What was done on the disk of this entry is there for good, so a line on another disk (`On`) may tell of it; `mark` = a small
+        /// file of the entry, for the wait. false = it may not be, and QuarantineReconcile writes the line later.
+        /// </summary>
+        public static bool Settled(QuarantineEntry e, string mark)
+        {
+            return Tried(delegate()
+            {
+                QuarantinePoints.Asked("journal.settle");
+                QuarantineFile.Settle(e.Folder, mark);
+            });
+        }
 
         /// <summary>The file, open for as long as somebody has `Many` lines to write; both under `Gate`.</summary>
         static FileStream kept;
@@ -131,26 +154,47 @@ namespace RegulatedSpace
             if (f != null) f.Dispose();
         }
 
-        static string Sentence(string what, bool ok, string name)
+        static string Sentence(string what, string path)
         {
+            string name = NameOf(path);
             switch (what)
             {
                 case Moved: return "Przeniesiono do kwarantanny: " + name;
                 case Restored: return "Przywrócono z kwarantanny: " + name;
-                default: return ok ? "Usunięto trwale: " + name : "Usunięto tylko część, reszta została w kwarantannie: " + name;
+                default: return "Usunięto trwale: " + name;
             }
+        }
+
+        static string PartlySentence(QuarantineSum gone, string path)
+        {
+            string what = gone == null ? "Usuwanie przerwane i nie wiadomo, ile zniknęło, reszta została w kwarantannie: " : gone.Nothing ? "Nie usunięto żadnego pliku, rzecz została w kwarantannie: "
+                : gone.OnlyNames ? "Zniknęły nazwy plików, które mogą mieć jeszcze inne, więc nie wiadomo, ile miejsca się zwolniło. Reszta została w kwarantannie: " : "Usunięto tylko część, reszta została w kwarantannie: ";
+            return what + NameOf(path);
+        }
+
+        static string NameOf(string path) { return path.Substring(path.LastIndexOf('\\') + 1); }
+
+        /// <summary>A line with what every line has; `sum` null = nobody knows how much it was.</summary>
+        static JObj Line(string what, string summary, string item, string path, QuarantineSum sum, bool ok, long atMs)
+        {
+            JObj line = (sum ?? new QuarantineSum(0, 0, 0)).Into(new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", summary).Set("path", path)).Set("ok", ok);
+            if (item != null) line.Set("item", item);
+            return sum == null ? line.Set("stayed", null) : line;
         }
 
         /// <summary>
         /// `path` = where the thing was, or for a restoring, where it is now. `movedAtMs`: of a removal, when the thing had come; the line
-        /// of that move may be far back or gone by now. 0 = not said. Returns the number of the line, which is on the disk
-        /// only after `Lasting`. The caller holds the lock.
+        /// of that move may be far back or gone by now. 0 = not said.
         /// </summary>
-        static long Add(string what, string item, string path, long files, long bytes, bool ok, long atMs, long movedAtMs)
+        static JObj Whole(string what, string item, string path, QuarantineSum sum, long atMs, long movedAtMs)
         {
-            JObj line = new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", Sentence(what, ok, path.Substring(path.LastIndexOf('\\') + 1)))
-                .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
-            if (movedAtMs > 0) line.Set("movedAt", movedAtMs);
+            JObj line = Line(what, Sentence(what, path), item, path, sum, true, atMs);
+            return movedAtMs > 0 ? line.Set("movedAt", movedAtMs) : line;
+        }
+
+        /// <summary>Returns the number of the line, which is on the disk only after `Lasting`. The caller holds the lock.</summary>
+        static long Add(System.Collections.IDictionary line)
+        {
             byte[] b = Lines.Bytes(Json.Write(line));
             if (Full()) using (Turn.Take()) lock (Gate) Shorten();
             lock (Gate)
@@ -206,12 +250,41 @@ namespace RegulatedSpace
         /// false = the journal could not be written (a full disk). The operation is done all the same; the entry of the
         /// quarantine stays as it is, and the next run writes the line from it (QuarantineReconcile).
         /// </summary>
-        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs) { return TryAdd(what, item, path, files, bytes, ok, atMs, 0); }
-
-        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs, long movedAtMs)
+        public static bool TryAdd(string what, string item, string path, QuarantineSum sum, long atMs, long movedAtMs)
         {
-            return Tried(delegate() { Lasting(Add(what, item, path, files, bytes, ok, atMs, movedAtMs)); });
+            return TryAdd(Whole(what, item, path, sum, atMs, movedAtMs));
         }
+
+        /// <summary>A removal broken off in the middle: how much is gone and how much stayed, both or none of them known.</summary>
+        public static bool TryAddPartly(string item, string path, QuarantineSum gone, QuarantineSum left)
+        {
+            if (left == null) gone = null;
+            JObj line = Line(Purged, PartlySentence(gone, path), item, path, gone, false, Tickets.NowMs());
+            if (gone != null && gone.OnlyNames) line.Set("names", gone.Names);
+            return TryAdd(gone == null ? line : line.Set("stayed", left.Whole(new JObj())));
+        }
+
+        /// <summary>The line of a cleaning, which is about no thing of the quarantine and about no path. `bytes` null = nobody knows how much it won, which is not the same as 0.</summary>
+        public static JObj Cleaned(string summary, long? bytes, bool ok)
+        {
+            JObj line = Line(Clean, summary, null, null, new QuarantineSum(0, bytes ?? 0, 0), ok, Tickets.NowMs());
+            return bytes == null ? line.Set("unsized", true) : line;
+        }
+
+        /// <summary>
+        /// A whole line as `Cleaned` made it; on the disk when this returns true. It waits in a file of its own until then (CleanJournal), so
+        /// the quarantine owes nothing for it.
+        /// </summary>
+        public static bool TryAddCleaned(System.Collections.IDictionary line)
+        {
+            return Written(delegate()
+            {
+                QuarantinePoints.Asked("journal.clean");
+                Lasting(Add(line));
+            });
+        }
+
+        static bool TryAdd(JObj line) { return Tried(delegate() { Lasting(Add(line)); }); }
 
         /// <summary>
         /// A line about a thing that has come, one of many: on the disk only after `Save`. A loss of power before it takes the line
@@ -219,13 +292,13 @@ namespace RegulatedSpace
         /// </summary>
         public static bool TryAddMoved(QuarantineMeta m, string path)
         {
-            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs, 0); });
+            return Tried(delegate() { Add(Whole(Moved, m.Id, path, QuarantineSum.Came(m), m.MovedAtMs, 0)); });
         }
 
         /// <summary>The same for a thing that is gone for good, all of it: its entry has to stay until `Save`.</summary>
-        public static bool TryAddPurged(string item, string path, long files, long bytes, long movedAtMs)
+        public static bool TryAddPurged(string item, string path, QuarantineSum sum, long movedAtMs)
         {
-            return Tried(delegate() { Add(Purged, item, path, files, bytes, true, Tickets.NowMs(), movedAtMs); });
+            return Tried(delegate() { Add(Whole(Purged, item, path, sum, Tickets.NowMs(), movedAtMs)); });
         }
 
         /// <summary>All the lines so far are on the disk after this; false = they may not be.</summary>
@@ -241,6 +314,13 @@ namespace RegulatedSpace
 
         static bool Tried(Action write)
         {
+            bool done = Written(write);
+            if (!done) Owed = true;
+            return done;
+        }
+
+        static bool Written(Action write)
+        {
             string why;
             try
             {
@@ -251,7 +331,6 @@ namespace RegulatedSpace
             catch (UnauthorizedAccessException e) { why = e.Message; }
             catch (System.ComponentModel.Win32Exception e) { why = e.Message; }
             Log.Error("dziennik: " + why);
-            Owed = true;
             return false;
         }
 
@@ -306,37 +385,5 @@ namespace RegulatedSpace
             }
             return all;
         }
-
-        /// <summary>What the lines say was moved, restored or removed whole, as `Mark` names it.</summary>
-        public static HashSet<string> Done(List<string> lines)
-        {
-            HashSet<string> done = new HashSet<string>();
-            foreach (string line in lines)
-            {
-                Dictionary<string, object> o;
-                try { o = Json.ParseObject(line); }
-                catch (FormatException) { continue; }
-                if (Json.Bool(o, "ok", false)) done.Add(Mark(Json.Str(o, "what"), Json.Str(o, "item")));
-            }
-            return done;
-        }
-
-        /// <summary>The numbers of things that should lie in the quarantine now, on whatever disk: letters change, and they came and did not leave.</summary>
-        public static HashSet<string> Kept()
-        {
-            List<string> lines = Read();
-            HashSet<string> done = Done(lines), kept = new HashSet<string>();
-            foreach (string line in lines)
-            {
-                Dictionary<string, object> o;
-                try { o = Json.ParseObject(line); }
-                catch (FormatException) { continue; }
-                string id = Json.Str(o, "item");
-                if (id != null && Json.Str(o, "what") == Moved && !done.Contains(Mark(Restored, id)) && !done.Contains(Mark(Purged, id))) kept.Add(id);
-            }
-            return kept;
-        }
-
-        public static string Mark(string what, string item) { return what + " " + item; }
     }
 }

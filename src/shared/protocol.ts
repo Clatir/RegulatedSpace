@@ -1,7 +1,7 @@
 /** The JSON lines between the window, rs-agent.exe and rs-service.exe (docs/kontrakty.md 3). */
 import type { ScanVolume } from './scanFormat'
 
-export type HelperCode = 'nieznane' | 'argument' | 'odmowa' | 'odmowa-test' | 'zajete' | 'brak' | 'zgoda' | 'blad' | 'ostrzezenie' | 'zmienione' | 'uzywane' | 'uprawnienia' | 'czesciowo' | 'trwa'
+export type HelperCode = 'nieznane' | 'argument' | 'odmowa' | 'odmowa-test' | 'zajete' | 'brak' | 'pelny' | 'zgoda' | 'blad' | 'ostrzezenie' | 'zmienione' | 'uzywane' | 'uprawnienia' | 'czesciowo' | 'trwa' | 'nie-wiadomo'
 
 export interface HelperReply {
   re: number
@@ -10,6 +10,8 @@ export interface HelperReply {
   error?: string
   /** Nobody answered: made by the window when the agent is not there, has crashed or keeps silent. What it was doing may still go on. */
   lost?: true
+  /** The command has certainly not reached the one who was to do it, so nothing has changed: said by the agent about the service, and by the window about the agent. */
+  sent?: false
   [key: string]: unknown
 }
 

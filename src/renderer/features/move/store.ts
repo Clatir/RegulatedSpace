@@ -7,6 +7,8 @@ import { shownName } from '@shared/format'
 import { errorText } from '../../lib/errors'
 import { useNav } from '../../store/nav'
 import { toast, toastError } from '../../store/toasts'
+import { listenToBin, useBin } from '../quarantine/store'
+import { lookingWords } from '../quarantine/words'
 import { movedTitle } from './words'
 
 export interface MoveState {
@@ -35,6 +37,12 @@ export interface MoveState {
 export const useMove = create<MoveState>(() => ({ asked: null, folder: null, notes: [], error: null, going: null, progress: null, stopping: false, hidden: false, done: null, cloud: null, freeing: false, freed: null, left: [], leftError: null, putting: null }))
 const set = useMove.setState
 const get = useMove.getState
+/** What the quarantine waits for while the original is on its way there; „Przerwij” ends that too. */
+export function useLooking(): string | null {
+  const there = useMove((s) => s.progress?.phase === 'quarantine')
+  const words = useBin((s) => lookingWords(s.progress))
+  return there ? words : null
+}
 
 export function askMove(scanId: string, row: NodeRow): void {
   // One at a time: the window of the one under way says so.
@@ -79,6 +87,9 @@ export async function startMove(): Promise<void> {
   if (!listening) {
     listening = true
     window.rs.files.onProgress((progress) => set({ progress }))
+    listenToBin()
+    // The click before it was about the copying; the waiting for the helper ends with one of its own.
+    useBin.subscribe((now, was) => void (lookingWords(now.progress) && !lookingWords(was.progress) && set({ stopping: false })))
   }
   set({ going: asked.row, error: null, stopping: false, hidden: false })
   try {

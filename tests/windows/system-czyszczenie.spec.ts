@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { RunningApp } from '../../src/shared/clean'
+import type { JournalEntry } from '../../src/shared/quarantine'
 import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, sleep, stopService, type Line } from './tools'
 
 const HOME = `${ROOT}\\aplikacje`
@@ -88,8 +89,15 @@ test('only the owners of the catalog can be asked about, and only what was shown
   expect(alive('OneDrive')).toBe(2)
 })
 
-/** The ticket, the consent (none is shown on the machine of CI) and what was won, as the window asks for them. */
-async function clean(what: string, args: Record<string, unknown> = {}): Promise<{ done: Line; freed: unknown }> {
+/** What the journal says of the cleanings, the last one first. */
+const cleanings = async (): Promise<JournalEntry[]> => ((await agent.service('journal.list', { offset: 0, limit: 500 })).entries as JournalEntry[]).filter((e) => e.what === 'czyszczenie')
+
+/**
+ * The ticket, the consent (none is shown on the machine of CI) and what was won, as the window asks for them. `summary` = what
+ * the journal says of it, also by what it ended with; undefined = nothing was begun, so there is no line.
+ */
+async function clean(what: string, args: Record<string, unknown>, said?: string | ((done: Line) => string | undefined)): Promise<{ done: Line; freed: unknown }> {
+  const before = await cleanings()
   const t = await agent.service('clean.ticket', { what, ...args })
   expect(t, JSON.stringify(t)).toMatchObject({ ok: true, ticketId: expect.stringMatching(/^[0-9a-f]{32}$/), summary: expect.stringContaining('bez cofnięcia') })
   const from = Date.now()
@@ -98,6 +106,14 @@ async function clean(what: string, args: Record<string, unknown> = {}): Promise<
   console.log(`${what}: ${Math.round((Date.now() - from) / 1000)} s, ${JSON.stringify(done)}, zwolnione ${String(won.freed)}`)
   // Read once: the number is not kept.
   expect((await agent.service('clean.result', { ticketId: t.ticketId })).freed).toBeUndefined()
+  const after = await cleanings()
+  const summary = typeof said === 'function' ? said(done) : said
+  if (summary === undefined) expect(after).toEqual(before)
+  else {
+    expect(after.slice(1)).toEqual(before)
+    expect(after[0]).toEqual({ id: expect.any(String), at: expect.any(Number), what: 'czyszczenie', summary, path: null, files: 0, bytes: won.freed ?? 0, ok: done.ok || done.code === 'trwa', undo: null, ...(won.freed === undefined && { unsized: true }) })
+    expect(Math.abs(after[0]!.at - Date.now())).toBeLessThan(60_000)
+  }
   return { done, freed: won.freed }
 }
 
@@ -120,13 +136,41 @@ test('the bin is emptied only when nothing was thrown away after the scan', asyn
   expect((await clean('recycle-bin', { bins: [{ letter: 'C', seenAt }] })).done).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('nowe rzeczy') })
   expect(inBin()).toHaveLength(2)
 
-  expect((await clean('recycle-bin', { bins: [{ letter: 'C', seenAt: Date.now() + 1000 }] })).done).toMatchObject({ ok: true })
+  const all = (): Record<string, unknown> => ({ bins: [{ letter: 'C', seenAt: Date.now() + 1000 }] })
+  const { done, freed } = await clean('recycle-bin', all(), 'Opróżniono Kosz na dysku C:')
+  expect(done).toMatchObject({ ok: true })
+  expect(freed).toBeGreaterThan(0)
   expect(inBin()).toEqual([])
+
+  // The service is at work on the quarantine: the cleaning neither fails nor waits for it, and its line comes later.
+  throwAway('przy pracy.bin')
+  const before = await cleanings()
+  const t = await agent.service('clean.ticket', { what: 'recycle-bin', ...all() })
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${REAL.data}\\journal\\quarantine.lock', 'OpenOrCreate', 'Read', 'None'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((go) => hold.stdout!.once('data', go))
+  try {
+    const from = Date.now()
+    expect(await agent.ask('admin.run', { ticketId: t.ticketId, summary: t.summary }, 60_000)).toMatchObject({ ok: true })
+    expect(Date.now() - from).toBeLessThan(20_000)
+    expect(inBin()).toEqual([])
+    expect(await cleanings()).toEqual(before)
+  } finally {
+    hold.kill()
+    await new Promise((go) => hold.once('exit', go))
+  }
+  const won = (await agent.service('clean.result', { ticketId: t.ticketId })).freed
+  const after = await cleanings()
+  expect(after.slice(1)).toEqual(before)
+  expect(after[0]).toMatchObject({ summary: 'Opróżniono Kosz na dysku C:', bytes: won ?? 0, ok: true })
+  expect(await cleanings()).toEqual(after)
+  expect(readdirSync(`${REAL.data}\\tickets`).filter((n) => n.endsWith('.cleaned'))).toEqual([])
+
   for (const bins of [undefined, [], [{ letter: 'C' }], [{ letter: '..', seenAt }], [{ letter: 'C', seenAt }, { letter: 'C', seenAt }]]) expect(await agent.service('clean.ticket', { what: 'recycle-bin', bins })).toMatchObject({ ok: false, code: 'argument' })
   for (const what of ['', 'purge', 'reset-base', null]) expect(await agent.service('clean.ticket', { what })).toMatchObject({ ok: false, code: 'argument' })
 })
 
 const OLD = 'C:\\Windows.old'
+const OLD_GONE = 'Usunięto poprzedniego Windowsa z dysku C:'
 const CACHES = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VolumeCaches'
 const selected = (): string => ps(`@(Get-ChildItem '${CACHES}' | Where-Object { $_.GetValue('StateFlags7413') -ne $null }).Count`)
 const ticketFor = (seenAt: unknown, letter: unknown = 'C', waitSeconds: unknown = 60): Promise<Line> => agent.service('clean.ticket', { what: 'windows-old', letter, seenAt, waitSeconds })
@@ -179,15 +223,16 @@ function freezeNext(): Promise<{ pid: number; go: () => void }> {
 let ready = (): void => undefined
 
 test('a Disk Cleanup that needs too long is left to work, and it is said so; the next try waits for it and is not blocked', async () => {
-  test.setTimeout(6 * 60_000)
+  test.setTimeout(9 * 60_000)
   expect(cleaners()).toBe('')
   oldWindows()
   const listening = new Promise<void>((r) => (ready = r))
   const frozen = freezeNext()
   await listening
-  const { done, freed } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 10 })
+  const first = clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 10 }, 'Usuwanie poprzedniego Windowsa z dysku C: (Windows jeszcze pracował, gdy program przestał czekać)')
   const { pid, go } = await frozen
   try {
+    const { done, freed } = await first
     expect(done).toMatchObject({ ok: false, code: 'trwa', error: expect.stringContaining('nadal sprząta w tle') })
     // It is not known yet how much was won, nobody ended the tool, and the selection is gone from the registry all the same.
     expect(freed).toBeUndefined()
@@ -203,7 +248,13 @@ test('a Disk Cleanup that needs too long is left to work, and it is said so; the
     // Its selection was gone before it looked for one, and now it waits for a message to close.
     console.log(`po wznowieniu: cleanmgr ${cleaners()}, Windows.old ${existsSync(OLD)}`)
     if (!existsSync(OLD)) oldWindows()
-    expect((await clean('windows-old', again)).done).toMatchObject({ ok: true })
+    // On a busy machine Windows needs longer than the 10 s it is given (twice in 24 runs: over 18 s). The person then reads
+    // „spróbuj jeszcze raz”, and that has to be enough: nothing in the journal until the try that did it.
+    let last: Line
+    let tries = 0
+    do last = (await clean('windows-old', again, (d) => (d.code === 'zajete' ? undefined : OLD_GONE))).done
+    while (last.code === 'zajete' && ++tries < 5)
+    expect(last).toMatchObject({ ok: true })
     expect(existsSync(OLD)).toBe(false)
     expect(cleaners()).toBe('')
   } finally {
@@ -221,7 +272,7 @@ test('the previous Windows goes through the tool of Windows, which closes by its
   ps(`foreach ($n in 'Previous Installations', 'Temporary Files') { Set-ItemProperty -LiteralPath "${CACHES}\\$n" -Name StateFlags7413 -Value 2 -Type DWord }`)
   expect(selected()).toBe('2')
   try {
-    const { done } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 120 })
+    const { done } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 120 }, OLD_GONE)
     expect(done).toMatchObject({ ok: true })
     expect(existsSync(OLD)).toBe(false)
     // The selection made for this one run is gone from the registry, and so is the old one.
@@ -230,6 +281,24 @@ test('the previous Windows goes through the tool of Windows, which closes by its
     // Not ended by rs-admin: the tool said itself that it was done.
     expect(adminLog()).toMatch(/cleanmgr\.exe: kod 0 po \d+ s/)
   } finally {
+    console.log(adminLog())
+    rmSync(OLD, { recursive: true, force: true })
+  }
+})
+
+test('a tool that Windows could not even start has done nothing, so the journal says nothing', async () => {
+  const debugged = 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\cleanmgr.exe'
+  oldWindows()
+  // Windows starts this instead of the program, and there is no such file.
+  ps(`if (!(Test-Path -LiteralPath '${debugged}')) { New-Item -Path '${debugged}' | Out-Null }; Set-ItemProperty -LiteralPath '${debugged}' -Name Debugger -Value 'C:\\nie ma\\takiego.exe'`)
+  try {
+    const { done, freed } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 30 })
+    expect(done).toMatchObject({ ok: false })
+    expect(freed).toBeUndefined()
+    expect(existsSync(OLD)).toBe(true)
+    expect(selected()).toBe('0')
+  } finally {
+    ps(`Remove-ItemProperty -LiteralPath '${debugged}' -Name Debugger`)
     console.log(adminLog())
     rmSync(OLD, { recursive: true, force: true })
   }
@@ -279,7 +348,7 @@ test('a database is measured with the files beside it, and what is not there is 
 })
 
 test('the store of components is cleaned by DISM', async () => {
-  const { done, freed } = await clean('component-cleanup', { waitSeconds: 540 })
+  const { done, freed } = await clean('component-cleanup', { waitSeconds: 540 }, 'Posprzątano zastąpione wersje składników Windowsa na dysku C:')
   expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
   if (freed !== undefined) expect(freed).toBeGreaterThanOrEqual(0)
 })

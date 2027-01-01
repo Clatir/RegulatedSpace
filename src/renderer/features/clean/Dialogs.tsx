@@ -11,7 +11,7 @@ import { cx, ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { askAgain } from '../quarantine/purge'
 import { listenToBin, restore, useBin } from '../quarantine/store'
-import { forGoodNote, goneWord, linksWords, progressWords, refusal } from '../quarantine/words'
+import { apartFromLost, forGoodNote, goneWord, linksWords, lookingWords, lostWords, progressWords, refusal } from '../quarantine/words'
 import { askClean, closeApp, closeQuestion, hideQuestion, leftToAsk, ownChoice, runClean, showQuestion, stopQuestion, useClean, type Question } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
@@ -52,6 +52,7 @@ function Measuring() {
 function CleanProgress() {
   const step = useClean((s) => s.step)
   const moving = useBin((s) => s.progress)
+  const looking = lookingWords(moving)
   const now = useNow()
   useEffect(listenToBin, [])
   const name = step && categoryOf(step.id)!.name
@@ -75,6 +76,7 @@ function CleanProgress() {
     <div role="status" data-testid="clean-progress">
       <ProgressBar value={counts ? (100 * counts.done) / counts.total : (removal?.share ?? null)} label="Czyszczenie" />
       <p className="num mt-1 text-[12px] leading-snug text-muted">{text}</p>
+      {looking && <p className="mt-1 text-[12px]">{looking}</p>}
     </div>
   )
 }
@@ -101,7 +103,8 @@ function Confirm({ question: { asks, ready, error, stopping, unasked } }: { ques
   const special = specialWords(going.reduce((a, r) => a + r.special, 0))
   /** Windows does not stop its own tool half-way, but the ones after it need not begin. */
   const later = step?.what === 'windows' && byWindows.findIndex((r) => r.id === step.id) < byWindows.length - 1
-  const stops = step === null || step.what === 'przeniesienie' || (step.what === 'zgoda' && removable)
+  const looking = useBin((s) => lookingWords(s.progress) !== null)
+  const stops = looking || step === null || step.what === 'przeniesienie' || (step.what === 'zgoda' && removable)
   const places = going.filter((r) => categoryOf(r.id)!.how === 'kwarantanna' && !r.items.length)
   const noErase = going.find((r) => r.noErase)?.noErase
   const run = (forGood: boolean): void => void runClean(taken.map(({ id, files, bytes }) => ({ id, files, bytes })), forGood)
@@ -220,10 +223,11 @@ export function DoneDialog() {
   const moved = done.reduce((a, d) => ({ files: a.files + d.moved.files, bytes: a.bytes + d.moved.bytes }), { files: 0, bytes: 0 })
   const removed = done.reduce((a, d) => a + d.removed.bytes, 0)
   const note = done.find((d) => d.removed.note)?.removed.note
-  const [lying, refused] = apart(done.flatMap((d) => d.refused))
+  const [lying, rest] = apart(done.flatMap((d) => d.refused))
+  const [refused, lost] = apartFromLost(rest)
   return (
     <Dialog
-      title={unsure ? 'Sprawdź, co zostało usunięte' : moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `${goneWord(note)} ${formatSize(removed)}` : nothing ? 'Nic nie zostało usunięte' : 'Czyszczenie skończone'}
+      title={unsure ? 'Sprawdź, co zostało usunięte' : moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `${goneWord(note)} ${formatSize(removed)}` : nothing && !lost.length ? 'Nic nie zostało usunięte' : 'Czyszczenie skończone'}
       wide
       unasked={away}
       onClose={close}
@@ -272,7 +276,7 @@ export function DoneDialog() {
               Usuń trwale: {formatSize(waiting.reduce((a, w) => a + w.bytes, 0))}…
             </button>
           )}
-          {(ids.length > 0 || unsure) && (
+          {(ids.length > 0 || unsure || lost.length > 0) && (
             <button
               type="button"
               className="btn btn-accent"
@@ -304,6 +308,14 @@ export function DoneDialog() {
         <>
           <p className="leading-snug">Leży w kwarantannie, ale sprawdź:</p>
           <PathList label="Do sprawdzenia w kwarantannie" testId="clean-done-lying" rows={lying.map((r) => ({ path: r.path, note: r.error, bad: true }))} />
+        </>
+      )}
+      {lost.length > 0 && (
+        <>
+          <p className="leading-snug" data-testid="clean-done-lost">
+            {lostWords(lost.length)}
+          </p>
+          <PathList label="O czym nie wiadomo, gdzie leży" testId="clean-done-unsure" rows={lost.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />
         </>
       )}
       {refused.length > 0 && (

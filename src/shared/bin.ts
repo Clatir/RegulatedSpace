@@ -47,11 +47,13 @@ export interface Erased {
 /** A thing that was moved to be removed for good and now lies in the quarantine whole. */
 export type Waiting = Pick<QuarantineItem, 'id' | 'path' | 'files' | 'bytes' | 'shared'>
 /**
- * `stayed`: when only a part was removed (`czesciowo`), the paths that never left their place. `waiting`: nothing was removed, and
+ * `stayed`: when only a part was removed (`czesciowo`) or may have been (`unsure`), the paths that never left their place. `waiting`: nothing was removed, and
  * these lie in the quarantine: the person says whether to ask Windows once more or to put them back. `unsure`: a part may be gone, and
  * the quarantine itself says what is left.
+ * `nowhere`: what nobody knows the place of (`UNKNOWN`), whatever the code; no screen offers it again with the size it had. `unasked`:
+ * those of them that nobody was asked to remove, so they have not gone.
  */
-export type Erasure = { ok: true; value: Erased } | { ok: false; error: string; code?: string; stayed?: string[]; waiting?: Waiting[]; unsure?: true }
+export type Erasure = { ok: true; value: Erased } | { ok: false; error: string; code?: string; stayed?: string[]; nowhere?: string[]; unasked?: string[]; waiting?: Waiting[]; unsure?: true }
 
 export interface BinContent {
   items: QuarantineItem[]
@@ -87,6 +89,13 @@ export const ALLOWED = 2000
 export const STOPPED = 'przerwane'
 /** The code of a consent that nobody answered: Windows closes its window after two minutes, and it is not a „Nie”. */
 export const UNANSWERED = 'bez-odpowiedzi'
+/** The code of a thing whose part got no answer while the quarantine cannot be read: it has neither moved nor stayed, nobody knows (`error`). */
+export const UNKNOWN = 'nie-wiadomo'
+/** Each of `nowhere` as the answer about one thing, so that every screen lists them alike; with `unsure` it may have been removed already, unless it is one of `unasked`. */
+export const nowhereOf = ({ nowhere = [], unasked = [], unsure }: { nowhere?: readonly string[] | undefined; unasked?: readonly string[] | undefined; unsure?: true | undefined }): PutResult[] => {
+  const safe = new Set(unasked)
+  return nowhere.map((path) => ({ path, code: UNKNOWN, error: `Sprawdź na ekranie „Kwarantanna”, czy to tam leży.${unsure && !safe.has(path) ? ' Jeśli nie, mogło już zostać usunięte na stałe.' : ''}` }))
+}
 /** The code of a thing that a removal for good left in the quarantine, with the reason. */
 export const LEFT = 'zostalo'
 /** The code of a removal that has something to say before Windows asks (`error`): asked for again with it as the `note`, the removal goes on. */

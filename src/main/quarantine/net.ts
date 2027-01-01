@@ -3,14 +3,15 @@
  * user, the service only has Windows ask, and the journal is written here.
  */
 import type { Outcome } from '@shared/api'
-import type { BinContent, RemovedTotals } from '@shared/bin'
+import { UNKNOWN, type BinContent, type RemovedTotals } from '@shared/bin'
 import { counted, formatSize, plural } from '@shared/format'
-import type { NetPurged, NetWeighed } from '@shared/net'
+import { NET_ID, type NetPurged, type NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import { letterOf, netLetters, sameShare, type NetLetter } from '@shared/shares'
 import { SAMPLE, type NetBin, type NetBooks, type NetMove, type NetPurge } from './netBooks'
 import { allPages, said, type Fail } from './pages'
+import { NOBODY } from './unanswered'
 
 /** Another computer may be slow, and the agent gives each disk its own time to answer. */
 const LIST_MS = 60_000
@@ -37,6 +38,8 @@ const shareOf = (i: QuarantineItem): string => i.share ?? i.path.slice(0, 3)
 const samePlace = (a: string, b: string): boolean => a.slice(2).toLowerCase() === b.slice(2).toLowerCase()
 /** What the agent writes down of a move may be rounded to a second. */
 const ROUNDED_MS = 2000
+/** Nobody has come to this command yet: whoever was asked before it may still be at work. */
+const unheard = (r: HelperReply): boolean => !!r.lost || r.sent === false || r.code === 'zajete'
 
 const moveKey = (m: NetMove): string => `${m.at} ${m.path}`
 
@@ -62,6 +65,7 @@ export function createNet(link: NetLink, books: NetBooks) {
     last = now ?? last
     return now
   }
+  const addressAt = (path: string, all: readonly NetLetter[] | null): string => addressOf(all?.find((l) => l.letter === letterOf(path)) ?? { letter: letterOf(path), share: null })
   const tidy = async (): Promise<void> => {
     if (!ended.size || !books.written()) return
     const over = new Set(ended)
@@ -69,7 +73,7 @@ export function createNet(link: NetLink, books: NetBooks) {
   }
   /** The agent changes one thing after another, so an answer about the next change says that the one before is over. */
   const answered = (r: HelperReply): HelperReply => {
-    if (!r.lost && r.code !== 'zajete') going.clear()
+    if (!unheard(r)) going.clear()
     return r
   }
 
@@ -209,10 +213,14 @@ export function createNet(link: NetLink, books: NetBooks) {
     /** As they were when the agent last told them; null = it has not yet. */
     lastLetters: (): readonly NetLetter[] | null => last,
     list,
-    /** Whether a thing of the last removal that the list does not show may lie there all the same. */
-    unsure: (id: string): boolean => !asked.has(id) || !clear(asked.get(id)!.share),
+    /** Whether the last list tells that something from there does not lie in the quarantine. */
+    sees: (path: string): boolean => clear(addressAt(path, last)),
+    /** What the letter of this path stands for, as far as it is known. */
+    shareAt: (path: string): string => addressAt(path, last),
+    /** Whether the agent may still be at what it was asked for before. A disk that does not answer now does not hold it up, and the list says which one it is. */
+    atWork: async (): Promise<boolean> => unheard(answered(await link.agent('net.weigh', { ids: [NET_ID + NOBODY] }, LONG_MS))),
     put: async (list: PutItem[], reason: string, keep: string[], at: readonly NetLetter[]): Promise<HelperReply> => {
-      const shareAt = (path: string): string => addressOf(at.find((l) => l.letter === letterOf(path)) ?? { letter: letterOf(path), share: null })
+      const shareAt = (path: string): string => addressAt(path, at)
       const since = Date.now()
       const mine = list.map(({ path }): NetMove => ({ share: shareAt(path), path, at: since }))
       putting = true
@@ -221,8 +229,8 @@ export function createNet(link: NetLink, books: NetBooks) {
       const r = answered(await link.agent('net.put', { items: list, reason, keep }, LONG_MS))
       putting = false
       const results = Array.isArray(r.results) ? (r.results as PutResult[]) : null
-      // A refusal comes before anything is touched. After `blad`, of all of it or of one thing, only the next list can tell where it is.
-      const unknown = new Set(results ? results.flatMap((x) => (!x.id && x.code === 'blad' ? [x.path] : [])) : r.code === 'blad' ? list.map((i) => i.path) : [])
+      // A refusal comes before anything is touched, and so does what was never sent. After `blad`, of all of it or of one thing, only the next list can tell where it is.
+      const unknown = new Set(results ? results.flatMap((x) => (!x.id && (x.code === 'blad' || x.code === UNKNOWN) ? [x.path] : [])) : r.code === 'blad' && r.sent !== false ? list.map((i) => i.path) : [])
       for (const m of mine) {
         if (!unknown.has(m.path)) ended.add(moveKey(m))
         else if (r.lost) going.add(moveKey(m))
@@ -251,7 +259,7 @@ export function createNet(link: NetLink, books: NetBooks) {
       const r = answered(await link.agent('net.restore', { ids, ...(expect.some((p) => p !== null) && { expect }) }, LONG_MS))
       if (r.ok && Array.isArray(r.results)) {
         const back = (r.results as RestoreResult[]).filter((x) => !x.error)
-        await books.note(back.flatMap((x) => (x.path ?? was.get(x.id) ? [entry('przywrocenie', 'Przywrócono z kwarantanny', { files: was.get(x.id)?.files ?? 0, bytes: was.get(x.id)?.bytes ?? 0, path: x.path ?? was.get(x.id)!.path })] : [])))
+        await books.note(back.flatMap((x) => (x.path ?? was.get(x.id) ? [entry('przywrocenie', 'Przywrócono z kwarantanny', { files: 0, bytes: 0, ...was.get(x.id), path: x.path ?? was.get(x.id)!.path }, was.has(x.id) ? {} : { unsized: true })] : [])))
       }
       return r
     },
@@ -285,7 +293,7 @@ export function createNet(link: NetLink, books: NetBooks) {
       const results = Array.isArray(r.results) ? (r.results as NetPurged['results']) : null
       const gone = (results ?? []).filter((x) => !x.error && !x.code).map((x) => x.id)
       // A refusal of the agent comes with its reason and before anything is touched; a lost answer may come after it all.
-      const unknown = !results && r.code === 'blad'
+      const unknown = !results && r.code === 'blad' && r.sent !== false
       // The disk fell silent in the middle of these: all of it may have gone, a part or nothing. The next list tells (`settle`).
       const broken = new Set((results ?? []).filter((x) => x.code === 'czesciowo').map((x) => x.id))
       const { note } = noteOf(r)

@@ -68,18 +68,19 @@ namespace RegulatedSpace
         /// <summary>What the two below give back when the tool is still at work after `most` seconds; it is left to finish.</summary>
         public const int StillWorking = -1;
 
-        public static int CleanComponents(int most) { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet", most, null); }
+        /// <summary>`begun`: Windows has started it. What ends before that has done nothing.</summary>
+        public static int CleanComponents(int most, Action begun) { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet", most, null, begun); }
 
         /// <summary>Disk Cleanup with a selection saved under this number; `done` says that what it was started for is gone.</summary>
-        public static int DiskCleanup(int selection, int most, Func<bool> done) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), most, done); }
+        public static int DiskCleanup(int selection, int most, Func<bool> done, Action begun) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), most, done, begun); }
 
         /// <summary>„size 40”, „type full” or „type reduced” (HibernationState.Steps): Windows has no other documented way to them.</summary>
         public static int HibernationFile(string step, int most)
         {
             int percent;
             if (step.StartsWith("size ", StringComparison.Ordinal) && int.TryParse(step.Substring(5), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out percent) && percent <= 100)
-                return Tool("powercfg.exe", "/hibernate /size " + percent.ToString(System.Globalization.CultureInfo.InvariantCulture), most, null);
-            if (step == "type full" || step == "type reduced") return Tool("powercfg.exe", "/hibernate /" + step, most, null);
+                return Tool("powercfg.exe", "/hibernate /size " + percent.ToString(System.Globalization.CultureInfo.InvariantCulture), most, null, null);
+            if (step == "type full" || step == "type reduced") return Tool("powercfg.exe", "/hibernate /" + step, most, null, null);
             throw new ArgumentException(step);
         }
 
@@ -150,7 +151,7 @@ namespace RegulatedSpace
         /// variables of the user's account, and DISM would unpack a program of its own into that account's TEMP and run it.
         /// Never ended from here: it may be in the middle of deleting.
         /// </summary>
-        static int Tool(string name, string arguments, int most, Func<bool> done)
+        static int Tool(string name, string arguments, int most, Func<bool> done, Action begun)
         {
             System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo(Places.System32 + "\\" + name, arguments);
             info.UseShellExecute = false;
@@ -170,6 +171,7 @@ namespace RegulatedSpace
             env["ComSpec"] = Places.System32 + "\\cmd.exe";
             using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(info))
             {
+                if (begun != null) begun();
                 System.Diagnostics.Stopwatch time = System.Diagnostics.Stopwatch.StartNew();
                 ulong steps = 0;
                 int quiet = 0;

@@ -2,11 +2,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG } from '@shared/catalog'
 import type { CleanAsk, CleanDone, CleanReady, CleanRow, CleanStep, RunningApp } from '@shared/clean'
 import type { HelperReply } from '@shared/protocol'
-import type { PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
+import type { Erasure } from '@shared/bin'
+import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import { F } from '@shared/scanFormat'
 import { createClean, type CleanDeps } from '../../src/main/clean'
 import { createBin } from '../../src/main/quarantine'
@@ -49,6 +50,8 @@ const fox = profile({ 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1), 
 interface Now { record?: number; seq?: number; dir?: boolean; bytes?: number; files?: number; newest?: number; error?: string }
 interface Options {
   disks?: Disk[]
+  /** What the removal for good answers, instead of the quarantine itself. */
+  erases?: Erasure
   /** What is in the computer now; by default the scanned disks. */
   volumes?: { letter: string; serial?: string; fs?: string; kind?: string }[] | null
   silent?: { path: string; detail: string }[]
@@ -76,6 +79,10 @@ interface Options {
   unlisted?: (folder: string) => string | undefined
   /** A helper from before `beside`. */
   old?: boolean
+  /** After how many things of this part the service ends, without an answer; the number of the part is that of its command. */
+  dies?: (cmd: 'q.put' | 'q.restore', call: number) => number | undefined
+  /** The list of the quarantine cannot be read. */
+  unread?: () => boolean
 }
 
 const SIDES = ['-wal', '-shm', '-journal']
@@ -105,10 +112,20 @@ function setup(o: Options = {}) {
   /** What the consent window is about. */
   let asked: Record<string, unknown> = {}
   const lying: QuarantineItem[] = []
+  const back: JournalEntry[] = []
   let moves = 0
   let leaving: QuarantineItem[] = []
+  const parts = { 'q.put': 0, 'q.restore': 0 }
   const service = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
-    if (cmd === 'journal.list') return ok({ entries: [], total: 0 })
+    const end = cmd === 'q.put' || cmd === 'q.restore' ? o.dies?.(cmd, ++parts[cmd]) : undefined
+    if (end === undefined) return serve(cmd, args)
+    if (args.ticketId) asked = { ...asked, items: (asked.items as PutItem[]).slice(0, end) }
+    await serve(cmd, { ...args, ...(args.items ? { items: (args.items as PutItem[]).slice(0, end) } : {}), ...(args.ids ? { ids: (args.ids as string[]).slice(0, end) } : {}) })
+    return no('blad', 'Usługa pomocnika przerwała połączenie.')
+  }
+  const serve = async (cmd: string, args: Record<string, unknown>): Promise<HelperReply> => {
+    if (cmd === 'journal.list') return ok({ entries: back.slice(args.offset as number), total: back.length })
+    if (cmd === 'q.list' && o.unread?.()) return no('blad', 'Usługa pomocnika nie działa.')
     if (cmd === 'q.list') return ok({ items: lying, total: lying.length, version: 1, gaps: [] })
     if (cmd === 'q.allow') {
       asked = args
@@ -120,6 +137,7 @@ function setup(o: Options = {}) {
         const at = lying.findIndex((q) => q.id === id)
         const r = { id, path: lying[at]!.path, ...o.back?.(lying[at]!.path) }
         if (!r.error) lying.splice(at, 1)
+        if (!r.error) back.unshift({ id: `j${back.length}`, at: Date.now(), what: 'przywrocenie', summary: '', path: r.path, files: 1, bytes: 1, ok: true, undo: null })
         return r.error ? { id, code: r.code, error: r.error } : r
       })
       calls.push(`q.restore ${results.length}`)
@@ -144,15 +162,22 @@ function setup(o: Options = {}) {
     const results = items.map((i): PutResult => {
       const r = { path: i.path, id: `q${++moves}`, ...o.put?.(i.path, allowed) }
       if (r.code && r.code !== 'zmienione') return { path: r.path, code: r.code, error: r.error }
-      lying.push({ id: r.id, path: i.path, dir: false, bytes: i.bytes, files: i.files, movedAt: NOW, expired: false, reason: '' })
+      lying.push({ id: r.id, path: i.path, dir: false, bytes: i.bytes, files: i.files, movedAt: Date.now(), expired: false, reason: '' })
       return r
     })
     return ok({ results })
   }
+  /** These go for good: rs-admin writes each down, and what it has no time to, the service before its next list. */
+  const purged = (some: QuarantineItem[]): void => {
+    for (const q of some) {
+      lying.splice(lying.indexOf(q), 1)
+      back.unshift({ id: `u-${q.id}`, at: Date.now(), what: 'usuniecie', summary: '', path: q.path, files: q.files, bytes: q.bytes, ok: true, undo: null, item: q.id })
+    }
+  }
   const consent = async (ticketId: string): Promise<HelperReply> => {
     calls.push('ZGODA')
     const r = o.consent?.() ?? ok()
-    if (r.ok && ticketId === 'k') for (const q of leaving) lying.splice(lying.indexOf(q), 1)
+    if (r.ok && ticketId === 'k') purged(leaving)
     return r
   }
   const agent = async (cmd: string, args: Record<string, unknown> = {}, ms = 30_000): Promise<HelperReply> => {
@@ -181,7 +206,7 @@ function setup(o: Options = {}) {
   const settings = o.settings ?? (() => ({ keep: [] }))
   const bin = createBin({ link: { service, consent, agent: async () => ok({ items: [], total: 0, version: 1, gaps: [] }) }, books: createNetBooks({ journal: join(dir, 'net-journal.json'), bins: join(dir, 'net-bins.json'), purges: join(dir, 'net-purges.json'), moves: join(dir, 'net-moves.json'), log: () => undefined }), engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
   const removed: string[] = []
-  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: bin.together, noErase: o.noErase ?? bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
+  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: o.erases ? (work) => bin.together((steps) => work({ ...steps, eraseMoved: async () => o.erases! })) : bin.together, noErase: o.noErase ?? bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {
     const r = await clean.list(days)
     if (!r.ok) throw new Error(r.error)
@@ -204,7 +229,7 @@ function setup(o: Options = {}) {
     if (!r.ok) throw new Error(r.error)
     return r.value
   }
-  return { engine, clean, bin, calls, measures, removed, puts, lying, list, row, measure, seenOf, go, forGood }
+  return { engine, clean, bin, calls, measures, removed, puts, lying, purged, list, row, measure, seenOf, go, forGood }
 }
 const app = (o: Partial<RunningApp> = {}): RunningApp => ({ pid: 100, born: '1', name: 'chrome', title: 'Strona', windows: 1, guarded: false, ...o })
 const names = (items: PutItem[]): string[] => items.map((i) => i.path.split('\\').at(-1)!).sort()
@@ -220,7 +245,7 @@ describe('the list', () => {
 
   it('says „nie wiadomo” and which scan is missing, never zero', async () => {
     const none = await setup({ disks: [], volumes: [{ letter: 'C' }] }).list()
-    expect(none.scannedAt).toBeNull()
+    expect(none.scannedAt).toEqual([])
     expect(none.rows.every((r) => r.bytes === null && r.why === 'Potrzebny jest skan dysku C:.')).toBe(true)
     // Only the other disk was scanned: nothing is known about the places of Windows and of the user.
     const t = setup({ disks: [{ letter: 'D', tree: { Gry: { a: file(1) } } }], volumes: [{ letter: 'C' }, { letter: 'D' }] })
@@ -312,11 +337,26 @@ describe('the list', () => {
     const t = setup({ disks, volumes: [{ letter: 'C' }, { letter: 'F', serial: 'inny' }], silent: [{ path: 'G:\\', detail: 'Jest zablokowany.' }] })
     const list = await t.list()
     expect(list.gaps).toEqual(expect.arrayContaining(['Dysku E: nie ma teraz w komputerze, więc jego skan nie jest tu liczony.', 'Pod literą F: jest teraz inny dysk niż podczas skanu, więc tamten skan nie jest tu liczony.', 'Dysk G: teraz nie odpowiada, więc jego skan nie jest tu liczony. Jest zablokowany.']))
-    expect(list.scannedAt).toBe(NOW - 59_000)
+    expect(list.scannedAt).toEqual([NOW - 59_000])
     expect(await t.row('recycle-bin')).toMatchObject({ bytes: MB, disks: ['C:'], partial: 'Bez dysku F:, bo nie ma jego skanu.' })
     await t.go('recycle-bin')
     expect(t.calls.find((c) => c.startsWith('clean.ticket'))).toBe(`clean.ticket {"what":"recycle-bin","bins":[{"letter":"C","seenAt":${NOW - 60_000}}]}`)
     expect((await setup({ volumes: null }).row('temp'))).toMatchObject({ bytes: null, why: 'Nie udało się sprawdzić, które dyski są teraz w komputerze.' })
+  })
+
+  it('says when every disk was scanned that a row with a number names, also one it found nothing on', async () => {
+    const volumes = ['C', 'D', 'E'].map((letter) => ({ letter }))
+    const thrown: TestDir = { '$Recycle.Bin': { [SID]: { $RAAAAAA: file(1) } } }
+    const other = (letter: string, tree: TestDir, days: number): Disk => ({ letter, tree, at: NOW - days * DAY * 1000 })
+    const dates = async (...disks: Disk[]) => (await setup({ disks, volumes }).list()).scannedAt.map((at) => Math.round((NOW - at) / (DAY * 1000))).sort((a, b) => a - b)
+    // The bin of D: was empty forty days ago, and the row of the bin says „dyski C:, D:”.
+    expect(await dates(usual, other('D', { Filmy: { a: file(9) } }, 40))).toEqual([0, 40])
+    expect(await dates(usual, other('D', thrown, 40), other('E', { Filmy: {} }, 90))).toEqual([0, 40, 90])
+    // The zeros are from somewhere too.
+    const empty = [other('C', { Filmy: {} }, 7), other('D', { Filmy: {} }, 40)]
+    expect(await dates(...empty, other('E', { Filmy: {} }, 90))).toEqual([7, 40, 90])
+    // Without a scan of E: the row of the bin has no number, and no other row names D:.
+    expect(await dates(...empty)).toEqual([7])
   })
 
   it('an open program holds only its own places', async () => {
@@ -604,6 +644,160 @@ describe('the cleaning', () => {
   })
 })
 
+describe('a part without an answer', () => {
+  const temp = (n: number): Disk[] => [{ letter: 'C', tree: local({ Temp: Object.fromEntries(Array.from({ length: n }, (_, i) => [`stary-${i}.tmp`, file(1)])) }) }]
+  const second = (after: number) => (cmd: string, call: number) => (cmd === 'q.put' && call === 2 ? after : undefined)
+  const unknown = (d: CleanDone) => d.refused.filter((r) => r.code === 'nie-wiadomo').map((r) => r.path.split('\\').at(-1))
+  afterEach(() => void vi.useRealTimers())
+  /** What waits for two minutes, without waiting for them. */
+  const late = async <T>(work: Promise<T>): Promise<T> => {
+    vi.useFakeTimers()
+    await vi.advanceTimersByTimeAsync(20 * 60_000)
+    vi.useRealTimers()
+    return work
+  }
+
+  it('the number is that of the quarantine, and „Cofnij” brings all of it back', async () => {
+    const t = setup({ disks: temp(300), dies: second(23) })
+    const [done] = await t.go('temp')
+    expect(t.lying).toHaveLength(63)
+    expect(done).toMatchObject({ moved: { files: 63, bytes: 63 * MB }, skipped: null })
+    expect(done!.ids).toEqual(t.lying.map((q) => q.id))
+    expect(done!.refused).toHaveLength(237)
+    expect(done!.refused.every((r) => !r.id && r.code === 'blad' && r.error === 'Usługa pomocnika przerwała połączenie.')).toBe(true)
+    const sent = t.puts.flat().map((i) => i.path)
+    expect(new Set(sent).size).toBe(sent.length)
+    expect(await t.bin.restore(done!.ids)).toMatchObject({ ok: true })
+    expect(t.lying).toEqual([])
+  })
+
+  it('the next categories go on, each with its own numbers', async () => {
+    const t = setup({ dies: (cmd, call) => (cmd === 'q.put' && call === 1 ? 1 : undefined) })
+    expect(await t.go('temp', 'chrome-cache')).toMatchObject([{ moved: { files: 1 }, ids: ['q1'], refused: [{ code: 'blad' }] }, { moved: { files: 1, bytes: 7 * MB }, ids: ['q2'], refused: [] }])
+  })
+
+  it('after the consent of Windows as well', async () => {
+    const t = setup({ disks: temp(5), put: (_, allowed) => (allowed ? undefined : { code: 'uprawnienia', error: 'Wymaga zgody.' }), dies: (cmd, call) => (cmd === 'q.put' && call === 3 ? 2 : undefined) })
+    const [done] = await t.go('temp')
+    expect(done).toMatchObject({ moved: { files: 2 } })
+    expect(done!.ids).toEqual(t.lying.map((q) => q.id))
+    expect(done!.refused.map((r) => r.code)).toEqual(['blad', 'blad', 'blad'])
+  })
+
+  it('without a list: neither moved nor left behind', async () => {
+    let dark = false
+    const t = setup({ disks: temp(50), unread: () => dark, dies: (cmd, call) => (cmd === 'q.put' && call === 2 ? ((dark = true), 3) : undefined) })
+    const ready = await t.measure('temp')
+    const r = await late(t.clean.run(t.seenOf(ready), false))
+    expect(r.ok && r.value[0]).toMatchObject({ moved: { files: 40 }, skipped: null })
+    expect(r.ok && unknown(r.value[0]!)).toHaveLength(10)
+    expect(r.ok && r.value[0]!.refused).toHaveLength(10)
+    expect(r.ok && r.value[0]!.ids).toHaveLength(40)
+  })
+
+  it('„Usuń trwale” takes only what the service itself said it had moved', async () => {
+    const t = setup({ disks: temp(50), dies: second(3) })
+    const [done] = await t.forGood('temp')
+    expect(t.calls.filter((c) => c.startsWith('q.ticket'))).toEqual(['q.ticket 40'])
+    expect(done).toMatchObject({ removed: { files: 40, bytes: 40 * MB, places: 40 }, moved: { files: 0, bytes: 0 } })
+    expect(done!.ids).toEqual(t.lying.map((q) => q.id))
+    expect(done!.ids).toHaveLength(3)
+    expect(done!.refused.map((r) => r.code).sort()).toEqual([...Array.from({ length: 7 }, () => 'blad'), 'zostalo', 'zostalo', 'zostalo'])
+  })
+
+  it('all the categories together wait two minutes, and not each of them', async () => {
+    let gone = false
+    const t = setup({ dies: () => (gone ? 0 : undefined), unread: () => gone })
+    const ready = await t.measure('temp', 'chrome-cache', 'edge-cache')
+    expect(ready.every((r) => !r.skipped)).toBe(true)
+    gone = true
+    vi.useFakeTimers()
+    const since = Date.now()
+    const work = t.clean.run(t.seenOf(ready), false).then((r) => ({ r, took: Date.now() - since }))
+    await vi.advanceTimersByTimeAsync(20 * 60_000)
+    vi.useRealTimers()
+    const { r, took } = await work
+    expect(took).toBeGreaterThanOrEqual(119_000)
+    expect(took).toBeLessThanOrEqual(125_000)
+    // Nothing of a category that was never sent could have moved.
+    expect(t.puts).toHaveLength(1)
+    expect(r.ok && r.value.map((d) => [unknown(d).length, d.skipped])).toEqual([[2, null], [0, 'Pomocnik nie odpowiada. Spróbuj ponownie za chwilę.'], [0, 'Pomocnik nie odpowiada. Spróbuj ponownie za chwilę.']])
+  })
+
+  describe('with a database in it', () => {
+    const first = (after: number) => (cmd: string, call: number) => (cmd === 'q.put' && call === 1 ? after : undefined)
+    it('the part that had gone comes back to the one that had not', async () => {
+      const t = setup({ disks: fox, dies: first(1) })
+      const [done] = await t.go('firefox-cookies')
+      expect(t.lying).toEqual([])
+      expect(done).toMatchObject({ moved: { files: 0 }, ids: [] })
+      expect(done!.refused.map((r) => r.code)).toEqual(['zestaw', 'blad', 'blad'])
+    })
+    it('and when nobody knows whether it has come back, it is said so', async () => {
+      let dark = false
+      const t = setup({ disks: fox, unread: () => dark, dies: (cmd) => (cmd === 'q.put' ? 1 : ((dark = true), 1)) })
+      const ready = await t.measure('firefox-cookies')
+      const r = await late(t.clean.run(t.seenOf(ready), false))
+      expect(r.ok && r.value[0]).toMatchObject({ moved: { files: 0 }, ids: [], refused: [{ code: 'nie-wiadomo', error: expect.stringContaining('Nie wiadomo, czy ta rzecz wróciła') }, { code: 'blad' }, { code: 'blad' }] })
+    })
+    it('when nobody knows where one part is, the others are not carried back on a guess', async () => {
+      // Two parts of messages: the database goes with the first one, the rest of it with the one without an answer.
+      const many = Object.fromEntries(Array.from({ length: 39 }, (_, i) => [`a${i}`, file(1)]))
+      let dark = false
+      const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: { ...many, 'b.db': file(1), 'b.db-wal': file(1) } }) }], unread: () => dark, dies: (cmd, call) => (cmd === 'q.put' && call === 2 ? ((dark = true), 1) : undefined) })
+      const ready = await t.measure('temp')
+      const r = await late(t.clean.run(t.seenOf(ready), false))
+      const done = r.ok ? r.value[0]! : null
+      expect(t.puts.map((p) => p.length)).toEqual([40, 1])
+      const [lost] = unknown(done!)
+      const mate = lost === 'b.db' ? 'b.db-wal' : 'b.db'
+      expect(done!.refused.find((x) => x.path.endsWith(`\\${mate}`))).toMatchObject({ id: expect.any(String), error: `Leży w kwarantannie, ale nie wiadomo, gdzie jest plik „${lost}” z tej samej bazy danych. Sprawdź to na ekranie „Kwarantanna”, zanim otworzysz program.` })
+      expect(t.calls.filter((c) => c.startsWith('q.restore'))).toEqual([])
+      expect(done).toMatchObject({ moved: { files: 39 } })
+      expect(done!.ids).toHaveLength(40)
+    })
+    it('is not split by „Usuń trwale” either: what only the list knows of keeps the rest with it', async () => {
+      const t = setup({ disks: fox, dies: first(3) })
+      const [done] = await t.forGood('firefox-cookies')
+      expect(t.calls.filter((c) => c.startsWith('q.ticket'))).toEqual([])
+      expect(t.lying).toHaveLength(3)
+      expect(done).toMatchObject({ removed: { files: 0, places: 0 }, moved: { files: 0 } })
+      expect(done!.ids).toHaveLength(3)
+      const many = Object.fromEntries(Array.from({ length: 39 }, (_, i) => [`a${i}`, file(1)]))
+      const half = setup({ disks: [{ letter: 'C', tree: local({ Temp: { ...many, 'b.db': file(1), 'b.db-wal': file(1) } }) }], dies: second(1) })
+      const [some] = await half.forGood('temp')
+      expect(half.lying.map((q) => q.path.split('\\').at(-1)).sort()).toEqual(['b.db', 'b.db-wal'])
+      expect(some).toMatchObject({ removed: { files: 39, places: 39 }, moved: { files: 0 } })
+      expect(some!.refused.map((x) => x.error).sort()).toEqual([expect.stringMatching(/^Leży w kwarantannie, bo plik „b\.db(-wal)?” z tej samej bazy danych też w niej został\.$/), expect.stringMatching(/^Pomocnik przerwał pracę/)])
+    })
+    it('comes back whole after a „Nie”, and waits whole where nobody has said „Nie”', async () => {
+      const many = Object.fromEntries(Array.from({ length: 39 }, (_, i) => [`a${i}`, file(1)]))
+      const disks: Disk[] = [{ letter: 'C', tree: local({ Temp: { ...many, 'b.db': file(1), 'b.db-wal': file(1) } }) }]
+      const lies = (t: ReturnType<typeof setup>): string[] => t.lying.map((q) => q.path.split('\\').at(-1)!).filter((n) => n.startsWith('b')).sort()
+      const back = setup({ disks, dies: second(1), consent: () => no('zgoda', 'Nie wyrażono zgody.') })
+      const [all] = await back.forGood('temp')
+      expect(back.lying).toEqual([])
+      expect(all).toMatchObject({ skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.', why: 'zgoda', ids: [], refused: [] })
+
+      const waits = setup({ disks, dies: second(1), consent: () => no('zajete', 'Trwa już inna operacja.') })
+      const [some] = await waits.forGood('temp')
+      expect(waits.lying).toHaveLength(41)
+      // What is offered for a second question is what the first one was about.
+      expect(some!.waiting!.map((w) => w.path.split('\\').at(-1)).filter((n) => !n!.startsWith('a'))).toEqual([])
+      expect(some!.waiting).toHaveLength(39)
+      expect(some!.refused.map((x) => [x.path.split('\\').at(-1), x.code, !!x.id]).sort()).toEqual([['b.db', 'zostalo', true], ['b.db-wal', 'zostalo', true]])
+
+      // One that changed on its way never goes back by itself, so neither does the rest of its database, and it is said.
+      const changed = setup({ disks, put: (p) => (p.endsWith('b.db-wal') ? { code: 'zmienione', error: 'Zmieniło się po drodze.' } : undefined), consent: () => no('zgoda', 'Nie wyrażono zgody.') })
+      const [rest] = await changed.forGood('temp')
+      expect(lies(changed)).toEqual(['b.db', 'b.db-wal'])
+      expect(changed.lying).toHaveLength(2)
+      expect(rest).toMatchObject({ skipped: expect.stringMatching(/^Nie wyrażono zgody\. Pliki wróciły na swoje miejsce\. W kwarantannie zostało: b\.db(-wal)?, b\.db(-wal)?\.$/), why: 'zgoda' })
+      expect(rest!.ids).toHaveLength(2)
+    })
+  })
+})
+
 describe('a database goes with all its files or not at all', () => {
   const ends = (end: string, now: Now) => ({ disk: (path: string) => (path.endsWith(end) ? now : undefined) })
 
@@ -721,6 +915,59 @@ describe('a database goes with all its files or not at all', () => {
     const t = setup({ disks, disk: (path) => (seen.push(path), path.endsWith('\\baza') ? { dir: true } : undefined) })
     expect(await t.measure('temp', 'memory-dumps')).toMatchObject([{ places: 2, droppedCount: 0 }, { places: 1, droppedCount: 0 }])
     expect(seen.filter((p) => p.includes('MEMORY'))).toEqual(['C:\\Windows\\MEMORY.DMP'])
+  })
+})
+
+describe('a database that Windows was not allowed to remove', () => {
+  const db = { 'b.db': file(1), 'b.db-wal': file(1), c: file(1) }
+  const many = Object.fromEntries(Array.from({ length: 39 }, (_, i) => [`a${i}`, file(1)]))
+  const refused = (temp: TestDir, o: Options = {}) => setup({ consent: () => no('zgoda', 'Nie wyrażono zgody.'), disks: [{ letter: 'C', tree: local({ Temp: temp }) }], ...o })
+  const left = (t: ReturnType<typeof setup>): string[] => t.lying.map((q) => nameIn(q.path))
+  const nameIn = (path: string): string => path.split('\\').at(-1)!
+  const why = (d: CleanDone) => d.refused.map((r) => [nameIn(r.path), r.id, r.error])
+  const ALONE = 'Leży w kwarantannie, choć plik „b.db” z tej samej bazy danych jest na swoim miejscu. Przywróć go stamtąd, zanim otworzysz program.'
+
+  it.each(['blad', 'uprawnienia'] as const)('when a part of it does not go back, says which one and what to do (%s)', async (code) => {
+    const t = refused(db, { back: (p) => (p.endsWith('-wal') ? { code, error: 'Nie da się tam pisać.' } : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(left(t)).toEqual(['b.db-wal'])
+    expect(why(d!)).toEqual([['b.db-wal', t.lying[0]!.id, ALONE]])
+    expect(d).toMatchObject({ why: 'zgoda', ids: [t.lying[0]!.id], skipped: expect.stringMatching(/W kwarantannie zostało: b\.db-wal\.$/) as string })
+  })
+  it('when the service ends in the middle of the return, the rest of it is tried once more', async () => {
+    const t = refused(db, { dies: (cmd, call) => (cmd === 'q.restore' && call === 1 ? 1 : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(left(t)).toEqual(['c'])
+    expect(d!.ids).toEqual(t.lying.map((q) => q.id))
+    expect(why(d!)).toEqual([['c', t.lying[0]!.id, 'Usługa pomocnika przerwała połączenie.']])
+  })
+  it('„Przerwij” on the way back does not cut it in two', async () => {
+    let stop = (): void => undefined
+    const t = refused({ ...many, ...db }, { back: () => (stop(), undefined) })
+    stop = () => void t.bin.stop()
+    const [d] = await t.forGood('temp')
+    expect(left(t)).toEqual(['c'])
+    expect(why(d!)).toEqual([['c', t.lying[0]!.id, 'Przerwano, zanim przyszła na to kolej.']])
+  })
+  it('of a part that nobody knows of it does not say that it is at its place', async () => {
+    const t = refused(db, { back: (p) => (p.endsWith('b.db') ? { code: 'nie-wiadomo', error: 'Nie wiadomo, gdzie jest ta rzecz.' } : p.endsWith('-wal') ? { code: 'blad', error: 'Nie da się tam pisać.' } : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(why(d!).find(([name]) => name === 'b.db-wal')![2]).toBe('Leży w kwarantannie, ale nie wiadomo, gdzie jest plik „b.db” z tej samej bazy danych. Sprawdź to na ekranie „Kwarantanna”, zanim otworzysz program.')
+  })
+  it('does not send the rest after a part that had to come back under another name', async () => {
+    let asked = 0
+    const t = refused(db, { back: (p) => (p.endsWith('-wal') ? (asked++, { code: 'blad', error: 'Nie da się tam pisać.' }) : p.endsWith('b.db') ? { path: p.replace('b.db', 'b (przywrócone).db') } : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(left(t)).toEqual(['b.db-wal'])
+    expect(why(d!)).toEqual([['b.db-wal', t.lying[0]!.id, 'Leży w kwarantannie. Plik „b.db” z tej samej bazy danych wrócił jako „b (przywrócone).db”, bo jego nazwę zajął w tym czasie nowy plik. Nie przywracaj tej części obok niego.']])
+    expect(asked).toBe(1)
+  })
+  it('after a part was removed, names all that is left or nothing', async () => {
+    const t: ReturnType<typeof setup> = setup({ consent: () => (t.purged(t.lying.slice(0, 1)), no('blad', 'Program rs-admin zakończył się kodem 1.')), disks: [{ letter: 'C', tree: local({ Temp: { ...many, 'z.1': file(1), 'z.2': file(1), 'z.3': file(1) } }) }], dies: (cmd, call) => (cmd === 'q.put' && call === 2 ? 1 : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(d).toMatchObject({ unsure: true, ids: t.lying.map((q) => q.id) })
+    expect(d!.skipped).toContain(`W kwarantannie zostało: ${left(t).slice(0, 3).join(', ')} i ${t.lying.length - 3} więcej.`)
+    expect(d!.refused.filter((r) => r.id)).toHaveLength(t.lying.length)
   })
 })
 
@@ -869,7 +1116,7 @@ describe('„Usuń trwale” instead of the quarantine', () => {
   })
 
   it('a removal that broke off half-way is not told as one that did nothing', async () => {
-    const t: ReturnType<typeof setup> = setup({ consent: () => (t.lying.splice(0, 1), no('blad', 'Program pomocniczy przestał działać.')) })
+    const t: ReturnType<typeof setup> = setup({ consent: () => (t.purged(t.lying.slice(0, 1)), no('blad', 'Program pomocniczy przestał działać.')) })
     const done = await t.forGood('temp', 'chrome-cache')
     for (const d of done) expect(d).toMatchObject({ unsure: true, removed: { files: 0 }, moved: { files: 0 }, skipped: expect.stringMatching(/^Nie wszystko dało się usunąć\. Usunięto trwale: 1/) })
     for (const d of done) expect(d.why).toBeUndefined()
@@ -944,6 +1191,17 @@ describe('„Usuń trwale” instead of the quarantine', () => {
     expect(t.calls).not.toContain('ZGODA')
   })
 
+  it('what nobody knows the place of after a „Nie” has the code of its own, and only in its category', async () => {
+    const t = setup()
+    await t.measure('temp', 'chrome-cache')
+    const path = t.measures.at(-1)!.paths[0]!
+    for (const code of ['zgoda', 'przerwane']) {
+      const u = setup({ erases: { ok: false, code, error: 'Nic nie zostało usunięte.', nowhere: [path] } })
+      const done = await u.forGood('temp', 'chrome-cache')
+      expect(done.flatMap((d) => d.refused.map((r) => [r.path, r.id, r.code])), code).toEqual([[path, undefined, 'nie-wiadomo']])
+      for (const d of done) expect(d, code).toMatchObject({ why: code, ids: [] })
+    }
+  })
   it('a refusal says „wróciły” only where something did come back', async () => {
     const both: Disk[] = [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': { 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1) } } } } }, Local: { Temp: { a: file(3) } } } } } } }]
     const t = setup({ disks: both, consent: () => no('zgoda', 'Nie wyrażono zgody.'), put: (path) => (path.endsWith('-wal') ? { code: 'zmienione', error: 'Zmieniło się w ostatniej chwili.' } : undefined) })

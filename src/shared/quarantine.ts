@@ -103,10 +103,20 @@ export interface JournalEntry {
   bytes: number
   ok: boolean
   undo: { kind: 'kwarantanna' | 'zmiana'; id: string } | null
+  /** Which thing of the quarantine it is about; not said of another account's. An older helper does not say it. */
+  item?: string
   /** Of a thing removed for good: when it had come to the quarantine. */
   movedAt?: number
   /** Of a thing of a network disk that left the quarantine: which one it was, when it had come there, and its path under the letter of the list, when that is not `path`. */
   of?: { id: string; movedAt: number; seenAs?: string }
+  /** Of a removal broken off in the middle (`ok` false): what stayed in the quarantine, while `files` and `bytes` are what is gone. null = nobody could count it. */
+  stayed?: { files: number; bytes: number } | null
+  /** So many names of files are gone, and no fewer files are counted: whether those have other names, and how much space came back, nobody knows. */
+  names?: number
+  /** It came and, as far as the journal knows, never left, and it lies on no disk that is connected now. */
+  away?: boolean
+  /** true = nobody knew how much came back: `files` and `bytes` are 0. */
+  unsized?: boolean
   /** Removed from the quarantine, but its server has a bin of its own: nobody knows whether the space came back. */
   mayStay?: boolean
 }

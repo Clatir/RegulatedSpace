@@ -982,6 +982,20 @@ test('sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno',
   const [b] = (await breaks('net.back.folders', 'net.restore', { ids: [id] })).results as RestoreResult[]
   expect(await where('F:\\drugi.txt', 'drugi.txt')).toBe(b!.path ? 'miejsce' : 'kwarantanna')
 
+  // A server that falls silent during the change of the name: nobody knows on which side of it the thing is, so the answer says just that.
+  const back = async (): Promise<void> => {
+    await road.say('dalej')
+    for (const end = Date.now() + 120_000; Date.now() < end && (await page()).gaps.length; ) await sleep(2000)
+  }
+  const one = 'F:\\drugi.txt'
+  if (!b!.path) expect(await restore(id)).toMatchObject([{ id, path: one }])
+  const [u] = (await breaks('net.put.meta', 'net.put', { items: [wish((await measure(one))[0]!)], reason: 'Test', keep: [] }, 'cisza').finally(back)).results as PutResult[]
+  expect(u).toEqual({ path: one, code: 'nie-wiadomo', error: expect.stringContaining('Nie wiadomo, czy ta rzecz jest już w kwarantannie.') })
+  const taken = (await where(one, 'drugi.txt')) === 'kwarantanna' ? (await list()).find((i) => i.path === one)!.id : (await put(one))[0]!
+  const [v] = (await breaks('net.back.folders', 'net.restore', { ids: [taken] }, 'cisza').finally(back)).results as RestoreResult[]
+  expect(v).toEqual({ id: taken, code: 'nie-wiadomo', error: expect.stringContaining('Nie wiadomo, czy ta rzecz wróciła na swoje miejsce.') })
+  await where(one, 'drugi.txt')
+
   lay({ 'dużo\\1': '1', 'dużo\\2': '2', 'dużo\\3': '3' }, second)
   const [many] = (await put('F:\\dużo')) as [string]
   const g = (await breaks('net.purge.deleted', 'net.purge', { ticketId: await allowed(many, far), ids: [many, far] })) as Line & NetPurged

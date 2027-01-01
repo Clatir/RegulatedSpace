@@ -234,7 +234,7 @@ namespace RegulatedSpace
         /// <summary>What the journal says lies in the quarantine; null = it cannot be read.</summary>
         internal static HashSet<string> Known()
         {
-            try { return QuarantineJournal.Kept(); }
+            try { return new QuarantineTold(QuarantineJournal.Read()).Kept(); }
             catch (IOException e) { Log.Warn("dziennik: " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("dziennik: " + e.Message); }
             return null;
@@ -429,7 +429,7 @@ namespace RegulatedSpace
                     status = NtFile.Rename(h, other);
                     if (status >= 0) Log.Warn("cudzy folder kwarantanny na " + v.Letter + " (" + why + ") ma teraz nazwę " + other);
                 }
-            if (status < 0) throw new Refusal(Codes.Failed, "Na dysku " + v.Letter + ": jest cudzy folder o nazwie kwarantanny i nie dało się go odsunąć (" + NtFile.Error(status, "zmiana nazwy").Message + ").");
+            if (status < 0) throw DiskFull.Refused(NtFile.Error(status, "zmiana nazwy"), v.Letter, "Na dysku " + v.Letter + ": jest cudzy folder o nazwie kwarantanny i nie dało się go odsunąć (", ").");
         }
 
         public void Dispose() { folder.Dispose(); }
@@ -759,6 +759,26 @@ namespace RegulatedSpace
             finally { lock (idle) idle.Add(v); }
         }
 
+        /// <summary>The same only for its numbers; null = it cannot be counted, and that is no reason to stop what they are for.</summary>
+        public QuarantineSum Sum(QuarantineStore s, QuarantineEntry e) { return SumOf(e.Id, delegate() { return Count(s, e); }); }
+
+        public static QuarantineSum SumOf(string id, Func<QuarantineContent> count)
+        {
+            string why;
+            try
+            {
+                QuarantinePoints.Asked("sum");
+                return count().Sum;
+            }
+            catch (IOException e) { why = e.Message; }
+            catch (UnauthorizedAccessException e) { why = e.Message; }
+            catch (Refusal e) { why = e.Message; }
+            catch (Win32Exception e) { why = e.Message; }
+            catch (BadRecord e) { why = e.Message; }
+            Log.Warn("liczenie tego, co zostało, " + id + ": " + why);
+            return null;
+        }
+
         public void Dispose() { foreach (QuarantineVolume v in idle) v.Dispose(); }
     }
 
@@ -826,7 +846,7 @@ namespace RegulatedSpace
         {
             SafeFileHandle h;
             int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h);
-            if (status < 0) throw new IOException(NtFile.Error(status, name).Message);
+            if (status < 0) throw NtFile.IoError(status, name);
             using (h) DiskFlush.Lasting(h);
         }
 

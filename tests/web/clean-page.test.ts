@@ -14,7 +14,7 @@ import { useBin } from '../../src/renderer/features/quarantine/store'
 
 const WHY = 'Ile się zwolni, wiadomo dopiero po sprzątaniu.'
 const row = (id: string, o: Partial<CleanRow> = {}): CleanRow => ({ category: categoryOf(id)!, bytes: 0, files: 0, places: 0, held: { bytes: 0, files: 0, places: 0 }, disks: ['C:'], partial: null, tooNew: 0, date: 'zmiana', special: 0, left: [], leftCount: 0, why: null, running: [], ...o })
-const list: CleanList = { rows: CATALOG.map((c) => (c.id === 'component-store' ? row(c.id, { bytes: null, why: WHY }) : row(c.id))), scannedAt: 1, gaps: [] }
+const list: CleanList = { rows: CATALOG.map((c) => (c.id === 'component-store' ? row(c.id, { bytes: null, why: WHY }) : row(c.id))), scannedAt: [1], gaps: [] }
 const ready: CleanReady = { id: 'temp', bytes: 5, files: 1, places: 1, disks: ['C:'], where: [{ path: 'C:\\Users\\Test\\AppData\\Local\\Temp\\a', places: 1, bytes: 5 }], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null }
 
 let root: Root
@@ -47,6 +47,22 @@ describe('wiersz kategorii', () => {
   })
 })
 
+describe('data skanów (Z3)', () => {
+  const day = (d: number, h = 2, m = 21) => new Date(2026, 11, d, h, m).getTime()
+  const says = async (...scannedAt: number[]) => {
+    await render(null)
+    useClean.setState({ data: { ...list, scannedAt } })
+    await render(h(CleanPage))
+    return text('clean-scans').replace(/\u00a0/g, ' ')
+  }
+  it('przy jednym skanie jest jego data, przy kilku od której do której, a nie sama najstarsza', async () => {
+    Object.assign(window.rs.clean, { list: () => new Promise(() => undefined) })
+    expect(await says(day(28))).toContain('Liczby są ze skanu z 28.12.2026, 02:21.')
+    expect(await says(day(28, 2, 28), day(28))).toContain('Liczby są ze skanów od 28.12.2026, 02:21 do 28.12.2026, 02:28.')
+    expect(await says(day(28), day(20), day(25))).toContain('Liczby są ze skanów od 20.12.2026, 02:21 do 28.12.2026, 02:21.')
+  })
+})
+
 describe('gdzie to leży', () => {
   const place = (path: string, bytes: number) => ({ scanId: 's', node: 1, path, dir: false, bytes, files: 1, used: null })
   const PLACES: Record<string, unknown> = {
@@ -67,7 +83,7 @@ describe('gdzie to leży', () => {
       }
     })
     const rows = Object.keys(PLACES).map((id, i) => row(id, { bytes: 10 + i, places: id === 'temp' ? 3 : 1 }))
-    const data = { rows: [...rows, row('recycle-bin')], scannedAt: 2, gaps: [] }
+    const data = { rows: [...rows, row('recycle-bin')], scannedAt: [2], gaps: [] }
     Object.assign(window.rs.clean, { list: async () => ({ ok: true, value: data }) })
     useClean.setState({ data })
     await render(h(CleanPage))
@@ -147,6 +163,35 @@ describe('długa praca nie zasłania programu', () => {
     expect(text('clean-done')).toContain('Do kwarantanny trafiło')
     expect(document.activeElement?.tagName).not.toBe('BUTTON')
     expect(button('clean-strip')).toBeNull()
+  })
+
+  it('czekanie na pomocnika ma swoje zdanie i działające „Przerwij”, także gdy raz już było kliknięte', async () => {
+    const LOOKING = 'Pomocnik przerwał pracę. Trwa sprawdzanie, co już zostało zrobione.'
+    const stop = vi.fn(async () => undefined)
+    Object.assign(window.rs.clean, { run: () => new Promise(() => undefined) })
+    Object.assign(window.rs.bin, { stop })
+    await ask()
+    await press('clean-confirm-go')
+    for (const what of ['przeniesienie', 'pozwolenie'] as const) {
+      await act(async () => {
+        useClean.setState({ step: { id: 'temp', what, since: 0 } })
+        useBin.setState({ progress: { what: 'przeniesienie', done: 200, total: 900 } })
+      })
+      expect(text('clean-progress')).not.toContain(LOOKING)
+      if (what === 'przeniesienie') await press('clean-stop')
+      await act(async () => useBin.setState({ progress: { what: 'przeniesienie', done: 200, total: 900, note: LOOKING } }))
+      expect(text('clean-progress')).toMatch(/przenoszę do kwarantanny, 200 z 900/)
+      expect(text('clean-progress')).toContain(LOOKING)
+      expect(button('clean-stop'), what).toMatchObject({ disabled: false, textContent: 'Przerwij' })
+      stop.mockClear()
+      await press('clean-stop')
+      expect(stop).toHaveBeenCalledTimes(1)
+      await act(async () => useBin.setState({ progress: null }))
+    }
+    await press('clean-hide')
+    await act(async () => useBin.setState({ progress: { what: 'przywrocenie', done: 0, total: 1, note: LOOKING } }))
+    expect(text('clean-strip')).toContain(LOOKING)
+    await act(async () => useBin.setState({ progress: null }))
   })
 
   it('liczenie też: pytanie wraca, gdy jest gotowe, a „Anuluj” je przerywa', async () => {
@@ -255,6 +300,30 @@ describe('co zostaje do zrobienia', () => {
   it('gdy wszystko leży w kwarantannie, nie ma o co pytać drugi raz', async () => {
     await erase({ ...back, ids: ['q1', 'q2', 'q3'], refused: [A, B, C].map((path, i) => ({ path, id: `q${i + 1}`, code: 'zmienione', error: 'Zmienił się po drodze.' })) })
     expect(button('clean-again')).toBeNull()
+  })
+
+  const lost = (path: string) => ({ path, code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać.' })
+  it('o czym nie wiadomo, gdzie leży, to nie jest do zrobienia ani pozostawione na miejscu', async () => {
+    await erase({ refused: [lost(A), lost(B)], moved: { files: 1, bytes: 1 }, ids: ['q1'] })
+    expect(useClean.getState().picked.size).toBe(0)
+    expect(text('clean-done')).not.toMatch(/Zostało na/)
+    expect(text('clean-done-lost')).toMatch(/^Nie wiadomo, gdzie to leży: 2.pozycje\.$/)
+    expect(button('clean-again')).toBeNull()
+  })
+
+  it('a z tego, co jest na miejscu, wraca do pytania tylko to', async () => {
+    await erase({ skipped: 'Przerwano.', why: 'przerwane', refused: [lost(A)] })
+    expect([...useClean.getState().picked.keys()]).toEqual([B, C])
+    expect(await again()).toEqual([{ id: 'downloads', only: [B, C] }])
+  })
+
+  it('gdy nie wiadomo o niczym, okno prowadzi do Kwarantanny, a zwykła kategoria nie zostaje zaznaczona', async () => {
+    Object.assign(window.rs.clean, { run: async () => ({ ok: true, value: [done('temp', { refused: [lost(A)] })] }) })
+    useClean.setState({ ticked: new Set(['temp']) })
+    await ask()
+    await press('clean-confirm-go')
+    expect(useClean.getState().ticked.size).toBe(0)
+    expect(button('clean-to-bin')).not.toBeNull()
   })
 
   it('plik pominięty przy sprawdzaniu zostaje zaznaczony, bo dalej tam leży', async () => {

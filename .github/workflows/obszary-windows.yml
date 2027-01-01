@@ -42,6 +42,7 @@ jobs:
           - { obszar: system-przenoszenie, nazwa: Przenoszenie 5/6, czesc: 5/6, wynik: system-przenoszenie-5, minut: 20 }
           - { obszar: system-przenoszenie, nazwa: Przenoszenie 6/6, czesc: 6/6, wynik: system-przenoszenie-6, minut: 20 }
           - { obszar: siec, nazwa: Dyski sieciowe }
+          - { obszar: samba, nazwa: Samba, minut: 20 }
           - { obszar: system-start, nazwa: Pomiar startu }
           - { obszar: system-ustawienia, nazwa: Ustawienia Windowsa }
           - { obszar: klatki, nazwa: Klatki gier }

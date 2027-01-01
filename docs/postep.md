@@ -4,7 +4,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
-- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny). Żaden etap nie jest otwarty.
+- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny). Otwarte: 1.1.5 i 1.2.0 (niżej).
 - **1.1.2, szybkość:** okno czyszczenia stało minutami przy „ile tego jest teraz”, bo pomocnik przy każdej setce ścieżek czytał listę
   programów, usług i procesów. Poprawione razem z kwarantanną, dziennikiem i listami programów (T611–T618). Czasów pilnuje
   `tests/windows/system-czyszczenie-czas.spec.ts` i wypisuje je w dzienniku CI. Do sprawdzenia u właściciela: O62.
@@ -16,7 +16,22 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **1.1.4, szybkość kwarantanny (01.01.2027):** właściciel zlecił pomiar wszystkich operacji na plikach i przyspieszenie bez utraty jakości, z góry
   zgodził się na wdrożenie i wydanie. Weszło to, co ma pomiar na przemian z 1.1.3 i dowód jakości: T710–T713. Do następnej wersji: czytanie spisu
   plików kilkoma odczytami naraz (kod jest, na Windowsie nieuruchomiony). Do sprawdzenia u właściciela: O67.
+- **1.1.5 i 1.2.0 (od 01.01.2027):** agent, który używał 1.1.3 jak człowiek na prawdziwych maszynach, zgłosił 11 błędów; 10 potwierdził drugi agent. Właściciel
+  wybrał naprawę wszystkich i dalsze przyspieszenia (D59–D61). Punkty: `docs/gotowe.json` (P = 1.1.5, S = 1.2.0). Kontrakt: rozdz. 2, 6, 7.
+  1.1.5: T720–T749, przeglądy w `docs/pomiar-przegladow.md`, do sprawdzenia u właściciela O52 i O68. 1.2.0 w toku na gałęziach `claude/w-szybko-*`, T750–T789.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
+
+## Przed etapem 1.1.5 i 1.2.0
+| Zadanie | Wykonawca | Pliki | T |
+| --- | --- | --- | --- |
+| A. Dziennik po przerwanym usuwaniu, Kosz w Dzienniku, zdania pomocnika (P.4, P.5, P.7, P.9) | Opus xhigh | `helper/src/Common/Quarantine*`, `Service/Quarantine*`, `Admin/*`, `tests/windows/quarantine.spec.ts` | 720–729 |
+| B. Samba (P.2) | Opus xhigh | `helper/src/Files/MoveNet*`, `tests/windows/system-przenoszenie-siec.spec.ts`, nowy test na Sambie | 730–734 |
+| C. Chmura, Firefox, nazwy w Autostarcie (P.1, P.3, P.9) | Opus xhigh | `helper/src/Ntfs/RecordStore.cs`, `helper/src/Inventory/*`, `tests/ntfs` | 735–739 |
+| D. Partia bez odpowiedzi (P.6) | Opus xhigh | `src/main/quarantine/*`, `src/main/clean/*`, `tests/unit/*parts*` | 740–744 |
+| E. Ekrany (P.5, P.7, P.8, P.9) | Opus high | `src/renderer/*`, `src/shared/leftovers.ts`, `src/main/programs/*`, `tests/web`, `tests/e2e`, `tests/fakes` | 745–749 |
+| F. Wspólny opis w kwarantannie i pełna kwarantanna (S.1, S.3): najpierw projekt, potem kod na 1.1.5 | Opus xhigh | jak A i D, po nich | 750–769 |
+| G. Przenoszenie (S.2) | Opus xhigh | `helper/src/Files/Mover.cs`, `MoveTree.cs`, `MoveCommand.cs`, `DiskTree.cs`, `MoveNetDisk.cs` | 770–779 |
+| H. Skan i pozostałe (S.4, S.5) | Opus xhigh | `helper/src/Ntfs`, `Walk`, `Service/Scan*`, duplikaty, Kosz po A | 780–789 |
 
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |
@@ -83,7 +98,15 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 - **1.1.0, pomiar startu:** zmianę zegara w trakcie poznajemy po dzienniku Windowsa; pewniejsze byłoby porównanie z zegarem, którego nikt nie przestawia.
 - **1.1.3:** plik otwarty do zapisu dokładnie w chwili ostatniego przeglądu nadal kończy przenoszenie na inny dysk odmową; skróty duplikatów giną
   po zamknięciu programu; Kosz, który zmienił się w trakcie pytania, trzeba policzyć od nowa całym skanem; przerwane liczenie na dysku sieciowym
-  agent kończy sam, w tle; okno otwarte przez pośrednika deinstalatora, który żył krócej niż 0,4 s, nie jest rozpoznane jako jego okno.
+  agent kończy sam, w tle.
+- **1.1.5:** jeden serwer podłączony pod dwiema nazwami to dla kwarantanny dwa serwery; po restarcie usługi porządek w dużej, przerwanej partii na dysku
+  talerzowym może nie zmieścić się w 2 minutach i daje wtedy „nie wiadomo” (SSD, 20 092 rzeczy: 7 s, na zimno 20 s); „Przerwij” przy przywracaniu
+  z ekranu „Kwarantanna” może rozdzielić bazę danych, bo ten ekran nie zna zestawów; cały plik ze znakiem przerwanego usuwania jest na tym ekranie
+  i w dzienniku sieciowym opisany jak usunięty w części; dysk, który nie potwierdza zapisu: do pierwszego udanego porządku stary skan pokazuje
+  usuniętą rzecz na miejscu, a gdy resztę po przerwanym usuwaniu usunięto albo przywrócono wcześniej, w Dzienniku brakuje wpisu o pierwszej części; program usunięty poza
+  RegulatedSpace po „Nie” w oknie zgody: wiersz kolejki jest prawdziwy, ale „Sprawdź foldery” odpowiada błędem; dysk sieciowy: gdy inny komputer przywróci
+  rzecz w chwili trwałego usuwania, a pomocnik padnie bez odpowiedzi, Dziennik mówi „usunięto”, choć rzecz wróciła na miejsce (`settle` w `net.ts`); serwer, który straci prąd w chwili próby przed
+  przeniesieniem pliku od 4 GB, może zachować w folderze próbnym plik `f` tej wielkości (ścieżka idzie do logu).
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

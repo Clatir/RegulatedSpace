@@ -21,7 +21,8 @@ Ten plik jest indeksem.
 
 ## Gdzie co jest
 - `docs/specyfikacja.md`: zlecenie; Grep po nagłówku albo D, nie całość
-- `docs/kontrakty.md`: format skanu, protokół pomocnika, lista poleceń, kwarantanna, API okna. Zmienia tylko sesja główna
+- `docs/kontrakty.md` (rozdz. 10: `docs/kontrakty-siec.md`): format skanu, protokół pomocnika, lista poleceń, kwarantanna, API
+  okna. Zmienia tylko sesja główna
 - `docs/decyzje.md` (D, właściciel), `docs/decyzje-techniczne.md` (T, nasze)
 - `docs/plan.md`: etapy i fale; `docs/postep.md`: stan i kolejka (≤ 20 KB); `docs/odbior.md`: czego nie sprawdzi CI;
   `docs/uslugi-windowsa.md`: propozycja listy usług (D20)

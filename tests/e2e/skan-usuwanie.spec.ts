@@ -80,6 +80,21 @@ test('plik do kwarantanny: okno z liczbami, oznaczenie w wynikach i „Cofnij”
   await app.close()
 })
 
+test('o pliku, którego los jest nieznany, okno nie mówi, że nie udało się go usunąć', async () => {
+  const { app, page, errors } = await launch({ env: { ...disk(), RS_FAKE_LOST: 'Wakacje' } })
+  const folders = await scanned(page)
+  await open(folders, 'Videos')
+  await row(folders, 'Wakacje nad morzem.mp4').click()
+  await page.getByTestId('detail-remove').click()
+  await dialog(page).getByTestId('remove-move').click()
+  await expect(dialog(page).getByRole('heading')).toHaveText('Sprawdź, gdzie to teraz leży')
+  await expect(dialog(page).getByTestId('unsure-paths')).toContainText(FILM)
+  await expect(dialog(page).getByTestId('remove-refused')).toHaveCount(0)
+  await shot(page, 'skan-nie-wiadomo')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('kilka naraz: Ctrl i Shift, trwale tylko za zgodą Windowsa', async () => {
   const env = disk()
   const denied = await launch({ env: { ...env, RS_FAKE_CONSENT: 'deny' } })
@@ -237,7 +252,7 @@ test('czego nie da się usunąć: powód przy przycisku, w menu i przy ścieżce
   await page.getByTestId('menu-remove').click()
   await dialog(page).getByTestId('remove-move').click()
   await expect(dialog(page).getByTestId('remove-refused')).toContainText(FILM)
-  await expect(dialog(page).getByTestId('remove-refused')).toContainText('Plik jest otwarty w innym programie. Trzyma to program: Odtwarzacz.')
+  await expect(dialog(page).getByTestId('remove-refused')).toContainText('Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz. Trzyma to program: Odtwarzacz.')
   await shot(page, 'dysk-odmowa')
   await dialog(page).getByRole('button', { name: 'Zamknij' }).click()
 

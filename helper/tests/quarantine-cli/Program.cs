@@ -1,4 +1,4 @@
-// One question per line of stdin (JSON), one answer per line: tests/unit/quarantine-rules.test.ts and quarantine-record.test.ts.
+// One question per line of stdin (JSON), one answer per line: tests/unit/quarantine-rules.test.ts, quarantine-journal.test.ts and quarantine-record.test.ts.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -90,6 +90,12 @@ namespace RegulatedSpace.QuarantineCli
                     foreach (string s in Texts(q, "stamps")) stamps[s.Split('|')[0]] = s.Split('|')[1];
                     a.Set("proof", NetMeta.Proof(stamps)).Set("valid", NetMeta.ValidProof(NetMeta.Proof(stamps)));
                     break;
+                case "told": Told(new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), q, a); break;
+                case "absent":
+                    Refusal why = QuarantineTold.Absent(q["lines"] == null ? null : new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), delegate(string path) { return Json.Bool(q, "others", false); });
+                    a.Set("code", why.Code).Set("text", why.Message);
+                    break;
+                case "cleaned": a.Set("asked", CleanWords.Asked(Json.Str(q, "kind"), Texts(q, "letters"))).Set("text", CleanWords.Done(Json.Str(q, "kind"), Texts(q, "letters"), (int)Json.Long(q, "exit", 0))).Set("ok", CleanWords.Well((int)Json.Long(q, "exit", 0))); break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }
@@ -110,6 +116,15 @@ namespace RegulatedSpace.QuarantineCli
             foreach (string s in Texts(q, "keep")) rules.Keep(place(s.Split('|')[0]), s.Split('|')[s.Split('|').Length - 1]);
             foreach (string s in Texts(q, "whole")) rules.Whole(place(s), s);
             a.Set("why", Json.Bool(q, "back", false) ? rules.SystemReason(p.Rest) : rules.Reason(p.Rest, Json.Bool(q, "dir", false)));
+        }
+
+        static object Sum(QuarantineSum s) { return s == null ? null : s.Whole(new JObj()).Set("nothing", s.Nothing).Set("onlyNames", s.OnlyNames); }
+
+        static void Told(QuarantineTold told, string item, Dictionary<string, object> q, JObj a)
+        {
+            QuarantineSum first = QuarantineSum.From(Json.Obj(q, "first")), now = QuarantineSum.From(Json.Obj(q, "now")), gone;
+            bool owes = told.Owes(item, first, now, out gone);
+            a.Set("lies", told.Lies(item)).Set("ended", told.Ended(item)).Set("kept", told.Kept().Contains(item)).Set("path", told.PathOf(item)).Set("rest", Sum(told.Rest(item, first))).Set("owes", owes).Set("gone", Sum(gone));
         }
 
         static void Said(JObj a, string text) { a.Set("text", text).Set("valid", QuarantineWords.Valid(text)); }

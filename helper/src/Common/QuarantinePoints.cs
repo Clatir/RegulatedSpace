@@ -19,6 +19,7 @@ namespace RegulatedSpace
         static int left;
         static string pauseAt, failAt, endAt;
         static int pauseMs, pauseAfter, passes, times;
+        static bool full, odd;
 
         static string File_ { get { return Places.Data + "\\test-point.json"; } }
 #endif
@@ -26,7 +27,7 @@ namespace RegulatedSpace
         /// <summary>
         /// An operation begins: reads what the test wants of it. {"crash": 5} = end at the fifth point, {"crash": "put.moved"} = at that one,
         /// {"pause": "put.checked", "ms": 2000} ("after": 9 = the tenth time it comes there), {"fail": "back.check", "passes": 1} = as if the disk could not be read there, the second time
-        /// ("times": 5 = and the four after it).
+        /// ("times": 5 = and the four after it; "full": true = as if the disk had no room left; "odd": true = a mistake of the program that nobody expects).
         /// </summary>
         [Conditional("RS_TEST")]
         public static void Begin()
@@ -44,6 +45,8 @@ namespace RegulatedSpace
             failAt = Json.Str(o, "fail");
             passes = (int)Json.Long(o, "passes", 0);
             times = (int)Json.Long(o, "times", 1);
+            full = Json.Bool(o, "full", false);
+            odd = Json.Bool(o, "odd", false);
 #endif
         }
 
@@ -52,12 +55,18 @@ namespace RegulatedSpace
         public static void Asked(string point)
         {
 #if RS_TEST
-            if (Fails(point)) throw new IOException("odpowiedź zmieniona przez test");
+            if (Fails(point)) throw Failure("odpowiedź zmieniona przez test");
 #endif
         }
 
 #if RS_TEST
         static bool Fails(string point) { lock (Gate) return failAt == point && passes-- <= 0 && times-- > 0; }
+
+        static Exception Failure(string why)
+        {
+            if (odd) return new InvalidOperationException("nieprzewidziany błąd z testu");
+            return full ? new IOException("brak miejsca z testu", unchecked((int)0x80070070)) : new IOException(why);
+        }
 #endif
 
         [Conditional("RS_TEST")]
@@ -65,7 +74,7 @@ namespace RegulatedSpace
         {
 #if RS_TEST
             lock (Gate) if (endAt == point || (left > 0 && --left == 0)) TerminateProcess(Native.GetCurrentProcess(), 99);
-            if (Fails(point)) throw new IOException("odczyt przerwany przez test");
+            if (Fails(point)) throw Failure("odczyt przerwany przez test");
             lock (Gate)
             {
                 if (pauseAt != point || pauseAfter-- > 0) return;

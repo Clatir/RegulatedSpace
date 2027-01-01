@@ -273,6 +273,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O52 Przeniesienie na NAS i z powrotem (1.1.0)
 - [ ] Odebrane
+- **Co już sprawdzono (1.1.5):** Samba 4.8, 4.15, 4.20 i 4.23 na Linuksie, w oknie na Windows 11: na serwer i z powrotem, zabity serwer, wyjęty kabel (4.23), pełny udział, folder bez praw. Zostaje prawdziwe urządzenie (Synology, QNAP) i dysk USB w nim.
 - **Jak sprawdzić:** „Przenieś na inny dysk” na folderze z kilkoma plikami, cel na dysku sieciowym. Potem w drugą stronę. Przy trzeciej próbie wyłącz Wi-Fi albo odłącz kabel w połowie i kliknij „Przerwij”. Jeśli używasz plików trybu offline, spróbuj też wtedy, gdy Windows pracuje bez połączenia. Jeśli do NAS-a jest podłączony dysk USB (exFAT), powtórz próbę na nim.
 - **Oczekiwany efekt:** Kopia jest porównana z oryginałem, a oryginał trafia do kwarantanny na swoim dysku. Po zerwaniu połączenia oryginał zostaje, program odpowiada zwykle do dwóch minut, najdłużej około trzech (po „Przerwij” do pół minuty) i mówi, gdzie leży niedokończona kopia. W trybie offline odmawia.
 - **Co oznacza błąd:** Brak oryginału i pełnej kopii naraz: nie używaj przenoszenia przez sieć i zgłoś. „Oryginał zmienił się” bez powodu: serwer numeruje pliki inaczej, niż zakładamy; zgłoś.
@@ -363,6 +364,12 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O67 Szybkość kwarantanny (1.1.4)
 - [ ] Odebrane
-- **Jak sprawdzić:** Przenieś do kwarantanny jeden plik. Potem „Czyszczenie” → pliki tymczasowe (kilkaset albo więcej) → „Wyczyść…”, „Cofnij”, jeszcze raz „Wyczyść…” i na końcu „Opróżnij kwarantannę”.
-- **Oczekiwany efekt:** Jeden plik znika prawie od razu. Przy wielu małych plikach odkładanie i trwałe usuwanie są wyraźnie krótsze niż w 1.1.3, a „Cofnij” nie dłuższe.
+- **Jak sprawdzić:** „Czyszczenie” → pliki tymczasowe (kilkaset albo więcej) → „Wyczyść…”, „Cofnij”, jeszcze raz „Wyczyść…” i na końcu „Opróżnij kwarantannę”.
+- **Oczekiwany efekt:** Przy wielu małych plikach odkładanie i trwałe usuwanie są wyraźnie krótsze niż w 1.1.3, a „Cofnij” nie dłuższe.
 - **Co oznacza błąd:** Dysk tego komputera potwierdza zapis inaczej niż dyski maszyn testowych. Napisz, ile było plików, który to dysk i ile trwało. Plikom nic nie grozi.
+
+### O68 Kolejka odinstalowania i profil przeglądarki (1.1.5)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Programy” → zaznacz zbędną przeglądarkę i jeszcze jeden zbędny program → „Odinstaluj zaznaczone”. Potem „Czyszczenie” → opróżnij Kosz i otwórz „Kwarantanna” → „Dziennik”.
+- **Oczekiwany efekt:** Drugi deinstalator otwiera się dopiero po zamknięciu pierwszego. Profil przeglądarki jest na liście, niezaznaczony, z ostrzeżeniem o hasłach i zakładkach. Kosz ma w Dzienniku tę samą liczbę co wynik czyszczenia.
+- **Co oznacza błąd:** „Nadal zainstalowany” przy programie, którego już nie ma: napisz, który to program. Plikom nic nie grozi.

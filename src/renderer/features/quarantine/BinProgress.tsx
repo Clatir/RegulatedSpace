@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { BinProgress as Progress } from '@shared/bin'
 import { ProgressBar } from '../../components/ui'
 import { listenToBin, useBin } from './store'
-import { progressWords } from './words'
+import { lookingWords, progressWords } from './words'
 
 /** `steps`: a removal for good from outside the quarantine goes through it, so there are two of them. */
 export function BinProgress({ or, steps }: { or: Progress['what']; steps?: boolean }) {
@@ -16,6 +16,9 @@ export function BinProgress({ or, steps }: { or: Progress['what']; steps?: boole
   // A click counts for the parts to come as well; the way back after it is a thing of its own.
   const fresh = !p || what === 'przywrocenie'
   useEffect(() => void (fresh && setStopping(false)), [fresh])
+  // The click before it was about the parts to come; this waiting ends with one of its own.
+  const looking = lookingWords(p) !== null
+  useEffect(() => void (looking && setStopping(false)), [looking])
   const step = !steps ? '' : what === 'przeniesienie' || what === 'pozwolenie' ? 'Krok 1 z 2. ' : what === 'przywrocenie' ? '' : 'Krok 2 z 2. '
   return (
     <div role="status" className="flex items-end gap-3" data-testid="bin-progress">

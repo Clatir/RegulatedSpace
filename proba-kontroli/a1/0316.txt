@@ -1,0 +1,14 @@
+> ps $m=Get-MpComputerStatus; "engine $($m.AMEngineVersion) plat $($m.AMProductVersion) sig $($m.AntivirusSignatureVersion) nis $($m.NISEnabled) beh $($m.B …  [4.0 s]
+engine 1.1.26110.12 plat 4.18.26110.10 sig 1.469.58.0 nis True beh True ioav True onacc True quick  mode Normal
+uptime 00:28:37.8672731
+cpu 5 %
+SAC 2  VBS 0
+kopia+otwarcie helper.exe [ms]: 13+9, 1+6, 1+6, 1+5, 1+5, 1+6
+
+[błędy] bez-zrzutu : The term 'bez-zrzutu' is not recognized as the name of a cmdlet, function, script file, or operable progra
+ m. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+ At line:8 char:1
+ + bez-zrzutu
+ + ~~~~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (bez-zrzutu:String) [], CommandNotFoundException
+     + FullyQualifiedErrorId : CommandNotFoundException

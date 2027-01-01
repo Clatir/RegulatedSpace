@@ -1,0 +1,6 @@
+ps <<X
+ls C:\pomiar\*.jsonl | % { "$($_.Name) $($_.Length)" }
+$a=(gps | ? CPU | select Id,ProcessName,CPU); sleep 6; $b=gps | ? CPU; $b | % { $x=$_; $y=$a | ? Id -eq $x.Id; if ($y) { [pscustomobject]@{n=$x.ProcessName;d=[math]::Round($x.CPU-$y.CPU,2)} } } | sort d -desc | select -First 8 | ft -h | Out-String
+Get-Counter '\PhysicalDisk(*)\Disk Writes/sec','\PhysicalDisk(*)\Disk Reads/sec' -SampleInterval 5 -MaxSamples 1 | % { $_.CounterSamples | % { "$($_.InstanceName) $([int]$_.CookedValue)" } }
+X
+bez-zrzutu

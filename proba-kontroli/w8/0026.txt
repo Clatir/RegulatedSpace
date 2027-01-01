@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> limit 110  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\rozruch.mjs') | Out-Null …  [0.2 s]
+787
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Pusty.cs') | Out-Null …  [0.2 s]
+69
+> ps cd C:\rs …  [5.5 s]
+1>    Compiling assembly C:\rs\ng\rs-admin.exe (CLR v4.0.30319) ...
+ngen rs-admin 1.350771
+1>    Compiling assembly C:\rs\ng\rs-agent.exe (CLR v4.0.30319) ...
+ngen rs-agent 1.6252426
+PresentMon-2.6.1-x64.exe 980320
+rs-admin.exe 337920
+rs-agent.exe 720896
+rs-service.exe 583168
+rs-setup.exe 2960384
+pusty 0  
+admin 11 {"code":11,"text":"Nieznane polecenie. Nic nie zostało zmienione."} 
+admin-ngen 11 {"code":11,"text":"Nieznane polecenie. Nic nie zostało zmienione."} 
+agent 0  
+agent-ngen 0  
+start i koniec ms             admin  mediana     24.9  (24.4..25.7, 15)
+start i koniec ms             admin-ngen mediana     25.0  (24.4..26.6, 15)
+start i koniec ms             agent  mediana     24.9  (24.3..26.0, 15)
+start i koniec ms             agent-ngen mediana     25.1  (24.6..26.4, 15)
+start i koniec ms             pusty  mediana     25.0  (24.1..26.5, 15)

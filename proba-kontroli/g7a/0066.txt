@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> ps gci C:\g\b*.txt | sort LastWriteTime | select -last 2 | % { $_.Name; Get-Content $_ -Tail 5 }; Get-Process node,rs-*,TiWorker,MsMpEng -ea 0 | ft Name, …  [2.3 s]
+b161957.txt
+{"scen":"male-3000@CD","build":"p0","round":0,"ms":87488,"f.start":589,"f.check":1903,"f.copy":23727,"f.compare":61269,"cpu":68,"C":{"odcz":31020,"zap":41817,"MBo":2426,"MBz":4673},"D":{"odcz":4460,"zap":3477,"MBo":29,"MBz":46},"p.rs-agent":6079,"pliki":3000}
+== male-3000@CD p0: 87488 (87488â€“87488) ms, n=1; check 1903 (1903â€“1903), copy 23727 (23727â€“23727), compare 61269 (61269â€“61269), start 589 (589â€“589), cpu 68 (68â€“68)%
+KONIEC  
+b162220.txt
+
+Name       Id        CPU
+----       --        ---
+MsMpEng  5176 155,796875
+node     5780   0,265625
+rs-agent 2664   2,609375
+TiWorker 8584   466,9375

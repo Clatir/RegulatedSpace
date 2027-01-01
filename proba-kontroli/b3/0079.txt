@@ -1,0 +1,75 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(rs-|node|migawka|cmd)' } | Select-Object ProcessId,ParentProcessId,CreationDate,Comma …  [0.3 s]
+
+
+ProcessId       : 11580
+ParentProcessId : 2776
+CreationDate    : 1.01.2027 04:55:34
+CommandLine     : C:\Windows\SYSTEM32\cmd.exe /c ""C:\rs\m9-test.cmd""
+
+ProcessId       : 10668
+ParentProcessId : 11580
+CreationDate    : 1.01.2027 04:55:35
+CommandLine     : "C:\Program Files\nodejs\\node.exe"  "C:\Program Files\nodejs\\node_modules\npm\bin\npx-cli.js" playwright test -c playwright.windows.config.ts tests/windows/quarantine.spec.ts
+
+ProcessId       : 8888
+ParentProcessId : 10668
+CreationDate    : 1.01.2027 04:55:35
+CommandLine     : C:\Windows\system32\cmd.exe /d /s /c playwright test -c playwright.windows.config.ts tests/windows/quarantine.spec.ts
+
+ProcessId       : 4580
+ParentProcessId : 8888
+CreationDate    : 1.01.2027 04:55:35
+CommandLine     : "node"   "C:\rs\m9\node_modules\.bin\\..\@playwright\test\cli.js" test -c playwright.windows.config.ts tests/windows/quarantine.spec.ts
+
+ProcessId       : 12204
+ParentProcessId : 4580
+CreationDate    : 1.01.2027 04:56:20
+CommandLine     : "C:\Program Files\nodejs\node.exe" C:\rs\base\node_modules\playwright\lib\worker\workerProcessEntry.js
+
+ProcessId       : 6816
+ParentProcessId : 952
+CreationDate    : 1.01.2027 04:58:45
+CommandLine     : "C:\Program Files\RegulatedSpace\rs-service.exe"
+
+ProcessId       : 5488
+ParentProcessId : 952
+CreationDate    : 1.01.2027 04:59:57
+CommandLine     : "C:\Program Files\RegulatedSpace Test\rs-service.exe"
+
+ProcessId       : 8472
+ParentProcessId : 8108
+CreationDate    : 1.01.2027 05:03:46
+CommandLine     : "C:\rs-test\programy\node.exe" C:\rs-test\programy\agent-steps.mjs C:\rs-test\programy\helper-test\rs-agent.exe C:\rs-test\konta\9479c0083981.json C:\rs-test\konta\9479c0083981.out 
+
+ProcessId       : 7888
+ParentProcessId : 8472
+CreationDate    : 1.01.2027 05:03:46
+CommandLine     : C:\rs-test\programy\helper-test\rs-agent.exe
+
+
+
+
+
+Status   Name               DisplayName                           
+------   ----               -----------                           
+Running  RegulatedSpaceH... RegulatedSpace – pomocnik             
+Running  RegulatedSpaceH... RegulatedSpace – pomocnik (test)      
+
+
+
+
+  ok 27 tests\windows\quarantine.spec.ts:1253:1 › kwarantanna, którą ktoś przejął na własność: nic nie znika z oczu, nic nowego do niej nie trafia, a pomocnik zostaje (2.7s)
+  ok 28 tests\windows\quarantine.spec.ts:1292:1 › rzeczy innego konta Windowsa: lista mówi tylko, ile ich jest, a przywrócić i usunąć ich stąd nie można (2.7s)
+  ok 29 tests\windows\quarantine.spec.ts:1331:1 › dziennik, do którego nie da się pisać (pełny dysk): lista, przywracanie i usuwanie działają, a wpisy dochodzą później (2.4s)
+  ok 30 tests\windows\quarantine.spec.ts:1370:1 › rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze, ze zgodą tylko tę i tylko raz (45.0s)
+  ok 31 tests\windows\quarantine.spec.ts:1463:1 › foldery pomocnika w trakcie pracy usługi: nie da się ich podmienić, a po zmianie praw usługa niczego nie robi (3.1s)
+  ok 32 tests\windows\quarantine.spec.ts:1487:1 › rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo miejsce i tylko raz (35.6s)
+  ok 33 tests\windows\quarantine.spec.ts:1577:1 › rzecz ruszona już po zgodzie Windowsa nie wraca w miejsce administratora, a usunąć ją można (8.5s)
+  ok 34 tests\windows\quarantine.spec.ts:1606:1 › w miejsce administratora za zgodą wraca tylko rzecz, której w kwarantannie nikt nie ruszył (31.4s)
+  ok 35 tests\windows\quarantine.spec.ts:1661:1 › pieczęć napisana na nowo przez kogoś, kto dostał prawa do ich folderu, nie wstawia pliku w miejsce administratora (23.8s)
+  ok 36 tests\windows\quarantine.spec.ts:1693:1 › bez dziennika zmian na dysku rzecz administratora zostaje na miejscu, a z kwarantanny nie wraca jako nietknięta (22.1s)
+  ok 37 tests\windows\quarantine.spec.ts:1727:1 › zapis do pliku, który program wciąż trzyma otwarty, zmienia znacznik od razu, także bez dziennika zmian (1.6s)
+  ok 38 tests\windows\quarantine.spec.ts:1760:1 › własna rzecz konta też ma pieczęć: wraca za zgodą, gdy jej miejsce należy już do administratora (9.2s)
+  ok 39 tests\windows\quarantine.spec.ts:1773:1 › dwie nazwy jednego pliku, wzięte za jedną zgodą, wracają obie: razem, po kolei i z folderu (29.1s)
+  ok 40 tests\windows\quarantine.spec.ts:1822:1 › nietknięty plik wraca za zgodą, także ten bez znacznika archiwum, który Windows dopisuje przy zmianie nazwy (11.7s)

@@ -97,6 +97,9 @@ namespace RegulatedSpace
         public static extern bool DeviceIoControl(SafeFileHandle device, uint code, byte[] input, int inputSize, byte[] output, int outputSize, out int returned, IntPtr overlapped);
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool ReadFile(SafeFileHandle file, IntPtr buffer, int count, out int read, ref System.Threading.NativeOverlapped at);
+        /// <summary>`at` stays where it is, with the event in it, until the reading is over (GetOverlappedResult).</summary>
+        [DllImport("kernel32.dll", SetLastError = true)] public static extern bool ReadFile(SafeFileHandle file, IntPtr buffer, int count, IntPtr read, IntPtr at);
+        [DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetOverlappedResult(SafeFileHandle file, IntPtr at, out int read, bool wait);
         [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr VirtualAlloc(IntPtr at, UIntPtr size, uint type, uint protect);
         [DllImport("kernel32.dll", SetLastError = true)] public static extern bool VirtualFree(IntPtr at, UIntPtr size, uint type);
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern bool MoveFileEx(string from, string to, uint flags);

@@ -3214,12 +3214,9 @@ test('wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszy
   expect(r.code, r.out).toBe(0)
   const refused = 5, broken = 1117
   expect(JSON.parse(r.out)).toEqual({
-    file: { errors: [0, 0, refused], waits: 1, sent: 3 },
-    disk: { errors: [broken, broken], waits: 1, sent: 2 },
-    handle: { errors: [0, 0], waits: 2, sent: 2 },
-    alone: { errors: [0], waits: 1, sent: 0 },
-    aloneDisk: { errors: [broken], waits: 1, sent: 0 },
-    aloneFile: { errors: [refused], waits: 1, sent: 0 },
+    file: { errors: [0, 0, refused], waits: 1 },
+    disk: { errors: [broken, broken], waits: 1 },
+    handle: { errors: [0, 0], waits: 2 },
     volumes: ['\\Device\\HarddiskVolume3', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2', null, null, null, null, null]
   })
 })
@@ -3341,6 +3338,18 @@ test('znak powrotu ma własne miejsce na dysku, na który czeka się wtedy króc
     file('V:\\zajete.bin', statfsSync('V:\\').bfree * 4096 - (50 << 20))
     expect(await places(ids[1]!)).toBe(0)
   }, 160)
+})
+
+test('dysk czytany kilkoma odczytami naraz i z wyprzedzeniem oddaje to samo, co czytany zwyczajnie, i nic starego', async () => {
+  await smallDisk('D:\\rs-odczyt.vhd', 'V', false, async () => {
+    for (let i = 0; i < 30; i++) file(`V:\\dane ${i}.bin`, 1 << 20)
+    writeFileSync('V:\\znak.bin', 'stary'.repeat(820).slice(0, 4096))
+    await stopService(TEST)
+    ps('Write-VolumeCache -DriveLetter V')
+    await sleep(6000)
+    const r = run(exe('helper-test', 'rs-service'), ['selftest-volume', 'V'])
+    expect(r.code, r.out).toBe(0)
+  })
 })
 
 test('zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik', async () => {

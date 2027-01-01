@@ -108,6 +108,15 @@ describe('tablica w wielu kawałkach', () => {
 })
 
 describe('błędy odczytu', () => {
+  it('dalszy ciąg tablicy jest czytany, gdy poprzedni jest jeszcze liczony, a wynik jest ten sam', () => {
+    const disk = image({ bytes: 64 * MIB })
+    // More than two of the blocks the table is read in.
+    disk.mounted((root) => { for (let i = 0; i < 9000; i++) writeFileSync(join(root, `p${i}`), 'x'.repeat(i % 900)) })
+    expect(compare(disk).problems).toEqual([])
+    const { out } = cli('scan', disk.file, join(disk.folder, 'w'))
+    expect(Number(/z wyprzedzeniem: (\d+), na darmo: 0\n/.exec(out)?.[1]), out).toBeGreaterThan(1)
+  })
+
   it('zły sektor zabiera jeden rekord, nie cały blok', () => {
     const disk = image()
     disk.mounted((root) => { for (let i = 0; i < 500; i++) writeFileSync(join(root, `plik ${i}`), randomBytes(3000)) })

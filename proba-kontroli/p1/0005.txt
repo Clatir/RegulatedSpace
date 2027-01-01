@@ -1,0 +1,2 @@
+> czekaj 12  [12.0 s]
+> zrzut   [0.2 s]

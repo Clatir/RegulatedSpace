@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\nowe3-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select-St …  [0.3 s]
+ok: 109
+
+  ok 109 tests\windows\quarantine.spec.ts:3760:1 › dysk, który nie potwierdza zapisu, zostawia wpis o usunięciu na później: raz na dysk, a nie na rzecz (3.0s)

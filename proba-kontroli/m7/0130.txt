@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> psu C:\g\pytania.exe \\nas\dane\g\male-1000 400 2>&1  [12.7 s]
+nic            otwarcie 5120 us, pytanie 2 us, zamknięcie 27 us 
+Basic          otwarcie 117 us, pytanie 11 us, zamknięcie 52 us 
+Tag            otwarcie 107 us, pytanie 8 us, zamknięcie 50 us 
+ByHandle       otwarcie 119 us, pytanie 381 us, zamknięcie 67 us 
+Facts (trzy)   otwarcie 128 us, pytanie 380 us, zamknięcie 67 us 
+All            otwarcie 125 us, pytanie 363 us, zamknięcie 69 us all 0
+All krótkie    otwarcie 120 us, pytanie 360 us, zamknięcie 67 us all 80000005
+Standard       otwarcie 105 us, pytanie 9 us, zamknięcie 55 us 
+Internal       otwarcie 97 us, pytanie 8 us, zamknięcie 49 us 
+EA             otwarcie 118 us, pytanie 371 us, zamknięcie 67 us 
+Stat           otwarcie 112 us, pytanie 9 us, zamknięcie 53 us stat c00000bb
+Stream         otwarcie 121 us, pytanie 360 us, zamknięcie 69 us 
+USN            otwarcie 128 us, pytanie 396 us, zamknięcie 75 us usn False1
+czytanie       otwarcie 139 us, pytanie 600 us, zamknięcie 82 us 
+z prawem dat nic            otwarcie 749 us, pytanie 1 us, zamknięcie 41 us 
+z prawem dat Basic          otwarcie 139 us, pytanie 10 us, zamknięcie 28 us 
+z prawem dat Tag            otwarcie 135 us, pytanie 8 us, zamknięcie 28 us 
+z prawem dat ByHandle       otwarcie 174 us, pytanie 534 us, zamknięcie 41 us 
+z prawem dat Facts (trzy)   otwarcie 162 us, pytanie 376 us, zamknięcie 39 us 
+z prawem dat All            otwarcie 167 us, pytanie 366 us, zamknięcie 39 us all 0
+z prawem dat All krótkie    otwarcie 173 us, pytanie 372 us, zamknięcie 42 us all 80000005
+z prawem dat Standard       otwarcie 141 us, pytanie 8 us, zamknięcie 29 us 
+z prawem dat Internal       otwarcie 139 us, pytanie 7 us, zamknięcie 28 us 
+z prawem dat EA             otwarcie 175 us, pytanie 395 us, zamknięcie 41 us 
+z prawem dat Stat           otwarcie 144 us, pytanie 9 us, zamknięcie 29 us stat c00000bb
+z prawem dat Stream         otwarcie 165 us, pytanie 377 us, zamknięcie 41 us 
+z prawem dat USN            otwarcie 172 us, pytanie 389 us, zamknięcie 42 us usn False1
+z prawem dat czytanie       otwarcie 199 us, pytanie 615 us, zamknięcie 44 us

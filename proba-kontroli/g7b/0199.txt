@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps '@echo off …  [0.3 s]
+SUCCESS: The scheduled task "rs-testy-t1" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-t1".

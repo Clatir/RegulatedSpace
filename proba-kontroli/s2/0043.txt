@@ -1,0 +1,61 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500  [0.3 s]
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu
+
+200 ms [
+  'O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.',
+  'Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie.'
+]
+  ok 37 tests\windows\system-przenoszenie-siec.spec.ts:378:1 › network: before the start the window hears what the server decides, and the trial leaves nothing (1.3s)
+  ok 38 tests\windows\system-przenoszenie-siec.spec.ts:404:1 › network: of what an ended trial left on the server only a folder of exactly that name goes, with nothing of anybody in it (461ms)
+przenoszenie: źródło, etap check, błąd 32:     at RegulatedSpace.Files.DiskSource.Open(IMoveItem folder, Listed name, Use use)
+   at RegulatedSpace.Files.Mover.Take(List`1 found, Dictionary`2 firsts, Dictionary`2 rights, IMoveItem folder, Listed listed, Int32 parent, Use use, Stack`1 way, Stack`1 names)
+   at RegulatedSpace.Files.Mover.Tree(Use use)
+   at RegulatedSpace.Files.Mover.Look()
+  ok 39 tests\windows\system-przenoszenie-siec.spec.ts:445:1 › network: what must not move is refused before anything is written (5.6s)
+  ok 40 tests\windows\system-przenoszenie-siec.spec.ts:481:1 › network: an original that could not be taken away afterwards is not copied (1.8s)
+  ok 41 tests\windows\system-przenoszenie-siec.spec.ts:507:1 › network: files from before 1980 and after 2038 keep their dates on both ways (5.0s)
+  x  42 tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place (3.0s)
+
+DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+This operation takes effect immediately (no reboot required)
+
+[
+  'O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.',
+  'Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione.',
+  'Serwer nie zachowa daty ostatniego otwarcia. W tych miejscach wpisze własną.',
+  'Serwer zaokrągla daty plików, więc daty kopii mogą się różnić od dat oryginału o 1–2 sekundy.',
+  'Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.',
+  'Serwer nie umie pomijać pustych miejsc w plikach, więc pliki, które tutaj oszczędzają na nich miejsce, zajmą tam pełny rozmiar.',
+  'Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie.',
+  'Dysk serwera nie przyjmuje plików od 4 GB. Jeśli taki jest w środku, nic nie zostanie przeniesione.'
+]
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123, puste miejsca 1, atrybuty rozszerzone 1, druga nazwa 1
+  ok 43 tests\windows\system-przenoszenie-siec.spec.ts:570:1 › network: a server that keeps less says so, and nothing it would lose is moved (5.6s)
+  ok 44 tests\windows\system-przenoszenie-siec.spec.ts:632:1 › network: called off in every phase leaves nothing of the copy (1.7m)
+jest: puste foldery
+jest: strumienie
+jest: strumień na samym folderze
+jest: plik rzadki
+jest: kompresja
+jest: twarde dowiązania
+jest: długa ścieżka
+jest: nietypowe nazwy
+jest: atrybuty rozszerzone
+jest: uprawnienia
+jest: atrybuty
+jest: folder bez prawa zapisu

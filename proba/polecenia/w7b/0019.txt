@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<XX
+gwmi Win32_Process | ? { $_.CommandLine -match 'kg-test\.cmd' } | % { taskkill /F /T /PID $_.ProcessId } | Out-String
+schtasks /end /tn rs-testy-kg 2>&1 | Out-String
+XX

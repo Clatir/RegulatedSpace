@@ -1,0 +1,12 @@
+> zrzut   [0.1 s]
+> host date +%T; ls -la /proba/nas/Pelny /proba/nas/Pelny/~*; df -h /proba/nas/Pelny | tail -1  [0.0 s]
+10:55:54
+/proba/nas/Pelny:
+total 1740828
+drwxr-xr-x 3 nas  root       4096 Jan  1 10:55 .
+drwxr-xr-x 7 nas  root       4096 Jan  1 10:51 ..
+-rw-r--r-- 1 root root 1782579200 Jan  1 10:55 cudzy.bin
+drwx------ 2 root root      16384 Jan  1 10:50 lost+found
+/dev/loop0      3.1G  1.7G  1.2G  59% /proba/nas/Pelny
+
+[błędy] ls: cannot access '/proba/nas/Pelny/~*': No such file or directory

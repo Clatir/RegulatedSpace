@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\m6-test.txt -Encoding utf8 -Tail 7 | Out-String -Width 220

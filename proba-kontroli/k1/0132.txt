@@ -1,0 +1,10 @@
+> host docker exec s415 bash -c 'mkdir -p /proba/nas/Probny; for i in 1 2 3; do head -c 3000000 /dev/urandom > /proba/nas/Probny/plik$i.bin; done; chown -R n …  [0.1 s]
+total 8804
+drwxr-xr-x 2 nas root    4096 Jan  1 02:40 .
+drwxr-xr-x 4 nas root    4096 Jan  1 02:40 ..
+-rw-r--r-- 1 nas root 3000000 Jan  1 02:40 plik1.bin
+-rw-r--r-- 1 nas root 3000000 Jan  1 02:40 plik2.bin
+-rw-r--r-- 1 nas root 3000000 Jan  1 02:40 plik3.bin
+> klik 1020 400  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]

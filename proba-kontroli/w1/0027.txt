@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> limit 460  [0.0 s]
+> ps '@echo off …  [156.5 s]
+stare ustawienia: False, stara kopia: False
+
+  ok 1 tests\windows\quarantine.spec.ts:459:1 › plik otwarty w programie zostaje, a wynik mówi, w którym (4.6s)
+  ok 2 tests\windows\quarantine.spec.ts:1489:1 › rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo miejsce i tylko raz (41.0s)
+  ok 3 tests\windows\quarantine.spec.ts:2513:1 › podrobiony i zmieniony opis nie wstawia pliku w obce miejsce i niczego nie usuwa (1.8s)
+  ok 4 tests\windows\quarantine.spec.ts:2739:1 › jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zostało i dlaczego (1.7s)
+  ok 5 tests\windows\quarantine.spec.ts:2975:1 › odpowiedź o tysiącach rzeczy, które nie mogą zniknąć, mieści się w jednej linii protokołu i nazywa każdą (1.4s)
+  x  6 tests\windows\quarantine.spec.ts:3415:1 › na całkiem pełnym dysku przeniesienie i przywrócenie mówią zdaniem, co zrobić, i niczego nie ruszają (6.8s)
+  ok 7 tests\windows\quarantine.spec.ts:3465:1 › rzecz z odłączonego dysku: dziennik mówi „nie wiadomo”, a odmowa, że leży gdzie indziej; po podłączeniu wraca (9.2s)
+  ok 8 tests\windows\quarantine.spec.ts:3809:1 › wersja testowa odmawia wszystkiego poza miejscem testu (8.1s)
+    Error: {"path":"V:\\Pelny\\film.bin","code":"pelny","error":"Dysk V: jest całkiem pełny i nie ma na nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz."}
+    expect(received).toBeDefined()
+    Received: undefined
+    > 3432 |     expect(first!.id, JSON.stringify(first)).toBeDefined()
+  1 failed
+  7 passed (2.5m)
+KONIEC 1

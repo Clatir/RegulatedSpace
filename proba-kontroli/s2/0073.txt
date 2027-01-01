@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\nowe3.tgz') | Out-Null …  [0.3 s]
+83322
+> ps $d='C:\rs\nowe3' …  [2.7 s]
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\nowe3`r`nset CI=1`r`nrmdir /s /q C:\rs-test\programy`r`ncall npx playwright test -c playwright.windows …  [0.3 s]
+SUCCESS: The scheduled task "rs-testy-nowe3" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-nowe3".

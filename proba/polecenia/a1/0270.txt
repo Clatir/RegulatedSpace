@@ -1,0 +1,7 @@
+klik 400 268
+czekaj 2
+zrzut
+klik 330 830
+czekaj 6
+zrzut
+ps Get-ScheduledTask | ? TaskPath -match Regul | % { "$($_.TaskName) | $($_.Actions.Execute) | $($_.Actions.Arguments)" }; $k='Registry::HKEY_USERS'; gci $k | ? Name -match '1001$|1000$' | % { Get-ItemProperty "$($_.PSPath)\SOFTWARE\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\MSTeams_8wekyb3d8bbwe\TeamsTfwStartupTask" -ea 0 | select State,UserEnabledStartupOnce | fl }

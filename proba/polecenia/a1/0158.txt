@@ -1,0 +1,4 @@
+ps & C:\ProgramData\dowod\stan.ps1 przedod | out-null; foreach($p in 'C:\Program Files\VideoLAN','C:\Program Files\Audacity','C:\Program Files\nodejs','C:\Users\Test\AppData\Roaming\Telegram Desktop','C:\Program Files\Mozilla Firefox','C:\Users\Test\AppData\Roaming\vlc','C:\Users\Test\AppData\Roaming\audacity','C:\Users\Test\AppData\Roaming\npm','C:\Users\Test\AppData\Local\npm-cache','C:\Users\Test\AppData\Roaming\Mozilla','C:\Users\Test\AppData\Local\Mozilla','C:\ProgramData\Mozilla*'){ if(Test-Path $p){"$p $((gci $p -Recurse -Force -File -ea 0|measure Length -Sum).Count)"}}
+klik 1344 727
+czekaj 3
+zrzut

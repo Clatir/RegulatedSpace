@@ -1,0 +1,9 @@
+klik 72 255
+czekaj 3
+klik 1330 138
+klawisz ctrl-a
+tekst G:\D
+czekaj 2
+klik 203 182
+czekaj 1
+zrzut

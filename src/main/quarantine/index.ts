@@ -65,6 +65,9 @@ const LOOKING = 'Pomocnik przerwał pracę. Trwa sprawdzanie, co już zostało z
 const NO_ANSWER = 'Pomocnik nie odpowiada. Spróbuj ponownie za chwilę.'
 /** The word of rs-admin for what it left alone after „Przerwij” (PurgeSteps.cs). */
 const STOPPED_WHY = 'usuwanie zostało przerwane'
+/** The code, and the word of rs-admin, for what is not in the quarantine any more: somebody else has put it back or removed it. */
+const MISSING = 'brak'
+const MISSING_WHY = 'nie ma tego w kwarantannie'
 /** An answer has room for so many reasons; a thing without one is named all the same. */
 const UNSAID = 'Nie da się jej teraz usunąć. Takich rzeczy jest za dużo, żeby podać powód każdej.'
 const NOT_FAR = 'Z dysku sieciowego nic nie zniknęło, bo na dyskach tego komputera nie udało się usunąć niczego.'
@@ -75,6 +78,7 @@ const INTACT = 'Usuwanie nie doszło do skutku. Ta rzecz leży w kwarantannie.'
 const HALF = 'Usuwanie zostało przerwane, więc część tej rzeczy mogła już zniknąć. Reszta leży w kwarantannie.'
 /** The mark says only that the removal had begun: a folder can have lost some of its files by then, and a file that lies there is whole. */
 const cut = (q: QuarantineItem): boolean => q.partial === true && q.dir
+const GONE_FROM = 'Tej rzeczy nie ma już w kwarantannie. Nie wiadomo, czy została usunięta, czy przywrócona.'
 const PERHAPS = 'Nie wiadomo, czy ta rzecz została już usunięta. Sprawdź to na ekranie „Kwarantanna”.'
 const REASON = 'Usunięte z ekranu „Dysk”'
 const FOR_GOOD = 'Usuń trwale'
@@ -217,6 +221,8 @@ function stepOf(r: HelperReply): BinProgress | null {
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('\\') + 1)
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 export const someOf = (paths: readonly string[]): string => `${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ` i ${paths.length - 3} więcej` : ''}`
+/** The name a thing came back under, when its own was taken; null = its own. */
+const renamed = (b: RestoreResult, was: ReadonlyMap<string, string>): string | null => (b.path && (onNetwork(b.id) ? b.renamed : b.path !== was.get(b.id)) ? b.path : null)
 /** Where everything is after it was given back; `was`: from where each thing had been taken. */
 function backWords(back: readonly RestoreResult[], was: ReadonlyMap<string, string>): string {
   if (back.some((b) => b.code === UNKNOWN)) return 'Nie wiadomo, czy wszystkie pliki wróciły. Sprawdź to na ekranie „Kwarantanna”.'
@@ -225,9 +231,9 @@ function backWords(back: readonly RestoreResult[], was: ReadonlyMap<string, stri
     const asks = back.some((b) => b.code === 'uprawnienia')
     return `${all ? 'Pliki zostały' : 'Część plików została'} w kwarantannie: przywrócisz je z ekranu „Kwarantanna”${asks ? ', za zgodą Windowsa, bo leżały w miejscu administratora' : ''}.`
   }
-  const renamed = back.flatMap((b) => (b.path && (onNetwork(b.id) ? b.renamed : b.path !== was.get(b.id)) ? [b.path] : []))
-  if (!renamed.length) return 'Pliki wróciły na swoje miejsce.'
-  return `Pliki wróciły, ale nie wszystkie pod swoją nazwą, bo ktoś ją w tym czasie zajął: ${someOf(renamed)}.`
+  const others = back.flatMap((b) => renamed(b, was) ?? [])
+  if (!others.length) return 'Pliki wróciły na swoje miejsce.'
+  return `Pliki wróciły, ale nie wszystkie pod swoją nazwą, bo ktoś ją w tym czasie zajął: ${someOf(others)}.`
 }
 
 export function createBin(d: BinDeps): Bin {
@@ -709,17 +715,27 @@ export function createBin(d: BinDeps): Bin {
     }
   }
 
-  /** What is proved of the things of the last removal for good, and which sides were asked to remove anything at all. */
-  const newRemoval = () => ({ ...noProof(), asked: new Set<Side>(), since: began() })
+  /**
+   * What is proved of the things of the last removal for good, where each came from (the list may not show it afterwards), and the sides
+   * from which something may have gone: nobody else was asked to remove anything.
+   */
+  const newRemoval = () => ({ ...noProof(), paths: new Map([...lying.near, ...lying.far].map((i) => [i.id, i.path])), asked: new Set<Side>(), since: began() })
   let removal = newRemoval()
   /** What was said of the server in it, for the word about the end. */
   let note: string | undefined
   /** What the last removal was to be about, as it was counted. */
   let counted_: BinTotals = { files: 0, bytes: 0 }
 
-  const pathOf = (id: string): string => brought.get(id)?.path ?? lying[sideOf(id)].find((i) => i.id === id)?.path ?? 'Pozycja bez ścieżki'
+  const pathOf = (id: string): string => brought.get(id)?.path ?? removal.paths.get(id) ?? lying[sideOf(id)].find((i) => i.id === id)?.path ?? 'Pozycja bez ścieżki'
   const leftOf = (r: HelperReply): LeftBehind[] =>
-    (Array.isArray(r.left) ? (r.left as { id: string; path?: string | null; error?: string }[]) : []).map((l) => ({ id: l.id, path: l.path ?? pathOf(l.id), error: l.error ?? UNSAID, ...(l.error === STOPPED_WHY && { code: STOPPED }) }))
+    (Array.isArray(r.left) ? (r.left as { id: string; path?: string | null; code?: string; error?: string }[]) : []).map((l) => ({
+      id: l.id,
+      path: l.path ?? pathOf(l.id),
+      ...(l.code === MISSING || l.error === MISSING_WHY ? { error: GONE_FROM, code: UNKNOWN } : { error: l.error ?? UNSAID, ...(l.error === STOPPED_WHY && { code: STOPPED }) })
+    }))
+  const lieThere = (left: readonly LeftBehind[]): void => {
+    for (const l of left) if (l.code !== UNKNOWN) removal.lies.set(l.id, l)
+  }
 
   const fatesOf = (ids: readonly string[]): Record<Fate, string[]> => {
     const all: Record<Fate, string[]> = { gone: [], lies: [], home: [], unknown: [] }
@@ -800,13 +816,14 @@ export function createBin(d: BinDeps): Bin {
     stopRemoval = null
     await changed(['near'])
     const left = end ? leftOf(end) : []
-    for (const l of left) removal.lies.set(l.id, l)
-    const open = fatesOf(ids).unknown
+    lieThere(left)
+    const named = new Set(left.map((l) => l.id))
+    const open = fatesOf(ids).unknown.filter((id) => !named.has(id))
     if (end ? !end.moreLeft : yes.ok) for (const id of open) removal.gone.add(id)
     if (!end) return yes.ok ? { ok: true, value: { files: t.files, bytes: t.bytes, left: [] } } : said(yes, 'Nie udało się usunąć.')
     if (end.moreLeft) {
-      const { lies, unknown } = await judge(open, yes.code === STOPPED ? { error: STOPPED_WHY, code: STOPPED } : { error: 'Nie udało się usunąć.' })
-      left.push(...lies.map((id) => removal.lies.get(id)!), ...unknown.map((id) => ({ id, path: pathOf(id), error: PERHAPS, code: UNKNOWN })))
+      const now = await judge(open, yes.code === STOPPED ? { error: STOPPED_WHY, code: STOPPED } : { error: 'Nie udało się usunąć.' })
+      left.push(...now.lies.map((id) => removal.lies.get(id)!), ...now.unknown.map((id) => ({ id, path: pathOf(id), error: PERHAPS, code: UNKNOWN })))
     }
     if (Number(end.gone) || !left.length) return { ok: true, value: { files: Number(end.files) || 0, bytes: Number(end.bytes) || 0, left } }
     return { ...said(yes, 'Nie udało się usunąć.'), left, named: true }
@@ -821,22 +838,29 @@ export function createBin(d: BinDeps): Bin {
   const purge = async (ids: string[], seen: RemovedTotals | null, first = false): Promise<Removal> => {
     const parts = split(ids, sideOf)
     removal = newRemoval()
+    counted_ = sumOf(ids.flatMap((id) => brought.get(id) ?? []))
     note = undefined
+    /** Nobody has begun. But where a thing is missing already, somebody else has been at work, and only the list says what lies there. */
+    const untouched = (side: Side, r: Fail): Removal => {
+      if (r.code !== MISSING) return { ...r, whole: true }
+      removal.asked.add(side)
+      return r
+    }
     let near: Ticketed | null = null
     let far: NetWeighed | null = null
     /** The agent weighs it all once more after the consent and before it uses it, so the consent has to last also that long. */
     let weighing = 0
     if (parts.near.length) {
       const r = await prepare(parts.near, ids.length)
-      if (!r.ok) return { ...r, whole: true }
+      if (!r.ok) return untouched('near', r)
       near = r.value
-      for (const l of near.left) removal.lies.set(l.id, l)
+      lieThere(near.left)
     }
     if (parts.far.length) {
       const since = Date.now()
       tell({ what: 'liczenie', done: parts.near.length, total: ids.length, far: true })
       const r = silent.far === null ? await net.weigh(parts.far) : said({ code: 'blad' }, silent.far)
-      if (!r.ok) return { ...r, whole: true }
+      if (!r.ok) return untouched('far', r)
       weighing = Date.now() - since
       far = r.value
       note = far.note
@@ -867,7 +891,9 @@ export function createBin(d: BinDeps): Bin {
     let removed: Purged = { files: 0, bytes: 0, left: [] }
     if (near) {
       asking = far && 'both'
-      const done = await removeNear(parts.near, near)
+      // The ticket is not about what was named while it was made.
+      const apart = new Set(stays.map((l) => l.id))
+      const done = await removeNear(parts.near.filter((id) => !apart.has(id)), near)
       asking = null
       if (!done.ok) {
         // Also what never got to the ticket, and what the network would have been asked for next.
@@ -936,7 +962,7 @@ export function createBin(d: BinDeps): Bin {
     if (r.ok) return r
     const odd = all.filter((m) => m.id && m.error).map((m) => m.path)
     // Otherwise the rest is back, so everything is at its place and there is nothing to tell apart.
-    const stayed = r.code === 'czesciowo' || r.waiting ? all.filter((m) => !m.id && m.code !== 'brak' && m.code !== UNKNOWN).map((m) => m.path) : []
+    const stayed = r.code === 'czesciowo' || r.waiting || r.unsure ? all.filter((m) => !m.id && m.code !== 'brak' && m.code !== UNKNOWN).map((m) => m.path) : []
     const unknown = all.filter((m) => m.code === UNKNOWN).map((m) => m.path)
     const nowhere = [...unknown, ...(r.nowhere ?? [])]
     const unasked = r.unsure ? [...unknown, ...(r.unasked ?? [])] : []
@@ -969,10 +995,11 @@ export function createBin(d: BinDeps): Bin {
       return r.ok ? r.value : some.map((id) => ({ id, code: r.code ?? 'blad', error: r.error }))
     }
     const first = await go(ids)
-    const begun = new Set(first.flatMap((b) => (b.error ? [] : (sets.get(b.id) ?? []))))
+    // Not beside a new one that has taken the name meanwhile.
+    const begun = new Set(first.flatMap((b) => (b.error || renamed(b, from) ? [] : (sets.get(b.id) ?? []))))
     const rest = first.flatMap((b) => (b.error && b.code !== UNKNOWN && begun.has(sets.get(b.id) ?? '') ? [b.id] : []))
     const again = new Map((rest.length ? await go(rest) : []).map((b) => [b.id, b]))
-    return first.map((b) => again.get(b.id) ?? b)
+    return first.map((b) => again.get(b.id) ?? b).map((b) => (b.code === MISSING ? { ...b, code: UNKNOWN } : b))
   }
 
   const eraseMoved = async (moved: readonly PutResult[], refused: readonly PutResult[] = [], { mates = new Map(), sets = new Map() }: Ties = {}): Promise<Erasing> => {
@@ -994,16 +1021,20 @@ export function createBin(d: BinDeps): Bin {
     const { error, code } = done.ok ? { error: '', code: undefined } : done
     if (done.ok || !done.whole) {
       const now = await judge(going)
-      const why = new Map((done.ok ? done.value.left : (done.left ?? [])).map((l) => [l.id, l]))
+      const why = new Map((done.ok ? done.value.left : (done.left ?? [])).flatMap((l) => (l.code === UNKNOWN ? [] : [[l.id, l]])))
       const lies = now.lies.map((id) => why.get(id) ?? removal.lies.get(id)!)
       if (!now.unknown.length && (done.ok || done.named || !lies.length)) return over(done.ok ? done.value : lies.length ? { files: 0, bytes: 0 } : { ...counted_, note }, lies)
       const halves = new Set([...lying.near, ...lying.far].flatMap((q) => (cut(q) ? [q.id] : [])))
+      // That a thing was left there does not say that all of it was: only a list read since then does.
+      const seen = new Set(SIDES.flatMap((side) => (last[side]?.ok ? lying[side].map((q) => q.id) : [])))
+      const doubted = lies.some((l) => removal.asked.has(sideOf(l.id)) && !seen.has(l.id))
       const some = now.gone.length > 0 || lies.some((l) => halves.has(l.id))
       const count = now.gone.length ? `Usunięto trwale: ${positions(now.gone.length)} z ${ids.length}.` : some ? 'Część plików jest już usunięta trwale.' : ''
       if (now.unknown.length) {
         const unasked = now.unknown.filter((id) => !removal.asked.has(sideOf(id)))
-        const unsure = some || unasked.length < now.unknown.length
-        const doubt = unasked.length < now.unknown.length ? `Nie wiadomo, czy coś ${some ? 'jeszcze ' : ''}zostało usunięte.` : `${unsure ? '' : `${NOTHING} `}Nie udało się sprawdzić, czy reszta leży w kwarantannie.`
+        const perhaps = doubted || unasked.length < now.unknown.length
+        const unsure = some || perhaps
+        const doubt = perhaps ? `Nie wiadomo, czy coś ${some ? 'jeszcze ' : ''}zostało usunięte.` : `${unsure ? '' : `${NOTHING} `}Nie udało się sprawdzić, czy reszta leży w kwarantannie.`
         return { ok: false, code, error: [error, count, doubt, 'Sprawdź to na ekranie „Kwarantanna”.'].filter(Boolean).join(' '), ...(unsure && { unsure }), nowhere: now.unknown.map(pathOf), ...(unsure && unasked.length && { unasked: unasked.map(pathOf) }), held: [...held, ...lies] }
       }
       if (some) {
@@ -1022,10 +1053,11 @@ export function createBin(d: BinDeps): Bin {
       else if (b.code !== UNKNOWN) removal.lies.set(b.id, { id: b.id, path: from.get(b.id)!, error: b.error })
     }
     const now = fatesOf(ids)
-    const apart = new Map([...now.unknown, ...now.home].map((id) => [sets.get(id), id]))
+    const others = new Map(back.flatMap((b) => ((as) => (as ? [[b.id, nameOf(as)] as const] : []))(renamed(b, from))))
+    const apart = new Map([...now.unknown, ...now.home, ...others.keys()].map((id) => [sets.get(id), id]))
     const left = now.lies.map((id) => {
       const mate = sets.has(id) ? apart.get(sets.get(id)) : undefined
-      return { ...removal.lies.get(id)!, ...(mate !== undefined && { error: torn(nameOf(from.get(mate)!), removal.home.has(mate)) }) }
+      return { ...removal.lies.get(id)!, ...(mate !== undefined && { error: torn(nameOf(from.get(mate)!), removal.home.has(mate), others.get(mate)) }) }
     })
     return { ok: false, code, error: `${error} ${backWords(back, from)}`, ...(now.unknown.length && { nowhere: now.unknown.map((id) => from.get(id)!) }), ...(left.length && { held: left }) }
   }

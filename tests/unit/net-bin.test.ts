@@ -600,6 +600,21 @@ describe('the journal of network disks', () => {
         expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\x'], error: expect.stringMatching(/W kwarantannie zostało: Z:\\film\\a\.mkv, Z:\\film\\b\.mkv\.$/) as string })
         expect(!r.ok && r.unasked).toBeUndefined()
       })
+      it('the word of rs-admin that a folder was left is no proof that nothing of it has gone', async () => {
+        let off = false
+        const t: ReturnType<typeof computer> = computer({
+          consent: (id) => (id === 'usługa' ? no('blad', 'Program rs-admin zakończył się kodem 7.') : null),
+          says: {
+            'q.purging': () => ((off = true), ok({ state: 'koniec', gone: 0, files: 0, bytes: 0, left: [{ id: 'q1', path: 'C:\\Temp\\folder', error: 'Plik jest otwarty w innym programie: C:\\Temp\\folder\\d.bin' }] })),
+            'q.list': () => (off ? NO_SERVICE() : null),
+            'q.allowBack': NO_SERVICE,
+            'net.list': () => (off ? OFF() : null)
+          }
+        })
+        const r = await late(t.b.eraseMeasured([{ ...local('folder')[0]!, files: 4 }, ...films('a')], 'Próba'))
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['Z:\\film\\a.mkv'], unasked: ['Z:\\film\\a.mkv'], error: expect.stringMatching(/Nie wiadomo, czy coś zostało usunięte\. .* W kwarantannie zostało: C:\\Temp\\folder\.$/) as string })
+        expect(!r.ok && r.error).not.toContain('Nic nie zostało usunięte')
+      })
       it('and when that look shows nothing, the network has still not been asked to remove', async () => {
         const r = await late(fallen(OFF).b.eraseMeasured([...local('x'), ...films('a', 'b')], 'Próba'))
         expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\x', 'Z:\\film\\a.mkv', 'Z:\\film\\b.mkv'], unasked: ['Z:\\film\\a.mkv', 'Z:\\film\\b.mkv'] })

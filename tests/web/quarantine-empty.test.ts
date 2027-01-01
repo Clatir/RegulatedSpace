@@ -106,4 +106,14 @@ describe('„Opróżnij kwarantannę”', () => {
     expect(plain('purge-error')).toContain('co innego')
     expect(at('purge-note')).toBeNull()
   })
+
+  it.each([true, false])('what may have gone is not said to lie there (the list can be read: %s)', async (readable) => {
+    const LOST = { id: 'nowy', path: NEW.path, code: 'nie-wiadomo', error: 'Nie wiadomo, czy ta rzecz została już usunięta. Sprawdź to na ekranie „Kwarantanna”.' }
+    window.rs.bin.list = async () => (readable ? { ok: true, value: { items: [], gaps: [] } } : { ok: false, error: 'Pomocnik nie odpowiada.' })
+    purge.mockResolvedValue({ ok: true, value: { files: 1, bytes: 100 * MB, left: [LOST] } })
+    await show([OLD, NEW])
+    await click('bin-empty-all')
+    await click('purge-confirm')
+    expect(plain('purge-dialog')).toBe(`Sprawdź, gdzie to teraz leżyUsunięto trwale: 1 plik, 100 MB.Nie wiadomo, gdzie to leży: 1 pozycja.${NEW.path}${LOST.error}Zamknij`)
+  })
 })

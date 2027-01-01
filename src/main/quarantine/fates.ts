@@ -21,8 +21,13 @@ export const noProof = (): Proof => ({ gone: new Set(), lies: new Map(), home: n
 export const fateOf = (id: string, p: Proof): Fate => (p.home.has(id) ? 'home' : p.lies.has(id) ? 'lies' : p.gone.has(id) ? 'gone' : 'unknown')
 
 export const unknownMate = (name: string): string => `nie wiadomo, gdzie jest plik „${name}” z tej samej bazy danych`
-/** Of a part of a database that lies in the quarantine without the rest. `known`: the other part is at its place; otherwise nobody knows. */
-export const torn = (name: string, known: boolean): string =>
-  known
+/**
+ * Of a part of a database that lies in the quarantine without the rest. `known`: the other part is at its place; otherwise nobody knows.
+ * `as`: the name it came back under, for a new one had its own by then, and the two do not belong together.
+ */
+export const torn = (name: string, known: boolean, as?: string): string =>
+  as
+    ? `Leży w kwarantannie. Plik „${name}” z tej samej bazy danych wrócił jako „${as}”, bo jego nazwę zajął w tym czasie nowy plik. Nie przywracaj tej części obok niego.`
+    : known
     ? `Leży w kwarantannie, choć plik „${name}” z tej samej bazy danych jest na swoim miejscu. Przywróć go stamtąd, zanim otworzysz program.`
     : `Leży w kwarantannie, ale ${unknownMate(name)}. Sprawdź to na ekranie „Kwarantanna”, zanim otworzysz program.`

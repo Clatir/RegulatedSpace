@@ -47,7 +47,7 @@ export interface Erased {
 /** A thing that was moved to be removed for good and now lies in the quarantine whole. */
 export type Waiting = Pick<QuarantineItem, 'id' | 'path' | 'files' | 'bytes' | 'shared'>
 /**
- * `stayed`: when only a part was removed (`czesciowo`), the paths that never left their place. `waiting`: nothing was removed, and
+ * `stayed`: when only a part was removed (`czesciowo`) or may have been (`unsure`), the paths that never left their place. `waiting`: nothing was removed, and
  * these lie in the quarantine: the person says whether to ask Windows once more or to put them back. `unsure`: a part may be gone, and
  * the quarantine itself says what is left.
  * `nowhere`: what nobody knows the place of (`UNKNOWN`), whatever the code; no screen offers it again with the size it had. `unasked`:

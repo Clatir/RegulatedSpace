@@ -954,6 +954,14 @@ describe('a database that Windows was not allowed to remove', () => {
     const [d] = await t.forGood('temp')
     expect(why(d!).find(([name]) => name === 'b.db-wal')![2]).toBe('Leży w kwarantannie, ale nie wiadomo, gdzie jest plik „b.db” z tej samej bazy danych. Sprawdź to na ekranie „Kwarantanna”, zanim otworzysz program.')
   })
+  it('does not send the rest after a part that had to come back under another name', async () => {
+    let asked = 0
+    const t = refused(db, { back: (p) => (p.endsWith('-wal') ? (asked++, { code: 'blad', error: 'Nie da się tam pisać.' }) : p.endsWith('b.db') ? { path: p.replace('b.db', 'b (przywrócone).db') } : undefined) })
+    const [d] = await t.forGood('temp')
+    expect(left(t)).toEqual(['b.db-wal'])
+    expect(why(d!)).toEqual([['b.db-wal', t.lying[0]!.id, 'Leży w kwarantannie. Plik „b.db” z tej samej bazy danych wrócił jako „b (przywrócone).db”, bo jego nazwę zajął w tym czasie nowy plik. Nie przywracaj tej części obok niego.']])
+    expect(asked).toBe(1)
+  })
   it('after a part was removed, names all that is left or nothing', async () => {
     const t: ReturnType<typeof setup> = setup({ consent: () => (t.purged(t.lying.slice(0, 1)), no('blad', 'Program rs-admin zakończył się kodem 1.')), disks: [{ letter: 'C', tree: local({ Temp: { ...many, 'z.1': file(1), 'z.2': file(1), 'z.3': file(1) } }) }], dies: (cmd, call) => (cmd === 'q.put' && call === 2 ? 1 : undefined) })
     const [d] = await t.forGood('temp')

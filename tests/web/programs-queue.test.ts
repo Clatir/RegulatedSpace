@@ -399,6 +399,20 @@ describe('wynik', () => {
     expect(at('leftovers-refused')!.textContent).toBe(`${held}Inny program ma to otwarte.`)
   })
 
+  it('po usuwaniu, którego końca nie widać, na liście zostaje tylko to, co nie opuściło swojego miejsca', async () => {
+    const [gone, lies, lost, held] = ['C:\\Dane\\usuniety', 'C:\\Dane\\lezy', 'D:\\Dane\\los', 'C:\\Dane\\zajety']
+    for (const code of ['blad', undefined]) {
+      ;(window.rs as unknown as { bin: unknown }).bin = { eraseMeasured: async () => ({ ok: false, code, error: 'Usunięto trwale: 1 pozycja z 3.', unsure: true, nowhere: [lost], stayed: [held] }) }
+      usePrograms.setState({ finished: { program: row('a'), result: { gone: true, launcher: false, leftovers: [gone, lies, lost, held].map((p) => left(p!)), gaps: [] } } })
+      await show(h(FinishedDialog))
+      for (const box of document.querySelectorAll('[data-testid="leftover"] input')) await press(box)
+      await press(at('leftovers-erase'))
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="leftover"]')]
+      expect(rows.map((r) => [r.textContent!.includes(held!), r.querySelector('input')!.checked]), code).toEqual([[true, false]])
+      await show(null)
+    }
+  })
+
   it('po nieudanym „Usuń trwale” folder o nieznanym losie też schodzi z listy, a reszta zostaje zaznaczona', async () => {
     const [lost, back] = ['C:\\Dane\\los', 'C:\\Dane\\wrocil']
     for (const code of ['przerwane', 'zgoda']) {

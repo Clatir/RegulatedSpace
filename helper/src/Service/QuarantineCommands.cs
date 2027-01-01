@@ -1013,6 +1013,7 @@ namespace RegulatedSpace
             long moved = Json.Long(o, "movedAt", 0);
             JObj entry = new JObj().Set("id", Json.Str(o, "id")).Set("at", Json.Long(o, "at", 0)).Set("what", what).Set("summary", summary).Set("path", other ? null : path)
                 .Set("files", Json.Long(o, "files", 0)).Set("bytes", Json.Long(o, "bytes", 0)).Set("ok", Json.Bool(o, "ok", false)).Set("undo", undo);
+            if (!other && item != null && (what == QuarantineJournal.Moved || what == QuarantineJournal.Restored || what == QuarantineJournal.Purged)) entry.Set("item", item);
             object stayed;
             if (o.TryGetValue("stayed", out stayed)) entry.Set("stayed", stayed);
             // Before 1.1.5 such a line had the numbers of the whole thing, and how much of it had gone nobody wrote down.

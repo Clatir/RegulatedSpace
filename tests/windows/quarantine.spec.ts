@@ -1312,6 +1312,8 @@ test('rzeczy innego konta Windowsa: lista mówi tylko, ile ich jest, a przywróc
     // The journal has a line for it, or its pages would not fit together, and the line names nothing.
     const lines = await journal(2)
     expect(lines).toMatchObject([{ path: `${mine}\\list.txt`, undo: { id: own!.id } }, { what: 'przeniesienie', summary: 'Rzecz innego konta Windowsa', path: null, undo: null }])
+    // Not even its number.
+    expect(lines.map((l) => 'item' in l)).toEqual([true, false])
     expect(JSON.stringify(lines)).not.toContain('Profil obcego')
     // Nor does the sentence about one whose description is not believed.
     const theirEntry = `${HOLD}\\${theirs!.id}`
@@ -2749,7 +2751,7 @@ test('jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zosta
   expect(t).toMatchObject({ files: 3, paths: [`${dir}\\późny`, `${dir}\\jeden.txt`, `${dir}\\dwa.txt`] })
   expect(t.left).toEqual([
     { id: bad!.id, path: `${dir}\\zły`, code: 'zmienione', error: expect.stringMatching(/przybyło plików/) },
-    { id: nobody, code: 'blad', error: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz/) }
+    { id: nobody, code: 'nie-wiadomo', error: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz/) }
   ])
   // Before the consent nobody works on it, and there is nothing to end.
   expect(await purging(t)).toMatchObject({ state: 'zgoda' })
@@ -2874,7 +2876,7 @@ test('przerwane usuwanie: dziennik mówi, ile zniknęło i ile zostało, a nast�
     await new Promise((go) => hold.once('exit', go))
     const stayed = await left(id)
     expect(stayed.files).toBe(1)
-    expect((await journal(1))[0]).toMatchObject({ what: 'usuniecie', path, ok: false, files: 2, bytes: bytes - stayed.bytes, stayed, undo: null })
+    expect((await journal(1))[0]).toMatchObject({ what: 'usuniecie', path, ok: false, files: 2, bytes: bytes - stayed.bytes, stayed, undo: null, item: id })
     if (end === 'przywrocenie') await back(id)
     else expect(purge(await ticket(id))).toBe(0)
     expect((await journal(1))[0]).toMatchObject({ what: end, path, ok: true, ...stayed })
@@ -2978,7 +2980,7 @@ test('odpowiedź o tysiącach rzeczy, które nie mogą zniknąć, mieści się w
   expect(Buffer.byteLength(JSON.stringify(r))).toBeLessThan(1000 * 1024)
   const left = r.left as { id: string; error?: string }[]
   expect(left.map((l) => l.id)).toEqual(ids)
-  expect(left[0]).toMatchObject({ code: 'blad', error: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz/) })
+  expect(left[0]).toMatchObject({ code: 'nie-wiadomo', error: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz/) })
 })
 
 test('jedna zgoda na rzeczy podane w częściach: suma jest wspólna, a cudzy albo stary szkic nic nie znaczy', async () => {
@@ -3804,8 +3806,8 @@ test('dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co je
   await back(a!.id!)
   const page = await good('journal.list', { offset: 0, limit: 2 })
   expect(page.total).toBe(Number(total) + 3)
-  expect(page.entries).toMatchObject([{ what: 'przywrocenie', path: `${dir}\\a`, undo: null, ok: true }, { what: 'przeniesienie', path: `${dir}\\b`, summary: 'Przeniesiono do kwarantanny: b', undo: { kind: 'kwarantanna', id: b!.id } }])
-  expect((await good('journal.list', { offset: 2, limit: 1 })).entries).toMatchObject([{ what: 'przeniesienie', path: `${dir}\\a`, undo: null }])
+  expect(page.entries).toMatchObject([{ what: 'przywrocenie', path: `${dir}\\a`, undo: null, ok: true, item: a!.id }, { what: 'przeniesienie', path: `${dir}\\b`, summary: 'Przeniesiono do kwarantanny: b', undo: { kind: 'kwarantanna', id: b!.id }, item: b!.id }])
+  expect((await good('journal.list', { offset: 2, limit: 1 })).entries).toMatchObject([{ what: 'przeniesienie', path: `${dir}\\a`, undo: null, item: a!.id }])
   for (const args of [{ offset: -1, limit: 1 }, { offset: 0, limit: 0 }, { offset: 0, limit: 2001 }]) expect(await pipe.ask('journal.list', args)).toMatchObject({ ok: false, code: 'argument' })
   await back(b!.id!)
 })

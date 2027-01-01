@@ -99,7 +99,7 @@ namespace RegulatedSpace
         {
             if (told != null && told.Ended(item)) return Over();
             if (told == null || !told.Lies(item))
-                return new Refusal(Codes.Failed, "Nie wiadomo, gdzie jest ta rzecz: nie ma jej na podłączonych dyskach, a dziennik" + (told == null ? "a nie da się teraz odczytać" : " nic o niej nie mówi") + ". Jeśli leży na dysku, który nie jest podłączony, podłącz go i spróbuj jeszcze raz.");
+                return new Refusal(QuarantineExit.Unknown, "Nie wiadomo, gdzie jest ta rzecz: nie ma jej na podłączonych dyskach, a dziennik" + (told == null ? "a nie da się teraz odczytać" : " nic o niej nie mówi") + ". Jeśli leży na dysku, który nie jest podłączony, podłącz go i spróbuj jeszcze raz.");
             string path = told.PathOf(item);
             string was = path == null || path.Length < 2 || path[1] != ':' || others(path) ? "" : " (miał literę " + path.Substring(0, 2) + ")";
             return new Refusal(Codes.Failed, "Ta rzecz leży w kwarantannie na dysku, który nie jest teraz podłączony albo nie daje się odczytać" + was + ". Podłącz go i spróbuj jeszcze raz.");

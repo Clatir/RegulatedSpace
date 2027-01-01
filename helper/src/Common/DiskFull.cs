@@ -42,13 +42,7 @@ namespace RegulatedSpace
         public static T Said<T>(string letter, Func<T> work)
         {
             try { return work(); }
-            catch (Win32Exception e)
-            {
-                if (!Is(e)) throw;
-                Log.Error("pełny dysk: " + e.Message);
-                throw new DiskFull(letter);
-            }
-            catch (IOException e)
+            catch (Exception e)
             {
                 if (!Is(e)) throw;
                 Log.Error("pełny dysk: " + e.Message);

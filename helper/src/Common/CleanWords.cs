@@ -21,7 +21,7 @@ namespace RegulatedSpace
             const string end = ", bez cofnięcia";
             if (kind == Components) return "Sprzątanie zastąpionych wersji składników Windowsa" + end;
             if (kind == OldWindows) return "Usunięcie poprzedniego Windowsa" + From(letters) + end;
-            return "Opróżnienie Kosza" + Disks(letters, " na dysku ", " na dysku ") + end;
+            return "Opróżnienie Kosza" + On(letters) + end;
         }
 
         /// <summary>The sentence of the journal, once Windows has worked; `code` = how it ended (ExitCode).</summary>

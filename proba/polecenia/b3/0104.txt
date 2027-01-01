@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+$s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','') }
+'ta sama usluga: ' + ((Suma 'C:\Program Files\RegulatedSpace Test\rs-service.exe') -eq (Suma 'C:\rs\z4\build\helper-test\rs-service.exe'))
+Get-Content C:\rs\z4-test.txt -Encoding utf8 | Select-String "^ +(ok|x|-) |passed|failed|KONIEC|w po.owie|punkt" | Select-Object -Last 30 | Out-String -Width 190
+XX

@@ -1,0 +1,7 @@
+> klik 763 271  [0.3 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.1 s]
+> ps gc C:\ProgramData\RegulatedSpace\log\service.log | select -last 1 | % { $_.Substring(0,[Math]::Min(700,$_.Length)) }; fsutil volume diskfree E: | sele …  [2.2 s]
+2027-01-01T01:26:57.413Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): folder kwarantanny: 0xC000007F  |    at RegulatedSpace.QuarantineStore.Open(VolumeFacts v, String testRoot, Boolean create, QuarantineGaps gaps)  |    at RegulatedSpace.QuarantineMover.StoreOf(VolumeFacts v, Boolean create)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass24.<>c__DisplayClass26.<>c__DisplayClass28.<Put>b__22()  |    at Regulate
+Total free bytes                :           0 (  0,0 KB)
+True

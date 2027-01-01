@@ -1,0 +1,42 @@
+> limit 280  [0.0 s]
+> ps $ErrorActionPreference='Continue' …  [15.8 s]
+pobrane 339 ms 
+The operation completed successfully. 
+import 4715 ms
+(40/40) Installing samba-server (4.15.13-r0)
+Executing busybox-1.35.0-r17.trigger
+OK: 44 MiB in 54 packages
+Version 4.15.13
+Linux runnervm8z2it 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 Linux
+/dev/sdd               1006.9G     46.3M    955.6G   0% /
+apk 9834 ms
+pobrane 9950 ms 
+The operation completed successfully. 
+import 13179 ms
+(49/49) Installing samba-server (4.23.15-r0)
+Executing busybox-1.37.0-r31.trigger
+OK: 60.7 MiB in 65 packages
+Version 4.23.15
+Linux runnervm8z2it 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 Linux
+/dev/sde               1006.9G     64.4M    955.6G   0% /
+apk 15300 ms
+  NAME            STATE           VERSION
+* rs-samba-old    Running         2
+  rs-samba-new    Running         2
+
+[błędy] Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\ProgramData\proba-s.ps1:9 char:43
++  "pobrane $($w.ElapsedMilliseconds) ms $((Get-FileHash $f).Hash)"
++                                           ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\ProgramData\proba-s.ps1:9 char:43
++  "pobrane $($w.ElapsedMilliseconds) ms $((Get-FileHash $f).Hash)"
++                                           ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+> bez-zrzutu   [0.0 s]

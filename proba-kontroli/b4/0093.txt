@@ -1,0 +1,12 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 10 | % { $_.Substring(0, [Math]::Min(400, $_.Length)) }  [0.2 s]
+04:39:20.930 cisza po 2509 ms
+04:39:33.725 WYNIK {"op":"przywroc","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":11186,"koniec":"Przywrócono: 5 000 pozycji.×","etapy":[[11,"bin-progress: Przywracam na miejsce: 0 z 5 000Przerwij"],[11174,""],[11186,"dymek: Przywrócono: 5 000 pozycji.×"]],"pts":[[11,"bin-progress: Przywracam na miejsce: 0 z 5 000Przerwij"],[1309,"bin-progress: Przywracam 
+04:39:36.265 cisza po 2514 ms
+04:39:40.944 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+04:39:58.032 cisza po 3016 ms
+04:40:02.832 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":3336,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy":[[3,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[7,"bin-progress: Liczę, co zniknie: 0 z 5 000Przerwij ¦ okno: Trwałe usuwanie"],[804,"bin-progress: Czekam na odpowiedź w oknie zgody 
+04:40:06.608 cisza po 2527 ms
+04:40:11.349 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+04:40:15.081 cisza po 2516 ms
+04:40:31.693 WYNIK {"op":"usun-trwale-z-dysku","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":15317,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy":[[24,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć zaznaczone: 5 000 pozycji?"],[28,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny: 0 z 5 000Przerwij ¦ okno: Usunąć zaznacz
+> bez-zrzutu   [0.0 s]

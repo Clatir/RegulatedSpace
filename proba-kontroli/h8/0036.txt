@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-skroty.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($ …  [4.3 s]
+cale 4x1GB     MB/s           base   mediana      153  (138..164, 5)
+cale 4x1GB     MB/s           s3     mediana      150  (133..168, 5)
+cale 4x1GB     MB/s           s3_4   mediana      335  (326..384, 5)
+cale 4x1GB     ms             base   mediana    28075  (26259..31117, 5)
+cale 4x1GB     ms             s3     mediana    28540  (25602..32345, 5)
+cale 4x1GB     ms             s3_4   mediana    12816  (11186..13176, 5)
+cale 60x8MB    MB/s           base   mediana      148  (118..166, 5)
+cale 60x8MB    MB/s           s3     mediana      337  (312..351, 5)
+cale 60x8MB    MB/s           s3_4   mediana      328  (309..369, 5)
+cale 60x8MB    ms             base   mediana     3402  (3027..4251, 5)
+cale 60x8MB    ms             s3     mediana     1495  (1435..1614, 5)
+cale 60x8MB    ms             s3_4   mediana     1532  (1364..1628, 5)
+konce 1500     MB/s           base   mediana     26.3  (5.6..28.3, 5)
+konce 1500     MB/s           s3     mediana     58.3  (57.1..63.4, 5)
+konce 1500     MB/s           s3_4   mediana     62.2  (60.1..63.5, 5)
+konce 1500     ms             base   mediana     7468  (6945..34910, 5)
+konce 1500     ms             s3     mediana     3374  (3101..3441, 5)
+konce 1500     ms             s3_4   mediana     3160  (3095..3273, 5)
+plikow z bledem 0 0 0

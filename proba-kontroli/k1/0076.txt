@@ -1,0 +1,5 @@
+> klik 290 93  [0.3 s]
+> tekst Firefox  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 400 244  [0.3 s]
+> czekaj 2  [2.0 s]

@@ -14,7 +14,7 @@ Poprawki po kontroli programu na prawdziwych komputerach z Windows 11: program m
 - „Duplikaty”: programy i rozszerzenia z ukrytych folderów profilu (na przykład `.vscode`) można zaznaczyć tylko pojedynczo.
 - Pomocnik przerwał pracę w trakcie czyszczenia albo przywracania: program sprawdza, co naprawdę trafiło do kwarantanny, podaje prawdziwą liczbę, a „Cofnij”
   przywraca wszystko. Gdy nie da się tego sprawdzić, pisze „nie wiadomo” i pokazuje, o które rzeczy chodzi.
-- Dziennik mówi, ile plików naprawdę zniknęło, a ile zostało, gdy trwałe usuwanie zostało przerwane. Pokazuje też opróżnienie Kosza i sprzątanie Windowsa.
+- Dziennik mówi, ile plików naprawdę zniknęło, a ile zostało, gdy trwałe usuwanie zostało przerwane. Pokazuje też opróżnienie Kosza i sprzątanie Windowsa. Zgadza się z dyskiem także po zaniku prądu.
 - Rzecz na odłączonym dysku i całkiem pełny dysk: zwykłe zdanie, co się stało i co zrobić, zamiast „nie ma tej rzeczy” albo numeru błędu.
 - „Programy”: po odinstalowaniu przeglądarki program pokazuje jej profil. Nic nie jest zaznaczone, a okno ostrzega o hasłach, zakładkach i historii.
   Folder, z którego korzysta inny zainstalowany program tego samego wydawcy, nie jest proponowany.

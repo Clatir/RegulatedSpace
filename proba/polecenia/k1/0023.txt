@@ -1,0 +1,18 @@
+psu <<X
+$b=New-Object byte[] 3145728; (New-Object Random 5).NextBytes($b)
+[IO.File]::WriteAllBytes('C:\Users\Test\Desktop\plik z EA.zip',$b); [IO.File]::WriteAllBytes('C:\Users\Test\Desktop\plik bez EA.zip',$b)
+& C:\ProgramData\kier\ea.ps1 'C:\Users\Test\Desktop\plik z EA.zip'
+attrib 'C:\Users\Test\Desktop\plik*'
+fsutil file queryEA 'C:\Users\Test\Desktop\plik z EA.zip' | select -first 4
+fsutil file queryEA 'C:\Users\Test\Desktop\plik bez EA.zip' | select -first 4
+fsutil file queryEA 'C:\Users\Test\Downloads\RegulatedSpace-Setup.exe'
+X
+klik 58 85
+czekaj 1
+klik 300 140
+czekaj 1
+klik 450 105
+czekaj 25
+spokoj 120
+klik 723 293
+czekaj 2

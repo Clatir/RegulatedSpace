@@ -1,0 +1,2 @@
+kolko 620 600 -7
+czekaj 1

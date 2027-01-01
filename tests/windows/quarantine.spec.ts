@@ -959,9 +959,10 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
 
 test('plik i folder z atrybutem rozszerzonym przechodzą całą drogę: skan, „Duplikaty”, „Przenieś”, kwarantanna, „Cofnij”', async () => {
   const dir = fresh('Z atrybutem')
+  // The test build writes below the place of the test, never into that folder itself.
   const place = `${ROOT}\\z-atrybutem`
   rmSync(place, { recursive: true, force: true })
-  mkdirSync(place, { recursive: true })
+  mkdirSync(`${place}\\Cel`, { recursive: true })
   const folder = `${dir}\\Folder`
   mkdirSync(folder)
   const content = Buffer.alloc(300_000, 5)
@@ -993,7 +994,7 @@ test('plik i folder z atrybutem rozszerzonym przechodzą całą drogę: skan, �
     expect(digests.map((d) => d.digest ?? d.error)).toEqual([sha, sha])
 
     for (const [i, path] of [folder, paths[0]!].entries()) {
-      const to = `${place}\\${i}`
+      const to = `${place}\\Cel\\${i}`
       const [counted] = await measure(path)
       const move = await agent.ask('move.start', { path, to, test: { from: DRIVE, to: place } })
       expect(move, JSON.stringify(move)).toMatchObject({ ok: true })

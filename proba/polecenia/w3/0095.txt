@@ -1,0 +1,15 @@
+limit 300
+wroc nowy
+czekaj 4
+psu $f='C:\Users\Test\Downloads\7z2409-x64.exe'; (gi $f).LastAccessTime=[datetime]'2025-11-03'; (gi $f).LastAccessTime; fsutil file queryEA $f | sls 'Ea Name'
+klik 145 119
+czekaj 3
+klik 495 139
+czekaj 20
+klik 168 221
+czekaj 20
+kolko 800 600 12
+czekaj 1
+kolko 800 600 -5
+czekaj 2
+zrzut

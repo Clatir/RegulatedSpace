@@ -1,0 +1,39 @@
+siec off
+klik 1415 10
+czekaj 4
+ps Stop-Service w32time -Force -ea 0; Set-Service w32time -StartupType Disabled; Set-Date '2027-07-05 12:00:00'
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 15
+klik 72 153
+czekaj 10
+klik 483 93
+czekaj 3
+zrzut
+klik 72 85
+czekaj 2
+klik 451 106
+czekaj 20
+spokoj 120
+klik 657 314
+czekaj 3
+klik 412 472
+czekaj 3
+zrzut
+ps Get-Date
+klik 1415 10
+czekaj 4
+ps Set-Date '2028-01-02 00:10:00'
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 15
+klik 72 51
+czekaj 6
+zrzut
+klik 72 221
+czekaj 5
+zrzut
+klik 72 255
+czekaj 5
+klik 327 93
+czekaj 3
+zrzut
+ps Get-Date

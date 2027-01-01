@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> limit 340  [0.0 s]
+> ps '@echo off …  [54.6 s]
+stare ustawienia: False, stara kopia: False
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 535 ms, rs-admin 1465 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 129 ms, rs-admin 1592 ms
+  ok 1 tests\windows\system-czas-d.spec.ts:187:31 › D: removing for good, run 1 (13.4s)
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 510 ms, rs-admin 1452 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 169 ms, rs-admin 1647 ms
+  ok 2 tests\windows\system-czas-d.spec.ts:187:31 › D: removing for good, run 2 (12.6s)
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 468 ms, rs-admin 1417 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 160 ms, rs-admin 1501 ms
+  ok 3 tests\windows\system-czas-d.spec.ts:187:31 › D: removing for good, run 3 (12.3s)
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 455 ms, rs-admin 1389 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 116 ms, rs-admin 1632 ms
+  ok 4 tests\windows\system-czas-d.spec.ts:187:31 › D: removing for good, run 4 (12.3s)
+  4 passed (52.4s)
+KONIEC 0

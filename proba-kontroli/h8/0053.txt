@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-rozne.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f …  [2.2 s]
+tasks.list     a pierwszy     base   mediana      840  (637..1607, 6)
+tasks.list     a pierwszy     s8     mediana      324  (295..388, 6)
+tasks.list     b drugi        base   mediana      718  (627..758, 6)
+tasks.list     b drugi        s8     mediana      335  (297..662, 6)
+tasks.list     c trzeci       base   mediana      750  (689..886, 6)
+tasks.list     c trzeci       s8     mediana      319  (263..365, 6)
+roznych odpowiedzi 1: base+s8
+C:\rs\koszp-base.exe
+C:\rs\koszp-s8.exe
+== base
+program: 3560 ms, procesor 5719, zostalo 0
+program: 3260 ms, procesor 5422, zostalo 0
+== s8
+program: 1910 ms, procesor 3953, zostalo 0
+program: 1933 ms, procesor 4016, zostalo 0
+== base
+program: 3210 ms, procesor 5156, zostalo 0
+program: 3242 ms, procesor 5047, zostalo 0
+== s8
+program: 1888 ms, procesor 3781, zostalo 0
+program: 1879 ms, procesor 3906, zostalo 0
+== base
+program: 3154 ms, procesor 5266, zostalo 0
+program: 3758 ms, procesor 5453, zostalo 0
+== s8

@@ -1,0 +1,10 @@
+klik 1365 453
+czekaj 3
+zrzut
+ps (gi C:\Users\Test\Narzedzia\*.exe | % {"$($_.Name) $($_.Length)"})
+kolko 800 700 40
+czekaj 1
+zrzut
+kolko 800 700 40
+czekaj 1
+zrzut

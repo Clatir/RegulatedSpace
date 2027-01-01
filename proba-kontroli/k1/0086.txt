@@ -1,0 +1,23 @@
+> klik 1014 343  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> klik 618 606  [0.4 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc.ps1 25 | sls 'helper.exe|uninst|Un_A|consent|msiexec'  [5.0 s]
+
+02:27:04.366 START   7812 rodzic   5048 C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:27:04.671 START   5592 rodzic   6032 C:\Windows\System32\consent.exe
+02:27:08.012 KONIEC  5592                C:\Windows\System32\consent.exe
+02:27:08.031 START    556 rodzic   7812 C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:27:09.139 START  10524 rodzic    556 C:\Program Files\Mozilla Firefox\uninstall\uninstaller.exe
+02:27:09.773 START   7020 rodzic  10524 C:\Users\Test\AppData\Local\Temp\~nsuA.tmp\Un_A.exe
+02:27:09.793 KONIEC 10524                C:\Program Files\Mozilla Firefox\uninstall\uninstaller.exe
+02:27:09.804 KONIEC   556                C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:27:09.938 KONIEC  7812                C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:27:23.175 START   4232 rodzic   3328 C:\Program Files (x86)\Common Files\Adobe\ARM\1.0\Temp\1962227911\AdobeARMHelpe
+r.exe
+02:27:23.216 START   4536 rodzic   3320 C:\Program Files\Qemu-ga\gspawn-win64-helper.exe
+02:27:23.321 KONIEC  4536                C:\Program Files\Qemu-ga\gspawn-win64-helper.exe
+02:27:24.440 START   2992 rodzic    920 C:\Windows\System32\msiexec.exe
+02:27:25.296 START   1076 rodzic   2992 C:\Windows\SysWOW64\msiexec.exe

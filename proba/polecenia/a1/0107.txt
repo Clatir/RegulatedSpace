@@ -1,0 +1,25 @@
+siec on
+czekaj 20
+klawisz esc
+czekaj 1
+prawy 300 393
+czekaj 2
+klik 485 552
+czekaj 3
+klik 1021 157
+czekaj 3
+tekst D:\
+klawisz enter
+czekaj 2
+klawisz enter
+czekaj 4
+zrzut
+klik 1019 285
+czekaj 2
+siec off
+zrzut
+czekaj 30
+zrzut
+czekaj 60
+zrzut
+ps gci D:\ -Force | ft Name,LastWriteTime -auto | out-string

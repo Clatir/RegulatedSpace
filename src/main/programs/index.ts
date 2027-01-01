@@ -15,7 +15,7 @@ import type { Busy } from '../features'
 import type { ProgramFolders } from '@scan/owned'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
-import { createQueue } from './queue'
+import { createQueue, NOT_OPENED } from './queue'
 
 /** An uninstaller waits for a person; the agent itself ends the waiting after an hour. */
 const UNINSTALL_MS = 65 * 60_000
@@ -299,12 +299,14 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     recheck: true
   })
 
+  const notOpened = (why: string): { ok: false; code: string; error: string } => ({ ok: false, code: NOT_OPENED, error: `${why} Deinstalator się nie otworzył, więc z tym programem nic się nie stało.` })
+
   const uninstall = async (id: string): Promise<Outcome<UninstallResult>> => {
     // The agent reads the entry itself before it starts anything, so here the list on view is enough.
     let program = last.find((e) => e.id === id)
     if (!program) {
       const now = await installed()
-      if (!now.ok) return now
+      if (!now.ok) return now.code === 'agent' ? notOpened(now.error) : now
       program = now.value.entries.find((e) => e.id === id)
     }
     if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
@@ -314,10 +316,12 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       forget()
       if (!r.ok) {
         const no = said(r, 'Nie udało się uruchomić deinstalatora.')
+        if (r.sent === false) return notOpened(no.error)
         if (no.code !== 'agent') return no
         open.set(id, program)
         unended.add(id)
-        return { ...no, error: `${no.error} Nie wiadomo, czy deinstalator programu „${program.name}” się skończył. Jego okno może być nadal otwarte.` }
+        // It stays in the row of the queue, so only what will be true later as well.
+        return { ...no, error: `${no.error} RegulatedSpace przestał czekać na deinstalator programu „${program.name}”, więc nie wie, czy skończył. Jeśli jego okno jest otwarte, dokończ w nim.` }
       }
       const gone = r.gone === true
       const unsure = r.waited === false

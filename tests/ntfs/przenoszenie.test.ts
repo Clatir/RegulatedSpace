@@ -129,6 +129,14 @@ describe('moving to another disk', () => {
     expect(net(['B 123|Nazwa jest niepoprawna.', 'B 5|Odmowa dostępu.'])).toEqual(['Serwer nie przyjmuje takiej nazwy: „CON”.', 'Serwer nie przyjmuje takiej nazwy: „CON”. Odpowiedź serwera: Odmowa dostępu.'])
   })
 
+  it('calls a server gone for the same answers of Windows in the moving and in the quarantine', () => {
+    // The way is broken, the waiting was given up, the open file was lost with the connection.
+    const gone = [6, 51, 53, 54, 55, 58, 59, 64, 67, 70, 71, 121, 170, 240, 995, 1167, 1201, 1203, 1222, 1225, 1231, 1232, 1233, 1236, 1237, 1265, 1326, 1460, 2250, 2404]
+    expect(net([`G ${gone.join(' ')}`])).toEqual([gone.map((n) => `${n}++`).join(' ')])
+    // A refusal is an answer, and a bad disk of this computer is no server.
+    expect(net(['G 2 5 32 87 112 145 183', 'G 23 1117 1393'])).toEqual(['2-- 5-- 32-- 87-- 112-- 145-- 183--', '23-+ 1117-+ 1393-+'])
+  })
+
   it('takes two ways for one place only when what it wrote there is seen from both', () => {
     // Folders as number/date from the root down; `f:t` = seen from that one of the first way below that one of the second.
     expect(net(['D 5/1,7/1|5/1,7/1,8/1|1:1'])[0]).toContain('do samej siebie')

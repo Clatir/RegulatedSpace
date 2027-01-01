@@ -37,7 +37,12 @@ function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?:
   let version = 1
   let n = 0
   const journal = o.journal ?? []
-  const note = (what: JournalEntry['what'], path: string): void => void journal.unshift({ id: `j${journal.length}`, at: Date.now() + journal.length, what, summary: '', path, files: 1, bytes: 1, ok: true, undo: null })
+  const note = (what: JournalEntry['what'], path: string, item?: string): void => void journal.unshift({ id: `j${journal.length}`, at: Date.now() + journal.length, what, summary: '', path, files: 1, bytes: 1, ok: true, undo: null, ...(item && { item }) })
+  /** So many of the first ones go for good: rs-admin writes each down, and what it has no time to, the service before its next list. */
+  const purged = (n: number): void => {
+    for (const q of lying.slice(0, n)) note('usuniecie', q.path, q.id)
+    lying = lying.slice(n)
+  }
   let asked: { path: string; bytes: number; files: number }[] = []
   const service = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
     calls.push([cmd, args])
@@ -113,14 +118,13 @@ function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?:
     await o.takes?.()
     const r = (ticketId === 'pozwolenie' ? o.allow?.() : ticketId === 'powrót' ? o.allowBack?.() : o.consent?.()) ?? ok()
     if (r.ok && ticketId === 't1') {
-      for (const q of lying) note('usuniecie', q.path)
-      lying = []
+      purged(lying.length)
     }
     return r
   }
   const b = createBin({ link: { service, consent, agent: async (cmd) => (cmd === 'volumes' ? ok({ volumes: [], silent: [] }) : ((await o.far?.()) ?? ok({ items: [], total: 0, version: 1, gaps: [] }))) }, books: createNetBooks({ journal: join(dir, 'net-journal.json'), bins: join(dir, 'net-bins.json'), purges: join(dir, 'net-purges.json'), moves: join(dir, 'net-moves.json'), log: () => undefined }), engine: later(engine), settings: () => ({ keep: o.keep ?? [], problem: o.problem }), awake: (work) => work(), log: () => undefined })
   const node = (path: string): number => engine.places([path])[0]!.node
-  return { b, engine, calls, node, lie: (items: QuarantineItem[]) => void (lying = items), lying: () => lying, names: () => calls.map(([c]) => c) }
+  return { b, engine, calls, node, purged, lie: (items: QuarantineItem[]) => void (lying = items), lying: () => lying, names: () => calls.map(([c]) => c) }
 }
 
 describe('the quarantine', () => {
@@ -172,7 +176,7 @@ describe('the quarantine', () => {
   })
   it('after a removal that began and did not end, says what is gone and puts nothing back', async () => {
     let t: ReturnType<typeof bin>
-    t = bin({ consent: () => (t.lie(t.lying().slice(1)), no('blad', 'Części rzeczy nie udało się usunąć.')) })
+    t = bin({ consent: () => (t.purged(1), no('blad', 'Części rzeczy nie udało się usunąć.')) })
     const r = await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })
     expect(r).toMatchObject({ ok: false, code: 'czesciowo' })
     expect(!r.ok && r.error).toContain('Usunięto trwale: 1\u00a0pozycja z 2. Reszta leży w kwarantannie')
@@ -180,12 +184,12 @@ describe('the quarantine', () => {
     expect(t.lying()).toHaveLength(1)
     // Half of a folder is no folder to give back.
     let h: ReturnType<typeof bin>
-    h = bin({ consent: () => (h.lie(h.lying().map((q) => ({ ...q, partial: true }))), no('blad', 'Nie wszystko.')) })
+    h = bin({ consent: () => (h.lie(h.lying().map((q) => ({ ...q, dir: true, partial: true }))), no('blad', 'Nie wszystko.')) })
     expect(await h.b.erase(S, [h.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringContaining('Część plików jest już usunięta trwale.') as string })
     expect(h.names()).not.toContain('q.restore')
     // The helper's answer was lost, but the work was done.
     let done: ReturnType<typeof bin>
-    done = bin({ consent: () => (done.lie([]), no('blad', 'Program pomocniczy nie odpowiedział na czas.')) })
+    done = bin({ consent: () => (done.purged(1), no('blad', 'Program pomocniczy nie odpowiedział na czas.')) })
     expect(await done.b.erase(S, [done.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: true, value: { removed: { files: 1, bytes: MB } } })
   })
   it('says when a thing came back under another name', async () => {
@@ -293,7 +297,7 @@ describe('the quarantine', () => {
   it('after a refused removal asks no second time: what lay in a place of the administrator waits in the quarantine', async () => {
     const t = bin({ closed: ['C:\\a\\b'], consent: () => no('zgoda', 'Nie było zgody.') })
     const r = await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })
-    expect(!r.ok && r.error).toBe('Nie było zgody. Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”, za zgodą Windowsa, bo leżały w miejscu administratora.')
+    expect(!r.ok && r.error).toBe('Nie było zgody. Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”, za zgodą Windowsa, bo leżały w miejscu administratora. W kwarantannie zostało: C:\\a\\b.')
     expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
     expect(t.lying().map((q) => q.path)).toEqual(['C:\\a\\b'])
   })
@@ -610,7 +614,14 @@ describe('programs', () => {
   })
   it('tells a lost agent from an uninstaller that failed', async () => {
     const lost = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? no('blad', 'Program pomocniczy rs-agent.exe przestał działać.', { lost: true }) : null) })
-    expect(await lost.api.uninstall('hklm64:A')).toMatchObject({ ok: false, code: 'agent', error: 'Program pomocniczy rs-agent.exe przestał działać. Nie wiadomo, czy deinstalator programu „Edytor” się skończył. Jego okno może być nadal otwarte.' })
+    expect(await lost.api.uninstall('hklm64:A')).toMatchObject({ ok: false, code: 'agent', error: 'Program pomocniczy rs-agent.exe przestał działać. RegulatedSpace przestał czekać na deinstalator programu „Edytor”, więc nie wie, czy skończył. Jeśli jego okno jest otwarte, dokończ w nim.' })
+    // Without the helper nothing was opened: neither when the command could not be sent, nor when already the list could not be read.
+    const untouched = { ok: false, code: 'nie-otwarty', error: 'Program pomocniczy rs-agent.exe nie działa. Deinstalator się nie otworzył, więc z tym programem nic się nie stało.' }
+    for (const dead of ['programs.uninstall', 'programs.list']) {
+      const t = programs({ agent: (cmd) => (cmd === dead ? no('blad', 'Program pomocniczy rs-agent.exe nie działa.', { lost: true, sent: false }) : null) })
+      expect(await t.api.uninstall('hklm64:A'), dead).toEqual(untouched)
+      expect(await t.api.leftovers('hklm64:A'), dead).toMatchObject({ ok: false, code: 'brak' })
+    }
     const failed = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? no('blad', 'Nie da się uruchomić pliku.') : null) })
     expect(await failed.api.uninstall('hklm64:A')).toEqual({ ok: false, code: 'blad', error: 'Nie da się uruchomić pliku.' })
   })
@@ -671,7 +682,7 @@ describe('„Usuń trwale” for what the program has measured itself', () => {
 
   it('after a part was removed, says what never left its place', async () => {
     let t: ReturnType<typeof bin>
-    t = bin({ consent: () => (t.lie(t.lying().slice(1)), no('blad', 'Nie wszystko.')), put: (path) => (path === 'C:\\z' ? { code: 'uzywane', error: 'Otwarty w innym programie.' } : null) })
+    t = bin({ consent: () => (t.purged(1), no('blad', 'Nie wszystko.')), put: (path) => (path === 'C:\\z' ? { code: 'uzywane', error: 'Otwarty w innym programie.' } : null) })
     const r = await t.b.eraseMeasured([left('C:\\x'), left('C:\\y'), left('C:\\z')], 'Pozostałość')
     expect(r).toMatchObject({ ok: false, code: 'czesciowo', stayed: ['C:\\z'], error: expect.stringMatching(/Usunięto trwale: 1\spozycja z 2\. .* Na swoim miejscu zostało: C:\\z\.$/) as string })
   })
@@ -1330,9 +1341,9 @@ describe('a part without an answer', () => {
       const GONE = 'Program pomocniczy nie odpowiedział na czas.'
       // It answers after a while.
       let silent = 0
-      const some: ReturnType<typeof bin> = bin({ consent: () => ((silent = 10), some.lie(some.lying().slice(3)), no('blad', GONE)), list: () => (silent-- > 0 ? no('blad', BROKE) : null) })
+      const some: ReturnType<typeof bin> = bin({ consent: () => ((silent = 10), some.purged(3), no('blad', GONE)), list: () => (silent-- > 0 ? no('blad', BROKE) : null) })
       const half = await timed(some.b.eraseMeasured(things(5), 'Próba'))
-      expect(half.r).toMatchObject({ ok: false, code: 'czesciowo', error: 'Nie wszystko dało się usunąć. Usunięto trwale: 3\u00a0pozycje z 5. Reszta leży w kwarantannie: stamtąd możesz ją usunąć jeszcze raz albo przywrócić.' })
+      expect(half.r).toMatchObject({ ok: false, code: 'czesciowo', error: 'Nie wszystko dało się usunąć. Usunięto trwale: 3\u00a0pozycje z 5. Reszta leży w kwarantannie: stamtąd możesz ją usunąć jeszcze raz albo przywrócić. W kwarantannie zostało: C:\\Temp\\f3.tmp, C:\\Temp\\f4.tmp.' })
       expect(half.r.ok || half.r.nowhere).toBeUndefined()
       let off = false
       const none = bin({ consent: () => ((off = true), no('blad', GONE)), list: () => (off ? no('blad', BROKE) : null) })
@@ -1341,8 +1352,150 @@ describe('a part without an answer', () => {
       expect(dark.took).toBeLessThanOrEqual(125_000)
       expect(none.names()).not.toContain('q.restore')
     })
+    it.each([
+      [false, 'Usuwanie nie doszło do skutku. Ta rzecz leży w kwarantannie.'],
+      [true, 'Usuwanie zostało przerwane, więc część tej rzeczy mogła już zniknąć. Reszta leży w kwarantannie.']
+    ])('at which rs-admin was ended: only a folder can have lost a part of it (folder: %s)', async (dir, why) => {
+      const t: ReturnType<typeof bin> = bin({ consent: () => (t.purged(1), t.lie(t.lying().map((q, k) => (k ? q : { ...q, dir, partial: true as const }))), no('blad', 'Program rs-admin zakończył się kodem 1.')) })
+      const r = await t.b.together(async (steps) => {
+        const moved = await steps.put(things(3), 'Próba')
+        return { ok: true, value: await steps.eraseMoved(moved.ok ? moved.value : []) }
+      })
+      expect(r.ok && !r.value.ok && r.value.held).toEqual([
+        { id: 'q2', path: 'C:\\Temp\\f1.tmp', error: why },
+        { id: 'q3', path: 'C:\\Temp\\f2.tmp', error: 'Usuwanie nie doszło do skutku. Ta rzecz leży w kwarantannie.' }
+      ])
+    })
+    it('a file with the mark of a removal is no proof that anything is gone', async () => {
+      const t: ReturnType<typeof bin> = bin({ consent: () => (t.lie(t.lying().map((q) => ({ ...q, partial: true as const }))), no('blad', 'Program rs-admin zakończył się kodem 1.')) })
+      const r = await t.b.eraseMeasured(things(2), 'Próba')
+      expect(r).toMatchObject({ ok: false, code: 'blad', waiting: [{ id: 'q1' }, { id: 'q2' }], error: 'Program rs-admin zakończył się kodem 1. Nic nie zostało usunięte. Pliki leżą teraz w kwarantannie.' })
+    })
+    it('with the end unknown it names also what never left its place', async () => {
+      let after = false
+      const t: ReturnType<typeof bin> = bin({
+        put: (path) => (path.endsWith('f3.tmp') ? { code: 'uzywane', error: 'Inny program ma to otwarte.' } : null),
+        consent: () => ((after = true), t.purged(1), no('blad', 'Program rs-admin zakończył się kodem 1.')),
+        list: () => (after ? ok({ items: t.lying().slice(1), total: 1, version: 9, gaps: [] }) : null)
+      })
+      const r = await t.b.eraseMeasured(things(4), 'Próba')
+      expect(r).toMatchObject({ ok: false, code: 'blad', unsure: true, nowhere: ['C:\\Temp\\f1.tmp'], stayed: ['C:\\Temp\\f3.tmp'], error: expect.stringMatching(/W kwarantannie zostało: C:\\Temp\\f2\.tmp\. Na swoim miejscu zostało: C:\\Temp\\f3\.tmp\.$/) as string })
+    })
+    describe('what somebody else has taken out of the quarantine meanwhile does not lie there', () => {
+      const OTHER = 'Nie ma tej rzeczy w kwarantannie.'
+      const without = (t: ReturnType<typeof bin>, n: number) => t.lie(t.lying().slice(n))
+      it('when the whole ticket is refused for it', async () => {
+        const t: ReturnType<typeof bin> = bin({ service: (cmd) => (cmd === 'q.ticket' ? (without(t, 2), no('brak', OTHER)) : null) })
+        const r = await t.b.eraseMeasured(things(2), 'Próba')
+        expect(r).toEqual({ ok: false, code: 'brak', unsure: true, nowhere: ['C:\\Temp\\f0.tmp', 'C:\\Temp\\f1.tmp'], error: `${OTHER} Nie wiadomo, czy coś zostało usunięte. Sprawdź to na ekranie „Kwarantanna”.` })
+      })
+      it('when the ticket is about the rest', async () => {
+        const t: ReturnType<typeof bin> = bin({ service: (cmd) => (cmd === 'q.ticket' ? (without(t, 1), ok({ ticketId: 't', summary: 'Usuń', files: 1, bytes: 10, left: [{ id: 'q1', code: 'brak', error: OTHER }] })) : null), consent: () => (t.purged(1), ok()) })
+        expect(await t.b.eraseMeasured(things(2), 'Próba')).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\f0.tmp'], error: expect.stringContaining('Usunięto trwale: 1\u00a0pozycja z 2.') as string })
+      })
+      it('when rs-admin does not find it', async () => {
+        let end = false
+        const t: ReturnType<typeof bin> = bin({
+          service: (cmd) => (cmd === 'q.purging' && end ? ok({ state: 'koniec', gone: 0, files: 0, bytes: 0, left: [{ id: 'q1', path: null, error: 'nie ma tego w kwarantannie' }, { id: 'q2', path: null, error: 'Plik jest otwarty.' }] }) : null),
+          consent: () => ((end = true), without(t, 1), no('blad', 'Nie wszystko.'))
+        })
+        const r = await t.b.eraseMeasured(things(2), 'Próba')
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\f0.tmp'], error: expect.stringMatching(/W kwarantannie zostało: C:\\Temp\\f1\.tmp\.$/) as string })
+      })
+      it('when it was to go back after a „Nie”', async () => {
+        const t: ReturnType<typeof bin> = bin({ consent: () => no('zgoda', 'Nie.'), service: (cmd, a) => (cmd === 'q.restore' ? ok({ results: (a.ids as string[]).map((id) => ({ id, code: 'brak', error: OTHER })) }) : null) })
+        expect(await t.b.eraseMeasured(things(1), 'Próba')).toEqual({ ok: false, code: 'zgoda', nowhere: ['C:\\Temp\\f0.tmp'], error: 'Nie. Nie wiadomo, czy wszystkie pliki wróciły. Sprawdź to na ekranie „Kwarantanna”.' })
+      })
+    })
+    it('from the screen of the quarantine: each keeps the path it had before, though the list does not show it any more', async () => {
+      let away = false
+      const t: ReturnType<typeof bin> = bin({
+        service: (cmd) => (cmd === 'q.purging' && away ? ok({ state: 'koniec', gone: 1, files: 1, bytes: 10, left: [{ id: 'q2', path: null, error: 'na dysku D: nie ma teraz tej kwarantanny' }], moreLeft: 1 }) : null),
+        consent: () => ((away = true), t.purged(1), t.lie([]), no('czesciowo', 'Nie wszystko.'))
+      })
+      t.lie([of('C:\\a', 3, 'q1'), of('D:\\b', 2, 'q2'), of('D:\\c', 1, 'q3')])
+      await t.b.list()
+      const r = await t.b.purge(['q1', 'q2', 'q3'], { files: 3, bytes: 30 })
+      expect(r.ok && r.value.left.map((l) => [l.path, l.code])).toEqual([['D:\\b', undefined], ['D:\\c', 'nie-wiadomo']])
+    })
+    describe('what the list does not show is not gone for that', () => {
+      const BOTH: PutItem[] = [...things(2), ...things(2, 'g').map((i) => ({ ...i, path: i.path.replace('C:', 'D:') }))]
+      const ON_D = ['D:\\Temp\\g0.tmp', 'D:\\Temp\\g1.tmp']
+      const DIED = 'Program rs-admin zakończył się kodem 1.'
+      const AWAY: [string, string[]][] = [
+        ['away', []],
+        ['unreadable', ['Dysk D: folderu kwarantanny nie udało się odczytać (Urządzenie nie jest gotowe). To, co w nim jest, nadal tam leży.']]
+      ]
+      /** rs-admin ends without a result after so many things, and D: is not there for the list any more. */
+      const without = (gone: number, gaps: string[] = []) => {
+        let after = false
+        const t: ReturnType<typeof bin> = bin({
+          consent: () => ((after = true), t.purged(gone), no('blad', DIED)),
+          list: () => {
+            const seen = t.lying().filter((q) => q.path.startsWith('C:'))
+            return after ? ok({ items: seen, total: seen.length, version: 9, gaps }) : null
+          }
+        })
+        return t
+      }
+      it.each(AWAY)('the disk is %s: nobody knows of what lay on it, and the rest is counted', async (_, gaps) => {
+        const r = await without(1, gaps).b.eraseMeasured(BOTH, 'Próba')
+        expect(r).toEqual({
+          ok: false,
+          code: 'blad',
+          unsure: true,
+          nowhere: ON_D,
+          error: `${DIED} Usunięto trwale: 1\u00a0pozycja z 4. Nie wiadomo, czy coś jeszcze zostało usunięte. Sprawdź to na ekranie „Kwarantanna”. W kwarantannie zostało: C:\\Temp\\f1.tmp.`
+        })
+      })
+      it.each(AWAY)('the disk is %s and nothing else is left: it is no removal of everything', async (_, gaps) => {
+        const r = await without(2, gaps).b.eraseMeasured(BOTH, 'Próba')
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ON_D, error: expect.stringContaining('Usunięto trwale: 2\u00a0pozycje z 4.') as string })
+      })
+      it('one entry that cannot be read is not counted as removed', async () => {
+        let after = false
+        const t: ReturnType<typeof bin> = bin({
+          consent: () => ((after = true), no('blad', DIED)),
+          list: () => (after ? ok({ items: t.lying().slice(1), total: 3, version: 9, gaps: ['Program nie przywróci ani nie usunie rzeczy z „C:\\kwarantanna\\q1\\item”, bo jej opis jest nieczytelny.'] }) : null)
+        })
+        const r = await t.b.eraseMeasured(things(4), 'Próba')
+        expect(r).toMatchObject({ ok: false, code: 'blad', unsure: true, nowhere: ['C:\\Temp\\f0.tmp'] })
+        expect(!r.ok && r.error).not.toContain('Usunięto trwale')
+      })
+      it('nor when the reasons of rs-admin did not all fit in its answer', async () => {
+        const some = () => {
+          let after = false
+          const t: ReturnType<typeof bin> = bin({
+            service: (cmd) => (cmd === 'q.purging' ? ok({ state: 'koniec', gone: 1, files: 1, bytes: 10, left: [{ id: 'q2', path: 'C:\\Temp\\f1.tmp', error: 'Otwarty w innym programie.' }], moreLeft: 2 }) : null),
+            consent: () => ((after = true), t.purged(1), no('czesciowo', 'Części nie udało się usunąć.')),
+            list: () => (after ? ok({ items: t.lying().filter((q) => q.path.startsWith('C:')), total: 1, version: 9, gaps: [] }) : null)
+          })
+          return t
+        }
+        const r = await some().b.eraseMeasured(BOTH, 'Próba')
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ON_D, error: expect.stringMatching(/Usunięto trwale: 1\spozycja z 4\. .* W kwarantannie zostało: C:\\Temp\\f1\.tmp\.$/) as string })
+        // From the screen of the quarantine each is named with what is known of it.
+        const own = some()
+        const ids = ['q1', 'q2', 'q3', 'q4']
+        own.lie(BOTH.map((i, k) => of(i.path, k + 1, ids[k]!)))
+        const p = await own.b.purge(ids, { files: 4, bytes: 40 })
+        expect(p.ok && p.value.left.map((l) => [l.id, l.code, l.error])).toEqual([
+          ['q2', undefined, 'Otwarty w innym programie.'],
+          ['q3', 'nie-wiadomo', 'Nie wiadomo, czy ta rzecz została już usunięta. Sprawdź to na ekranie „Kwarantanna”.'],
+          ['q4', 'nie-wiadomo', 'Nie wiadomo, czy ta rzecz została już usunięta. Sprawdź to na ekranie „Kwarantanna”.']
+        ])
+      })
+      it('what never got to the removal is not told as perhaps removed', async () => {
+        vi.useFakeTimers()
+        let silent = false
+        const t: ReturnType<typeof bin> = bin({ dies: (cmd, call) => (cmd === 'q.put' && call === 2 ? ((silent = true), 1) : undefined), list: () => (silent ? no('odmowa', 'To konto nie ma dostępu do pomocnika.') : null), consent: () => (t.purged(40), no('blad', DIED)) })
+        const { r } = await timed(t.b.eraseMeasured(things(41), 'Próba'))
+        expect(r).toMatchObject({ ok: false, unsure: true, unasked: ['C:\\Temp\\f40.tmp'] })
+        expect(!r.ok && r.nowhere).toHaveLength(41)
+      })
+    })
     it('when the end of the removal is unknown, the list tells it from what was never asked about', async () => {
-      const t: ReturnType<typeof bin> = bin({ dies: second(2), consent: () => (t.lie(t.lying().filter((q) => q.id === 'q41' || q.id === 'q42')), no('blad', 'Program pomocniczy nie odpowiedział na czas.')) })
+      const t: ReturnType<typeof bin> = bin({ dies: second(2), consent: () => (t.purged(40), no('blad', 'Program pomocniczy nie odpowiedział na czas.')) })
       const r = await t.b.eraseMeasured(things(50), 'Próba')
       expect(r).toMatchObject({ ok: true, value: { removed: { files: 40, places: 40 } } })
       expect(r.ok && r.value.refused.filter((x) => x.id).map((x) => x.id)).toEqual(['q41', 'q42'])
@@ -1361,7 +1514,7 @@ describe('a part without an answer', () => {
       // When the way back breaks off too, the sentence does not promise that everything is at its place.
       const back = bin({ dies: (cmd) => (cmd === 'q.restore' ? 1 : undefined), consent: () => no('zgoda', 'Nie.') })
       const half = await back.b.eraseMeasured(things(2), 'Próba')
-      expect(!half.ok && half.error).toBe('Nie. Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”.')
+      expect(!half.ok && half.error).toBe('Nie. Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”. W kwarantannie zostało: C:\\Temp\\f1.tmp.')
       let list = true
       const blind = bin({ dies: (cmd) => (cmd === 'q.restore' ? ((list = false), 1) : undefined), list: () => (list ? null : no('blad', 'Usługa pomocnika nie działa.')), consent: () => no('zgoda', 'Nie.') })
       const dark = blind.b.eraseMeasured(things(2), 'Próba')

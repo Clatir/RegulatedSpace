@@ -8,11 +8,11 @@ beforeAll(() => {
 }, 180_000)
 afterAll(() => tool?.remove())
 
-type Sum = { files: number; bytes: number }
+type Sum = { files: number; bytes: number; names?: number }
 const line = (what: string, more: object = {}): string => JSON.stringify({ id: 'x', at: 1, what, summary: '', path: 'C:\\Users\\Test\\Folder', files: 10, bytes: 1000, ok: true, item: 'a', ...more })
 const moved = line('przeniesienie')
 const partly = (stayed?: Sum | null): string => line('usuniecie', { ok: false, ...(stayed !== undefined && { stayed }) })
-const told = (lines: string[], o: { item?: string; first?: Sum; now?: Sum | null } = {}): Answer => tool.ask({ of: 'told', item: 'a', first: { files: 10, bytes: 1000 }, ...o, lines })[0]!
+const told = (lines: string[], o: { item?: string; first?: Sum; now?: Sum | null } = {}): Answer => tool.ask({ of: 'told', item: 'a', first: { files: 10, bytes: 1000, names: 10 }, ...o, lines })[0]!
 
 describe.skipIf(!able)('the journal of the quarantine', () => {
   it('a thing lies there until a line says that all of it went back or is gone', () => {
@@ -28,7 +28,7 @@ describe.skipIf(!able)('the journal of the quarantine', () => {
   it('a removal that was cut off gets one line: what is gone is what there was less what is left', () => {
     expect(told([moved], { now: { files: 4, bytes: 250 } })).toMatchObject({ owes: true, gone: { files: 6, bytes: 750 } })
     // It had begun, so it has its line also when nothing went.
-    expect(told([moved], { now: { files: 10, bytes: 1000 } })).toMatchObject({ owes: true, gone: { files: 0, bytes: 0 } })
+    expect(told([moved], { now: { files: 10, bytes: 1000, names: 10 } })).toMatchObject({ owes: true, gone: { files: 0, bytes: 0, nothing: true } })
     expect(told([moved], { now: null })).toMatchObject({ owes: true, gone: null })
     // Another name of a file elsewhere has gone, so the file counts here now.
     expect(told([moved], { now: { files: 11, bytes: 900 } })).toMatchObject({ owes: true, gone: { files: 0, bytes: 100 } })
@@ -38,6 +38,21 @@ describe.skipIf(!able)('the journal of the quarantine', () => {
     expect(told(after, { now: { files: 1, bytes: 50 } })).toMatchObject({ owes: true, gone: { files: 3, bytes: 200 } })
     expect(told([...after, partly({ files: 1, bytes: 50 })], { now: { files: 1, bytes: 50 } })).toMatchObject({ owes: false })
     expect(told(after, { now: null })).toMatchObject({ owes: false })
+  })
+
+  it('a file counts once however many names it has, so that names went is told by their own number', () => {
+    const first = { files: 3, bytes: 300, names: 20_003 }
+    expect(told([moved], { first, now: { files: 3, bytes: 300, names: 3 } })).toMatchObject({ owes: true, gone: { files: 0, bytes: 0, names: 20_000, nothing: false, onlyNames: true } })
+    expect(told([moved], { first, now: first })).toMatchObject({ owes: true, gone: { nothing: true, onlyNames: false } })
+    expect(told([moved], { first, now: { files: 2, bytes: 200, names: 2 } })).toMatchObject({ gone: { files: 1, bytes: 100, nothing: false, onlyNames: false } })
+    // The second time as well, and only once.
+    const after = [moved, partly({ files: 3, bytes: 300, names: 9000 })]
+    expect(told(after, { first, now: { files: 3, bytes: 300, names: 3 } })).toMatchObject({ owes: true, gone: { names: 8997, onlyNames: true } })
+    expect(told(after, { first, now: { files: 3, bytes: 300, names: 9000 } })).toMatchObject({ owes: false })
+    // The first names were in another thing that went whole: the files count here since then, and some of them are gone with their names.
+    expect(told([moved], { first: { files: 0, bytes: 0, names: 1000 }, now: { files: 600, bytes: 600, names: 600 } })).toMatchObject({ owes: true, gone: { names: 400, nothing: false, onlyNames: true } })
+    // The mark of an older version does not say how many names there were: the same numbers then mean nothing.
+    expect(told([moved], { first: { files: 3, bytes: 300 }, now: { files: 3, bytes: 300, names: 3 } })).toMatchObject({ owes: true, gone: null })
   })
 
   it('what there was before the last thing that happened to it is not guessed', () => {
@@ -62,15 +77,14 @@ describe.skipIf(!able)('the journal of the quarantine', () => {
     expect(absent(null)).toMatchObject({ code: 'nie-wiadomo', text: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz: .*dziennika nie da się teraz odczytać\. /) })
   })
 
-  it('a cleaning of Windows is told as it ended, and not at all when its tool never started', () => {
+  it('a cleaning of Windows is told as it ended', () => {
     const cleaned = (kind: string, exit: number, letters = ['C']): Answer => tool.ask({ of: 'cleaned', kind, exit, letters })[0]!
-    const [ok, unexpected, noTool, still, busy, selection] = [0, 1, 62, 68, 69, 67]
-    expect(cleaned('recycle-bin', ok!)).toMatchObject({ text: 'Opróżniono Kosz na dysku C:', worked: true, ok: true })
+    const [ok, unexpected, still] = [0, 1, 68]
+    expect(cleaned('recycle-bin', ok!)).toMatchObject({ text: 'Opróżniono Kosz na dysku C:', ok: true })
     expect(cleaned('recycle-bin', ok!, ['C', 'D'])).toMatchObject({ asked: 'Opróżnienie Kosza na dyskach C:, D:, bez cofnięcia', text: 'Opróżniono Kosz na dyskach C:, D:' })
     expect(cleaned('windows-old', ok!)).toMatchObject({ text: 'Usunięto poprzedniego Windowsa z dysku C:' })
     expect(cleaned('component-cleanup', ok!)).toMatchObject({ text: 'Posprzątano zastąpione wersje składników Windowsa na dysku C:' })
-    expect(cleaned('recycle-bin', unexpected!, ['C', 'D'])).toMatchObject({ text: 'Opróżnianie Kosza na dyskach C:, D: nie udało się w całości', worked: true, ok: false })
-    for (const kind of ['windows-old', 'component-cleanup']) expect(cleaned(kind, still!), kind).toMatchObject({ text: expect.stringMatching(/ (na|z) dysku C: \(Windows jeszcze pracował, gdy program przestał czekać\)$/), worked: true, ok: true })
-    for (const never of [noTool, busy, selection]) expect(cleaned('windows-old', never!).worked, String(never)).toBe(false)
+    expect(cleaned('recycle-bin', unexpected!, ['C', 'D'])).toMatchObject({ text: 'Opróżnianie Kosza na dyskach C:, D: nie udało się w całości', ok: false })
+    for (const kind of ['windows-old', 'component-cleanup']) expect(cleaned(kind, still!), kind).toMatchObject({ text: expect.stringMatching(/ (na|z) dysku C: \(Windows jeszcze pracował, gdy program przestał czekać\)$/), ok: true })
   })
 })

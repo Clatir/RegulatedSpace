@@ -139,14 +139,10 @@ namespace RegulatedSpace.Files
 
         public bool Full { get { return Error == DiskFull || Error == HandleDiskFull || Error == FileTooLarge; } }
         public bool Gone { get { return Error == FileNotFound || Error == PathNotFound; } }
-        /// <summary>The disk itself went away or stopped answering, or the server did. 6 and 995: Windows gave the open file up.</summary>
-        public bool Lost { get { return Array.IndexOf(LostErrors, Error) >= 0; } }
+        /// <summary>The disk itself went away or stopped answering, or the server did.</summary>
+        public bool Lost { get { return Walk.FolderReader.Gone(Error) || Array.IndexOf(LostErrors, Error) >= 0; } }
 
-        static readonly int[] LostErrors =
-        {
-            15, 21, 23, 27, 31, 55, 433, 483, 1006, 1117, 1167, 1392, 1393,
-            6, 51, 53, 54, 58, 59, 64, 67, 70, 71, 121, 170, 240, 995, 1201, 1203, 1222, 1225, 1231, 1232, 1233, 1236, 1237, 1265, 1326, 1460, 2250, 2404
-        };
+        static readonly int[] LostErrors = { 15, 23, 27, 31, 433, 483, 1006, 1117, 1392, 1393 };
     }
 
     public interface IMoveData : IDisposable

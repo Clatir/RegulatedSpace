@@ -10,6 +10,7 @@ import { F } from '../../src/shared/scanFormat'
 import { buildScan } from '../helpers/rsscan'
 import { otherVolumes, sampleScan } from '../helpers/sampleScan'
 import { launch, test } from './app'
+import { toastsBesideWindow, TWO_LOST, twoErrors } from './toasts'
 
 /** A picture for a look by eye, only when asked for: RS_SHOTS=<folder>. */
 const shot = async (page: Page, name: string): Promise<void> => {
@@ -202,10 +203,41 @@ test('pomocnik nie wraca: „Przerwij” kończy czekanie, a wynik liczy osobno 
   const says = (await done.getByTestId('clean-done-rows').innerText()).replace(/\u00a0/g, ' ')
   const [, stayed, lost] = /Zostało na miejscu: (\d+) pozycji\. Nie wiadomo, gdzie leży: (\d+) pozycji\./.exec(says)!
   expect([Number(stayed) + Number(lost), Number(lost) < Number(stayed)]).toEqual([738, true])
-  await expect(done.getByTestId('clean-done-lost')).toContainText(`w kwarantannie: ${lost}\u00a0pozycji.`)
+  await expect(done.getByTestId('clean-done-lost')).toContainText(`Nie wiadomo, gdzie to leży: ${lost}\u00a0pozycji.`)
   await expect(done.getByTestId('clean-to-bin')).toBeVisible()
   await shot(page, 'czyszczenie-nie-wraca')
   await shotBig(app, page, 'czyszczenie-nie-wraca')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('dymki nie zasłaniają przycisków ani tytułu otwartego okna i dają się zamknąć myszą i klawiaturą', async () => {
+  const { app, page, errors } = await cleaning({ ...TWO_LOST, RS_FAKE_DIES_MS: '600000' })
+  await twoErrors(page)
+  await page.getByTestId('nav-clean').click()
+  await page.getByTestId('clean-all-safe').check()
+  await page.getByTestId('clean-go').click()
+  await expect(page.getByTestId('clean-confirm-go')).toBeEnabled()
+  await toastsBesideWindow(app, page, 'dymek-pytanie')
+  await page.getByTestId('clean-confirm-go').click()
+  await expect(page.getByTestId('clean-progress')).toContainText('Trwa sprawdzanie, co już zostało zrobione.')
+  await page.getByTestId('clean-stop').click()
+  await expect(page.getByTestId('clean-done')).toBeVisible()
+  await expect(page.getByTestId('toast')).toHaveCount(2)
+  await toastsBesideWindow(app, page, 'dymek-okno')
+  await page.getByTestId('toast-close').last().click()
+  await expect(page.getByTestId('toast')).toHaveCount(1)
+  await expect(page.getByTestId('clean-done')).toBeFocused()
+  // From the last button of the window Tab goes on to the messages and Shift+Tab comes back.
+  await page.getByTestId('clean-to-bin').focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('toast-close')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByTestId('clean-to-bin')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('toast')).toHaveCount(0)
+  await expect(page.getByTestId('clean-done')).toBeFocused()
   expect(errors).toEqual([])
   await app.close()
 })

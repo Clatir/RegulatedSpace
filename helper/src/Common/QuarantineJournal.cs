@@ -105,6 +105,19 @@ namespace RegulatedSpace
         /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
         public static volatile bool Owed;
 
+        /// <summary>
+        /// What was done on the disk of this entry is there for good, so a line on another disk (`On`) may tell of it; `mark` = a small
+        /// file of the entry, for the wait. false = it may not be, and QuarantineReconcile writes the line later.
+        /// </summary>
+        public static bool Settled(QuarantineEntry e, string mark)
+        {
+            return Tried(delegate()
+            {
+                QuarantinePoints.Asked("journal.settle");
+                QuarantineFile.Settle(e.Folder, mark);
+            });
+        }
+
         /// <summary>The file, open for as long as somebody has `Many` lines to write; both under `Gate`.</summary>
         static FileStream kept;
         static int writers;
@@ -154,7 +167,8 @@ namespace RegulatedSpace
 
         static string PartlySentence(QuarantineSum gone, string path)
         {
-            string what = gone == null ? "Usuwanie przerwane i nie wiadomo, ile zniknęło, reszta została w kwarantannie: " : gone.Nothing ? "Nie usunięto żadnego pliku, rzecz została w kwarantannie: " : "Usunięto tylko część, reszta została w kwarantannie: ";
+            string what = gone == null ? "Usuwanie przerwane i nie wiadomo, ile zniknęło, reszta została w kwarantannie: " : gone.Nothing ? "Nie usunięto żadnego pliku, rzecz została w kwarantannie: "
+                : gone.OnlyNames ? "Zniknęły nazwy plików, które mogą mieć jeszcze inne, więc nie wiadomo, ile miejsca się zwolniło. Reszta została w kwarantannie: " : "Usunięto tylko część, reszta została w kwarantannie: ";
             return what + NameOf(path);
         }
 
@@ -163,7 +177,7 @@ namespace RegulatedSpace
         /// <summary>A line with what every line has; `sum` null = nobody knows how much it was.</summary>
         static JObj Line(string what, string summary, string item, string path, QuarantineSum sum, bool ok, long atMs)
         {
-            JObj line = (sum ?? new QuarantineSum(0, 0)).Into(new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", summary).Set("path", path)).Set("ok", ok);
+            JObj line = (sum ?? new QuarantineSum(0, 0, 0)).Into(new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", summary).Set("path", path)).Set("ok", ok);
             if (item != null) line.Set("item", item);
             return sum == null ? line.Set("stayed", null) : line;
         }
@@ -246,14 +260,31 @@ namespace RegulatedSpace
         {
             if (left == null) gone = null;
             JObj line = Line(Purged, PartlySentence(gone, path), item, path, gone, false, Tickets.NowMs());
-            return TryAdd(gone == null ? line : line.Set("stayed", left.Into(new JObj())));
+            if (gone != null && gone.OnlyNames) line.Set("names", gone.Names);
+            return TryAdd(gone == null ? line : line.Set("stayed", left.Whole(new JObj())));
         }
 
-        /// <summary>The line of a cleaning, which is about no thing of the quarantine and about no path.</summary>
-        public static JObj Cleaned(string summary, long bytes, bool ok) { return Line(Clean, summary, null, null, new QuarantineSum(0, bytes), ok, Tickets.NowMs()); }
+        /// <summary>The line of a cleaning, which is about no thing of the quarantine and about no path. `bytes` null = nobody knows how much it won, which is not the same as 0.</summary>
+        public static JObj Cleaned(string summary, long? bytes, bool ok)
+        {
+            JObj line = Line(Clean, summary, null, null, new QuarantineSum(0, bytes ?? 0, 0), ok, Tickets.NowMs());
+            return bytes == null ? line.Set("unsized", true) : line;
+        }
 
-        /// <summary>A whole line as `Cleaned` made it; on the disk when this returns true.</summary>
-        public static bool TryAdd(System.Collections.IDictionary line) { return Tried(delegate() { Lasting(Add(line)); }); }
+        /// <summary>
+        /// A whole line as `Cleaned` made it; on the disk when this returns true. It waits in a file of its own until then (CleanJournal), so
+        /// the quarantine owes nothing for it.
+        /// </summary>
+        public static bool TryAddCleaned(System.Collections.IDictionary line)
+        {
+            return Written(delegate()
+            {
+                QuarantinePoints.Asked("journal.clean");
+                Lasting(Add(line));
+            });
+        }
+
+        static bool TryAdd(JObj line) { return Tried(delegate() { Lasting(Add(line)); }); }
 
         /// <summary>
         /// A line about a thing that has come, one of many: on the disk only after `Save`. A loss of power before it takes the line
@@ -283,6 +314,13 @@ namespace RegulatedSpace
 
         static bool Tried(Action write)
         {
+            bool done = Written(write);
+            if (!done) Owed = true;
+            return done;
+        }
+
+        static bool Written(Action write)
+        {
             string why;
             try
             {
@@ -293,7 +331,6 @@ namespace RegulatedSpace
             catch (UnauthorizedAccessException e) { why = e.Message; }
             catch (System.ComponentModel.Win32Exception e) { why = e.Message; }
             Log.Error("dziennik: " + why);
-            Owed = true;
             return false;
         }
 

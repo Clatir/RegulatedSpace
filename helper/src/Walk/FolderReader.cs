@@ -13,8 +13,11 @@ namespace RegulatedSpace.Walk
         const uint ListDirectory = 1, ShareAll = 7, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
         const int IdBothDirectoryInfo = 10, IdBothDirectoryRestartInfo = 11, IdExtdDirectoryInfo = 19, IdExtdDirectoryRestartInfo = 20;
         const int InvalidFunction = 1, InvalidLevel = 124, NoMoreFiles = 18, FileNotFound = 2, PathNotFound = 3, AccessDenied = 5, NotReady = 21, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirectoryName = 267;
-        /// <summary>What Windows answers when a server or the way to it is gone.</summary>
-        static readonly HashSet<int> Offline = new HashSet<int> { 51, 53, 54, 55, 59, 64, 67, 71, 121, 170, 1167, 1203, 1222, 1225, 1231, 1232, 1236, 1237, 1265, 2250, 2404 };
+        /// <summary>
+        /// What Windows answers when a server or the way to it is gone, also after it has given up waiting or the file that was open
+        /// (6, 995, 1460). The one list of it: whoever does not know one of them takes silence for a refusal.
+        /// </summary>
+        static readonly HashSet<int> Offline = new HashSet<int> { 6, 51, 53, 54, 55, 58, 59, 64, 67, 70, 71, 121, 170, 240, 995, 1167, 1201, 1203, 1222, 1225, 1231, 1232, 1233, 1236, 1237, 1265, 1326, 1460, 2250, 2404 };
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);

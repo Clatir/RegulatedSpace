@@ -307,7 +307,7 @@ describe('co zostaje do zrobienia', () => {
     await erase({ refused: [lost(A), lost(B)], moved: { files: 1, bytes: 1 }, ids: ['q1'] })
     expect(useClean.getState().picked.size).toBe(0)
     expect(text('clean-done')).not.toMatch(/Zostało na/)
-    expect(text('clean-done-lost')).toMatch(/^Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie: 2.pozycje\.$/)
+    expect(text('clean-done-lost')).toMatch(/^Nie wiadomo, gdzie to leży: 2.pozycje\.$/)
     expect(button('clean-again')).toBeNull()
   })
 

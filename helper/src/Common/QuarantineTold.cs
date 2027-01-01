@@ -8,32 +8,53 @@ namespace RegulatedSpace
     /// <summary>So many files and so much of the disk. null in its place = nobody could count them.</summary>
     public sealed class QuarantineSum
     {
-        public readonly long Files, Bytes;
+        const long Unsaid = -1;
 
-        public QuarantineSum(long files, long bytes)
+        public readonly long Files, Bytes;
+        /// <summary>
+        /// A file counts once however many names it has, so thousands of names can go and the numbers above stay. Only the journal and
+        /// the mark of a removal keep this one. Below 0 = not said.
+        /// </summary>
+        public readonly long Names;
+
+        public QuarantineSum(long files, long bytes, long names)
         {
             Files = files;
             Bytes = bytes;
+            Names = names;
         }
 
         /// <summary>What there was of a thing on the day it came.</summary>
-        public static QuarantineSum Came(QuarantineMeta m) { return new QuarantineSum(m.Files, m.Bytes); }
+        public static QuarantineSum Came(QuarantineMeta m) { return new QuarantineSum(m.Files, m.Bytes, m.Directory ? Unsaid : 1); }
 
-        public bool Nothing { get { return Files == 0 && Bytes == 0; } }
+        bool Zero { get { return Files == 0 && Bytes == 0; } }
+        public bool Nothing { get { return Zero && Names == 0; } }
+        /// <summary>
+        /// Names went, and the files counted here are no fewer. Whether any file went with them nobody can say: another thing of the
+        /// quarantine could have lost the first name of a file, and the file counts here since then.
+        /// </summary>
+        public bool OnlyNames { get { return Zero && Names > 0; } }
 
         /// <summary>
         /// What is gone when only `left` is there. Never less than nothing: when another name of a file goes elsewhere, the file counts
-        /// in the quarantine from then on, and it did not before.
+        /// in the quarantine from then on, and it did not before. null = the numbers are the same, and nobody knows whether names went.
         /// </summary>
-        public QuarantineSum Without(QuarantineSum left) { return new QuarantineSum(Math.Max(0, Files - left.Files), Math.Max(0, Bytes - left.Bytes)); }
+        public QuarantineSum Without(QuarantineSum left)
+        {
+            QuarantineSum gone = new QuarantineSum(Math.Max(0, Files - left.Files), Math.Max(0, Bytes - left.Bytes), Names < 0 || left.Names < 0 ? Unsaid : Math.Max(0, Names - left.Names));
+            return gone.Zero && gone.Names < 0 ? null : gone;
+        }
 
         public JObj Into(JObj o) { return o.Set("files", Files).Set("bytes", Bytes); }
+
+        /// <summary>The same with the names, for the journal and the mark of a removal.</summary>
+        public JObj Whole(JObj o) { return Names < 0 ? Into(o) : Into(o).Set("names", Names); }
 
         /// <summary>null also when the numbers are not there.</summary>
         public static QuarantineSum From(Dictionary<string, object> o)
         {
             long files = o == null ? -1 : Json.Long(o, "files", -1), bytes = o == null ? -1 : Json.Long(o, "bytes", -1);
-            return files < 0 || bytes < 0 ? null : new QuarantineSum(files, bytes);
+            return files < 0 || bytes < 0 ? null : new QuarantineSum(files, bytes, Json.Long(o, "names", Unsaid));
         }
     }
 
@@ -115,7 +136,7 @@ namespace RegulatedSpace
         /// <summary>
         /// Whether a removal was broken off without a line of its own. `first` = what there was before the first one, `now` = what
         /// there is. The first one has always left at least its mark, so it gets its line whatever it took; of a later one only what is missing since
-        /// the last line tells. `gone` null = nobody can say how much.
+        /// the last line tells, names of files included. `gone` null = nobody can say how much.
         /// </summary>
         public bool Owes(string item, QuarantineSum first, QuarantineSum now, out QuarantineSum gone)
         {

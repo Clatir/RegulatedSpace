@@ -478,7 +478,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T726 | Całkiem pełny dysk ma kod `pelny` i zdanie z radą; numer błędu idzie tylko do logu. Dysk systemowy też, z literą C:. |
 | T727 | Przy przenoszeniu do kwarantanny usługa mówi zdanie bez nazwy programu, a nazwę podaje w `detail`; w `q.restore`, `q.allow` i `q.allowBack` nazwa zostaje w zdaniu. |
 | T728 | `item` nie jest podawany przy rzeczy innego konta. |
-| T730 | Folder próbny na serwerze jest otwierany bez prawa usunięcia i usuwany osobnym otwarciem, w razie ciszy serwera ponawianym w tle: Samba odmawia zmian nazw w folderze, który ktoś trzyma z tym prawem. |
+| T729 | Wpis dziennika o rzeczy z innego dysku niż dziennik powstaje dopiero, gdy ten dysk potwierdzi zapis, raz na dysk w jednej operacji; gdy nie potwierdzi, dopisuje go porządek przy następnym poleceniu. |
+| T730 | Folder próbny na serwerze znika sam z zamknięciem programu, a zmiana nazwy jest próbowana w jego podfolderze trzymanym bez prawa usunięcia: Samba odmawia zmian nazw w folderze, który ktoś trzyma z tym prawem. Po ciszy serwera usuwanie jest ponawiane w tle, a ścieżka tego, co zostało, idzie do logu. |
 | T731 | Gdy serwer odmówi przy próbie, okno podaje jego prawdziwy powód, a numer błędu idzie do logu. |
 | T732 | To, czy serwer ukrywa nazwy z kropką, program czyta z listy folderu, bo nowa Samba o świeżym pliku odpowiada z pamięci. |
 | T733 | Przenoszenie sprawdza w CI prawdziwa Samba w WSL2, stara (4.15) i nowa (4.23), z obrazów przypiętych sumą, jako osobny obszar „Samba”. |
@@ -487,10 +488,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T736 | Proces bez znanego rodzica należy do deinstalatora tylko, gdy wystartował po poprzednim spojrzeniu, rodzica nikt nie widział, a jego plik leży w folderze programu albo w Temp z poleceniem nazywającym ten folder. Nieczytelne polecenie z innego konta liczy się jako deinstalator: dwa naraz szkodzą bardziej niż dłuższe czekanie. |
 | T737 | Kolejka kończy się zaraz po ostatnim deinstalatorze, foldery dopisują się później bez utraty zaznaczeń, a „zainstalowany od nowa” to tylko wpis, którego nie było na początku. |
 | T738 | Nazwę aplikacji ze Sklepu rozwija lista w oknie; usługa i dziennik używają nazwy paczki, bo usługa nie ładuje cudzych plików. |
-| T739 | Plik wykonywalny w folderze profilu z kropką na początku jest „obok programu”: nigdy hurtem, pojedynczo wolno (RS-2, T431). |
+| T739 | Plik wykonywalny (`.exe`, biblioteki, `.node`, `.pyd`) w folderze profilu z kropką na początku albo w `scoop` jest „obok programu”: nigdy hurtem, pojedynczo wolno (RS-2, T431). |
 | T740 | Po partii bez odpowiedzi okno czeka na pomocnika do 2 minut, czyta listę i dziennik i dopasowuje rzeczy po ścieżce i czasie od początku partii. „Przerwij” kończy czekanie od razu, a po nim albo po limicie program nic więcej w tej operacji nie wysyła do milczącej strony. Zapas na różnicę zegarów: 2 s w sieci, 0,1 s na dyskach komputera. |
 | T741 | Przed tą listą idzie polecenie z nieistniejącym numerem, które czeka na koniec cudzej pracy i nic nie zmienia: inaczej lista pokazałaby pracę w połowie. |
-| T742 | Rzecz znana tylko z listy wraca przez „Cofnij”, ale nie trafia do trwałego usunięcia w tej samej operacji. |
+| T742 | Rzecz znana tylko z listy wraca przez „Cofnij”, ale nie trafia do trwałego usunięcia w tej samej operacji. Usunięta jest tylko rzecz potwierdzona przez pomocnika albo wpisem `usuniecie` z `ok` i jej numerem; brak na liście niczego nie dowodzi. |
 | T743 | Gdy nie wiadomo, gdzie jest jeden plik bazy danych, pozostałe zostają tam, gdzie są, ze zdaniem. |
 | T744 | Po partii bez odpowiedzi dalsze partie tej samej operacji nie są wysyłane; zostają na miejscu z powodem. |
 | T745 | Folder przeglądarki rozpoznaje stała lista wydawców i nazw. Profil jest na liście niezaznaczony, z ostrzeżeniem, a osobne pytanie jest tylko przed „Usuń trwale”. Folderów Microsoftu i Windowsa program po odinstalowaniu nie proponuje nigdy. |

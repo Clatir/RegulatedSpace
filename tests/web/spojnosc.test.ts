@@ -203,7 +203,7 @@ describe('okna przed przeniesieniem', () => {
       const check = (dialog: string, list: string): void => {
         expect(at(dialog)!.querySelector('h2')!.textContent, dialog).toBe(title)
         expect(plain(at('unsure-paths')), dialog).toBe(`${lost.path}${lost.error}`)
-        expect(plain(at(dialog)), dialog).toContain('Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie: 1 pozycja.')
+        expect(plain(at(dialog)), dialog).toContain('Nie wiadomo, gdzie to leży: 1 pozycja.')
         expect(at(list)?.textContent ?? null, dialog).toBe(results.length > 1 ? `${held.path}${held.error}` : null)
       }
       answers({ bin: rest({ put: async () => ({ ok: true, value: results }), list: async () => ({ ok: false, error: 'brak' }) }), doubles: rest({ last: async () => null, take: async () => ({ ok: true, value: { results, lost: [], removed: null, notRemoved: null } }) }) })

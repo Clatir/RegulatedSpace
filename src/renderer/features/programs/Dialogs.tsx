@@ -434,9 +434,9 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           if (r.waiting) askAgain(r.waiting, r.error)
           else setError(r.error)
           const lost = new Set(r.nowhere)
-          setRefused(nowhereOf(r.nowhere, r.unsure))
+          setRefused(nowhereOf(r))
           // What is not gone lies in the quarantine, apart from what never moved.
-          if (r.code === 'czesciowo' || r.waiting) forget(r.stayed ?? [])
+          if (r.code === 'czesciowo' || r.waiting || r.unsure) forget(r.stayed ?? [])
           // The others lie where they lay, still chosen.
           else if (lost.size) drop(chosen.filter((l) => lost.has(l.path)))
         } else done(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed) : null))
@@ -550,7 +550,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
       )}
       {recheck.map((p) => (
         <div key={p.id} className="flex flex-wrap items-center gap-3">
-          <button type="button" className="btn" disabled={busy || checking !== null} aria-busy={checking?.id === p.id} onClick={() => void checkFolders(p.id, p.name)} data-testid="leftovers-recheck">
+          <button type="button" className="btn" disabled={busy || checking !== null} aria-busy={checking?.id === p.id} onClick={() => checkFolders(p.id, p.name)} data-testid="leftovers-recheck">
             {p.found ? 'Zmierz jeszcze raz' : 'Sprawdź foldery'}
             {several && `: „${shownName(p.name)}”`}
           </button>
@@ -559,7 +559,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
       {checking && recheck.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[12px] text-muted" role="status">
-            {measuring ? 'Sprawdzam foldery. Przy bardzo wielu plikach potrwa to kilka minut.' : `Trwa sprawdzanie folderów po „${shownName(checking.name)}”. Następne ruszy, gdy to się skończy.`}
+            {measuring ? 'Sprawdzam foldery. Przy bardzo wielu plikach potrwa to kilka minut.' : `Trwa sprawdzanie folderów po „${shownName(checking.name)}”. Pozostałe poczekają, aż to się skończy.`}
           </span>
           <button
             type="button"

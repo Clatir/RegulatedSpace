@@ -23,12 +23,12 @@ afterEach(() => {
 })
 const real = setTimeout
 /** What waits for minutes, without waiting for them. The files are written in their own time, so each second leaves them a moment. */
-const late = async <T>(work: Promise<T>): Promise<T> => {
+const late = async <T>(work: Promise<T>, step = (): number => 1000): Promise<T> => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
   let over = false
   const end = work.finally(() => (over = true))
   while (!over) {
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(step())
     await new Promise((done) => real(done, 5))
   }
   vi.useRealTimers()
@@ -137,6 +137,11 @@ function computer(o: Options = {}) {
     moved: () => b.moved(),
     far: () => far,
     near: () => near,
+    /** So many of the first ones on this computer go for good: rs-admin writes each down, and what it has no time to, the service before its next list. */
+    purged: (n: number) => {
+      journal.unshift(...near.slice(0, n).map((q): JournalEntry => ({ id: `u-${q.id}`, at: Date.now(), what: 'usuniecie', summary: '', path: q.path, files: q.files, bytes: q.bytes, ok: true, undo: null, item: q.id })))
+      near = near.slice(n)
+    },
     /** How many things one answer about the list holds. */
     pages: (n: number) => void (long = n),
     /** Every write of the journal leaves another file in its place. */
@@ -549,12 +554,87 @@ describe('the journal of network disks', () => {
       const t: ReturnType<typeof computer> = computer({
         says: { 'net.list': () => (silent ? no('blad', LATE, { lost: true }) : null) },
         // The service removed the first one of its own and then broke off.
-        consent: (id) => (id === 'sieć' ? null : ((silent = true), t.lie([...t.far(), ...t.near().slice(1)]), no('blad', LATE)))
+        consent: (id) => (id === 'sieć' ? null : ((silent = true), t.purged(1), no('blad', LATE)))
       })
       const near: PutItem[] = ['x', 'y'].map((n, k) => ({ path: `C:\\Temp\\${n}`, record: k + 1, seq: 1, bytes: 1, files: 1 }))
       const r = await late(t.b.eraseMeasured([...near, ...films('a')], 'Próba'))
       expect(t.near().map((i) => i.path)).toEqual(['C:\\Temp\\y'])
-      expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['Z:\\film\\a.mkv'], error: expect.stringContaining('przerwał pracę: C:\\Temp\\y.') })
+      expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['Z:\\film\\a.mkv'], unasked: ['Z:\\film\\a.mkv'], error: expect.stringMatching(/Usunięto trwale: 1\spozycja z 3\. .* W kwarantannie zostało: C:\\Temp\\y\.$/) as string })
+    })
+    describe('of a removal for good', () => {
+      const local = (...names: string[]): PutItem[] => names.map((n, k) => ({ path: `C:\\Temp\\${n}`, record: k + 1, seq: 1, bytes: MB, files: 1 }))
+      const OFF = () => no('blad', 'Program pomocniczy rs-agent.exe nie działa.', { lost: true, sent: false })
+      const NO_SERVICE = () => no('blad', 'Usługa pomocnika nie odpowiada.', { sent: false })
+      it.each([false, true])('what the agent said is gone is gone, though nobody answers afterwards („Przerwij”: %s)', async (stop) => {
+        let off = false
+        const silent = () => (off ? OFF() : null)
+        const t: ReturnType<typeof computer> = computer({
+          says: {
+            'net.purge': () => {
+              const [a, b] = t.far()
+              t.lie([b!])
+              off = true
+              return ok({ files: 1, bytes: MB, results: [{ id: a!.id }, { id: b!.id, code: 'czesciowo', error: 'Dysk sieciowy przestał odpowiadać.' }] })
+            },
+            'net.list': silent,
+            'net.weigh': silent,
+            volumes: silent
+          }
+        })
+        const work = t.b.eraseMeasured(films('a', 'b'), 'Próba')
+        if (stop) setTimeout(() => void t.b.stop(), 300)
+        const r = await late(work)
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['Z:\\film\\b.mkv'], error: expect.stringContaining('Usunięto trwale: 1\u00a0pozycja z 2. Nie wiadomo, czy coś jeszcze zostało usunięte.') as string })
+        expect(!r.ok && r.error).not.toContain('a.mkv')
+      })
+      /** rs-admin and the service are gone for good after the consent, so nobody asks the network to remove anything. */
+      const fallen = (far: () => HelperReply | null) => {
+        let off = false
+        const t = computer({ consent: (id) => (id === 'usługa' ? ((off = true), no('blad', LATE, { lost: true })) : null), says: { 'q.list': () => (off ? NO_SERVICE() : null), 'q.allowBack': NO_SERVICE, 'q.purging': NO_SERVICE, 'net.list': () => (off ? far() : null) } })
+        return t
+      }
+      it('the time that ran out for one side is not taken from a look at the other', async () => {
+        const t = fallen(() => null)
+        const r = await late(t.b.eraseMeasured([...local('x'), ...films('a', 'b')], 'Próba'))
+        expect(t.names()).not.toContain('net.purge')
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\x'], error: expect.stringMatching(/W kwarantannie zostało: Z:\\film\\a\.mkv, Z:\\film\\b\.mkv\.$/) as string })
+        expect(!r.ok && r.unasked).toBeUndefined()
+      })
+      it('the word of rs-admin that a folder was left is no proof that nothing of it has gone', async () => {
+        let off = false
+        const t: ReturnType<typeof computer> = computer({
+          consent: (id) => (id === 'usługa' ? no('blad', 'Program rs-admin zakończył się kodem 7.') : null),
+          says: {
+            'q.purging': () => ((off = true), ok({ state: 'koniec', gone: 0, files: 0, bytes: 0, left: [{ id: 'q1', path: 'C:\\Temp\\folder', error: 'Plik jest otwarty w innym programie: C:\\Temp\\folder\\d.bin' }] })),
+            'q.list': () => (off ? NO_SERVICE() : null),
+            'q.allowBack': NO_SERVICE,
+            'net.list': () => (off ? OFF() : null)
+          }
+        })
+        const r = await late(t.b.eraseMeasured([{ ...local('folder')[0]!, files: 4 }, ...films('a')], 'Próba'))
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['Z:\\film\\a.mkv'], unasked: ['Z:\\film\\a.mkv'], error: expect.stringMatching(/Nie wiadomo, czy coś zostało usunięte\. .* W kwarantannie zostało: C:\\Temp\\folder\.$/) as string })
+        expect(!r.ok && r.error).not.toContain('Nic nie zostało usunięte')
+      })
+      it('and when that look shows nothing, the network has still not been asked to remove', async () => {
+        const r = await late(fallen(OFF).b.eraseMeasured([...local('x'), ...films('a', 'b')], 'Próba'))
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\x', 'Z:\\film\\a.mkv', 'Z:\\film\\b.mkv'], unasked: ['Z:\\film\\a.mkv', 'Z:\\film\\b.mkv'] })
+      })
+    })
+    it('the network has its look also when this computer has used up all the time', async () => {
+      let dead = false
+      const gone = () => no('blad', LATE, { sent: false })
+      const t: ReturnType<typeof computer> = computer({
+        says: {
+          'q.put': () => ((dead = true), no('blad', LATE, { lost: true })),
+          'q.list': () => (dead ? gone() : null),
+          'q.allowBack': gone,
+          'net.put': (a) => (t.lie([item('siec-9', (a.items as PutItem[])[0]!.path, Date.now())]), no('blad', LATE, { lost: true })),
+          'net.weigh': () => no('brak', 'Nie ma tej rzeczy.')
+        }
+      })
+      // The look has 10 s, and the disk of this test is a real one: the clock must not run away from it.
+      const r = await late(t.b.putMeasured([{ path: 'C:\\Temp\\x', record: 1, seq: 1, bytes: 1, files: 1 }, ...films('a', 'b')], 'Próba'), () => (t.calls.some(([c]) => c === 'net.put') ? 50 : 1000))
+      expect(r).toMatchObject({ ok: true, value: [{ code: 'nie-wiadomo' }, { path: 'Z:\\film\\a.mkv', id: 'siec-9' }, { path: 'Z:\\film\\b.mkv', code: 'blad' }] })
     })
     it('of this computer does not stop the network, nor the other way round', async () => {
       const near: PutItem[] = ['x', 'y'].map((n, k) => ({ path: `C:\\Temp\\${n}`, record: k + 1, seq: 1, bytes: 1, files: 1 }))

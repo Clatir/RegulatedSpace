@@ -111,6 +111,8 @@ export interface JournalEntry {
   of?: { id: string; movedAt: number; seenAs?: string }
   /** Of a removal broken off in the middle (`ok` false): what stayed in the quarantine, while `files` and `bytes` are what is gone. null = nobody could count it. */
   stayed?: { files: number; bytes: number } | null
+  /** So many names of files are gone, and no fewer files are counted: whether those have other names, and how much space came back, nobody knows. */
+  names?: number
   /** It came and, as far as the journal knows, never left, and it lies on no disk that is connected now. */
   away?: boolean
   /** true = nobody knew how much came back: `files` and `bytes` are 0. */

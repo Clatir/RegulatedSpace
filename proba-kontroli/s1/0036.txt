@@ -1,0 +1,32 @@
+> host date +%T; ss -tnop 'sport = :445' | cut -c1-150  [0.0 s]
+10:34:31
+State Recv-Q Send-Q Local Address:Port Peer Address:Port Process                                                               
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49180 users:(("smbd[127.0.0.1]",pid=5018,fd=27)) timer:(keepalive,108min,0)
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030 users:(("smbd[127.0.0.1]",pid=5018,fd=30)) timer:(keepalive,116min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49198 users:(("smbd[127.0.0.1]",pid=5018,fd=37)) timer:(keepalive,108min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49208 users:(("smbd[127.0.0.1]",pid=5018,fd=49)) timer:(keepalive,108min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49184 users:(("smbd[127.0.0.1]",pid=5018,fd=8))  timer:(keepalive,108min,0)
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:49388 users:(("smbd[127.0.0.1]",pid=5018,fd=32)) timer:(keepalive,86min,0)
+> klik 1018 492  [0.3 s]
+> czekaj 13  [13.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie;  ss -tnop 'sport = :445' | cut -c1-150; grep -a -n 'sending oplock break\|deferring\|remove_deferred' -A1 /var/log/s …  [0.0 s]
+10:34:45
+Projekt
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+State Recv-Q Send-Q Local Address:Port Peer Address:Port Process                                                               
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49180 users:(("smbd[127.0.0.1]",pid=5018,fd=27)) timer:(keepalive,107min,0)
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030 users:(("smbd[127.0.0.1]",pid=5018,fd=30)) timer:(keepalive,116min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49198 users:(("smbd[127.0.0.1]",pid=5018,fd=37)) timer:(keepalive,107min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49208 users:(("smbd[127.0.0.1]",pid=5018,fd=49)) timer:(keepalive,107min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49184 users:(("smbd[127.0.0.1]",pid=5018,fd=8))  timer:(keepalive,107min,0)
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:49388 users:(("smbd[127.0.0.1]",pid=5018,fd=32)) timer:(keepalive,85min,0) 
+59595:  defer_open: deferring mid 339
+59596-[2027/01/01 10:33:41.492030, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/lib/g_lock.c:445(g_lock_lock_cb_watch_data_send)
+--
+59855:  send_break_message_smb2: sending oplock break for file Kopie/~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp/a, fnum 1907653711, smb2 level 3
+59856-[2027/01/01 10:33:41.492577, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=smb2] source3/smbd/smb2_server.c:1278(smbXsrv_connection_get_rto_usecs)
+--
+62756:[2027/01/01 10:33:51.556953, 10, pid=5018, effective(0, 0), real(0, 0), class=smb2] source3/smbd/smb2_create.c:2245(remove_deferred_open_message_smb2_internal)
+62757:  remove_deferred_open_message_smb2_internal: mid 339
+62758-[2027/01/01 10:33:51.556975, 10, pid=5018, effective(0, 0), real(0, 0)] source3/lib/dbwrap/dbwrap_watch.c:995(dbwrap_watched_watch_remove_instance)

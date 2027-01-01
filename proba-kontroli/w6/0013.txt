@@ -1,0 +1,39 @@
+> bez-zrzutu   [0.0 s]
+> ps foreach($d in 'C:','D:'){ fsutil 8dot3name query $d | select -first 1; fsutil behavior query disablelastaccess | select -first 1 }; fltmc instances 2> …  [0.5 s]
+The volume state is: 0 (8dot3 name creation is ENABLED)
+DisableLastAccess = 3  (System Managed, Last Access Time Updates DISABLED)
+The volume state is: 1 (8dot3 name creation is DISABLED)
+DisableLastAccess = 3  (System Managed, Last Access Time Updates DISABLED)
+Filter                Volume Name                              Altitude        Instance Name       Frame   SprtFtrs  VlStatus
+--------------------  -------------------------------------  ------------  ----------------------  -----   --------  --------
+FsDepends                                                       407000     FsDepends                 0     0000000f  
+FsDepends             C:                                        407000     FsDepends                 0     0000000f  
+FsDepends             D:                                        407000     FsDepends                 0     0000000f  
+FsDepends             \Device\Mup                               407000     FsDepends                 0     0000000f  
+WdFilter                                                        328010     WdFilter Instance         0     0000000f  
+WdFilter              C:                                        328010     WdFilter Instance         0     0000000f  
+WdFilter              D:                                        328010     WdFilter Instance         0     0000000f  
+WdFilter              \Device\Mup                               328010     WdFilter Instance         0     0000000f  
+Wof                   C:                                         40700     Wof Instance              0     0000000f  
+bfs                                                             150000     bfs                       0     0000000f  
+bfs                   C:                                        150000     bfs                       0     0000000f  
+bfs                   D:                                        150000     bfs                       0     0000000f  
+bfs                   \Device\Mailslot                          150000     bfs                       0     0000000f  
+bfs                   \Device\Mup                               150000     bfs                       0     0000000f  
+bfs                   \Device\NamedPipe                         150000     bfs                       0     0000000f  
+bindflt               C:                                        409800     bindflt Instance          0     0000000f  
+luafv                 C:                                        135000     luafv                     0     0000000f  
+npsvctrig             \Device\NamedPipe                          46000     npsvctrig                 0     00000008  
+
+BitLocker Drive Encryption: Configuration Tool version 10.0.26100
+Copyright (C) 2013 Microsoft Corporation. All rights reserved.
+
+Volume C: [Windows]
+[OS Volume]
+
+    Size:                 149,89 GB
+    BitLocker Version:    None
+    Conversion Status:    Fully Decrypted
+    Percentage Encrypted: 0,0%
+    Encryption Method:    None
+    Protection Status:    Protection Off

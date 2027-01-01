@@ -1,0 +1,10 @@
+klik 391 202
+klik 72 85
+czekaj 3
+klik 451 106
+czekaj 15
+spokoj 100
+klik 823 314
+czekaj 3
+zrzut
+ps Test-Path 'C:\Program Files\WindowsApps\Microsoft.Paint_11.2609.441.0_x64__8wekyb3d8bbwe'; Get-AppxProvisionedPackage -Online | ? DisplayName -match paint | % {"provisioned: $($_.PackageName)"}

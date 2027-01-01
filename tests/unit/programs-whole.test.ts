@@ -132,13 +132,19 @@ async function world(script: (program: string, there: Map<string, ProgramEntry>)
   browser.document.body.innerHTML = '<main></main>'
   root = createRoot(browser.document.querySelector('main'))
   await act(async () => root!.render(createElement(FinishedDialog)))
-  store.loadPrograms()
-  await wait()
   const now = store.usePrograms.getState
+  store.loadPrograms()
+  // A busy computer takes longer over the first list than any time chosen here.
+  await act(async () => vi.waitFor(() => expect(now().data).not.toBeNull(), { timeout: 4000, interval: 5 }))
   const row = (id: string) => now().data!.rows.find((r) => r.id === id)
+  /** On a busy computer longer than `ms`: until the page waits only for what is being measured, or for an uninstaller that is not to end. */
   const does = async (what: () => unknown, ms = 100) => {
     await act(async () => void what())
     await wait(ms)
+    const end = Date.now() + 1000
+    await act(async () => {
+      for (let still = 0; still < 3 && Date.now() < end; still = waits === pending.size ? still + 1 : 0) await new Promise((r) => setImmediate(r))
+    })
   }
   /** Done with no regard to the clock: until the page waits only for what is being measured. */
   const settles = async (what: () => unknown) => {

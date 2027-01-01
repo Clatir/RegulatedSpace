@@ -1,55 +1,37 @@
-2027-01-01T15:58:14.160Z INFO start 1.1.5, proces 8040
-2027-01-01T15:58:17.336Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:17.350Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:17.358Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:17.372Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:17.384Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:17.388Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:17.400Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:17.595Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:17.636Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T15:58:17.819Z INFO start 1.1.5, proces 7640
-2027-01-01T15:58:17.835Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:18.090Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-01T15:58:18.153Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 11566e69a8394adf9337a186fd7f4bda
-2027-01-01T15:58:18.163Z INFO dziennik uzupełniony po przerwaniu: usuniecie 5f76edbb93fb4179acbc6b1d22d78622
-2027-01-01T15:58:18.171Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 72598fd240de45b7b0de393b03c7aa65
-2027-01-01T15:58:30.286Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T15:58:37.635Z WARN zgoda 31: wiek biletu 661191 ms
-2027-01-01T15:58:41.797Z WARN zgoda 34: prawa biletu: obcy właściciel
-2027-01-01T15:58:43.365Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T15:58:47.492Z WARN zgoda 34: prawa biletu: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T15:58:49.384Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T15:58:53.042Z WARN zgoda 34: brak podpisu
-2027-01-01T15:58:57.093Z WARN zgoda 34: numer w bilecie
-2027-01-01T15:58:58.825Z WARN zgoda 11: numer biletu
-2027-01-01T15:59:12.977Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T16:06:30.478Z INFO start 1.1.5, proces 5000
-2027-01-01T16:06:30.537Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 256deb92e9ba485b8d1200a33a65b484
-2027-01-01T16:06:30.543Z WARN wpis kwarantanny 256deb92e9ba485b8d1200a33a65b484: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T16:06:46.788Z WARN wpis kwarantanny b4acfe73668249c68bf76141756a763c dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T16:07:47.709Z WARN wpis kwarantanny d0d825ec759c49089ec6f61340240daa dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T16:08:53.557Z WARN rzecz po przeniesieniu 6b1b470446f24757951d13d92747d374: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
-2027-01-01T16:09:18.513Z INFO naraz: 8
-2027-01-01T16:09:19.990Z INFO naraz: 32
-2027-01-01T16:09:23.826Z INFO naraz: 32
-2027-01-01T16:09:24.662Z INFO naraz: 8
-2027-01-01T16:09:25.631Z INFO naraz: 32
-2027-01-01T16:09:29.795Z INFO naraz: 32
-2027-01-01T16:09:32.663Z INFO naraz: 8
-2027-01-01T16:09:33.682Z INFO naraz: 32
-2027-01-01T16:09:37.362Z INFO naraz: 32
-2027-01-01T16:09:39.215Z INFO naraz: 8
-2027-01-01T16:09:40.177Z INFO naraz: 32
-2027-01-01T16:09:43.794Z INFO naraz: 32
-2027-01-01T16:09:47.538Z INFO naraz: 32
-2027-01-01T16:09:52.042Z INFO naraz: 32
-2027-01-01T16:09:54.624Z INFO naraz: 8
-2027-01-01T16:09:54.666Z INFO naraz: 8
-2027-01-01T16:09:54.704Z INFO naraz: 8
-2027-01-01T16:09:54.741Z INFO naraz: 8
-2027-01-01T16:09:54.785Z INFO naraz: 8
-2027-01-01T16:09:54.840Z INFO naraz: 8
-2027-01-01T16:09:58.676Z INFO naraz: 32
-2027-01-01T16:10:06.602Z INFO naraz: 32
-2027-01-01T16:10:12.846Z INFO naraz: 8
+2027-01-01T16:46:58.041Z INFO start 1.1.5, proces 7084
+2027-01-01T16:53:50.910Z INFO start 1.1.5, proces 5076
+2027-01-01T16:53:50.997Z INFO dziennik uzupełniony po przerwaniu: przeniesienie a6c89790135f4daaadbcfb7928edabef
+2027-01-01T16:53:51.001Z WARN wpis kwarantanny a6c89790135f4daaadbcfb7928edabef: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T16:54:06.684Z WARN wpis kwarantanny 9176c719480c4c8c95c9d8b4b607f2a4 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T16:55:06.163Z WARN wpis kwarantanny 6fc459f817ca4f1cbbb818b389f8af76 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T16:56:10.357Z WARN rzecz po przeniesieniu c39bf5c09af74306812e44fdc2bb8cf1: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
+2027-01-01T16:56:33.775Z INFO naraz: 8
+2027-01-01T16:56:34.598Z INFO naraz: 32
+2027-01-01T16:56:37.973Z INFO naraz: 32
+2027-01-01T16:56:38.839Z INFO naraz: 8
+2027-01-01T16:56:39.674Z INFO naraz: 32
+2027-01-01T16:56:43.042Z INFO naraz: 32
+2027-01-01T16:56:43.909Z INFO naraz: 8
+2027-01-01T16:56:44.743Z INFO naraz: 32
+2027-01-01T16:56:48.122Z INFO naraz: 32
+2027-01-01T16:56:48.989Z INFO naraz: 8
+2027-01-01T16:56:49.823Z INFO naraz: 32
+2027-01-01T16:56:53.190Z INFO naraz: 32
+2027-01-01T16:56:56.673Z INFO naraz: 32
+2027-01-01T16:57:01.056Z INFO naraz: 32
+2027-01-01T16:57:03.532Z INFO naraz: 8
+2027-01-01T16:57:03.575Z INFO naraz: 8
+2027-01-01T16:57:03.616Z INFO naraz: 8
+2027-01-01T16:57:03.658Z INFO naraz: 8
+2027-01-01T16:57:03.694Z INFO naraz: 8
+2027-01-01T16:57:03.734Z INFO naraz: 8
+2027-01-01T16:57:06.296Z INFO naraz: 32
+2027-01-01T16:57:12.931Z INFO naraz: 32
+2027-01-01T16:57:18.324Z INFO naraz: 8
+2027-01-01T16:59:03.067Z WARN wpis kwarantanny b78a2f38fafd4afa9a9f62a9071cb027: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T16:59:03.067Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T16:59:03.107Z WARN wpis kwarantanny b78a2f38fafd4afa9a9f62a9071cb027: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T16:59:03.107Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T16:59:03.124Z WARN wpis kwarantanny b78a2f38fafd4afa9a9f62a9071cb027: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T16:59:03.124Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T16:59:12.084Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass51.<>c__DisplayClass59.<AllowBack>b__50()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)

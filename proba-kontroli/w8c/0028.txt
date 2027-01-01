@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-zmiany.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($ …  [0.2 s]
+zmiany, naraz 1: pytan 6375, bez odpowiedzi 18, z tego po ponownym pytaniu dobrze 15, 420 ms na liste  FileNotFoundException 80070002 x18
+zmiany, naraz 4: pytan 6375, bez odpowiedzi 18, z tego po ponownym pytaniu dobrze 5, 179 ms na liste  FileNotFoundException 80070002 x18
+zmiany, naraz 8: pytan 6374, bez odpowiedzi 19, z tego po ponownym pytaniu dobrze 1, 175 ms na liste  FileNotFoundException 80070002 x19
+KONIEC

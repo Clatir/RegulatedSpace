@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\kg`r`nset CI=1`r`nset GITHUB_STEP_SUMMARY=`r`npython C:\rs\mutacje-win.py usuwanie "grupa znika" "usun …  [0.2 s]
+[błędy] At C:\ProgramData\proba-s.ps1:2 char:133
++ ... _STEP_SUMMARY=`r`npython C:\rs\mutacje-win.py usuwanie "grupa znika"  ...
++                                                             ~~~~~
+Unexpected token 'grupa' in expression or statement.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : UnexpectedToken

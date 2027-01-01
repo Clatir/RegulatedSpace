@@ -1,0 +1,41 @@
+> bez-zrzutu   [0.0 s]
+> limit 400  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [1.9 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\okno.mjs') | Out-Null …  [0.3 s]
+3464
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps powershell -ExecutionPolicy Bypass -File C:\rs\zb.ps1 s6 origin/claude/w-szybko-skan okno …  [103.8 s]
+76c2c2c0 Duplikaty: z szybkiego dysku duże pliki idą po kilka w jednym poleceniu
+programow 4
+[32m✓ built in 548ms[39m
+"Do zrobienia\nDysk\nCo zamula\nProgramy\nCzyszczenie\nStare pliki\nKwarantanna\nUstawienia\nDo zrobienia\n\nJeszcze czytam: programy, czyszczenie, pomiary szybkości…\n\nMiejsce\nZeskanuj dysk C:\nZajęte jest 127 GB. Skan pokaże, co to jest. Odblokuje też „Czyszczenie” i „Stare pliki”.\n127 GB\nzajmuje teraz\n›\nZeska"
+skan C:\\ true
+skan D:\\ true
+"Do zrobienia\nDysk\nCo zamula\nProgramy\nCzyszczenie\nStare pliki\nKwarantanna\nUstawienia\nDo zrobienia\n\nJeszcze czytam: programy, kwarantannę, czyszczenie, pomiary szybkości…\n\nMiejsce\nZeskanuj dysk C:\nZajęte jest 127 GB. Skan pokaże, co to jest. Odblokuje też „Czyszczenie” i „Stare pliki”.\n127 GB\nzajmuje "
+skan C:\\ true
+skan D:\\ true
+               1 strona rusza base   mediana      184  (174..200, 8)
+               1 strona rusza s6     mediana      189  (173..207, 8)
+               2 obraz        base   mediana      338  (317..442, 8)
+               2 obraz        s6     mediana      337  (327..387, 8)
+               3 menu         base   mediana      333  (312..445, 8)
+               3 menu         s6     mediana      338  (311..394, 8)
+               4 tresc        base   mediana     1834  (1802..2087, 8)
+               4 tresc        s6     mediana     1126  (1119..1265, 8)
+               5 wszystko     base   mediana     1834  (1803..2088, 8)
+               5 wszystko     s6     mediana     1127  (1120..1265, 8)
+               pozycji        base   mediana      0.0  (0.0..0.0, 8)
+               pozycji        s6     mediana      0.0  (0.0..0.0, 8)
+2027-01-01T11:15:05.466Z INFO rs-agent działa (wersja 1.1.4, proces 7256)
+2027-01-01T11:15:16.101Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:15:16.216Z INFO rs-agent działa (wersja 1.1.4, proces 4480)
+2027-01-01T11:15:20.261Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:15:20.340Z INFO rs-agent działa (wersja 1.1.4, proces 1308)
+2027-01-01T11:15:30.740Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:15:30.850Z INFO rs-agent działa (wersja 1.1.4, proces 9492)
+2027-01-01T11:15:34.922Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:15:35.011Z INFO rs-agent działa (wersja 1.1.4, proces 3660)
+2027-01-01T11:15:46.275Z INFO start v1.1.4 (test) Electron 45.8.2
+2027-01-01T11:15:46.374Z INFO rs-agent działa (wersja 1.1.4, proces 7608)

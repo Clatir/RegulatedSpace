@@ -1,0 +1,3 @@
+> psu $env:PATH = "C:\pomiar\node;" + $env:PATH …  [3.7 s]
+ruszyło
+> bez-zrzutu   [0.0 s]

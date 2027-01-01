@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps foreach ($b in 'n8','stare7','n8','stare7') { & "C:\rs\$b\build\helper-test\rs-service.exe" selftest-lock | Out-Null; "$b $LASTEXITCODE" }  [10.4 s]
+n8 3
+stare7 24
+n8 0
+stare7 50

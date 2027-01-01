@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 400  [0.0 s]
+> psu $f=(Get-ChildItem D:\g-dane\duzy-1 -Recurse -File | select -First 1).FullName
+& C:\g\zapis.exe $f C:\g-dane\zapis.bin c1,c3,u3,w1,c3,u3 2>&1  [172.0 s]
+c1: kopia 6351, zrzut 14089, oba odczyty 9692, razem 30132 ms
+c3: kopia 13571, zrzut 6032, oba odczyty 9678, razem 29281 ms
+u3: kopia 18530, zrzut 2, oba odczyty 9352, razem 27884 ms
+w1: kopia 18495, zrzut 2, oba odczyty 9405, razem 27902 ms
+c3: kopia 10881, zrzut 8200, oba odczyty 9631, razem 28712 ms
+u3: kopia 18520, zrzut 2, oba odczyty 9327, razem 27849 ms

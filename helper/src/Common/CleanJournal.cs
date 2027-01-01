@@ -18,8 +18,8 @@ namespace RegulatedSpace
         {
             try
             {
-                JObj line = QuarantineJournal.Cleaned(CleanWords.Done(kind, letters, code), freed ?? 0, CleanWords.Well(code));
-                using (QuarantineLock held = QuarantineLock.ForJournal(WaitMs)) if (held != null && QuarantineJournal.TryAdd(line)) return;
+                JObj line = QuarantineJournal.Cleaned(CleanWords.Done(kind, letters, code), freed, CleanWords.Well(code));
+                using (QuarantineLock held = QuarantineLock.ForJournal(WaitMs)) if (held != null && QuarantineJournal.TryAddCleaned(line)) return;
                 File.WriteAllText(Places.Tickets + "\\" + ticketId + Waiting, Json.Write(line), new UTF8Encoding(false));
             }
             catch (Exception e) { Log.Error("dziennik po sprzątaniu: " + e.Message); }
@@ -30,17 +30,23 @@ namespace RegulatedSpace
         {
             try
             {
+                List<string> told = null;
                 foreach (string f in Directory.GetFiles(Places.Tickets, "*" + Waiting))
                 {
                     Dictionary<string, object> line = null;
                     try { line = Json.ParseObject(File.ReadAllText(f, Encoding.UTF8)); }
                     catch (FormatException e) { Log.Warn("wpis o sprzątaniu: " + e.Message); }
                     // One that cannot be read will not get better.
-                    if (line == null || QuarantineJournal.TryAdd(line)) File.Delete(f);
+                    string id = line == null ? null : Json.Str(line, "id");
+                    if (id != null && told == null) told = QuarantineJournal.Read();
+                    // The program may have ended after the line was written and before its file was gone.
+                    if (id == null || Said(told, id) || QuarantineJournal.TryAddCleaned(line)) File.Delete(f);
                 }
             }
             catch (IOException e) { Log.Warn("wpis o sprzątaniu: " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("wpis o sprzątaniu: " + e.Message); }
         }
+
+        static bool Said(List<string> lines, string id) { return lines.Exists(delegate(string line) { return line.Contains("\"id\":\"" + id + "\""); }); }
     }
 }

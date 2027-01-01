@@ -110,7 +110,7 @@ async function clean(what: string, args: Record<string, unknown>, summary?: stri
   if (summary === undefined) expect(after).toEqual(before)
   else {
     expect(after.slice(1)).toEqual(before)
-    expect(after[0]).toEqual({ id: expect.any(String), at: expect.any(Number), what: 'czyszczenie', summary, path: null, files: 0, bytes: won.freed ?? 0, ok: done.ok || done.code === 'trwa', undo: null })
+    expect(after[0]).toEqual({ id: expect.any(String), at: expect.any(Number), what: 'czyszczenie', summary, path: null, files: 0, bytes: won.freed ?? 0, ok: done.ok || done.code === 'trwa', undo: null, ...(won.freed === undefined && { unsized: true }) })
     expect(Math.abs(after[0]!.at - Date.now())).toBeLessThan(60_000)
   }
   return { done, freed: won.freed }
@@ -273,6 +273,24 @@ test('the previous Windows goes through the tool of Windows, which closes by its
     // Not ended by rs-admin: the tool said itself that it was done.
     expect(adminLog()).toMatch(/cleanmgr\.exe: kod 0 po \d+ s/)
   } finally {
+    console.log(adminLog())
+    rmSync(OLD, { recursive: true, force: true })
+  }
+})
+
+test('a tool that Windows could not even start has done nothing, so the journal says nothing', async () => {
+  const debugged = 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\cleanmgr.exe'
+  oldWindows()
+  // Windows starts this instead of the program, and there is no such file.
+  ps(`if (!(Test-Path -LiteralPath '${debugged}')) { New-Item -Path '${debugged}' | Out-Null }; Set-ItemProperty -LiteralPath '${debugged}' -Name Debugger -Value 'C:\\nie ma\\takiego.exe'`)
+  try {
+    const { done, freed } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 30 })
+    expect(done).toMatchObject({ ok: false })
+    expect(freed).toBeUndefined()
+    expect(existsSync(OLD)).toBe(true)
+    expect(selected()).toBe('0')
+  } finally {
+    ps(`Remove-ItemProperty -LiteralPath '${debugged}' -Name Debugger`)
     console.log(adminLog())
     rmSync(OLD, { recursive: true, force: true })
   }

@@ -1,0 +1,41 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe3-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500  [0.3 s]
+Running 4 tests using 1 worker
+
+rs-samba-stara: Version 4.15.13, 5086 ms
+rs-samba-nowa: Version 4.23.15, 4488 ms
+sprawdzenie: 255 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 150 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione."]
+C:\rs-test\samba\dysk\Album → T:\Album: 1369 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 189 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 786 ms
+T:\jeden plik.bin → C:\rs-test\samba\z powrotem\jeden plik.bin: 125 ms
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  x  1 tests\windows\samba.spec.ts:246:5 › samba: rs-samba-stara, udział zwykly: a folder and a file go there and back, and nothing else stays (4.5s)
+
+rs-samba-stara: Version 4.15.13, 3627 ms
+rs-samba-nowa: Version 4.23.15, 3043 ms
+sprawdzenie: 312 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 144 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą."]
+C:\rs-test\samba\dysk\Album → T:\Album: 1688 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 209 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 135 ms
+  x  2 tests\windows\samba.spec.ts:246:5 › samba: rs-samba-stara, udział pelny: a folder and a file go there and back, and nothing else stays (3.5s)
+
+rs-samba-stara: Version 4.15.13, 2818 ms
+rs-samba-nowa: Version 4.23.15, 3946 ms
+sprawdzenie: 278 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 135 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Serwer nie przechowuje dodatkowych danych dołączonych do plików (strumieni). Znacznik „pobrane z internetu” zniknie, a jeśli jakiś plik ma w nich coś więcej, nic nie zostanie przeniesione."]
+C:\rs-test\samba\dysk\Album → T:\Album: 1260 ms
+C:\rs-test\samba\dysk\jeden plik.bin → T:\jeden plik.bin: 195 ms
+T:\Album → C:\rs-test\samba\z powrotem\Album: 104 ms
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  x  3 tests\windows\samba.spec.ts:246:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays (3.5s)
+
+rs-samba-stara: Version 4.15.13, 2955 ms

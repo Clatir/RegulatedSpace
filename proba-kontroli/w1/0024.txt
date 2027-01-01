@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 460  [0.0 s]
+> ps '@echo off …  [402.7 s]
+stare ustawienia: False, stara kopia: False
+
+  x   1 tests\windows\quarantine.spec.ts:459:1 › plik otwarty w programie zostaje, a wynik mówi, w którym (4.4s)
+  x   2 tests\windows\quarantine.spec.ts:1489:1 › rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo miejsce i tylko raz (35.6s)
+  ok  3 tests\windows\quarantine.spec.ts:1580:1 › rzecz ruszona już po zgodzie Windowsa nie wraca w miejsce administratora, a usunąć ją można (10.0s)
+  ok  4 tests\windows\quarantine.spec.ts:1609:1 › w miejsce administratora za zgodą wraca tylko rzecz, której w kwarantannie nikt nie ruszył (30.4s)
+  ok  5 tests\windows\quarantine.spec.ts:1763:1 › własna rzecz konta też ma pieczęć: wraca za zgodą, gdy jej miejsce należy już do administratora (10.6s)
+  ok  6 tests\windows\quarantine.spec.ts:1825:1 › nietknięty plik wraca za zgodą, także ten bez znacznika archiwum, który Windows dopisuje przy zmianie nazwy (13.5s)
+  x   7 tests\windows\quarantine.spec.ts:2513:1 › podrobiony i zmieniony opis nie wstawia pliku w obce miejsce i niczego nie usuwa (1.3s)
+  x   8 tests\windows\quarantine.spec.ts:2739:1 › jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zostało i dlaczego (1.7s)
+  x   9 tests\windows\quarantine.spec.ts:2975:1 › odpowiedź o tysiącach rzeczy, które nie mogą zniknąć, mieści się w jednej linii protokołu i nazywa każdą (1.5s)
+  x  10 tests\windows\quarantine.spec.ts:3415:1 › na całkiem pełnym dysku przeniesienie i przywrócenie mówią zdaniem, co zrobić, i niczego nie ruszają (6.7s)
+  x  11 tests\windows\quarantine.spec.ts:3465:1 › rzecz z odłączonego dysku: dziennik mówi „nie wiadomo”, a odmowa, że leży gdzie indziej; po podłączeniu wraca (8.1s)

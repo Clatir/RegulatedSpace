@@ -498,7 +498,11 @@ namespace RegulatedSpace
             e.Id = Guid.NewGuid().ToString("N");
             byte[] rights = Folders.Descriptor(Rights);
             int status;
-            lock (Turn) status = NtFile.Open(folder, e.Id, Look, NtFile.FILE_CREATE, FolderOptions, Native.SHARE_ALL, rights, out e.Folder);
+            lock (Turn)
+            {
+                status = NtFile.Open(folder, e.Id, Look | Native.DELETE, NtFile.FILE_CREATE, FolderOptions, Native.SHARE_ALL, rights, out e.Folder);
+                if (status >= 0) QuarantineFile.OneName(e.Folder);
+            }
             if (status < 0) throw NtFile.Error(status, "wpis kwarantanny");
             return e;
         }
@@ -759,6 +763,13 @@ namespace RegulatedSpace
             Made(folder, name, content, false).Dispose();
         }
 
+        /// <summary>
+        /// Without the short name Windows adds to every longer one (`META~1.JSO`). Nobody asks for these, and with them the names of
+        /// an entry do not fit in its record of the file table: the mark a restoring or a removal puts there would need a block
+        /// of its own on the disk, written at once. A disk without short names refuses, and there is nothing to take away.
+        /// </summary>
+        public static void OneName(SafeFileHandle h) { NtFile.SetShortName(h, ""); }
+
         /// <summary>Written and not waited for: for whoever waits for several files at once (DiskFlush.Lasting). The caller closes it.</summary>
         public static FileStream Sent(SafeFileHandle folder, string name, byte[] content) { return Made(folder, name, content, true); }
 
@@ -768,13 +779,14 @@ namespace RegulatedSpace
             // The rights come from the folder.
             string rights = System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem ? "O:SYG:SY" : "O:BAG:BA";
             SafeFileHandle h;
-            const uint access = Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES;
+            const uint access = Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES | Native.DELETE;
             int status = apart ? NtFile.OpenApart(folder, name, access, NtFile.FILE_CREATE, Options, 1, Folders.Descriptor(rights), content.Length, out h)
                 : NtFile.Open(folder, name, access, NtFile.FILE_CREATE, Options, 1, Folders.Descriptor(rights), out h);
             if (status < 0) throw NtFile.Error(status, name);
             FileStream f = new FileStream(h, FileAccess.Write, 1, false);
             try
             {
+                if (name == QuarantineMeta.File) OneName(h);
                 f.Write(content, 0, content.Length);
                 f.Flush();
                 return f;

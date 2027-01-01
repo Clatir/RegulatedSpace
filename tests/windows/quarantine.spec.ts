@@ -403,6 +403,21 @@ test('pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z d
   expect(statSync(other).nlink).toBe(2)
 })
 
+test('we wpisie kwarantanny nie ma krótkich nazw, a rzecz wraca ze swoją', async () => {
+  const dir = fresh('Krotkie nazwy')
+  const path = file(`${dir}\\plik o dlugiej nazwie.json`, 'a')
+  const shortOf = (lines: string[], name: string): string | undefined => lines.find((l) => l.startsWith(`${name} | `))?.split(' | ')[3]
+  const before = shortOf(snap(path), '.')
+  // This disk gives them, or there would be nothing to see here.
+  expect(before).toMatch(/~/)
+  const [a] = await put(path)
+  const entry = snap(`${HOLD}\\${a!.id}`)
+  expect(entry.map((l) => l.split(' | ')[0]).sort()).toEqual(['.', '.\\content.bin', '.\\item', '.\\meta.json'])
+  for (const name of ['.', '.\\meta.json']) expect(shortOf(entry, name), name).toBe('')
+  await back(a!.id!)
+  expect(shortOf(snap(path), '.')).toBe(before)
+})
+
 test('lista mówi, że miejsce nie wróci w całości, gdy plik ma drugą nazwę poza folderem', async () => {
   const dir = fresh('Dwie nazwy')
   for (const d of ['Na zewnątrz', 'W środku']) mkdirSync(`${dir}\\${d}`)
@@ -3183,9 +3198,9 @@ async function smallDisk(file: string, letter: string, shortNames: boolean, body
   }
 }
 
-test('dysk zapełniony do ostatniego bajtu: przywracanie i trwałe usuwanie działają, plik i folder', async () => {
+for (const shortNames of [false, true]) test(`dysk zapełniony do ostatniego bajtu, ${shortNames ? 'z krótkimi nazwami' : 'bez krótkich nazw'}: przywracanie i trwałe usuwanie działają, plik i folder`, async () => {
   test.setTimeout(3 * 60_000)
-  await smallDisk('D:\\rs-pelny.vhd', 'V', false, async () => {
+  await smallDisk('D:\\rs-pelny.vhd', 'V', shortNames, async () => {
     const dir = 'V:\\Pelny'
     mkdirSync(`${dir}\\folder`, { recursive: true })
     const paths = [file(`${dir}\\wraca.txt`, 5000), file(`${dir}\\znika.txt`, 5000), `${dir}\\folder`]

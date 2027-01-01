@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\n20-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expected|Received|^ +>|w po.owie|^ +[+-] ' | Out-String -Width 220

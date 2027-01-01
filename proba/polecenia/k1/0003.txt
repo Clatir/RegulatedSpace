@@ -1,0 +1,8 @@
+klik 1344 82
+klawisz win-r
+czekaj 1
+tekst msedge https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.3/RegulatedSpace-Setup.exe
+klawisz enter
+czekaj 10
+zrzut
+spokoj 40

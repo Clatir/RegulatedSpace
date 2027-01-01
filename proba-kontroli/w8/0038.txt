@@ -1,0 +1,48 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps cd C:\rs …  [12.3 s]
+== s6 tresc 1121
+keep  od 396 do 416
+bin  od 396 do 416
+list undefine od 396 do 416
+list undefine od 400 do 417
+list undefine od 401 do 417
+damaged undefine od 414 do 418
+overview a26425f5 od 419 do 1112
+overview ea1d904c od 902 do 1112
+bin [object od 1077 do 1112
+bin [object od 1077 do 1113
+bin [object od 1077 do 1113
+overview a26425f5 od 1077 do 1113
+overview ea1d904c od 1078 do 1113
+clean a26425f5 od 1078 do 1113
+clean a26425f5 od 1086 do 1114
+list undefine od 1092 do 1114
+places C:\Progr od 1093 do 1114
+old a26425f5 od 1094 do 1114
+old ea1d904c od 1104 do 1114
+clean a26425f5 od 1107 do 1114
+== s7 tresc 1110
+keep  od 281 do 286
+bin  od 282 do 289
+list undefine od 282 do 289
+overview 0ff292b1 od 289 do 1086
+list undefine od 866 do 1087
+list undefine od 866 do 1087
+list undefine od 867 do 1087
+bin [object od 867 do 1087
+bin [object od 868 do 1088
+bin [object od 868 do 1088
+list undefine od 868 do 1089
+places C:\Progr od 868 do 1089
+damaged undefine od 870 do 1089
+clean 0ff292b1 od 870 do 1089
+clean 0ff292b1 od 1075 do 1089
+clean 0ff292b1 od 1081 do 1090
+overview 0ff292b1 od 1085 do 1090
+overview 07102053 od 1085 do 1090
+places C:\Progr od 1085 do 1090
+old 0ff292b1 od 1092 do 1102
+old 07102053 od 1100 do 1103

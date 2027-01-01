@@ -1,0 +1,63 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps cd C:\rs\m5 …  [112.6 s]
+Running 2 tests using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":29}
+  x  1 tests\windows\quarantine.spec.ts:3117:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (14.1s)
+
+::error file=C%3A\rs\m5\tests\windows\quarantine.spec.ts,title=tests\windows\quarantine.spec.ts%3A3117%3A1 › wspólne czekanie na dysk%3A dysk odczytany w chwili%2C gdy ono się kończy%2C ma cały opis i każdą rzecz na nowym miejscu,line=3150,col=52::  1) tests\windows\quarantine.spec.ts:3117:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu %0A    Error: expect(received).toBe(expected) // Object.is equality%0A%0A    Expected: 0%0A    Received: 3%0A%0A      3148 |     // The proof that the image is from that moment: what nobody waited for is not there yet.%0A      3149 |     expect(loose).toBeGreaterThan(0)%0A    > 3150 |     expect(run('chkdsk.exe', [`${letter}:`]).code).toBe(0)%0A           |                                                    ^%0A      3151 |   } finally {%0A      3152 |     detach(image)%0A      3153 |     detach(disk)%0A        at C:\rs\m5\tests\windows\quarantine.spec.ts:3150:52
+q.put, punkt 200: w kwarantannie 16, na miejscu 64, w połowie 5
+q.put, punkt 330: w kwarantannie 29, na miejscu 51, w połowie 3
+q.restore, punkt 150: w kwarantannie 52, na miejscu 28, w połowie 10
+  x  2 tests\windows\quarantine.spec.ts:3157:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała (3.3s)
+
+::error file=C%3A\rs\m5\tests\windows\quarantine.spec.ts,title=tests\windows\quarantine.spec.ts%3A3157%3A1 › usługa przerwana w środku wielu rzeczy%3A w połowie jest najwyżej osiem%2C każda cała,line=3174,col=41::  2) tests\windows\quarantine.spec.ts:3157:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała %0A    Error: q.restore 150%0A%0A    expect(received).toBeLessThanOrEqual(expected)%0A%0A    Expected: <= 8%0A    Received:    10%0A%0A      3172 |       : held().filter((id) => !inside.includes(id) && existsSync(`${HOLD}\\${id}\\restore.json`))%0A      3173 |     say(`${what}, punkt ${n}: w kwarantannie ${inside.length}, na miejscu ${there.length}, w połowie ${half.length}`)%0A    > 3174 |     expect(half.length, `${what} ${n}`).toBeLessThanOrEqual(most)%0A           |                                         ^%0A      3175 |     await ready()%0A      3176 |     const kept = await list()%0A      3177 |     expect([...kept.map((i) => i.path), ...v.paths.filter((p) => existsSync(p))].sort(), `${what} ${n}`).toEqual([...v.paths].sort())%0A        at C:\rs\m5\tests\windows\quarantine.spec.ts:3174:41
+
+
+  1) tests\windows\quarantine.spec.ts:3117:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 3
+
+      3148 |     // The proof that the image is from that moment: what nobody waited for is not there yet.
+      3149 |     expect(loose).toBeGreaterThan(0)
+    > 3150 |     expect(run('chkdsk.exe', [`${letter}:`]).code).toBe(0)
+           |                                                    ^
+      3151 |   } finally {
+      3152 |     detach(image)
+      3153 |     detach(disk)
+        at C:\rs\m5\tests\windows\quarantine.spec.ts:3150:52
+
+    Error Context: test-results\windows\windows-quarantine-wspólne-a14d7-ażdą-rzecz-na-nowym-miejscu\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-wspólne-a14d7-ażdą-rzecz-na-nowym-miejscu\error-context.md
+
+  2) tests\windows\quarantine.spec.ts:3157:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała 
+
+    Error: q.restore 150
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 8
+    Received:    10
+
+      3172 |       : held().filter((id) => !inside.includes(id) && existsSync(`${HOLD}\\${id}\\restore.json`))
+      3173 |     say(`${what}, punkt ${n}: w kwarantannie ${inside.length}, na miejscu ${there.length}, w połowie ${half.length}`)
+    > 3174 |     expect(half.length, `${what} ${n}`).toBeLessThanOrEqual(most)
+           |                                         ^
+      3175 |     await ready()
+      3176 |     const kept = await list()
+      3177 |     expect([...kept.map((i) => i.path), ...v.paths.filter((p) => existsSync(p))].sort(), `${what} ${n}`).toEqual([...v.paths].sort())
+        at C:\rs\m5\tests\windows\quarantine.spec.ts:3174:41
+
+    Error Context: test-results\windows\windows-quarantine-usługa--f1b31-t-najwyżej-osiem-każda-cała\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-usługa--f1b31-t-najwyżej-osiem-każda-cała\error-context.md
+
+  2 failed
+    tests\windows\quarantine.spec.ts:3117:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu 
+    tests\windows\quarantine.spec.ts:3157:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała 
+::notice title=🎭 Playwright Run Summary::  2 failed%0A    tests\windows\quarantine.spec.ts:3117:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu %0A    tests\windows\quarantine.spec.ts:3157:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała

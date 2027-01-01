@@ -1,0 +1,16 @@
+bez-zrzutu
+ps <<XX
+'@echo off
+chcp 65001 >nul
+cd /d C:\rs\n5
+set CI=1
+call npx playwright test -c playwright.windows.config.ts tests/windows/quarantine.spec.ts -g "ostatni wolny klaster" > C:\rs\n5-test.txt 2>&1
+echo KONIEC %errorlevel% >> C:\rs\n5-test.txt' | Out-File C:\rs\n5-test.tmp; [IO.File]::WriteAllText("C:\rs\n5-test.cmd", (Get-Content C:\rs\n5-test.tmp -Raw))
+Remove-Item C:\rs\n5-test.txt -EA 0
+Remove-Item 'C:\ProgramData\RegulatedSpace Test\config.json' -Force -EA 0
+Remove-Item 'C:\rs-test\programy' -Recurse -Force -EA 0
+'stare ustawienia: ' + (Test-Path 'C:\ProgramData\RegulatedSpace Test\config.json') + ', stara kopia: ' + (Test-Path 'C:\rs-test\programy')
+schtasks /create /f /tn rs-testy-n5 /tr C:\rs\n5-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-String
+schtasks /run /tn rs-testy-n5 | Out-String
+Start-Sleep 5; Get-Content C:\rs\n5-test.txt -EA 0
+XX

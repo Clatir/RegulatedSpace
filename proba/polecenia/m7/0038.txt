@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 100
+psu <<XKX
+Get-Process TiWorker,TrustedInstaller,MpSigStub,MoUsoCoreWorker,msiexec,CompatTelRunner,OneDrive* -ea 0 | ft Name,Id,CPU | Out-String
+Get-Counter '\Processor(_Total)\% Processor Time','\PhysicalDisk(_Total)\Disk Write Bytes/sec','\PhysicalDisk(_Total)\Disk Transfers/sec' -SampleInterval 5 -MaxSamples 3 | % { $_.CounterSamples | % { '{0} {1:n0}' -f $_.Path.Split('\')[-1],$_.CookedValue } }
+XKX

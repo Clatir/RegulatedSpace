@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.4 s]
+Running 6 tests using 1 worker
+
+uchwyty usługi: 425 przed, 2359 i 2354 w trakcie, 347 po
+  ok 1 tests\windows\quarantine-group.spec.ts:299:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (11.5s)
+dowiązanie w trzymanym pustym folderze: 0
+  ok 2 tests\windows\quarantine-group.spec.ts:447:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie (8.5s)
+  ok 3 tests\windows\quarantine-group.spec.ts:474:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.4s)

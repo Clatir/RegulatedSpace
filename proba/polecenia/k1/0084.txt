@@ -1,0 +1,14 @@
+klik 917 596
+czekaj 6
+klik 391 171
+czekaj 1
+klik 194 242
+czekaj 1
+klik 290 93
+klawisz ctrl-a
+tekst Node.js
+czekaj 2
+klik 194 242
+czekaj 2
+zrzut
+ps $s=Get-MpComputerStatus; "RT=$($s.RealTimeProtectionEnabled) AV=$($s.AntivirusEnabled) Tamper=$($s.IsTamperProtected)"; (Get-MpPreference).ExclusionPath; (Get-CimInstance Win32_Processor | select -first 1 Name,NumberOfLogicalProcessors | ft -h | out-string).Trim()

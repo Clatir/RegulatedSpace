@@ -1,0 +1,5 @@
+bez-zrzutu
+limit 100
+psu <<XKX
+"zyje"
+XKX

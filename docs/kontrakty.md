@@ -397,7 +397,8 @@ Typy: `src/shared/quarantine.ts`.
 
 **Dziennik mówi, co się stało, a nie co było zamówione** (1.1.5):
 - Trwałe usunięcie przerwane w połowie: `ok: false`, `files` i `bytes` = ile zniknęło, `stayed: {files, bytes}` = ile zostało w kwarantannie. Gdy zginął sam
-  `rs-admin`, taki wpis dopisuje porządek po przerwanej operacji, raz. Nie da się policzyć: liczby 0 i `stayed: null`, czyli „nie wiadomo”.
+  `rs-admin`, taki wpis dopisuje porządek po przerwanej operacji, raz. Nie da się policzyć: liczby 0 i `stayed: null`, czyli „nie wiadomo”. `stayed: null` przy
+  `ok: true` = wróciła reszta, której nie dało się policzyć.
 - `unsized: true` = `files` i `bytes` to nie policzone zero, tylko brak liczby: okno pisze „nie wiadomo” (rzecz z dysku sieciowego, której rozmiaru nikt nie znał).
 - `item` = numer rzeczy przy `przeniesienie`, `przywrocenie` i `usuniecie` (bez rzeczy innego konta), żeby okno nie dopasowywało wpisów po ścieżce.
 - Następne usunięcie reszty i przywrócenie reszty mają liczby tej reszty, więc suma wpisów zgadza się z tym, co było na dysku.
@@ -483,7 +484,7 @@ znika, więc usunięte jest zawsze to, na co była zgoda, albo mniej (T619). Bil
 (co 300 ms, tylko dopóki pracuje), `.stop` (życzenie końca) i `.result` (rzecz po rzeczy: `ok` albo `stayed`). Kody wyjścia: 50 nic się nie zgadza
 (`zmienione`), 51 część została (`czesciowo`), 52 zajęte (`zajete`), 54 przerwane (`przerwane`).
 
-Kody dodatkowe: `pelny` · `nie-wiadomo` (okno, 1.1.5) · `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo) · `uprawnienia` · `czesciowo`.
+Kody dodatkowe: `pelny` · `nie-wiadomo` (okno, sieć; usługa w `q.restore`, `q.allowBack`, `q.ticket`, gdy dziennik o rzeczy milczy albo nie daje się odczytać; `brak` tylko, gdy zna jej koniec) · `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo) · `uprawnienia` · `czesciowo`.
 
 ## 7. Programy (0.3.0)
 

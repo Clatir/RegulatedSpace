@@ -1,0 +1,12 @@
+limit 300
+klik 823 293
+czekaj 2
+klik 290 336 3
+tekst .jpg
+czekaj 3
+klik 400 438
+czekaj 2
+zrzut
+klik 748 293
+czekaj 3
+zrzut

@@ -1,0 +1,9 @@
+> klik 1367 708  [0.3 s]
+> czekaj 5  [5.0 s]
+> ps & C:\ProgramData\dowod\dodcisk.ps1 | sc C:\ProgramData\dowod\dz3.txt; "po cofnieciu pliku: $((compare (gc C:\ProgramData\dowod\dz2.txt) (gc C:\Program …  [1.6 s]
+po cofnieciu pliku: 1
+> kolko 800 600 -20  [2.1 s]
+> czekaj 1  [1.0 s]
+> klik 300 586  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]

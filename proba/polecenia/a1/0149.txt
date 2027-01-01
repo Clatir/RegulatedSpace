@@ -1,0 +1,6 @@
+klik 1020 246
+czekaj 6
+klik 618 611
+czekaj 15
+zrzut
+ps $p=''; gc C:\ProgramData\dowod\wolne.txt | ? {$v=($_ -split ' ')[1,2] -join ' '; $r=$v -ne $p; $p=$v; $r}; "jest: $(Test-Path C:\Windows.old)"

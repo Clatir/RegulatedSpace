@@ -1,0 +1,23 @@
+> klik 391 171  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 242 832  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 920 267  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.3 s]
+> klik 618 606  [0.4 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc.ps1 15 | sls 'helper.exe|uninst|Un_A|consent'  [5.4 s]
+
+02:25:36.337 START   7972 rodzic   5048 C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:25:36.632 START  10216 rodzic   6032 C:\Windows\System32\consent.exe
+02:25:40.019 KONIEC 10216                C:\Windows\System32\consent.exe
+02:25:40.039 START  10176 rodzic   7972 C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:25:40.943 START   6696 rodzic  10176 C:\Program Files\Mozilla Firefox\uninstall\uninstaller.exe
+02:25:41.576 START   6868 rodzic   6696 C:\Users\Test\AppData\Local\Temp\~nsuA.tmp\Un_A.exe
+02:25:41.598 KONIEC  6696                C:\Program Files\Mozilla Firefox\uninstall\uninstaller.exe
+02:25:41.609 KONIEC 10176                C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:25:41.726 KONIEC  7972                C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:25:47.221 START  10376 rodzic   3320 C:\Program Files\Qemu-ga\gspawn-win64-helper.exe
+02:25:48.362 KONIEC 10376                C:\Program Files\Qemu-ga\gspawn-win64-helper.exe

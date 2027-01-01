@@ -413,7 +413,7 @@ describe('wynik', () => {
       expect(at('unsure-paths')!.textContent, code).toContain(lost)
       expect(at('unsure-paths')!.textContent, code).not.toContain('Nie udało się')
       expect(at('finished-dialog')!.textContent, code).toContain('Nic nie zostało usunięte.')
-      expect(at('finished-dialog')!.textContent, code).toMatch(/w kwarantannie: 1.pozycja/)
+      expect(at('finished-dialog')!.textContent, code).toMatch(/Nie wiadomo, gdzie to leży: 1.pozycja/)
       // The result of the queue, opened again, does not offer it either.
       expect(usePrograms.getState().lastQueue![0]!.result!.leftovers.map((l) => l.path), code).toEqual([back])
       await show(null)

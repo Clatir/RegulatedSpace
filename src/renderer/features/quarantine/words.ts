@@ -72,8 +72,8 @@ export const FOR_GOOD_NOTE = forGoodNote(true, false)
 
 /** No window says where a thing lies when nobody knows it, nor that it did not go: [the rest, those]. */
 export const apartFromLost = (all: readonly PutResult[]): [PutResult[], PutResult[]] => [all.filter((r) => r.code !== LOST), all.filter((r) => r.code === LOST)]
-/** Of `n` things that may have been moved or not. */
-export const lostWords = (n: number): string => `Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie: ${counted(n, 'pozycja', 'pozycje', 'pozycji')}.`
+/** Of `n` things of which nobody knows whether they have been moved, or removed from the quarantine. */
+export const lostWords = (n: number): string => `Nie wiadomo, gdzie to leży: ${counted(n, 'pozycja', 'pozycje', 'pozycji')}.`
 /** The title of a window that has nothing else to tell. */
 export const LOST_TITLE = 'Sprawdź, gdzie to teraz leży'
 /** Why a thing stayed, with the program that holds it: the same on every screen that says it. */

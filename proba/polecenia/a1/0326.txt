@@ -1,0 +1,10 @@
+klik 832 596
+czekaj 12
+zrzut
+ps 'na liscie Windowsa: ' + [bool](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | ? DisplayName -match Firefox) + '; folder programu: ' + (Test-Path 'C:\Program Files\Mozilla Firefox\firefox.exe') + ' (Firefox)'
+klik 832 596
+czekaj 6
+zrzut
+klik 391 171
+czekaj 8
+zrzut

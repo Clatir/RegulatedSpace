@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> limit 280  [0.0 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pomiar.ps1  [280.0 s]
+w kwarantannie na C: 20092 rzeczy, okno otwarte: 4
+
+(przerwane po 280 s)

@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b111205.txt -Encoding utf8  [1.9 s]
+{"scen":"male-3000@CD","build":"base","round":0,"ms":17916,"f.start":245,"f.check":997,"f.copy":5894,"f.compare":10779,"cpu":46,"C":{"odcz":6909,"zap":90,"MBo":47,"MBz":1},"D":{"odcz":3377,"zap":3210,"MBo":22,"MBz":45},"p.rs-agent":6672,"pliki":3000}
+{"scen":"male-3000@CD","build":"r1n4","round":0,"ms":11922,"f.start":162,"f.check":333,"f.copy":3588,"f.compare":7839,"cpu":73,"C":{"odcz":6037,"zap":30,"MBo":42,"MBz":0},"D":{"odcz":3000,"zap":3197,"MBo":21,"MBz":45},"p.rs-agent":8313,"pliki":3000}

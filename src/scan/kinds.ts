@@ -2,6 +2,7 @@
 import type { KindId } from '@shared/api'
 import { serverFolder } from '@shared/net'
 import { F } from '@shared/scanFormat'
+import { endingAt, Endings } from './endings'
 import { childNamed, childrenOf, findPath, fold, type Tree } from './tree'
 import { isQuarantine, nameOf, type Scan } from './scan'
 
@@ -77,6 +78,9 @@ export const ofPrograms = (s: Scan, i: number): boolean => (s.flags[i]! & F.DIR)
 export function codeMark(s: Scan, i: number): 'repozytorium' | 'projekt' | null {
   const len = s.nameLen[i]!
   if (len < 3 || len > 12 || (len > 5 && len < 11)) return null
+  // Every child of every folder comes here, and only names that begin so can be one.
+  const first = s.names[s.nameAt[i]!]!
+  if (first !== 46 && first !== 95 && (first | 32) !== 110) return null
   const name = fold(nameOf(s, i))
   return REPOSITORY.has(name) ? 'repozytorium' : s.flags[i]! & F.DIR && PROJECT.has(name) ? 'projekt' : null
 }
@@ -97,9 +101,9 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
   const { n, flags, parent } = s
   const kind = new Uint8Array(n).fill(K.inne)
   // A folder with a kind of its own gives it to everything below, unless something below is known better.
-  const own = new Map<number, number>()
+  const own = new Uint8Array(n).fill(NO_PLACE)
   const set = (node: number, k: KindId) => {
-    if (node > 0) own.set(node, K[k])
+    if (node > 0) own[node] = K[k]
   }
   const network = s.header.volume.kind === 'network'
   // On a server „Boot” or „Windows” may be anybody's folder, unless what it shares is the disk of a Windows.
@@ -125,20 +129,29 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
   /** Whatever was put there: it is not in use any more, so it is no game and no machine. */
   const away = (k: number): boolean => k === K.kosz || k === K.kwarantanna
   const from = new Uint8Array(n).fill(PLACE)
+  const endings = new Endings()
+  /** By the number of an ending. */
+  const byEnding: number[] = []
+  // Names lie in the order of the nodes: read so, and not folder by folder, they come several times faster.
+  for (let i = 0; i < n; i++) {
+    if (flags[i]! & F.DIR) continue
+    const ending = endings.of(s.names, endingAt(s, i), s.nameAt[i]! + s.nameLen[i]!)
+    kind[i] = byEnding[ending] ??= BY_EXT.get(endings.text[ending]!) ?? K.inne
+  }
   for (let k = 0; k < n; k++) {
     const i = t.order[k]!
     const up = i === 0 ? PLACE : from[parent[i]!]!
-    let mine = own.get(i) ?? up
+    let mine = own[i] !== PLACE ? own[i]! : up
     if (flags[i]! & F.DIR) {
       if (!away(mine) && isQuarantine(s, i)) mine = K.kwarantanna
       if (network && !away(mine)) {
         const servers = serverFolder(nameOf(s, i))
         if (servers) mine = servers === 'kosz' ? K.kosz : K.system
       }
-      if (own.get(i) === undefined && !away(mine) && s.nameLen[i]! === 9 && fold(nameOf(s, i)) === 'steamapps') mine = K.gry
+      if (own[i] === PLACE && !away(mine) && s.nameLen[i]! === 9 && fold(nameOf(s, i)) === 'steamapps') mine = K.gry
       if (mine === PLACE || mine === K.programy) {
-        for (const c of childrenOf(t, i)) {
-          if (codeMark(s, c)) {
+        for (let c = t.childStart[i]!; c < t.childStart[i + 1]!; c++) {
+          if (codeMark(s, t.childIds[c]!)) {
             if (mine === PLACE) mine = K.kod
             break
           }
@@ -147,7 +160,7 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
       kind[i] = mine === PLACE ? K.inne : mine
     } else {
       // A virtual disk is one wherever it lies: Docker and WSL keep theirs in AppData.
-      const byExt = extKind(s, i)
+      const byExt = kind[i]!
       kind[i] = byExt === K.maszyny && mine !== K.system && !away(mine) ? byExt : mine !== PLACE ? mine : byExt
     }
     from[i] = mine
@@ -168,12 +181,8 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
   return { kind, pure, place: from }
 }
 
-const DOT = 46
 /** The ending of a file's name in small letters; '' when there is none, or one too long to be a type of file. */
 export function extOf(s: Scan, i: number): string {
-  const at = s.nameAt[i]!
-  const end = at + s.nameLen[i]!
-  for (let k = end - 1; k > at && k > end - 12; k--) if (s.names[k] === DOT) return String.fromCharCode(...s.names.subarray(k + 1, end)).toLowerCase()
-  return ''
+  const at = endingAt(s, i)
+  return String.fromCharCode(...s.names.subarray(at, s.nameAt[i]! + s.nameLen[i]!)).toLowerCase()
 }
-const extKind = (s: Scan, i: number): number => BY_EXT.get(extOf(s, i)) ?? K.inne

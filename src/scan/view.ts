@@ -5,7 +5,8 @@ import { isMovingCopy, MOVING_LENGTH, MOVING_NOTE } from '@shared/files'
 import { diskKey, F } from '@shared/scanFormat'
 import { balanceOf, specialRows } from './balance'
 import { findCrowds, type Crowd } from './crowds'
-import { buildKinds, extOf, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
+import { endingAt, Endings } from './endings'
+import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
 import { layoutMap } from './map'
 import { outsideOf } from './outside'
 import { buildNotes, heldPlaces, quarantineNote, worthPlaces } from './places'
@@ -23,10 +24,13 @@ const ORDERS = 16
 const ORDERED = 2_000_000
 
 type Ending = KindRow['exts'][number]
-/** „.pak” is a name that is all ending: `*.pak` finds it with the others. As long as `extOf` lets one be. */
-function wholeEnding(s: Scan, i: number): string {
-  const name = s.nameLen[i]! < 12 ? nameOf(s, i) : ''
-  return name.startsWith('.') && !name.endsWith('.') ? name.slice(1).toLowerCase() : ''
+const DOT = 46
+/** As `endingAt`, but „.pak” is a name that is all ending: `*.pak` finds it with the others. As long as an ending may be. */
+function endingOrWhole(s: Scan, i: number): number {
+  const at = endingAt(s, i)
+  const from = s.nameAt[i]!
+  const end = from + s.nameLen[i]!
+  return at === end && end - from > 1 && end - from < 12 && s.names[from] === DOT && s.names[end - 1] !== DOT ? from + 1 : at
 }
 /** The largest first. Endings that „Szukaj” finds together are one, written as most of their bytes have it. */
 function sameEndings(all: Ending[]): Ending[] {
@@ -272,26 +276,36 @@ export class ScanView {
     const { kind, pure } = this.kinds
     const alloc = new Float64Array(KINDS.length)
     const files = new Uint32Array(KINDS.length)
-    const exts = KINDS.map(() => new Map<string, KindRow['exts'][number]>())
+    const endings = new Endings()
+    // By the number of the ending, and within it by kind.
+    const width = KINDS.length
+    let of = { alloc: new Float64Array(1024 * width), files: new Uint32Array(1024 * width) }
+    /** Whole folders of one kind, or single files where the folder around them is mixed. */
+    const tops = KINDS.map((): number[] => [])
     for (let i = 0; i < s.n; i++) {
-      alloc[kind[i]!]! += s.alloc[i]!
+      const on = kind[i]!
+      if (pure[i] !== MIXED && t.alloc[i]! > 0 && (i === 0 || pure[s.parent[i]!] === MIXED)) tops[pure[i]!]!.push(i)
+      alloc[on]! += s.alloc[i]!
       if (s.flags[i]! & (F.DIR | F.LINK)) continue
-      files[kind[i]!]!++
-      const ext = extOf(s, i) || wholeEnding(s, i)
-      const known = exts[kind[i]!]!.get(ext)
-      if (known) {
-        known.alloc += s.alloc[i]!
-        known.files++
-      } else exts[kind[i]!]!.set(ext, { ext, alloc: s.alloc[i]!, files: 1 })
+      files[on]!++
+      const at = endings.of(s.names, endingOrWhole(s, i), s.nameAt[i]! + s.nameLen[i]!) * width + on
+      if (at >= of.files.length) {
+        const more = { alloc: new Float64Array(of.files.length * 2), files: new Uint32Array(of.files.length * 2) }
+        more.alloc.set(of.alloc)
+        more.files.set(of.files)
+        of = more
+      }
+      of.alloc[at]! += s.alloc[i]!
+      of.files[at]!++
     }
+    const ofKind = (k: number): Ending[] => endings.text.flatMap((ext, e) => (of.files[e * width + k] ? [{ ext, alloc: of.alloc[e * width + k]!, files: of.files[e * width + k]! }] : []))
     return KINDS.map((id, k) => ({
       kind: id,
       name: KIND_NAME[id],
       alloc: alloc[k]!,
       files: files[k]!,
-      // Whole folders of one kind, or single files where the folder around them is mixed.
-      top: largestOf(t.alloc, (i) => pure[i] === k && t.alloc[i]! > 0 && (i === 0 || pure[s.parent[i]!] === MIXED), TOP_PER_KIND),
-      exts: sameEndings([...exts[k]!.values()]).filter((e) => e.alloc > 0).slice(0, EXTS_PER_KIND)
+      top: largestOf(t.alloc, () => true, TOP_PER_KIND, tops[k]),
+      exts: sameEndings(ofKind(k)).filter((e) => e.alloc > 0).slice(0, EXTS_PER_KIND)
     }))
       .filter((r) => r.alloc > 0 || r.files > 0)
       .sort((a, b) => b.alloc - a.alloc)

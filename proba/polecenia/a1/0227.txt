@@ -1,0 +1,10 @@
+ps schtasks /create /tn ProbaObc /tr "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command \"& C:\ProgramData\dowod\obciaz.ps1 *> C:\ProgramData\dowod\obc.txt\"" /sc once /st 23:59 /ru SYSTEM /f; schtasks /run /tn ProbaObc; Get-Date -f HH:mm:ss
+czekaj 102
+klawisz ctrl-shift-f9
+czekaj 5
+zrzut
+kolko 900 700 30
+czekaj 1
+zrzut
+czekaj 8
+ps Get-Date -f HH:mm:ss; gc C:\ProgramData\dowod\obc.txt; schtasks /delete /tn ProbaObc /f

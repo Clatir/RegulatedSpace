@@ -1,0 +1,9 @@
+> ps & C:\ProgramData\dowod\dodcisk.ps1 | sc C:\ProgramData\dowod\dz2.txt; "roznice: $((compare (gc C:\ProgramData\dowod\dz1.txt) (gc C:\ProgramData\dowod\ …  [2.8 s]
+roznice: 1
+plikow: 11
+01/01/2027 03:46:42 file:_D:\Dziwne\faktura‮fdp.exe akcja 2
+> klik 195 586  [0.3 s]
+> czekaj 2  [2.0 s]
+> kolko 800 600 3  [0.4 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,12 @@
+wroc zainstalowany
+czekaj 3
+psu <<X
+Get-Date
+$e=gci 'C:\Program Files\7-Zip\7z.exe'; "$($e.FullName) $($e.Length)"
+mkdir C:\Users\Test\Narzedzia -Force | Out-Null
+$src='C:\Program Files\Notepad++\notepad++.exe'; "zrodlo $((gi $src).Length)"
+foreach($n in 'alfa','beta','gamma'){ copy $src "C:\Users\Test\Narzedzia\$n.exe" }
+$ProgressPreference='SilentlyContinue'; iwr https://win.rustup.rs/x86_64 -OutFile C:\Users\Test\Downloads\rustup-init.exe -UseBasicParsing
+"$((gi C:\Users\Test\Downloads\rustup-init.exe).Length)"
+Start-Process C:\Users\Test\Downloads\rustup-init.exe '-y' -WindowStyle Minimized
+X

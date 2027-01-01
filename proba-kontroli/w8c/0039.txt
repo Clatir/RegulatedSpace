@@ -1,0 +1,60 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-piec2.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f …  [0.3 s]
+piec :  48 files changed, 1337 insertions(+), 339 deletions(-)
+programow 4
+testowych 4
+[32m✓ built in 341ms[39m
+=== piec tests/windows/scan-duplikaty.spec.ts .
+
+Running 10 tests using 1 worker
+
+  ok  1 tests\windows\scan-duplikaty.spec.ts:50:1 › the digest is of the content; the ends alone do not see the middle (67ms)
+volumes: 27 ms
+całość: 25 ms
+znaki: ["134433149814799395 134433149813641447 134433149813641447 1048576","134433149814799395 134433149813641447 134433149813641447 1048576","134433149814799395 134433149813641447 134433149813641447 1048576","134433149814799395 134433149813641447 134433149813641447 1048576","134433149814799395 134433149813641447 134433149813641447 1048576","134433149814799395 134433149813641447 134433149813641447 1048576","134433149813641447 134433149814799395 134433149813641447 1048576","134433149813641447 134433149814799395 134433149813641447 1048576","134433149813641447 134433149814799395 134433149813641447 1048576","134433149813641447 134433149814799395 134433149813641447 1048576"]
+końcówki: 8 ms
+  ok  2 tests\windows\scan-duplikaty.spec.ts:63:1 › the digest says which file it is: the same through a share of this computer and through shares that overlap, another one for a copy (7.3s)
+  ok  3 tests\windows\scan-duplikaty.spec.ts:119:1 › a compressed file has the content of the ordinary one (188ms)
+  ok  4 tests\windows\scan-duplikaty.spec.ts:127:1 › the date of the last opening stays (7.8s)
+liczenie, ważność wątków: 2 procesory 5 6 8, 4 procesory 6 8
+  x   5 tests\windows\scan-duplikaty.spec.ts:141:1 › with fewer processors than threads that count, whoever works on the computer goes first (14.5s)
+
+chmura: {"path":"C:\\rs-test\\chmura\\tylko w chmurze.bin","code":"odmowa","error":"Treść tego pliku jest tylko w chmurze."}
+  ok  6 tests\windows\scan-duplikaty.spec.ts:170:1 › a file only in the cloud is not fetched (2.3s)
+  ok  7 tests\windows\scan-duplikaty.spec.ts:190:1 › a program Windows has given an extended attribute is read as any other (774ms)
+  ok  8 tests\windows\scan-duplikaty.spec.ts:198:1 › what cannot be read says why, and the rest is read (5.8s)
+  ok  9 tests\windows\scan-duplikaty.spec.ts:214:1 › many files read at once: every answer stands in the place of its file, and „Przerwij” ends all of them (553ms)
+  ok 10 tests\windows\scan-duplikaty.spec.ts:232:1 › „Przerwij” ends the reading of a long file; the progress is told (31.9s)
+
+
+  1) tests\windows\scan-duplikaty.spec.ts:141:1 › with fewer processors than threads that count, whoever works on the computer goes first 
+
+    Error: expect(received).toContain(expected) // indexOf
+
+    Expected value: "7"
+    Received array: ["5", "6", "8"]
+
+      160 |     const enough = await seen(4)
+      161 |     console.log(`liczenie, ważność wątków: 2 procesory ${few.join(' ')}, 4 procesory ${enough.join(' ')}`)
+    > 162 |     expect(few).toContain('7')
+          |                 ^
+      163 |     expect(enough).toContain('8')
+      164 |     expect(enough).not.toContain('7')
+      165 |   } finally {
+        at C:\rs\piec\tests\windows\scan-duplikaty.spec.ts:162:17
+
+    Error Context: test-results\windows\windows-scan-duplikaty-wit-237a2--on-the-computer-goes-first\error-context.md
+
+    Error Context: test-results\windows\windows-scan-duplikaty-wit-237a2--on-the-computer-goes-first\error-context.md
+
+  1 failed
+    tests\windows\scan-duplikaty.spec.ts:141:1 › with fewer processors than threads that count, whoever works on the computer goes first 
+  9 passed (1.2m)
+=== piec tests/windows/scan.spec.ts .
+
+Running 13 tests using 1 worker
+
+C:: 1193231 plików, 219353 folderów, 6123 ms; Windows 137123991552 B (w trakcie 0 B, mapa zajętości 137081180160 B), pliki 134861049856 B, konta 2262941696 B, niewyjaśnione 0 B (0.0000 %), pominięte 0
+Pobrane: wiek liczony od: zmiana, otwarcie 1704150000000 i 1704150000000, za nowe 0, pominięte []
+  ok  1 tests\windows\scan.spec.ts:99:1 › the system disk adds up with Windows, and a file kept only in the cloud stays there (11.1s)

@@ -1,40 +1,55 @@
-2027-01-01T11:48:40.338Z INFO start 1.1.5, proces 3676
-2027-01-01T11:48:52.912Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T11:48:59.795Z WARN zgoda 31: wiek biletu 661072 ms
-2027-01-01T11:49:03.005Z WARN zgoda 34: prawa biletu: obcy właściciel
-2027-01-01T11:49:04.422Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T11:49:07.698Z WARN zgoda 34: prawa biletu: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T11:49:09.134Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T11:49:11.991Z WARN zgoda 34: brak podpisu
-2027-01-01T11:49:14.904Z WARN zgoda 34: numer w bilecie
-2027-01-01T11:49:16.321Z WARN zgoda 11: numer biletu
-2027-01-01T11:49:28.190Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T11:56:09.193Z INFO start 1.1.5, proces 8260
-2027-01-01T11:56:09.238Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 67ff2f85e3f24b73a772f81f2ee25c24
-2027-01-01T11:56:09.244Z WARN wpis kwarantanny 67ff2f85e3f24b73a772f81f2ee25c24: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T11:56:24.937Z WARN wpis kwarantanny 63e8d8d27ac745e88af6520ceda605e4 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T11:57:24.815Z WARN wpis kwarantanny 4ed5b64c919e47f5a2944a7b32c2517c dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T11:58:31.113Z WARN rzecz po przeniesieniu c234f052cf9f4694af734a368a69ed88: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
-2027-01-01T11:58:55.813Z INFO naraz: 8
-2027-01-01T11:58:56.593Z INFO naraz: 32
-2027-01-01T11:59:00.026Z INFO naraz: 32
-2027-01-01T11:59:00.904Z INFO naraz: 8
-2027-01-01T11:59:01.709Z INFO naraz: 32
-2027-01-01T11:59:05.245Z INFO naraz: 32
-2027-01-01T11:59:06.136Z INFO naraz: 8
-2027-01-01T11:59:06.933Z INFO naraz: 32
-2027-01-01T11:59:10.325Z INFO naraz: 32
-2027-01-01T11:59:11.201Z INFO naraz: 8
-2027-01-01T11:59:12.037Z INFO naraz: 32
-2027-01-01T11:59:15.779Z INFO naraz: 32
-2027-01-01T11:59:19.399Z INFO naraz: 32
-2027-01-01T11:59:24.608Z INFO naraz: 32
-2027-01-01T11:59:27.233Z INFO naraz: 8
-2027-01-01T11:59:27.275Z INFO naraz: 8
-2027-01-01T11:59:27.308Z INFO naraz: 8
-2027-01-01T11:59:27.342Z INFO naraz: 8
-2027-01-01T11:59:27.388Z INFO naraz: 8
-2027-01-01T11:59:27.426Z INFO naraz: 8
-2027-01-01T11:59:30.055Z INFO naraz: 32
-2027-01-01T11:59:39.928Z INFO naraz: 32
-2027-01-01T11:59:44.920Z INFO naraz: 8
+2027-01-01T15:58:14.160Z INFO start 1.1.5, proces 8040
+2027-01-01T15:58:17.336Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:17.350Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:17.358Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:17.372Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:17.384Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:17.388Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:17.400Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:17.595Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:17.636Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T15:58:17.819Z INFO start 1.1.5, proces 7640
+2027-01-01T15:58:17.835Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:18.090Z WARN dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T15:58:18.153Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 11566e69a8394adf9337a186fd7f4bda
+2027-01-01T15:58:18.163Z INFO dziennik uzupełniony po przerwaniu: usuniecie 5f76edbb93fb4179acbc6b1d22d78622
+2027-01-01T15:58:18.171Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 72598fd240de45b7b0de393b03c7aa65
+2027-01-01T15:58:30.286Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T15:58:37.635Z WARN zgoda 31: wiek biletu 661191 ms
+2027-01-01T15:58:41.797Z WARN zgoda 34: prawa biletu: obcy właściciel
+2027-01-01T15:58:43.365Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T15:58:47.492Z WARN zgoda 34: prawa biletu: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T15:58:49.384Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T15:58:53.042Z WARN zgoda 34: brak podpisu
+2027-01-01T15:58:57.093Z WARN zgoda 34: numer w bilecie
+2027-01-01T15:58:58.825Z WARN zgoda 11: numer biletu
+2027-01-01T15:59:12.977Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T16:06:30.478Z INFO start 1.1.5, proces 5000
+2027-01-01T16:06:30.537Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 256deb92e9ba485b8d1200a33a65b484
+2027-01-01T16:06:30.543Z WARN wpis kwarantanny 256deb92e9ba485b8d1200a33a65b484: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T16:06:46.788Z WARN wpis kwarantanny b4acfe73668249c68bf76141756a763c dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T16:07:47.709Z WARN wpis kwarantanny d0d825ec759c49089ec6f61340240daa dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T16:08:53.557Z WARN rzecz po przeniesieniu 6b1b470446f24757951d13d92747d374: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
+2027-01-01T16:09:18.513Z INFO naraz: 8
+2027-01-01T16:09:19.990Z INFO naraz: 32
+2027-01-01T16:09:23.826Z INFO naraz: 32
+2027-01-01T16:09:24.662Z INFO naraz: 8
+2027-01-01T16:09:25.631Z INFO naraz: 32
+2027-01-01T16:09:29.795Z INFO naraz: 32
+2027-01-01T16:09:32.663Z INFO naraz: 8
+2027-01-01T16:09:33.682Z INFO naraz: 32
+2027-01-01T16:09:37.362Z INFO naraz: 32
+2027-01-01T16:09:39.215Z INFO naraz: 8
+2027-01-01T16:09:40.177Z INFO naraz: 32
+2027-01-01T16:09:43.794Z INFO naraz: 32
+2027-01-01T16:09:47.538Z INFO naraz: 32
+2027-01-01T16:09:52.042Z INFO naraz: 32
+2027-01-01T16:09:54.624Z INFO naraz: 8
+2027-01-01T16:09:54.666Z INFO naraz: 8
+2027-01-01T16:09:54.704Z INFO naraz: 8
+2027-01-01T16:09:54.741Z INFO naraz: 8
+2027-01-01T16:09:54.785Z INFO naraz: 8
+2027-01-01T16:09:54.840Z INFO naraz: 8
+2027-01-01T16:09:58.676Z INFO naraz: 32
+2027-01-01T16:10:06.602Z INFO naraz: 32
+2027-01-01T16:10:12.846Z INFO naraz: 8

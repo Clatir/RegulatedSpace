@@ -1,0 +1,6 @@
+kolko 700 640 10
+czekaj 1
+zrzut
+klik 1019 710
+czekaj 12
+zrzut

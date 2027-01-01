@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.2 s]
+Running 6 tests using 1 worker
+
+uchwyty usługi: 425 przed, 2359 i 2354 w trakcie, 347 po
+  ok 1 tests\windows\quarantine-group.spec.ts:299:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (11.5s)
+dowiązanie w trzymanym pustym folderze: 0
+  ok 2 tests\windows\quarantine-group.spec.ts:447:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie (8.5s)
+  ok 3 tests\windows\quarantine-group.spec.ts:474:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.4s)
+usługa zabita 50 razy, z tego 50 w trakcie (ziarno 821557277), w tym 26 razy między rzeczami; całość trwa 200 i 140 ms
+  ok 4 tests\windows\quarantine-group.spec.ts:684:1 › usługa zabita w losowej chwili 50 razy, z grupą i osobnymi rzeczami naraz: każdy plik jest dokładnie raz (1.2m)
+  ok 5 tests\windows\quarantine-group.spec.ts:797:1 › dysk pełny do ostatniego bajtu: nic się nie rusza i jest zdanie dlaczego, a to, co już leży w grupie, wraca (9.7s)
+wersja usługi: {"re":1,"ok":true,"version":"1.1.4","pid":5840,"test":true}
+1.1.4 mówi: 3 rzeczy, ["Program nie przywróci ani nie usunie rzeczy z „T:\\$RegulatedSpace.Quarantine Test\\28a88798414f46adb15f07712b7f0000\\item”, bo jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje. Nie wiadomo, skąd pochodzi. Nadal tam leży: możesz ją skopiować w Eksploratorze."]
+1.1.4 przy przywracaniu: [{"id":"28a88798414f46adb15f07712b7f0001","code":"brak","error":"Nie ma tej rzeczy w kwarantannie."},{"id":"28a88798414f46adb15f07712b7f012c","code":"brak","error":"Nie ma tej rzeczy w kwarantannie."},{"id":"28a88798414f46adb15f07712b7f0000","code":"brak","error":"Nie ma tej rzeczy w kwarantannie."}]
+  ok 6 tests\windows\stara-wersja.spec.ts:205:1 › 1.1.4 nad grupą z drugą kopią opisu niczego nie rusza, a swoje wpisy obsługuje (5.0s)
+
+  6 passed (3.2m)
+::notice title=🎭 Playwright Run Summary::  6 passed (3.2m)
+KONIEC 0

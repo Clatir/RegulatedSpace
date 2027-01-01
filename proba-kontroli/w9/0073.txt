@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.2 s]
+WYKRYTA pamiec bierze opis otwarty do pisania
+     x  1 tests\windows\quarantine-group.spec.ts:1302:1 › opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem (1.9s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1302:1 › opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem
+     Error: T:\$RegulatedSpace.Quarantine Test\1d4dd2a6cbc9488290f58d2c30cfb26a\meta.json 1
+NIEWYKRYTA pamiec bierze grupe otwarta do pisania
+     ok 1 tests\windows\quarantine-group.spec.ts:1302:1 › opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym razem (2.3s)
+     1 passed (41.6s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (41.6s)
+WYKRYTA pamiec nie widzi zmian dysku
+     x  1 tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to (2.4s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jes
+     Error: podmieniony bajt opisu
+!! pamiec po bledzie dziennika nie kompiluje sie: helper\src\Common\DiskLog.cs(47,23): error CS0219: Warning as Error: The variable 'entryDeleted' is assigned but its value is never used
+
+helper\src\Common\DiskLog.cs(47,44): error CS0219: Warning as Error: The variable 'invalidParameter' is assigned but its value is never used
+
+rs-service: kompilacja nie udała się (kod 1)
+
+NIEWYKRYTA pamiec liczy plik z dwiema nazwami raz
+     ok 1 tests\windows\quarantine-group.spec.ts:1215:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to (5.6s)
+     1 passed (45.0s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (45.0s)
+NIEWYKRYTA pamiec bez konca zapisu o prawach
+     ok 1 tests\windows\quarantine-group.spec.ts:1331:1 › prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają (13.4s)
+     1 passed (52.5s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (52.5s)
+0 KONIEC

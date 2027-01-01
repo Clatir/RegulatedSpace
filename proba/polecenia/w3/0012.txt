@@ -1,0 +1,16 @@
+limit 900
+ruch 700 600
+kolko 700 600 6
+czekaj 1
+zrzut
+kolko 700 600 6
+czekaj 1
+zrzut
+kolko 700 600 12
+czekaj 1
+zrzut
+klik 168 187
+spokoj 30
+zrzut
+migawka stary
+migawki

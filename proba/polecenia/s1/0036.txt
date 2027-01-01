@@ -1,0 +1,5 @@
+host date +%T; ss -tnop 'sport = :445' | cut -c1-150
+klik 1018 492
+czekaj 13
+zrzut
+host date +%T; ls -A /proba/nas/Kopie;  ss -tnop 'sport = :445' | cut -c1-150; grep -a -n 'sending oplock break\|deferring\|remove_deferred' -A1 /var/log/samba/log.smbd.old | tail

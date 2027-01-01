@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps $ErrorActionPreference='Continue' …  [183.4 s]
+67729ef5 „Usuń trwale” mówi, gdzie co jest, tylko z dowodem
+> regulated-space@1.1.5 preinstall
+> node scripts/check-node.mjs
+
+
+added 435 packages in 2m
+  • updating asar integrity executable resource  executablePath=release\win-unpacked\RegulatedSpace.exe
+  • no code signing certificate configured, signing is skipped  path=release\win-unpacked\resources\helper\rs-agent.exe
+  • no code signing certificate configured, signing is skipped  path=release\win-unpacked\resources\helper\rs-setup.exe
+  • no code signing certificate configured, signing is skipped  path=release\win-unpacked\RegulatedSpace.exe
+  • building        target=nsis file=release\RegulatedSpace-Setup.exe archs=x64 oneClick=true perMachine=false
+  • downloaded      label=7zip-win-x64.tar.gz progress=100%
+  • downloaded      label=nsis-3.0.4.1.7z progress=100%
+  • no code signing certificate configured, signing is skipped  path=C:\Users\RUNNER~1\AppData\Local\Temp\t-Nc1DRA\elevate-staging-1\resources\elevate.exe
+  • downloaded      label=nsis-resources-3.4.1.7z progress=100%
+  • no code signing certificate configured, signing is skipped  path=release\RegulatedSpace-Setup.__uninstaller.exe
+  • no code signing certificate configured, signing is skipped  path=release\RegulatedSpace-Setup.exe
+  • building block map  blockMapFile=release\RegulatedSpace-Setup.exe.blockmap
+
+Name                              Length   
+----                              ------   
+win-unpacked                               
+builder-debug.yml                 6365     
+RegulatedSpace-Setup.exe          114705098
+RegulatedSpace-Setup.exe.blockmap 120624

@@ -1,0 +1,12 @@
+> host docker ps -a --format '{{.Names}} {{.Status}}'; docker logs --tail 5 s415; ss -tn 'sport = :4415'; ss -tln | grep 44  [0.1 s]
+s48 Up 45 minutes
+s420 Up 46 minutes
+s415 Up About a minute
+State Recv-Q Send-Q Local Address:Port Peer Address:Port
+LISTEN 0      50           0.0.0.0:445       0.0.0.0:*   
+LISTEN 0      50           0.0.0.0:4448      0.0.0.0:*   
+LISTEN 0      50           0.0.0.0:4420      0.0.0.0:*   
+LISTEN 0      50              [::]:445          [::]:*   
+LISTEN 0      50              [::]:4448         [::]:*   
+LISTEN 0      50              [::]:4420         [::]:*
+> zrzut   [0.1 s]

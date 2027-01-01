@@ -1,0 +1,7 @@
+limit 400
+psu! <<X
+$p=Start-Process msiexec '/i C:\proba-pliki\node.msi /qn /l*v C:\proba-pliki\node.log' -Wait -PassThru; "node $($p.ExitCode)"
+if($p.ExitCode){ sls 'Return value 3|error' C:\proba-pliki\node.log | select -First 8 | % Line }
+Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | ? DisplayName | select DisplayName,UninstallString | fl
+X
+spokoj 20

@@ -1,0 +1,19 @@
+> limit 300  [0.0 s]
+> ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' -and $_ -notmatch 'powershell' } | select -Last 9  [2.2 s]
+11:38:32.048 start crashhelper.exe pid=0x1a30 rodzic=firefox.exe
+11:38:32.771 koniec crashhelper.exe pid=0x1a30 rodzic=
+11:38:32.967 start notification-helper.exe pid=0x7fc rodzic=Un_A.exe
+11:38:32.985 koniec notification-helper.exe pid=0x7fc rodzic=
+11:38:34.377 start Uninstall.exe pid=0x25c0 rodzic=Un_A.exe
+11:38:34.524 start Un_B.exe pid=0x2084 rodzic=Uninstall.exe
+11:38:34.542 koniec Uninstall.exe pid=0x25c0 rodzic=
+11:38:34.662 koniec Un_B.exe pid=0x2084 rodzic=
+11:38:45.271 koniec Un_A.exe pid=0x20c4 rodzic=
+> psu gps | ? { $_.Name -match 'Un_|uninst|helper|msiexec|firefox' } | select Name,Id,SI | ft -Auto  [4.3 s]
+
+Name                    Id SI
+----                    -- --
+DefenderSessionHelper 6376  1
+> klik 497 317  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]

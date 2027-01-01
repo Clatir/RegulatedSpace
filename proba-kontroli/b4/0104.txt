@@ -1,0 +1,14 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 12 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [1.6 s]
+05:57:03.551 WYNIK {"op":"czyszczenie-kwarantanna","dane":"osobne","dysk":"C","plikow":30000,"bajtow":199660904,"proba":1,"drugi":true,"zimno":false,"ms":596982,"koniec":"Do kwarantanny trafiło 245 MBPliki tymczasoweDo kwarantanny: 30 000 plików, 245 MB.Miejsce wróci dopiero po opróżnieniu kwarantan
+05:57:06.087 cisza po 2507 ms
+05:58:15.378 BŁĄD temp:30000:1:c Error: nie doczekano: q('journal-table')?.querySelector('[data-testid="table-row"]') | 
+    at Rs.wait (file:///C:/pomiar/rs.mjs:90:134)
+    at async Object.kwarantanna (file:///C:/pomiar/zad.mjs:165:65)
+    at async Object.temp (file:///C:/pomiar/zad.mjs:116:83)
+    at async main (file:///C:/pomiar/zad.mjs:285:11)
+05:58:16.390 === mft:C:2
+05:58:18.938 cisza po 2515 ms
+05:58:27.656 WYNIK {"op":"odniesienie","dysk":"C","kawalek":1048576,"co":"mft-surowy-8-kawalkow-dlugosc-1594621952","ms":3594.5,"plikow":1557248,"bajtow":1594621952}
+05:58:30.198 cisza po 2512 ms
+05:58:34.157 WYNIK {"op":"odniesienie","dysk":"C","kawalek":8388608,"co":"mft-surowy-8-kawalkow-dlugosc-1594621952","ms":3596.1,"plikow":1557248,"bajtow":1594621952}
+> bez-zrzutu   [0.0 s]

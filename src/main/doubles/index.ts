@@ -160,18 +160,21 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     }
   }
 
-  /** `most` is asked before every part. */
-  function* parts(list: DoubleCandidate[], bytesOf: (c: DoubleCandidate) => number, most: () => number = () => PART_BYTES): Generator<DoubleCandidate[]> {
+  /** `most`: of a part with this file in it, asked anew for every part. Files of several disks go by the one that may have least. */
+  function* parts(list: DoubleCandidate[], bytesOf: (c: DoubleCandidate) => number, most: (c: DoubleCandidate) => number = () => PART_BYTES): Generator<DoubleCandidate[]> {
     let part: DoubleCandidate[] = []
     let bytes = 0
     let letters = 0
+    let room = Infinity
     for (const c of list) {
-      if (part.length && (part.length >= PART || bytes + bytesOf(c) > most() || letters + c.row.path.length > PART_LETTERS)) {
+      if (part.length && (part.length >= PART || bytes + bytesOf(c) > Math.min(room, most(c)) || letters + c.row.path.length > PART_LETTERS)) {
         yield part
         part = []
         bytes = letters = 0
+        room = Infinity
       }
       part.push(c)
+      room = Math.min(room, most(c))
       bytes += bytesOf(c)
       letters += c.row.path.length
     }
@@ -283,7 +286,9 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       const total = asked.reduce((s, c) => s + bytesOf(c), 0)
       let done = 0
       let inPart = 0
-      let most = PART_BYTES
+      /** Of every disk, by its letter: what a quick one reads in a moment would keep a slow one busy for minutes. */
+      const most = new Map<string, number>()
+      const mostOf = (letter: string): number => most.get(letter) ?? PART_BYTES
       const off = d.link.onEvent((e) => {
         if (e.type !== 'digest.progress' || e.runId !== reading) return
         inPart = Math.max(inPart, Number(e.bytes) || 0)
@@ -296,9 +301,14 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
         const since = performance.now()
         const r = await d.link.agent('files.digest', { runId: reading!, paths: part.map((c) => c.row.path), whole }, waitFor(bytes))
         const took = performance.now() - since
-        if (!r.ok || took > SLOW_MS) most = Math.max(PART_BYTES, most / 2)
-        // A part cut off by the number of its files says nothing about larger ones.
-        else if (took < QUICK_MS && bytes > most / 2) most = Math.min(MOST_BYTES, most * 2)
+        const its = new Map<string, number>()
+        for (const c of part) its.set(letterOf(c.row.path), (its.get(letterOf(c.row.path)) ?? 0) + bytesOf(c))
+        for (const [letter, own] of its) {
+          const had = mostOf(letter)
+          if (!r.ok || took > SLOW_MS) most.set(letter, Math.max(PART_BYTES, had / 2))
+          // A part with little of this disk in it says nothing about a larger one.
+          else if (took < QUICK_MS && own > had / 2) most.set(letter, Math.min(MOST_BYTES, had * 2))
+        }
         done += bytes
         if (r.ok && Array.isArray(r.items)) return r.items as Digest[]
         if (!stopping) {
@@ -309,7 +319,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
         return r.error ?? 'Program pomocniczy nie odczytał plików.'
       }
       try {
-        await each(parts(asked, bytesOf, () => most), ask, (part, answer) => {
+        await each(parts(asked, bytesOf, (c) => mostOf(letterOf(c.row.path))), ask, (part, answer) => {
           const items = new Map(answer.map((i) => [i.path, i]))
           for (const c of part) {
             const i = items.get(c.row.path)

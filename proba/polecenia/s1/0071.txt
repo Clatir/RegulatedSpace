@@ -1,0 +1,6 @@
+host docker inspect -f '{{.Config.Cmd}} {{.Args}}' s415; docker exec s415 sh -c 'ps | head; ls /run/samba /var/run/samba 2>/dev/null | head -20'
+klik 925 451
+czekaj 2
+klik 738 499
+czekaj 2
+zrzut

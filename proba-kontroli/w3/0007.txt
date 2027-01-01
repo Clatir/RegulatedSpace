@@ -1,0 +1,25 @@
+> klik 618 611  [0.4 s]
+> czekaj 12  [12.0 s]
+> psu foreach($n in '7z2409-x64.exe','npp.8.7.Installer.x64.exe'){ try { Start-Process "$HOME\Downloads\$n" -ErrorAction Stop } catch { $_.Exception.Message } }  [123.5 s]
+(nadal pracuje)
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> ps Get-Process consent,7z2409*,npp* -ea 0 | select Name,Id | ft -auto …  [3.4 s]
+
+Name      Id
+----      --
+consent 9276
+
+
+7z2409-x64.exe :: Ea Name: $KERNEL.PURGE.ESBCACHE, Ea Name: $KERNEL.SMARTLOCKER.ORIGINCLAIM, Ea Name: $KERNEL.PURGE.APPID.HASHINFO, Ea Name: $KERNEL.SMARTLOCKER.HASH, Ea Name: $KERNEL.PURGE.SMARTLOCKER.VALID
+ff.exe :: 
+node-v22.12.0-win-x64.zip :: 
+node-v22.12.0-x64 (1).msi :: 
+node-v22.12.0-x64.msi :: 
+node.msi :: 
+npp.8.7.Installer.x64.exe :: Ea Name: $KERNEL.PURGE.ESBCACHE
+RS114.exe :: 
+
+Name                  Status
+----                  ------
+RegulatedSpaceHelper Running

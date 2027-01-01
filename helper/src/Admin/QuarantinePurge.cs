@@ -181,7 +181,7 @@ namespace RegulatedSpace
                 }
             }
             // Whatever goes wrong with one thing, nothing of it has gone yet, and it is no reason to keep the others.
-            catch (Exception e) { x.Stayed = Why(e); }
+            catch (Exception e) { x.Stayed = Why(e, null); }
             if (x.Stayed != null) Log.Error("nie usuwam " + x.Id + ": " + x.Stayed);
         }
 
@@ -206,7 +206,7 @@ namespace RegulatedSpace
                 }
             }
             // A mark that could not be written (a full disk), for one: this one stays, and the others still go.
-            catch (Exception why) { x.Stayed = Why(why); }
+            catch (Exception why) { x.Stayed = Why(why, s.Volume.Letter); }
             if (begun && x.Stayed != null) Partly(x, s, tables);
             steps.Thing();
             if (x.Stayed != null) Log.Warn("zostało w kwarantannie: " + x.Id + ": " + x.Stayed);
@@ -224,10 +224,13 @@ namespace RegulatedSpace
             QuarantinePoints.At("purge.journal");
         }
 
-        static string Why(Exception e)
+        /// <summary>`disk` = the letter of the one that is written to meanwhile; null = none is.</summary>
+        static string Why(Exception e, string disk)
         {
             if (!(e is Refusal || e is Win32Exception || e is IOException || e is UnauthorizedAccessException)) Log.Error("usuwanie: " + e);
-            return e.Message;
+            if (disk == null || !DiskFull.Is(e)) return e.Message;
+            Log.Error("pełny dysk: " + e.Message);
+            return new DiskFull(disk).Message;
         }
 
         /// <summary>
@@ -238,6 +241,7 @@ namespace RegulatedSpace
         static void Mark(QuarantineEntry e, Thing x)
         {
             JObj mark = new QuarantineSum(x.Files, x.Bytes).Into(new JObj().Set("at", Tickets.NowMs()));
+            QuarantinePoints.Asked("purge.mark");
             if (e.Meta.Directory) QuarantineFile.Write(e.Folder, QuarantineMeta.Purging, mark, false);
             else QuarantineFile.Mark(e.Folder, QuarantineMeta.Purging, Lines.Bytes(Json.Write(mark)));
         }

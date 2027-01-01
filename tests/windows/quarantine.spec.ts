@@ -466,7 +466,9 @@ test('plik otwarty w programie zostaje, a wynik mówi, w którym', async () => {
   try {
     for (const r of await putAs(wishes)) {
       expect(r, r.path).toMatchObject({ code: 'uzywane' })
+      // The window adds the name by itself, so said here as well it would be there twice.
       expect(r.detail, r.path).toMatch(/node/i)
+      expect(r.error, r.path).toBe('Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.')
       expect(r.id).toBeUndefined()
     }
   } finally {
@@ -1560,7 +1562,8 @@ test('rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo 
   const ended = new Promise((go) => holder.once('exit', go))
   holder.kill()
   await ended
-  expect(busy).toMatchObject({ id: text, code: 'uzywane' })
+  // This answer has no other place for the name.
+  expect(busy).toEqual({ id: text, code: 'uzywane', error: expect.stringMatching(/^Inny program ma to otwarte\. .* Trzyma to program: .*powershell/i) })
   nothing()
 
   const last = consented()
@@ -2513,6 +2516,8 @@ test('podrobiony i zmieniony opis nie wstawia pliku w obce miejsce i niczego nie
   const id = r!.id!
   const meta = `${HOLD}\\${id}\\meta.json`
   const original = readFileSync(meta, 'utf8')
+  // It does lie there, so nobody is told that it does not.
+  const unusable = { code: 'blad', error: expect.stringMatching(/^Ta rzecz leży w kwarantannie na dysku T:, ale program nie może jej użyć/) }
   const change = (work: (m: Record<string, unknown> & { parents: { name: string; security: string }[] }) => void): void => {
     const m = JSON.parse(original) as Record<string, unknown> & { parents: { name: string; security: string }[] }
     work(m)
@@ -2525,8 +2530,8 @@ test('podrobiony i zmieniony opis nie wstawia pliku w obce miejsce i niczego nie
   expect((await restore(id))[0]).toMatchObject({ code: 'odmowa' })
   for (const path of ['\\Opisy\\..\\Windows\\plik.txt', '\\Windows\\System32\\plik.txt', '\\Opisy\\plik.txt:x', 'plik.txt', '\\\\?\\C:\\x']) {
     change((m) => { m.path = path })
-    expect((await restore(id))[0], path).toMatchObject({ code: 'brak' })
-    expect(await pipe.ask('q.ticket', { ids: [id] }), path).toMatchObject({ ok: false, code: 'brak' })
+    expect((await restore(id))[0], path).toMatchObject(unusable)
+    expect(await pipe.ask('q.ticket', { ids: [id] }), path).toMatchObject({ ok: false, ...unusable })
   }
   writeFileSync(meta, original.slice(0, 40))
   expect(await list()).toEqual([])
@@ -2536,7 +2541,7 @@ test('podrobiony i zmieniony opis nie wstawia pliku w obce miejsce i niczego nie
   rmSync(meta)
   writeFileSync(meta, original)
   expect(await list()).toEqual([])
-  expect((await restore(id))[0]).toMatchObject({ code: 'brak' })
+  expect((await restore(id))[0]).toMatchObject(unusable)
   expect(readFileSync(itemOf(id), 'utf8')).toBe('mój')
   rmSync(`${HOLD}\\${id}`, { recursive: true, force: true })
   rmSync('T:\\Windows', { recursive: true, force: true })
@@ -2744,7 +2749,7 @@ test('jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zosta
   expect(t).toMatchObject({ files: 3, paths: [`${dir}\\późny`, `${dir}\\jeden.txt`, `${dir}\\dwa.txt`] })
   expect(t.left).toEqual([
     { id: bad!.id, path: `${dir}\\zły`, code: 'zmienione', error: expect.stringMatching(/przybyło plików/) },
-    { id: nobody, code: 'brak', error: 'Nie ma tej rzeczy w kwarantannie.' }
+    { id: nobody, code: 'blad', error: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz/) }
   ])
   // Before the consent nobody works on it, and there is nothing to end.
   expect(await purging(t)).toMatchObject({ state: 'zgoda' })
@@ -2973,7 +2978,7 @@ test('odpowiedź o tysiącach rzeczy, które nie mogą zniknąć, mieści się w
   expect(Buffer.byteLength(JSON.stringify(r))).toBeLessThan(1000 * 1024)
   const left = r.left as { id: string; error?: string }[]
   expect(left.map((l) => l.id)).toEqual(ids)
-  expect(left[0]).toMatchObject({ code: 'brak', error: 'Nie ma tej rzeczy w kwarantannie.' })
+  expect(left[0]).toMatchObject({ code: 'blad', error: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz/) })
 })
 
 test('jedna zgoda na rzeczy podane w częściach: suma jest wspólna, a cudzy albo stary szkic nic nie znaczy', async () => {
@@ -3401,6 +3406,100 @@ for (const shortNames of [false, true]) test(`dysk zapełniony do ostatniego baj
   })
 })
 
+/** Files of nothing, until not even one more record or name finds a place beside them; the short names take what the long ones have left. */
+function fillNames(folder: string): string[] {
+  const made: string[] = []
+  for (const digits of [50, 3]) for (;;) try { made.push(file(`${folder}\\z${String(made.length).padStart(digits, '0')}`, 0)) } catch { break }
+  return made
+}
+
+test('na całkiem pełnym dysku przeniesienie i przywrócenie mówią zdaniem, co zrobić, i niczego nie ruszają', async () => {
+  test.setTimeout(3 * 60_000)
+  const full = (letter: string): object => ({ code: 'pelny', error: `Dysk ${letter}: jest całkiem pełny i nie ma na nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz.` })
+  await smallDisk('D:\\rs-brak-miejsca.vhd', 'V', false, async () => {
+    const hold = 'V:\\$RegulatedSpace.Quarantine Test'
+    mkdirSync('V:\\Pelny')
+    const paths = [file('V:\\Pelny\\film.bin', 50_000), file('V:\\Pelny\\drugi.bin', 50_000)]
+    const wishes = (await measure(...paths)).map(wish)
+    const small = [file('V:\\mały.bin', 16_384), file('V:\\drugi mały.bin', 16_384)]
+    fillDisk('V')
+    let stuffing = fillNames('V:')
+    // There is no folder of the quarantine yet, and there is no room for one.
+    expect(await putAs(wishes)).toEqual(paths.map((path) => ({ path, ...full('V') })))
+    expect(existsSync(hold)).toBe(false)
+    for (const p of paths) expect(readFileSync(p)).toHaveLength(50_000)
+    // As the sentence says.
+    rmSync(small[0]!)
+    const [first] = await putAs(wishes.slice(0, 1))
+    expect(first!.id, JSON.stringify(first)).toBeDefined()
+    for (const p of stuffing) rmSync(p)
+    fillDisk('V')
+    stuffing = fillNames(hold)
+    expect(await putAs(wishes.slice(1))).toEqual([{ path: paths[1], ...full('V') }])
+    expect(readFileSync(paths[1]!)).toHaveLength(50_000)
+    stuffing.push(...fillNames(`${hold}\\${first!.id}`))
+    expect(await restore(first!.id!)).toEqual([{ id: first!.id, ...full('V') }])
+    expect(existsSync(`${hold}\\${first!.id}\\item`)).toBe(true)
+    for (const p of [...stuffing, small[1]!]) rmSync(p)
+    await back(first!.id!)
+    expect(readFileSync(paths[0]!)).toHaveLength(50_000)
+  })
+  await ready()
+  // The seal is on the disk with Windows, whichever disk the thing is from.
+  const dir = fresh('Pieczec')
+  const path = file(`${dir}\\plik.txt`, 'mój')
+  for (const [point, said] of [['seal.begin', full('C')], ['seal.write', { code: 'pelny', error: `Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (dysk C: jest całkiem pełny), więc wszystko wróciło na miejsce: ${path}. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz.` }]] as const) {
+    writeFileSync(POINT, JSON.stringify({ fail: point, passes: 0, full: true }))
+    try { expect(await putAs([wish((await measure(path))[0]!)]), point).toEqual([{ path, ...said }]) } finally { rmSync(POINT) }
+    expect(readFileSync(path, 'utf8')).toBe('mój')
+    expect(await list()).toEqual([])
+  }
+  // A folder is not begun without its mark.
+  mkdirSync(`${dir}\\Folder`)
+  file(`${dir}\\Folder\\a`)
+  const [r] = await put(`${dir}\\Folder`)
+  const t = await ticket(r!.id!)
+  writeFileSync(POINT, JSON.stringify({ fail: 'purge.mark', passes: 0, full: true }))
+  try { expect(purge(t)).toBe(51) } finally { rmSync(POINT) }
+  expect(await purging(t)).toMatchObject({ gone: 0, left: [{ id: r!.id, error: (full('T') as { error: string }).error }] })
+  expect((await journal(1))[0]).toMatchObject({ what: 'przeniesienie' })
+  await back(r!.id!)
+})
+
+test('rzecz z odłączonego dysku: dziennik mówi „nie wiadomo”, a odmowa, że leży gdzie indziej; po podłączeniu wraca', async () => {
+  test.setTimeout(3 * 60_000)
+  const disk = 'D:\\rs-odlaczony.vhd'
+  await smallDisk(disk, 'V', false, async () => {
+    mkdirSync('V:\\Dysk')
+    const path = file('V:\\Dysk\\film.bin', 9000)
+    const [lies, returned, gone] = (await put(path, file('V:\\Dysk\\wróci.txt'), file('V:\\Dysk\\zniknie.txt'))).map((r) => r.id!)
+    await back(returned!)
+    expect(purge(await ticket(gone!))).toBe(0)
+    const came = async (): Promise<unknown[]> => (await journal(5)).filter((e) => e.what === 'przeniesienie').map((e) => [e.path, e.undo !== null, e.away]).sort()
+    const others = [['V:\\Dysk\\wróci.txt', false, undefined], ['V:\\Dysk\\zniknie.txt', false, undefined]]
+    expect(await came()).toEqual([[path, true, undefined], ...others])
+
+    diskpart([`select vdisk file=${disk}`, 'detach vdisk'])
+    expect(existsSync('V:\\')).toBe(false)
+    expect(await list()).toEqual([])
+    expect(await came()).toEqual([[path, false, true], ...others])
+    const away = { code: 'blad', error: 'Ta rzecz leży w kwarantannie na dysku, który nie jest teraz podłączony albo nie daje się odczytać (miał literę V:). Podłącz go i spróbuj jeszcze raz.' }
+    const over = { code: 'brak', error: 'Nie ma tej rzeczy w kwarantannie.' }
+    expect(await restore(lies!, returned!, gone!)).toEqual([{ id: lies, ...away }, { id: returned, ...over }, { id: gone, ...over }])
+    for (const cmd of ['q.ticket', 'q.allowBack']) {
+      expect(await pipe.ask(cmd, { ids: [lies] }), cmd).toMatchObject({ ok: false, ...away })
+      expect(await pipe.ask(cmd, { ids: [gone] }), cmd).toMatchObject({ ok: false, ...over })
+    }
+
+    diskpart([`select vdisk file=${disk}`, 'attach vdisk'])
+    for (let i = 0; i < 50 && !existsSync('V:\\'); i++) await sleep(100)
+    expect(existsSync('V:\\')).toBe(true)
+    expect(await came()).toEqual([[path, true, undefined], ...others])
+    await back(lies!)
+    expect(readFileSync(path)).toHaveLength(9000)
+  })
+})
+
 test('ostatni wolny klaster zostaje dla folderu, do którego rzecz wraca: znak powrotu go nie zabiera', async () => {
   test.setTimeout(3 * 60_000)
   await smallDisk('D:\\rs-ostatni.vhd', 'V', false, async () => {
@@ -3726,8 +3825,9 @@ test('wersja testowa odmawia wszystkiego poza miejscem testu', async () => {
   expect(outside.map((p) => snap(p))).toEqual(before)
   // The quarantine of the other disk does not exist for it either.
   expect(await list()).toEqual([])
-  expect((await restore(far!.id!))[0]).toMatchObject({ code: 'brak' })
-  expect(await pipe.ask('q.ticket', { ids: [far!.id!] })).toMatchObject({ ok: false, code: 'brak' })
+  const away = { code: 'blad', error: expect.stringMatching(/^Ta rzecz leży w kwarantannie na dysku, który nie jest teraz podłączony/) }
+  expect((await restore(far!.id!))[0]).toMatchObject(away)
+  expect(await pipe.ask('q.ticket', { ids: [far!.id!] })).toMatchObject({ ok: false, ...away })
   // Inside it works, on the disk Windows runs from.
   const [near] = await put(file(`${PLACE}\\plik w miejscu.txt`, 'blisko'))
   expect(existsSync(`${PLACE}\\$RegulatedSpace.Quarantine Test\\${near!.id}\\item`)).toBe(true)

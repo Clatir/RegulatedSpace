@@ -89,6 +89,22 @@ namespace RegulatedSpace
             return came.TryGetValue(item, out path) ? path : null;
         }
 
+        public static Refusal Over() { return new Refusal(Codes.Missing, "Nie ma tej rzeczy w kwarantannie."); }
+
+        /// <summary>
+        /// Why a thing that lies on no disk in sight cannot be used. Only one whose end is known is not in the quarantine; the code
+        /// says so to the window too. `told` null = the journal cannot be read; `others`: this path lies with another account.
+        /// </summary>
+        public static Refusal Absent(QuarantineTold told, string item, Func<string, bool> others)
+        {
+            if (told != null && told.Ended(item)) return Over();
+            if (told == null || !told.Lies(item))
+                return new Refusal(Codes.Failed, "Nie wiadomo, gdzie jest ta rzecz: nie ma jej na podłączonych dyskach, a dziennik" + (told == null ? "a nie da się teraz odczytać" : " nic o niej nie mówi") + ". Jeśli leży na dysku, który nie jest podłączony, podłącz go i spróbuj jeszcze raz.");
+            string path = told.PathOf(item);
+            string was = path == null || path.Length < 2 || path[1] != ':' || others(path) ? "" : " (miał literę " + path.Substring(0, 2) + ")";
+            return new Refusal(Codes.Failed, "Ta rzecz leży w kwarantannie na dysku, który nie jest teraz podłączony albo nie daje się odczytać" + was + ". Podłącz go i spróbuj jeszcze raz.");
+        }
+
         /// <summary>What there was of a thing before the last thing that happened to it; `first` when no part of it is known to have gone before.</summary>
         public QuarantineSum Rest(string item, QuarantineSum first)
         {

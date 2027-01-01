@@ -475,6 +475,8 @@ namespace RegulatedSpace
             public bool Same;
             /// <summary>DiskLog.Of its disk; null = there is none, and no seal either.</summary>
             public string Log;
+            /// <summary>What could not be written about it, because there is no room: then this disk is full, not the one of the thing.</summary>
+            public DiskFull Full;
         }
 
         /// <summary>
@@ -554,14 +556,15 @@ namespace RegulatedSpace
                         QuarantinePoints.At("put.content");
                         // Both, and the folder they are in, before the thing moves.
                         DiskFlush.Lasting(list.SafeFileHandle, meta.SafeFileHandle);
-                        failed = c.Log == null ? null : Written(delegate() { QuarantineSeal.Begin(m.Id, entry.MetaHash); });
+                        failed = c.Log == null ? null : Written(c, delegate() { QuarantineSeal.Begin(m.Id, entry.MetaHash); });
+                        if (c.Full != null) throw c.Full;
                         if (failed != null) throw new Refusal(Codes.Failed, failed + ", więc nic nie zostało przeniesione.");
                         siblings = Siblings(store, volume, g.Handle, !g.Directory && content.Shared, g.Reference, m.Id, c.Log);
                         EnterMiddle();
                         QuarantinePoints.At("put.checked");
                         int status = Rename(g.Handle, entry.Folder, QuarantineMeta.Item, patience);
                         if (status == NtFile.STATUS_ACCESS_DENIED && g.Directory) throw InUse(Inside(g.Volume, content));
-                        if (status < 0) throw new Refusal(Codes.Failed, "Windows nie pozwolił przenieść tej rzeczy (" + NtFile.Error(status, "zmiana nazwy").Message + ").");
+                        if (status < 0) throw DiskFull.Refused(NtFile.Error(status, "zmiana nazwy"), g.Volume.Letter, "Windows nie pozwolił przenieść tej rzeczy (", ").");
                         moved = true;
                         entry.Item = g.Reference;
                         // Whatever was done to it before it came has no higher number than this one.
@@ -570,7 +573,7 @@ namespace RegulatedSpace
                         QuarantinePoints.At("put.moved");
                         item = Held(entry);
                         // The rename is in the log of NTFS before this one; now that is on the disk too.
-                        failed = Written(delegate() { DiskFlush.Lasting(meta.SafeFileHandle); });
+                        failed = Written(c, delegate() { DiskFlush.Lasting(meta.SafeFileHandle); });
                     }
                     QuarantinePoints.At("put.count");
                     Settle(store, volume, entry, item, content, c, last, siblings, failed);
@@ -609,7 +612,7 @@ namespace RegulatedSpace
             bool reached = c.Log != null && (busy || DiskLog.Last(entry.Folder) != entry.Last || (now != null && (now.Last != last || now.Newest > last)));
             bool intact = now != null && !reached && now.Kept == content.Kept;
             bool differs = busy || (c.Same && now != null && !intact);
-            if (c.Log != null && now != null && !reached && failed == null) failed = Written(delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Seal, c.Log); });
+            if (c.Log != null && now != null && !reached && failed == null) failed = Written(c, delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Seal, c.Log); });
             if (!intact) siblings.Clear();
             else if (failed == null)
             {
@@ -621,11 +624,14 @@ namespace RegulatedSpace
             if (failed == null && !differs) return;
             // Not to a place of an administrator: that is where it could do harm.
             if (reached && c.Administrators) throw new QuarantineStranded(m.Id, changed + ". Rzecz leży w kwarantannie. " + QuarantineSeal.Touched);
-            throw Withdrawn(store, entry, item, failed ?? changed, failed == null ? Codes.Changed : Codes.Failed, c, last, now ?? content, siblings);
+            throw Withdrawn(store, entry, item, failed ?? changed, failed == null ? Codes.Changed : c.Full != null ? c.Full.Code : Codes.Failed, c, last, now ?? content, siblings);
         }
 
         /// <summary>What went wrong with a seal, as the beginning of a sentence; null = it is on the disk.</summary>
-        static string Written(Action seal)
+        static string Written(Action seal) { return Written(null, seal); }
+
+        /// <summary>The same; a full disk is told to `c` too, if there is one.</summary>
+        static string Written(Coming c, Action seal)
         {
             string why;
             try
@@ -633,7 +639,17 @@ namespace RegulatedSpace
                 seal();
                 return null;
             }
-            catch (IOException e) { why = e.Message; }
+            catch (IOException e)
+            {
+                why = e.Message;
+                if (DiskFull.Is(e))
+                {
+                    string letter = Places.SystemDrive.Substring(0, 1);
+                    Log.Error("pełny dysk: " + why);
+                    if (c != null) c.Full = new DiskFull(letter);
+                    why = DiskFull.Words(letter);
+                }
+            }
             catch (UnauthorizedAccessException e) { why = e.Message; }
             // No key to sign with: a sentence of its own.
             catch (Refusal e) { why = e.Message; }
@@ -675,7 +691,7 @@ namespace RegulatedSpace
                     using (SafeFileHandle held = item ?? Item(e, Alone(e)))
                     {
                         long? unchanged = !c.Administrators ? (long?)null : c.Log == null ? DiskLog.Last(held) : last;
-                        return new Refusal(code, why + ", więc wszystko wróciło na miejsce: " + GiveBack(store, e, held, ref parent, gone, null, null, unchanged, was, siblings));
+                        return new Refusal(code, why + ", więc wszystko wróciło na miejsce: " + GiveBack(store, e, held, ref parent, gone, null, null, unchanged, was, siblings) + (c.Full == null ? "" : ". " + DiskFull.Advice));
                     }
                 }
                 finally { parent.Dispose(); }
@@ -803,7 +819,7 @@ namespace RegulatedSpace
             bool passed = false;
             try
             {
-                if (e == null || !e.Kept) throw new Refusal(Codes.Missing, "Nie ma tej rzeczy w kwarantannie.");
+                if (e == null || !e.Kept) throw QuarantineTold.Over();
                 string full = store.Volume.Letter + ":" + e.Meta.Path;
                 string why = Protected.Reason(full, config.Owner) ?? QuarantineRules.SystemReason(full, facts);
                 if (why != null) throw No(why);
@@ -1066,7 +1082,7 @@ namespace RegulatedSpace
             const uint look = Attributes | Native.FILE_TRAVERSE | Native.READ_CONTROL;
             SafeFileHandle h;
             int status = security == null ? who.Make(at, name, look, out h) : NtFile.Open(at, name, look | Native.WRITE_DAC | Native.WRITE_OWNER, NtFile.FILE_CREATE, QuarantineContent.FolderOptions, Native.SHARE_ALL, security, out h);
-            if (status < 0) throw new Refusal(Codes.Failed, "Nie udało się odtworzyć folderu „" + full + "” (" + NtFile.Error(status, "folder").Message + "). Utwórz go w Eksploratorze i spróbuj jeszcze raz. Rzecz nadal leży w kwarantannie.");
+            if (status < 0) throw DiskFull.Refused(NtFile.Error(status, "folder"), full.Substring(0, 1), "Nie udało się odtworzyć folderu „" + full + "” (", "). Utwórz go w Eksploratorze i spróbuj jeszcze raz. Rzecz nadal leży w kwarantannie.");
             if (security == null) return h;
             // At the creation Windows mixes in what the folder above gives; this sets exactly what was there.
             if (!Native.SetKernelObjectSecurity(h, Folders.OwnerAndDacl | 2, QuarantineRights.Whole(security)))
@@ -1112,7 +1128,7 @@ namespace RegulatedSpace
                     continue;
                 }
                 if (status == NtFile.STATUS_ACCESS_DENIED && e.Meta.Directory) throw new QuarantineBusy(null);
-                if (status < 0) throw new Refusal(Codes.Failed, "Windows nie pozwolił przywrócić tej rzeczy (" + NtFile.Error(status, "zmiana nazwy").Message + ").");
+                if (status < 0) throw DiskFull.Refused(NtFile.Error(status, "zmiana nazwy"), store.Volume.Letter, "Windows nie pozwolił przywrócić tej rzeczy (", ").");
                 return path;
             }
         }
@@ -1150,13 +1166,17 @@ namespace RegulatedSpace
         }
     }
 
-    /// <summary>„Used by a program”, with its name when it is known.</summary>
+    /// <summary>„Used by a program”. Its name, when it is known, is beside the sentence: the window adds it in words of its own.</summary>
     public sealed class QuarantineBusy : Refusal
     {
         public readonly string Program;
 
-        public QuarantineBusy(string program)
-            : base(QuarantineExit.InUse, program == null ? "Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz." : "Program „" + program + "” ma to otwarte. Zamknij go i spróbuj jeszcze raz.")
+        const string Used = "Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.";
+
+        /// <summary>With the name in it: for an answer that has no other place for one.</summary>
+        public static string Words(string program) { return Used + " Trzyma to program: " + program + "."; }
+
+        public QuarantineBusy(string program) : base(QuarantineExit.InUse, Used)
         {
             Program = program;
         }

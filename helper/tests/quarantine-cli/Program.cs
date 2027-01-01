@@ -91,6 +91,10 @@ namespace RegulatedSpace.QuarantineCli
                     a.Set("proof", NetMeta.Proof(stamps)).Set("valid", NetMeta.ValidProof(NetMeta.Proof(stamps)));
                     break;
                 case "told": Told(new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), q, a); break;
+                case "absent":
+                    Refusal why = QuarantineTold.Absent(q["lines"] == null ? null : new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), delegate(string path) { return Json.Bool(q, "others", false); });
+                    a.Set("code", why.Code).Set("text", why.Message);
+                    break;
                 case "cleaned": a.Set("asked", CleanWords.Asked(Json.Str(q, "kind"), Texts(q, "letters"))).Set("text", CleanWords.Done(Json.Str(q, "kind"), Texts(q, "letters"), (int)Json.Long(q, "exit", 0))).Set("worked", CleanWords.Worked((int)Json.Long(q, "exit", 0))).Set("ok", CleanWords.Well((int)Json.Long(q, "exit", 0))); break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);

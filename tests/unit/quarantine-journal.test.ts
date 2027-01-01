@@ -47,6 +47,21 @@ describe.skipIf(!able)('the journal of the quarantine', () => {
     for (const unknown of [partly(), partly(null)]) expect(told([moved, unknown], { now: { files: 4, bytes: 250 } }), unknown).toMatchObject({ rest: null, owes: false })
   })
 
+  it('a thing that lies on no connected disk is missing only when the journal knows its end', () => {
+    const absent = (lines: string[] | null, more: object = {}): Answer => tool.ask({ of: 'absent', item: 'a', lines, ...more })[0]!
+    for (const end of ['przywrocenie', 'usuniecie']) expect(absent([moved, line(end)]), end).toEqual({ code: 'brak', text: 'Nie ma tej rzeczy w kwarantannie.' })
+    for (const lies of [[moved], [moved, partly({ files: 3, bytes: 300 })]]) {
+      const { code, text } = absent(lies)
+      // „brak” tells the window that it is gone.
+      expect(code).toBe('blad')
+      expect(text).toBe('Ta rzecz leży w kwarantannie na dysku, który nie jest teraz podłączony albo nie daje się odczytać (miał literę C:). Podłącz go i spróbuj jeszcze raz.')
+    }
+    expect(absent([moved], { others: true }).text).toBe('Ta rzecz leży w kwarantannie na dysku, który nie jest teraz podłączony albo nie daje się odczytać. Podłącz go i spróbuj jeszcze raz.')
+    // The journal is shortened, damaged or from before the program was installed anew.
+    expect(absent([moved], { item: 'b' })).toMatchObject({ code: 'blad', text: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz: .*dziennik nic o niej nie mówi\. /) })
+    expect(absent(null)).toMatchObject({ code: 'blad', text: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz: .*dziennika nie da się teraz odczytać\. /) })
+  })
+
   it('a cleaning of Windows is told as it ended, and not at all when its tool never started', () => {
     const cleaned = (kind: string, exit: number, letters = ['C']): Answer => tool.ask({ of: 'cleaned', kind, exit, letters })[0]!
     const [ok, unexpected, noTool, still, busy, selection] = [0, 1, 62, 68, 69, 67]

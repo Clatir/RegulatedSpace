@@ -429,7 +429,7 @@ namespace RegulatedSpace
                     status = NtFile.Rename(h, other);
                     if (status >= 0) Log.Warn("cudzy folder kwarantanny na " + v.Letter + " (" + why + ") ma teraz nazwę " + other);
                 }
-            if (status < 0) throw new Refusal(Codes.Failed, "Na dysku " + v.Letter + ": jest cudzy folder o nazwie kwarantanny i nie dało się go odsunąć (" + NtFile.Error(status, "zmiana nazwy").Message + ").");
+            if (status < 0) throw DiskFull.Refused(NtFile.Error(status, "zmiana nazwy"), v.Letter, "Na dysku " + v.Letter + ": jest cudzy folder o nazwie kwarantanny i nie dało się go odsunąć (", ").");
         }
 
         public void Dispose() { folder.Dispose(); }
@@ -847,7 +847,7 @@ namespace RegulatedSpace
         {
             SafeFileHandle h;
             int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h);
-            if (status < 0) throw new IOException(NtFile.Error(status, name).Message);
+            if (status < 0) throw NtFile.IoError(status, name);
             using (h) DiskFlush.Lasting(h);
         }
 

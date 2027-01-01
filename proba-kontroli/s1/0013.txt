@@ -1,0 +1,14 @@
+> klik 614 499  [0.4 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> host find /proba/s415 -name '*' | head; docker exec s415 sh -c "ls -la /dane/zwykly"  [0.1 s]
+/proba/s415
+/proba/s415/zwykly
+/proba/s415/zwykly/~RegulatedSpace proba 514b75165db3436681b85eb20a6f7791.tmp
+/proba/s415/zwykly/~RegulatedSpace proba 514b75165db3436681b85eb20a6f7791.tmp/a
+/proba/s415/zwykly/~RegulatedSpace proba 514b75165db3436681b85eb20a6f7791.tmp/b
+/proba/s415/pelny
+total 12
+drwxr-xr-x    3 nas      root          4096 Jan  1 10:19 .
+drwxr-xr-x    4 nas      root          4096 Jan  1 10:15 ..
+drwxr-xr-x    3 nas      nas           4096 Jan  1 10:19 ~RegulatedSpace proba 514b75165db3436681b85eb20a6f7791.tmp

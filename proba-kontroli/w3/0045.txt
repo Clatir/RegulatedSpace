@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> psu $e='D:\bud\RegulatedSpace-claude-w-spis\release\RegulatedSpace-Setup.exe'; for($i=0;$i -lt 30 -and (Get-Process makensis,node -ea 0);$i++){ Start-Slee …  [71.1 s]
+  â€˘ no code signing certificate configured, signing is skipped  path=release\win-unpacked\resources\helper\rs-setup.exe
+  â€˘ no code signing certificate configured, signing is skipped  path=release\win-unpacked\RegulatedSpace.exe
+  â€˘ building        target=nsis file=release\RegulatedSpace-Setup.exe archs=x64 oneClick=true perMachine=false
+  â€˘ downloaded      label=7zip-win-x64.tar.gz progress=100%

@@ -1,0 +1,7 @@
+bez-zrzutu
+ps <<X
+$q='C:\'+[char]36+'RegulatedSpace.Quarantine'; "na C: w kwarantannie: $(@([IO.Directory]::GetDirectories($q)).Count), z rzecza: $(@([IO.Directory]::GetDirectories($q) | ? { [IO.File]::Exists("$_\item") -or [IO.Directory]::Exists("$_\item") }).Count)"
+"select vdisk file=C:\probny.vhdx`r`nattach vdisk" | sc C:\ProgramData\kier\da.txt; diskpart /s C:\ProgramData\kier\da.txt | select -last 1
+Start-Sleep 3
+$v='V:\'+[char]36+'RegulatedSpace.Quarantine'; [IO.Directory]::GetDirectories($v) | % { "$([IO.File]::Exists("$_\item")) $([regex]::Match([IO.File]::ReadAllText("$_\meta.json"),'sterownik-\d+').Value)" }
+X

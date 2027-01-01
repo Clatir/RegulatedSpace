@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.2 s]
+Running 4 tests using 1 worker
+
+uchwyty usługi: 385 przed, 2359 i 2353 w trakcie, 347 po
+  ok 1 tests\windows\quarantine-group.spec.ts:330:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (12.0s)
+  ok 2 tests\windows\quarantine-group.spec.ts:924:1 › po przerwanym rs-admin dziennik mówi, ile było w rzeczy, gdy znikała, a nie gdy przyszła (1.6s)
+q.put: przerwania w punktach: 22
+  ok 3 tests\windows\quarantine-group.spec.ts:1065:3 › usługa przerwana w każdym punkcie, gdy wiele plików idzie do kwarantanny: każdy jest dokładnie raz (32.3s)
+q.restore: przerwania w punktach: 13
+  ok 4 tests\windows\quarantine-group.spec.ts:1065:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (21.7s)
+
+  4 passed (1.8m)
+::notice title=🎭 Playwright Run Summary::  4 passed (1.8m)
+KONIEC 0

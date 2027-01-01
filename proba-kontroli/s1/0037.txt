@@ -1,0 +1,23 @@
+> host ss -K 'sport = :445' 'dst 10.1.0.51' | tail -3; echo; ss -tn 'sport = :445'; which iptables nft; rm -f /var/log/samba/log.smbd.old  [0.1 s]
+tcp   ESTAB 0      0          10.1.0.51:microsoft-ds    10.1.0.51:49198
+tcp   ESTAB 0      0          10.1.0.51:microsoft-ds    10.1.0.51:49208
+tcp   ESTAB 0      0          10.1.0.51:microsoft-ds    10.1.0.51:49184
+
+State Recv-Q Send-Q Local Address:Port Peer Address:Port 
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:49388
+/usr/sbin/iptables
+/usr/sbin/nft
+
+[błędy] RTNETLINK answers: Invalid argument
+> klik 1018 492  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie;  ss -tn 'sport = :445'  [0.0 s]
+10:35:32
+Projekt
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+~RegulatedSpace proba 1d1c96b4c48a451ba7c66a40a3298bba.tmp
+State Recv-Q Send-Q Local Address:Port Peer Address:Port 
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:49388

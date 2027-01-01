@@ -1,0 +1,53 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Flush6.cs') | Out-Null …  [0.2 s]
+4742
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Crash.cs') | Out-Null …  [0.2 s]
+5587
+> ps cd C:\rs …  [163.6 s]
+--- C:
+8 kazdy 8 2 n      20,10 ms/szt   rund 0 na 0 prosb   UserDisk 1,02 Mft 2,00 LogFile 4,12 Bitmap 0,01
+32 lider 8 2 n     11,77 ms/szt   rund 204 na 1200 prosb   UserDisk 1,01 Mft 2,05 LogFile 3,42 Bitmap 0,03
+32 lider 8 2 a     6,89 ms/szt   rund 205 na 1200 prosb   UserDisk 3,13 Mft 0,03 LogFile 0,86 Bitmap 0,04
+32 lider 8 1 n     10,90 ms/szt   rund 104 na 800 prosb   UserDisk 1,01 Mft 2,09 LogFile 2,83 Bitmap 0,10
+32 lider 8 1 a     6,18 ms/szt   rund 104 na 800 prosb   UserDisk 3,05 Mft 0,02 LogFile 0,47 Bitmap 0,02
+64 lider 8 1 a     5,82 ms/szt   rund 104 na 800 prosb   UserDisk 3,12 Mft 0,02 LogFile 0,53 Bitmap 0,04
+32 lider 32 1 a    5,66 ms/szt   rund 55 na 800 prosb   UserDisk 3,00 Mft 0,02 LogFile 0,29 Bitmap 0,02
+8 kazdy 8 2 n      20,53 ms/szt   rund 0 na 0 prosb   UserDisk 1,02 Mft 2,02 LogFile 4,12 Bitmap 0,15
+32 lider 8 2 n     11,73 ms/szt   rund 204 na 1200 prosb   UserDisk 1,01 Mft 2,09 LogFile 3,40 Bitmap 0,04
+32 lider 8 2 a     7,05 ms/szt   rund 203 na 1200 prosb   UserDisk 3,11 Mft 0,03 LogFile 0,84 Bitmap 0,03
+32 lider 8 1 n     10,98 ms/szt   rund 104 na 800 prosb   UserDisk 1,01 Mft 2,13 LogFile 2,82 Bitmap 0,13
+32 lider 8 1 a     6,20 ms/szt   rund 105 na 800 prosb   UserDisk 3,08 Mft 0,05 LogFile 0,47 Bitmap 0,03
+64 lider 8 1 a     6,05 ms/szt   rund 103 na 800 prosb   UserDisk 3,13 Mft 0,02 LogFile 0,45 Bitmap 0,02
+32 lider 32 1 a    5,63 ms/szt   rund 53 na 800 prosb   UserDisk 3,00 Mft 0,05 LogFile 0,28 Bitmap 0,01
+--- D:
+8 kazdy 8 2 n      7,47 ms/szt   rund 0 na 0 prosb   UserDisk 1,00 Mft 1,92 LogFile 5,66 Bitmap 0,00
+32 lider 8 2 n     0,50 ms/szt   rund 231 na 1200 prosb   UserDisk 1,00 Mft 1,92 LogFile 1,89 Bitmap 0,00
+32 lider 8 2 a     0,50 ms/szt   rund 286 na 1200 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,93 Bitmap 0,00
+32 lider 8 1 n     0,46 ms/szt   rund 117 na 800 prosb   UserDisk 1,00 Mft 1,84 LogFile 1,40 Bitmap 0,00
+32 lider 8 1 a     0,42 ms/szt   rund 151 na 800 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,58 Bitmap 0,00
+64 lider 8 1 a     0,51 ms/szt   rund 180 na 800 prosb   UserDisk 3,13 Mft 0,08 LogFile 0,66 Bitmap 0,01
+32 lider 32 1 a    0,43 ms/szt   rund 69 na 800 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,31 Bitmap 0,00
+8 kazdy 8 2 n      9,65 ms/szt   rund 0 na 0 prosb   UserDisk 1,00 Mft 2,38 LogFile 4,77 Bitmap 0,00
+32 lider 8 2 n     0,47 ms/szt   rund 251 na 1200 prosb   UserDisk 1,00 Mft 1,97 LogFile 1,96 Bitmap 0,00
+32 lider 8 2 a     0,42 ms/szt   rund 301 na 1200 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,97 Bitmap 0,00
+32 lider 8 1 n     0,45 ms/szt   rund 119 na 800 prosb   UserDisk 1,00 Mft 1,79 LogFile 1,42 Bitmap 0,00
+32 lider 8 1 a     0,43 ms/szt   rund 139 na 800 prosb   UserDisk 3,01 Mft 0,01 LogFile 0,53 Bitmap 0,00
+64 lider 8 1 a     1,09 ms/szt   rund 157 na 800 prosb   UserDisk 3,00 Mft 0,04 LogFile 0,58 Bitmap 0,01
+32 lider 32 1 a    0,50 ms/szt   rund 61 na 800 prosb   UserDisk 3,00 Mft 0,00 LogFile 0,29 Bitmap 0,00
+grupa1: zapisy 31 ms, obraz dysku wziety 151 ms po nich
+  alok: cale 150, brak 0, zla tresc 0, rzecz we wpisie 0
+Windows has scanned the file system and found no problems.
+grupa1: zapisy 31 ms, obraz dysku wziety 143 ms po nich
+  alok: cale 150, brak 0, zla tresc 0, rzecz we wpisie 0
+Windows has scanned the file system and found no problems.
+grupa1: zapisy 31 ms, obraz dysku wziety 144 ms po nich
+  alok: cale 150, brak 0, zla tresc 0, rzecz we wpisie 0
+Windows has scanned the file system and found no problems.
+grupa1: zapisy 54 ms, obraz dysku wziety 144 ms po nich
+  alok flush: cale 150, brak 0, zla tresc 0, rzecz we wpisie 150
+Windows has scanned the file system and found no problems.
+  przed UserDiskWrites=5 MftWrites=151 LogFileWrites=327  po UserDiskWrites=155 MftWrites=155 LogFileWrites=337 
+grupa1: zapisy 42 ms, obraz dysku wziety 147 ms po nich
+  alok przenies stat: cale 150, brak 0, zla tresc 0, rzecz we wpisie 84
+Windows has scanned the file system and found no problems.

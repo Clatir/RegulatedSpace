@@ -1,0 +1,31 @@
+> klik 1016 285  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\dodcisk.ps1 '\\?\C:\Users\Test\Cel\Dziwne' | sc C:\ProgramData\dowod\dz5.txt; $f={ $p=$_ -split ' '; if($p[0] -eq 'F'){"$($p[1] …  [1.9 s]
+roznice:
+D: True
+Failed to query case sensitive attribute information for file C:\Users\Test\Cel\Dziwne\Wielkosc, error: 0x00000003 System nie może odnaleźć określonej ścieżki.
+
+[błędy] Exception calling "GetFileSystemEntries" with "1" argument(s): "Nie można odnaleźć części ścieżki „\\?\C:\Users\Test\Ce
+ l\Dziwne”."
+ At C:\ProgramData\dowod\dodcisk.ps1:3 char:33
+ + ... foreach($e in ([IO.Directory]::GetFileSystemEntries($d)|sort)){ if([I ...
+ +                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+     + FullyQualifiedErrorId : DirectoryNotFoundException
+  
+ gc : Cannot find path 'C:\ProgramData\dowod\dz5.txt' because it does not exist.
+ At line:2 char:235
+ + ... ata\dowod\dz2.txt|%{&amp; $f}; $b=gc C:\ProgramData\dowod\dz5.txt|%{&amp; $f} ...
+ +                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (C:\ProgramData\dowod\dz5.txt:String) [Get-Content], ItemNotFoundExcepti 
+    on
+     + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+  
+ Compare-Object : Cannot bind argument to parameter 'DifferenceObject' because it is null.
+ At line:2 char:299
+ + ... \ProgramData\dowod\dz5.txt|%{&amp; $f}; "roznice:"; compare $a $b | fl; " ...
+ +                                                                ~~
+     + CategoryInfo          : InvalidData: (:) [Compare-Object], ParameterBindingValidationException
+     + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.CompareObje 
+    ctCommand

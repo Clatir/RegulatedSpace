@@ -1,0 +1,6 @@
+klik 745 254
+czekaj 1
+klik 400 575
+prawy 400 575
+czekaj 2
+zrzut

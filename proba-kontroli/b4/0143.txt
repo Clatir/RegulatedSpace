@@ -1,0 +1,62 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 60 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.3 s]
+06:42:37.264 === znak:pelna
+06:42:37.266 === folder:pliczek:C:3
+06:42:51.319 cisza po 11586 ms
+06:43:03.399 cisza po 3523 ms
+06:43:08.764 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna","dysk":"C","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":2214,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB
+06:44:09.275 BŁĄD folder:pliczek:C:3 Error: nie doczekano: qa('table-row').find((r) => r.querySelector('[data-testid="row-path"]')?.textContent === "C:\\pomiar-pliczek") | 
+    at Rs.wait (file:///C:/pomiar/rs.mjs:90:134)
+    at async wBin (file:///C:/pomiar/zad.mjs:37:3)
+    at async Object.folder (file:///C:/pomiar/zad.mjs:78:7)
+    at async main (file:///C:/pomiar/zad.mjs:294:11)
+06:44:10.280 === znak:
+06:44:10.280 === kwarantanna:2
+06:44:20.558 WYNIK {"op":"kwarantanna-odczyt","total":"W kwarantannie: 10 001 pozycji, 10 001 plików, 81,7 MB.","lista":21,"szukanie":61,"znalezione":"11 z 10 001","dziennik":108}
+06:44:30.758 WYNIK {"op":"kwarantanna-odczyt","total":"W kwarantannie: 10 001 pozycji, 10 001 plików, 81,7 MB.","lista":15,"szukanie":53,"znalezione":"11 z 10 001","dziennik":89}
+06:44:30.758 === oproznij:osobne:C:10000
+06:44:33.808 cisza po 2511 ms
+06:45:23.303 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66550000,"proba":1,"zimno":false,"ms":48263,"koniec":"Usunięto trwale: 10 001 plików, 81,7 MB.×","eta
+06:45:23.304 === przenies:pliczek:C:D:3
+06:45:26.040 cisza po 2513 ms
+06:45:41.347 cel: D:\Cel\pomiar-pliczek | 
+06:45:43.896 cisza po 2520 ms
+06:45:46.489 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"pliczek","dysk":"C→D","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":970,"koniec":"Przeniesiono „pomiar-pliczek”D:\\Cel\\pomiar-pl
+06:45:50.967 cisza po 2512 ms
+06:46:06.449 cel: D:\Cel\pomiar-pliczek | 
+06:46:08.991 cisza po 2513 ms
+06:46:11.340 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"pliczek","dysk":"C→D","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":946,"koniec":"Przeniesiono „pomiar-pliczek”D:\\Cel\\pomiar-pl
+06:46:15.796 cisza po 2527 ms
+06:46:31.026 cel: D:\Cel\pomiar-pliczek | 
+06:46:33.562 cisza po 2506 ms
+06:46:35.916 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"pliczek","dysk":"C→D","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":908,"koniec":"Przeniesiono „pomiar-pliczek”D:\\Cel\\pomiar-pl
+06:46:37.513 === przenies:nazwy:C:D:2
+06:46:44.923 cisza po 2504 ms
+06:47:00.011 cel: D:\Cel\pomiar-nazwy | 
+06:47:02.555 cisza po 2515 ms
+06:47:19.156 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"nazwy","dysk":"C→D","plikow":3000,"bajtow":0,"proba":1,"zimno":false,"ms":15213,"koniec":"Przeniesiono „pomiar-nazwy”D:\\Cel\\pomiar-nazwy
+06:47:29.486 cisza po 2511 ms
+06:47:44.525 cel: D:\Cel\pomiar-nazwy | 
+06:47:47.073 cisza po 2519 ms
+06:48:06.427 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"nazwy","dysk":"C→D","plikow":3000,"bajtow":0,"proba":2,"zimno":false,"ms":18040,"koniec":"Przeniesiono „pomiar-nazwy”D:\\Cel\\pomiar-nazwy
+06:48:09.799 === przenies:gleboki:C:D:2
+06:48:14.170 cisza po 2519 ms
+06:48:29.660 cel: D:\Cel\pomiar-gleboki | 
+06:48:32.198 cisza po 2505 ms
+06:48:37.298 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"gleboki","dysk":"C→D","plikow":60,"bajtow":7996840,"proba":1,"zimno":false,"ms":3705,"koniec":"Przeniesiono „pomiar-gleboki”D:\\Cel\\pomia
+06:48:43.535 cisza po 2515 ms
+06:48:58.567 cel: D:\Cel\pomiar-gleboki | 
+06:49:01.118 cisza po 2521 ms
+06:49:06.986 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"gleboki","dysk":"C→D","plikow":60,"bajtow":7996840,"proba":2,"zimno":false,"ms":4497,"koniec":"Przeniesiono „pomiar-gleboki”D:\\Cel\\pomia
+06:49:09.084 === dism
+06:49:12.142 cisza po 3027 ms
+06:49:21.048 Zaznaczone: 1 kategoria, nie wiadomo ile
+06:49:24.237 WYNIK {"op":"dism","zimno":false,"ms":1510,"koniec":"Czyszczenie skończoneZastąpione wersje składników WindowsaWyczyszczone. Ile miejsca wróciło, nie wiadomo.Zamknij","etapy":[[3,"clean-p
+06:49:26.788 cisza po 2519 ms
+06:49:27.201 WYNIK {"op":"odniesienie","co":"dism-drugi-raz","ms":412}
+06:49:27.201 === resztki:5000:1
+06:49:45.293 cisza po 2522 ms
+06:49:49.895 WYNIK {"op":"odinstaluj-i-szukaj-resztek","dane":"male","dysk":"C","plikow":5200,"bajtow":33298844,"proba":1,"zimno":false,"ms":3275,"koniec":"1","etapy":[[3,""],[3275,"okno: Odinstalowan
+06:49:49.896 Odinstalowano „Pomiar Program”Programu nie ma już na liście zainstalowanych.Zostały te foldery. Zaznacz te, które chcesz usunąć. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsc
+06:49:52.693 cisza po 2518 ms
+06:49:54.797 WYNIK {"op":"resztki-do-kwarantanny","dane":"male","dysk":"C","plikow":5200,"bajtow":33298844,"proba":1,"zimno":false,"ms":867,"koniec":"Przeniesiono do kwarantanny: 2 pozycje, 42,5 MB. M
+> bez-zrzutu   [0.0 s]

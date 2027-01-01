@@ -1,0 +1,4 @@
+> klik 982 279  [0.3 s]
+> czekaj 7  [7.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 5  [5.0 s]

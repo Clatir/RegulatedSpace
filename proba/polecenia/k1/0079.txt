@@ -1,0 +1,7 @@
+klik 618 606
+czekaj 2
+zrzut
+czekaj 2
+zrzut
+czekaj 4
+zrzut

@@ -1,0 +1,14 @@
+> limit 300  [0.0 s]
+> klik 831 595  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' -and $_ -notmatch 'powershell' } | select -Last 9  [2.2 s]
+11:38:31.432 koniec crashhelper.exe pid=0x2448 rodzic=
+11:38:31.606 start notification-helper.exe pid=0x1634 rodzic=Un_A.exe
+11:38:31.625 koniec notification-helper.exe pid=0x1634 rodzic=
+11:38:32.841 start Uninstall.exe pid=0x4ec rodzic=Un_A.exe
+11:38:33.046 start Un_B.exe pid=0x1cdc rodzic=Uninstall.exe
+11:38:33.062 koniec Uninstall.exe pid=0x4ec rodzic=
+11:38:33.195 koniec Un_B.exe pid=0x1cdc rodzic=
+11:38:54.572 koniec Un_A.exe pid=0x1328 rodzic=
+11:38:57.835 start msiexec.exe pid=0x1ec8 rodzic=rs-agent.exe

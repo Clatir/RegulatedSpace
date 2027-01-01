@@ -1,0 +1,27 @@
+> klik 72 187  [0.3 s]
+> czekaj 4  [4.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.1 s]
+> klik 219 231  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 1373 824  [0.3 s]
+> czekaj 4  [4.0 s]
+> klik 1015 398  [0.3 s]
+> czekaj 2  [2.0 s]
+> ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; "przed: $($s.State) pid $($s.ProcessId)"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force }  [2.2 s]
+przed: Running pid 4728
+> czekaj 6  [6.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\kwar.ps1  [2.2 s]
+w kwarantannie pasujacych: 0, inne: 0, numery ..
+nie ma w Temp: 0, numery ..
+brak w obu miejscach: 0
+> klik 386 498  [0.3 s]
+> czekaj 8  [8.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\kwar.ps1  [2.2 s]
+w kwarantannie pasujacych: 0, inne: 0, numery ..
+nie ma w Temp: 0, numery ..
+brak w obu miejscach: 0

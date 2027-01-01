@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> psu! Get-Process node,rs-agent,powershell,MsMpEng -EA 0 | select Id,Name,CPU,StartTime | ft -auto | Out-String; Get-ChildItem D:\pary -EA 0 | % { "$($_.Nam …  [37.9 s]
+
+   Id Name            CPU StartTime         
+   -- ----            --- ---------         
+ 3348 MsMpEng    259,5625 1.01.2027 22:31:24
+12108 node         0,5625 1.01.2027 22:50:32
+ 5400 powershell   5,3125 1.01.2027 22:54:47
+ 8788 powershell 4,546875 1.01.2027 22:54:51
+12192 powershell 3,890625 1.01.2027 22:50:20
+10336 rs-agent   0,984375 1.01.2027 22:54:46
+
+
+
+duze 5
+male 1501
+srednie 61

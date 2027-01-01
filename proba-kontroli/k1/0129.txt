@@ -1,0 +1,56 @@
+> klik 918 333  [0.3 s]
+> limit 250  [0.0 s]
+> psu! New-Item -ItemType Directory C:\Udzial\Kopie -Force | Out-Null …  [6.4 s]
+
+Name    ScopeName Path      Description
+----    --------- ----      -----------
+wudzial *         C:\Udzial            
+
+
+
+True
+10.0.26100.0
+24H2
+4349
+> psu net use P: \\172.17.0.3\dane /user:nas nas12345 /persistent:no …  [22.1 s]
+Polecenie zostało wykonane pomyślnie.
+
+Polecenie zostało wykonane pomyślnie.
+
+Polecenie zostało wykonane pomyślnie.
+
+Polecenie zostało wykonane pomyślnie.
+
+Polecenie zostało wykonane pomyślnie.
+
+Polecenie zostało wykonane pomyślnie.
+
+N:\Kopie uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+N:\Kopie uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku False, blad 32
+P:\Kopie uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+P:\Kopie uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku False, blad 32
+Q:\Kopie uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+Q:\Kopie uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku False, blad 32
+R:\Kopie uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+R:\Kopie uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku False, blad 32
+S:\Kopie uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+S:\Kopie uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku False, blad 32
+T:\Kopie uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+T:\Kopie uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku False, blad 32
+W:\Kopie uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+W:\Kopie uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+D:\ uchwyt folderu 0x100183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+D:\ uchwyt folderu 0x110183 (otwarty): zmiana nazwy pliku w srodku True, blad 0
+> psu! Get-SmbConnection | select ServerName,ShareName,Dialect,Signed | ft -auto | out-string  [6.1 s]
+
+ServerName ShareName Dialect Signed
+---------- --------- ------- ------
+172.17.0.3 dane      3.1.1     True
+172.17.0.4 dane      3.1.1     True
+172.17.0.5 dane      3.1.1     True
+172.17.0.6 dane      3.1.1     True
+172.17.0.6 IPC$      3.1.1     True
+172.17.0.6 zwykly    3.1.1     True
+localhost  IPC$      3.1.1     True
+localhost  wudzial   3.1.1     True
+nas        dane      3.1.1     True

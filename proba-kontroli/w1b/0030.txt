@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\nowe3-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select-St …  [0.3 s]
+ok: 76
+
+  ok  76 tests\windows\quarantine.spec.ts:2848:1 › usuwanie mówi, ile już zniknęło, i daje się przerwać: reszta leży dalej i da się dokończyć (6.2s)

@@ -1,0 +1,19 @@
+host mkdir /proba/nas/Cudzy; ls -ld /proba/nas/Cudzy; for p in 53366 53360 53386 53376; do ss -K "sport = :445" "dport = :$p" >/dev/null 2>&1; done; systemctl restart smbd; sleep 1
+klik 1243 510
+czekaj 8
+zrzut
+klik 400 595
+prawy 400 595
+czekaj 2
+klik 485 755
+czekaj 3
+klik 1021 191
+czekaj 4
+tekst N:\Cudzy
+czekaj 1
+klawisz enter
+czekaj 3
+klik 614 499
+czekaj 5
+czekaj 2
+zrzut

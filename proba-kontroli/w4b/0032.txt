@@ -1,0 +1,9 @@
+> klik 1083 216  [0.2 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan2.ps1 3000  [20.3 s]
+kwarantanna: razem 297 (stary: 297, inne: 0), numery 275..586
+nie ma w Temp: 297; nie ma nigdzie: 0
+czekam: od 300, rs-service 7992
+zabite przy 299 o 16:29:18.304
+usluga: Running 8780

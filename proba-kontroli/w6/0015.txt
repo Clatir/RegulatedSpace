@@ -1,0 +1,73 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+55722
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [0.2 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+13258
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [0.2 s]
+1770
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.mjs') | Out-Null …  [0.2 s]
+10686
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.ps1') | Out-Null …  [0.2 s]
+624
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [0.2 s]
+11192
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 11:49:38
+> ps [Environment]::SetEnvironmentVariable('GRUPA_DROBNO','1','Machine') …  [44.5 s]
+{"scen":"grupa","dysk":"C","n":10000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":5535,"cpu":4234,"defender":0,"zapisy":895},"list":90,"listed":10000,"restore":{"ms":3350,"cpu":2656,"defender":0,"zapisy":479},"wrocilo":10000,"takie_same":10000,"purge":{"ms":1698,"cpu":1438,"defender":0,"zapisy":100},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1065,"p.foldery":32,"p.zajecie":2340,"p.opis":60,"p.zrzut-opisu":207,"p.pieczec-wstepna":9,"p.nazwy":5,"p.nazwy.zmiana":5913,"p.nazwy.dziennik-dysku":574,"p.nazwy.zamkniecie":296,"p.zrzut-nazw":0,"p.porownanie":121,"p.pieczec":384,"p.dziennik":158,"r.zasady":8,"r.opis":45,"r.foldery":392,"r.otwarcie":256,"r.znak":94,"r.nazwy":2464,"r.zrzut-nazw":0,"r.dziennik":76,"r.sprzatanie":12,"t.opis":85,"t.liczenie":59,"u.opis":65,"u.znak":78,"u.usuwanie":1385,"u.zrzut":6,"u.dziennik":7,"u.sprzatanie":11}}
+{"scen":"grupa","dysk":"D","n":10000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":2553,"cpu":2313,"defender":0,"zapisy":239},"list":57,"listed":10000,"restore":{"ms":1217,"cpu":1109,"defender":0,"zapisy":151},"wrocilo":10000,"takie_same":10000,"purge":{"ms":744,"cpu":719,"defender":0,"zapisy":84},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1073,"p.foldery":31,"p.zajecie":1807,"p.opis":47,"p.zrzut-opisu":24,"p.pieczec-wstepna":8,"p.nazwy":3,"p.nazwy.zmiana":703,"p.nazwy.dziennik-dysku":46,"p.nazwy.zamkniecie":172,"p.zrzut-nazw":16,"p.porownanie":114,"p.pieczec":307,"p.dziennik":308,"r.zasady":8,"r.opis":24,"r.foldery":394,"r.otwarcie":140,"r.znak":11,"r.nazwy":507,"r.zrzut-nazw":2,"r.dziennik":120,"r.sprzatanie":8,"t.opis":61,"t.liczenie":53,"u.opis":60,"u.znak":3,"u.usuwanie":544,"u.zrzut":6,"u.dziennik":9,"u.sprzatanie":5}}
+NTFS Volume Serial Number :        0x7e7092377091f5dd
+NTFS Version      :                3.1
+LFS Version       :                2.0
+Total Sectors     :                314,335,198  (149.9 GB)
+Total Clusters    :                 39,291,899  (149.9 GB)
+Free Clusters     :                  6,261,387  ( 23.9 GB)
+Total Reserved Clusters :                5,376  ( 21.0 MB)
+Reserved For Storage Reserve :               0  (  0.0 KB)
+Bytes Per Sector  :                512
+Bytes Per Physical Sector :        4096
+Bytes Per Cluster :                4096  (4 KB)
+Bytes Per FileRecord Segment    :  1024
+Clusters Per FileRecord Segment :  0
+Mft Valid Data Length :            1.40 GB
+Mft Start Lcn  :                   0x00000000000c0000
+Mft2 Start Lcn :                   0x0000000000000002
+Mft Zone Start :                   0x000000000239e940
+Mft Zone End   :                   0x00000000023ab160
+MFT Zone Size  :                   200.13 MB
+Max Device Trim Extent Count :     256
+Max Device Trim Byte Count :       0xffffffff
+Max Volume Trim Extent Count :     62
+Max Volume Trim Byte Count :       0x40000000
+Resource Manager Identifier :      3EC9789B-F410-11F1-B868-70A8A524A9B9
+NTFS Volume Serial Number :        0xcafc1441fc1429e9
+NTFS Version      :                3.1
+LFS Version       :                2.0
+Total Sectors     :                461,338,623  (220.0 GB)
+Total Clusters    :                 57,667,327  (220.0 GB)
+Free Clusters     :                 57,622,189  (219.8 GB)
+Total Reserved Clusters :                1,024  (  4.0 MB)
+Reserved For Storage Reserve :               0  (  0.0 KB)
+Bytes Per Sector  :                512
+Bytes Per Physical Sector :        4096
+Bytes Per Cluster :                4096  (4 KB)
+Bytes Per FileRecord Segment    :  1024
+Clusters Per FileRecord Segment :  0
+Mft Valid Data Length :            41.75 MB
+Mft Start Lcn  :                   0x00000000000c0000
+Mft2 Start Lcn :                   0x0000000000000002
+Mft Zone Start :                   0x00000000000c0000
+Mft Zone End   :                   0x00000000000cc820
+MFT Zone Size  :                   200.13 MB
+Max Device Trim Extent Count :     256
+Max Device Trim Byte Count :       0xffffffff
+Max Volume Trim Extent Count :     62
+Max Volume Trim Byte Count :       0x40000000
+Resource Manager Identifier :      2094C2F7-05C9-11F2-8AC5-7C1E528BCAC7

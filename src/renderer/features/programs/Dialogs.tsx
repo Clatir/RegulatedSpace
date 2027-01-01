@@ -17,7 +17,7 @@ import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { toastMoved, apartFromStopped, removedWords } from '../quarantine/store'
 import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
 import { checkFolders, closeResult, forgetLeftovers, keepProgram, skipInQueue, stopChecking, stopQueue, stopWaiting, uninstall, uninstallMany, usePrograms } from './store'
-import { ESSENTIAL_WORDS, libraryWindow, queueWords, SOURCE_LABEL, totalWords } from './words'
+import { BROWSER_WORDS, ESSENTIAL_WORDS, libraryWindow, nothingFound, queueWords, SOURCE_LABEL, SURE_FOLDERS, totalWords } from './words'
 
 export const BUILT_IN_WORDS = 'Jest wbudowany w Windowsa. Po odinstalowaniu można go w każdej chwili pobrać ponownie ze Sklepu Microsoft.'
 
@@ -59,8 +59,8 @@ export function UninstallDialog({ program, guard, onClose }: { program: ProgramR
       <p className="leading-snug font-medium">Bez cofnięcia. Odinstalowanego programu nie da się przywrócić z kwarantanny.</p>
       <p className="leading-snug">
         {library
-          ? `Otworzy się ${SOURCE_LABEL[program.source]} i tam dokończysz odinstalowanie. Gdy gra zniknie z listy, RegulatedSpace pokaże foldery, które po niej zostały.`
-          : 'Uruchomi się własny deinstalator programu. Może zadać swoje pytania. Potem RegulatedSpace pokaże foldery, które po nim zostały.'}
+          ? `Otworzy się ${SOURCE_LABEL[program.source]} i tam dokończysz odinstalowanie. Gdy gra zniknie z listy, RegulatedSpace pokaże ${SURE_FOLDERS} po niej.`
+          : `Uruchomi się własny deinstalator programu. Może zadać swoje pytania. Potem RegulatedSpace pokaże ${SURE_FOLDERS} po nim.`}
       </p>
       {program.builtIn && <p className="leading-snug">{BUILT_IN_WORDS}</p>}
       {warnings && (
@@ -111,8 +111,8 @@ export function QueueDialog({ rows: chosen, onClose }: { rows: readonly ProgramR
     >
       <p className="leading-snug font-medium">Bez cofnięcia. Odinstalowanego programu nie da się przywrócić z kwarantanny.</p>
       <p className="leading-snug">
-        Deinstalatory uruchomią się jeden po drugim. Każdy może zadać swoje pytania albo od razu usunąć program. Błąd albo rezygnacja przy jednym nie zatrzymuje reszty. Na końcu zobaczysz, co się stało z każdym i jakie
-        foldery po nich zostały.
+        Deinstalatory uruchomią się jeden po drugim. Każdy może zadać swoje pytania albo od razu usunąć program. Błąd albo rezygnacja przy jednym nie zatrzymuje reszty. Na końcu zobaczysz, co się stało z każdym, i {SURE_FOLDERS} po
+        nich.
       </p>
       {rows.some(isGame) && (
         <p className="leading-snug">Gry z bibliotek są na końcu, po jednej, bo ich odinstalowanie dokończysz w oknie biblioteki. Kolejka poczeka, aż gra zniknie z listy. Jeśli nie chcesz czekać, klikniesz „Dalej”.</p>
@@ -339,7 +339,7 @@ function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
           )
         })}
       </ul>
-      {gone > 0 && !leftovers.length && !rows.some((r) => r.result?.gaps.length || r.result?.recheck) && <p className="text-muted">Nie widać folderów, które by po nich zostały.</p>}
+      {gone > 0 && !leftovers.length && !rows.some((r) => r.result?.gaps.length || r.result?.recheck) && <p className="text-muted">{nothingFound(true)}</p>}
     </Result>
   )
 }
@@ -360,12 +360,12 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         {result.gone
           ? 'Programu nie ma już na liście zainstalowanych.'
           : open
-            ? 'Nie wiadomo, czy deinstalator skończył, bo RegulatedSpace przestał na niego czekać. Program jest wciąż na liście Windowsa. Jeśli okno deinstalatora jest otwarte, dokończ w nim. Gdy tu wrócisz, a program zniknie z listy, pokażą się foldery, które po nim zostały.'
+            ? `Nie wiadomo, czy deinstalator skończył, bo RegulatedSpace przestał na niego czekać. Program jest wciąż na liście Windowsa. Jeśli okno deinstalatora jest otwarte, dokończ w nim. Gdy tu wrócisz, a program zniknie z listy, pokażą się ${SURE_FOLDERS} po nim.`
             : result.launcher
-            ? `${program.source === 'steam' ? 'Resztę zrobisz' : 'Gra jest wciąż na liście. Jeśli otworzyło się okno jej biblioteki, dokończ'} w oknie ${libraryWindow(program.source)}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się foldery, które po niej zostały.`
+            ? `${program.source === 'steam' ? 'Resztę zrobisz' : 'Gra jest wciąż na liście. Jeśli otworzyło się okno jej biblioteki, dokończ'} w oknie ${libraryWindow(program.source)}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się ${SURE_FOLDERS} po niej.`
             : 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa. Niczego więcej nie ruszono.'}
       </p>
-      {result.gone && !result.leftovers.length && !result.gaps.length && !result.recheck && <p className="text-muted">Nie widać folderów, które by po nim zostały.</p>}
+      {result.gone && !result.leftovers.length && !result.gaps.length && !result.recheck && <p className="text-muted">{nothingFound(false)}</p>}
     </Result>
   )
 }
@@ -383,6 +383,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
   const [busy, setBusy] = useState(false)
   const [erasing, setErasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
   const chosen = left.filter((l) => ticked.includes(l.path))
   const sum = chosen.reduce((a, l) => a + l.bytes, 0)
   const close = () => {
@@ -390,6 +391,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
   }
 
   const forget = (stayed: readonly string[]) => forgetLeftovers(chosen.map((l) => l.path).filter((p) => !stayed.includes(p)))
+  const profiles = chosen.filter((l) => l.personal)
   const remove = async (forGood: boolean) => {
     setBusy(true)
     setErasing(forGood)
@@ -447,7 +449,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           </button>
           {left.length > 0 && (
             <>
-              <button type="button" className="btn" onClick={() => void remove(true)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-erase">
+              <button type="button" className="btn" onClick={() => (profiles.length ? setAsking(true) : void remove(true))} disabled={busy || measuring || !chosen.length} data-testid="leftovers-erase">
                 {chosen.length ? `Usuń trwale: ${formatSize(sum)}` : 'Usuń trwale'}
               </button>
               <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-move">
@@ -484,6 +486,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
                         {several && `„${shownName(l.program)}”: `}
                         {blocked ? 'Oznaczone „nie ruszać”.' : l.why}
                       </span>
+                      {l.personal && <BrowserNote />}
                     </span>
                     <span className="num shrink-0 text-right text-[12px] text-muted">
                       <span className="block">{formatSize(l.bytes)}</span>
@@ -508,6 +511,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
                     {several && `„${shownName(l.program)}”: `}
                     {l.why} {l.error}
                   </span>
+                  {l.personal && <BrowserNote />}
                 </span>
                 <span className="shrink-0 text-[12px] text-muted">{UNKNOWN}</span>
               </li>
@@ -558,6 +562,50 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           {error}
         </p>
       )}
+      {asking && (
+        <BrowserQuestion
+          folders={profiles}
+          sum={sum}
+          others={chosen.length - profiles.length}
+          onClose={() => setAsking(false)}
+          onYes={() => {
+            setAsking(false)
+            void remove(true)
+          }}
+        />
+      )}
+    </Dialog>
+  )
+}
+
+const BrowserNote = () => (
+  <span className="block text-[12px] leading-snug text-warn" data-testid="leftover-browser">
+    {BROWSER_WORDS}
+  </span>
+)
+
+/** Passwords and history go with these folders, so before „Usuń trwale” a tick beside them is not enough (D59). */
+function BrowserQuestion({ folders, sum, others, onClose, onYes }: { folders: readonly Leftover[]; sum: number; others: number; onClose: () => void; onYes: () => void }) {
+  return (
+    <Dialog
+      title="Usunąć trwale dane przeglądarki?"
+      onClose={onClose}
+      data-testid="browser-dialog"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={onClose} data-autofocus="">
+            Anuluj
+          </button>
+          <button type="button" className="btn btn-accent" onClick={onYes} data-testid="browser-confirm">
+            Usuń trwale: {formatSize(sum)}
+          </button>
+        </>
+      }
+    >
+      <p className="leading-snug font-medium">W tych folderach mogą być zapisane hasła, historia i zakładki:</p>
+      <PathList label="Foldery przeglądarki" testId="browser-folders" rows={folders.map((l) => ({ path: l.path, amount: formatSize(l.bytes) }))} />
+      {others > 0 && <p className="leading-snug">Razem z nimi: {counted(others, 'inny zaznaczony folder', 'inne zaznaczone foldery', 'innych zaznaczonych folderów')}.</p>}
+      <p className="leading-snug">Tego nie da się cofnąć. Haseł, których nie masz zapisanych gdzie indziej, nie odzyskasz. Windows zapyta o zgodę.</p>
     </Dialog>
   )
 }

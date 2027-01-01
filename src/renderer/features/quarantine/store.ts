@@ -11,7 +11,7 @@ import { onNetwork } from '@shared/net'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
 import type { Order } from '../../lib/lists'
-import { BIN_ORDER, goneWord } from './words'
+import { BIN_ORDER, goneWord, UNSURE } from './words'
 import { useApp } from '../../store/app'
 import { toast, toastError, toastUndo, UNDO_LABEL } from '../../store/toasts'
 
@@ -24,8 +24,8 @@ export interface BinState {
   gaps: string[]
   /** What is being moved, put back or removed now, wherever it was asked for. */
   progress: BinProgress | null
-  /** What did not come back, until it is read; `gone` = it was not in the quarantine any more. */
-  stayed: { path: string; error: string; gone: boolean }[]
+  /** What did not come back, until it is read; `gone` = it was not in the quarantine any more, `unsure` = nobody knows whether it came back. */
+  stayed: { path: string; error: string; gone: boolean; unsure?: true }[]
   /** What was asked to come back and this computer did not move there: each needs an answer of its own. */
   asks: QuarantineItem[]
   /** Grows with every change of the content, so that the journal is read again. */
@@ -163,8 +163,8 @@ async function bringBack(ids: string[], paths: ReadonlyMap<string, string>, seen
     const waiting = r.value.filter((x) => x.code === STOPPED).length
     if (waiting) toast(`Przerwano. W kwarantannie zostało: ${positions(waiting)}.`)
     // One list for all that stayed: a hundred messages one over another cannot be read.
-    const stayed = r.value.flatMap((x) => (x.error && x.code !== STOPPED ? [{ path: before.get(x.id) ?? x.path ?? 'Pozycja bez ścieżki', error: x.error, gone: x.code === 'brak' }] : []))
-    if (stayed.length === 1) toastError(`Nie przywrócono ${stayed[0]!.path}. ${stayed[0]!.error}`)
+    const stayed = r.value.flatMap((x) => (x.error && x.code !== STOPPED ? [{ path: before.get(x.id) ?? x.path ?? 'Pozycja bez ścieżki', error: x.error, gone: x.code === 'brak', ...(x.code === UNSURE && { unsure: true as const }) }] : []))
+    if (stayed.length === 1) toastError(`${stayed[0]!.unsure ? 'Nie wiadomo, czy wróciło:' : 'Nie przywrócono'} ${stayed[0]!.path}. ${stayed[0]!.error}`)
     else if (stayed.length) useBin.setState({ stayed })
   } catch (e) {
     toastError(e)

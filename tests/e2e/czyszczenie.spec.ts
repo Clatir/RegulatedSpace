@@ -1,17 +1,29 @@
 /** „Czyszczenie”: the numbers of the scan, the ticks, an open program, the consent of Windows, and the way back. */
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { gzipSync } from 'node:zlib'
+import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { pathOf } from '../../src/scan/scan'
 import { ScanView } from '../../src/scan/view'
 import { F } from '../../src/shared/scanFormat'
+import { buildScan } from '../helpers/rsscan'
 import { otherVolumes, sampleScan } from '../helpers/sampleScan'
 import { launch, test } from './app'
 
 /** A picture for a look by eye, only when asked for: RS_SHOTS=<folder>. */
 const shot = async (page: Page, name: string): Promise<void> => {
   if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/${name}.png` })
+}
+/** The same view at 150%, taken by the window itself: Playwright's own picture cuts an enlarged page. */
+const shotBig = async (app: ElectronApplication, page: Page, name: string): Promise<void> => {
+  const zoom = (by: number): Promise<void> => app.evaluate(({ BrowserWindow }, z) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(z), by)
+  if (!process.env.RS_SHOTS) return
+  await zoom(1.5)
+  await page.waitForTimeout(300)
+  const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString('base64'))
+  writeFileSync(`${process.env.RS_SHOTS}/${name}-150.png`, Buffer.from(png, 'base64'))
+  await zoom(1)
 }
 
 const GB = 1024 ** 3
@@ -56,6 +68,27 @@ async function cleaning(env: Record<string, string> = {}, since: OnDisk = {}, la
   return launched
 }
 
+test('liczby z kilku skanów: widać datę najstarszego i najnowszego', async () => {
+  const userData = mkdtempSync(join(tmpdir(), 'rs-e2e-clean-'))
+  mkdirSync(join(userData, 'scans'))
+  const bin = { '$Recycle.Bin': { 'S-1-5-21-1001': { '$RX1.iso': { alloc: GB, size: GB, mtime: 1 }, '$IX1.iso': { alloc: 4096, size: 100, mtime: 1 } } } }
+  for (const [letter, days] of [['C', 1], ['D', 40]] as const) {
+    const id = `${letter.toLowerCase()}0000000-0000-4000-8000-000000000000`
+    const at = Date.now() - days * DAY
+    const bytes = buildScan({ tree: bin, header: { startedAt: at, finishedAt: at, volume: { letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial: `TEST-${letter}`, clusterBytes: 4096, totalBytes: 500 * GB, kind: 'internal', system: letter === 'C' } } })
+    writeFileSync(join(userData, 'scans', `${id}.rss.gz`), gzipSync(bytes))
+    writeFileSync(join(userData, 'scans', `${id}.json`), JSON.stringify(new ScanView(id, bytes).summary()))
+  }
+  const { app, page, errors } = await launch({ userData })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 680))
+  await page.getByTestId('nav-clean').click()
+  await expect(page.getByTestId('clean-scans')).toContainText(/Liczby są ze skanów od \d\d\.\d\d\.\d{4},\s\d\d:\d\d do \d\d\.\d\d\.\d{4},\s\d\d:\d\d/)
+  await shot(page, 'czyszczenie-dwa-skany')
+  await shotBig(app, page, 'czyszczenie-dwa-skany')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('przed pierwszym skanem prowadzi do „Dysku”', async () => {
   const { app, page, errors } = await launch()
   await page.getByTestId('nav-clean').click()
@@ -72,6 +105,8 @@ test('nic nie jest zaznaczone samo, liczby zgadzają się z „Dyskiem”, a pli
   await expect(page.getByTestId('clean-go')).toBeDisabled()
   await expect(page.locator('[data-testid^="clean-"] input:checked')).toHaveCount(0)
   // Cookies, history and accounts are never ticked along with the rest (D36).
+  await expect(page.getByTestId('clean-scans')).toBeVisible()
+  await shotBig(app, page, 'czyszczenie-gora')
   await page.getByTestId('clean-all-safe').check()
   await expect(page.getByTestId('clean-temp-box')).toBeChecked()
   await expect(page.getByTestId('clean-chrome-cookies-box')).not.toBeChecked()
@@ -120,6 +155,20 @@ test('pytanie mierzy miejsca na dysku od nowa: świeża liczba, a to, co zmieni�
   await shot(page, 'czyszczenie-swiezo')
   await page.getByTestId('clean-confirm-go').click()
   await expect(page.getByTestId('clean-done-rows')).toContainText(/Do kwarantanny: 12\splików, 4,0\sGB/)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('o rzeczy, której los jest nieznany, wynik nie mówi, że została na miejscu', async () => {
+  const { app, page, errors } = await cleaning({ RS_FAKE_LOST: 'Cache_Data' })
+  await page.getByTestId('clean-chrome-cache-box').check()
+  await page.getByTestId('clean-go').click()
+  await page.getByTestId('clean-confirm-go').click()
+  const done = page.getByTestId('clean-done')
+  await expect(done.getByTestId('clean-done-unsure')).toContainText('Cache_Data')
+  await expect(done).not.toContainText('na miejscu')
+  await shot(page, 'czyszczenie-nie-wiadomo')
+  await shotBig(app, page, 'czyszczenie-nie-wiadomo')
   expect(errors).toEqual([])
   await app.close()
 })
@@ -260,6 +309,11 @@ test('Kosz i składniki Windowsa: bez cofnięcia, za zgodą, a wolne miejsce tyl
   await expect(page.getByTestId('clean-confirm-back')).toHaveCount(0)
   await page.getByTestId('clean-confirm-go').click()
   await expect(page.getByTestId('clean-done-rows')).toContainText(/Wolnego miejsca jest więcej o 2,0\sGB/)
+  // The journal has the same number (and no way back).
+  await page.getByTestId('clean-done').getByRole('button', { name: 'Zamknij' }).click()
+  await page.getByTestId('nav-quarantine').click()
+  await page.getByRole('radio', { name: 'Dziennik' }).click()
+  await expect(page.getByTestId('journal-table').getByTestId('table-row').filter({ hasText: 'Opróżniono Kosz' })).toContainText(/Czyszczenie.*2,0\sGB.*nie$/)
   expect(errors).toEqual([])
   await app.close()
 })

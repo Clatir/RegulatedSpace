@@ -57,6 +57,40 @@ function fits(folder: string, p: Named): boolean {
   const whole = simple(p.name)
   return usable(at) && (whole.includes(at) || (whole.length >= 4 && at.includes(whole)))
 }
+/**
+ * Browsers by the folder of their maker below AppData (D59). `name` fits both the program on the list and its folder there, in
+ * the words of `simple`; its group is the edition, each with a profile of its own. All the editions of Firefox share one.
+ */
+const BROWSERS: readonly { maker: string; folder: string; name: RegExp }[] = [
+  { maker: 'google', folder: 'google', name: /^(?:google)?chrome(beta|dev)?$/ },
+  { maker: 'microsoft', folder: 'microsoft', name: /^(?:microsoft)?edge(beta|dev)?$/ },
+  { maker: 'mozilla', folder: 'mozilla', name: /^(?:mozilla)?firefox|^nightly$/ },
+  { maker: 'brave', folder: 'bravesoftware', name: /^brave(?:browser)?(beta|dev|nightly)?$/ },
+  { maker: 'opera', folder: 'operasoftware', name: /^opera(gx|crypto|air)?(?:stable)?$/ }
+]
+/** The browser and its edition, for two names to be compared; null = not a browser of the list. */
+const browserOf = (name: string, where: (b: (typeof BROWSERS)[number]) => boolean = () => true): string | null => {
+  for (const b of BROWSERS) {
+    const found = where(b) ? b.name.exec(simple(name)) : null
+    if (found) return `${b.folder}\\${found[1] ?? ''}`
+  }
+  return null
+}
+const IN_DATA = /\\appdata\\(?:local|locallow|roaming)\\([^\\]+)(?:\\([^\\]+))?$/i
+const browserAt = (path: string): string | null => {
+  const [, maker, folder] = IN_DATA.exec(path) ?? []
+  if (!maker) return null
+  // The only one without a folder of its maker around it.
+  if (!folder) return simple(maker) === 'vivaldi' ? 'vivaldi' : null
+  return browserOf(folder, (b) => b.folder === simple(maker))
+}
+/** Whether a browser of the list keeps its profile in this very folder. */
+export const browserProfile = (path: string): boolean => browserAt(path) !== null
+
+/** In a shared folder of Windows itself nothing is anybody's by its name alone. */
+const NEVER = new Set(['microsoft', 'windows'])
+
+const IN_MAKERS = 'Leży w folderze wydawcy i nazywa się tak samo jak program.'
 /** Where programs keep what belongs to the person as well as what does not. */
 const holdsData = (path: string): boolean => /\\(appdata|programdata)\\/i.test(path)
 
@@ -77,9 +111,18 @@ export function leftoversOf(gone: ProgramEntry, left: readonly ProgramEntry[], f
     const at = fold(path)
     return used.some((u) => u === at || u.startsWith(`${at}\\`) || at.startsWith(`${u}\\`))
   }
+  const browser = browserOf(gone.name, (b) => maker.startsWith(b.maker))
+  const browsers = new Set(others.map((p) => browserOf(p.name)))
+  /** Windows lists what is installed for everyone and for this account; another account may have a copy of its own. */
+  const everybodys = (path: string): boolean => /^hkcu:/i.test(gone.id) && !IN_DATA.test(path)
+  /** „Acrobat” is the folder of „Acrobat Reader” too. */
+  const sharedWith = (own: string): boolean => others.some((p) => p.publisher && makerName(p.publisher) === maker && [...namesOf(p)].some((n) => n.startsWith(own)))
   const out: LeftoverPath[] = []
   const add = (path: string, why: string): void => {
-    if (!inUse(path) && !out.some((o) => fold(path) === fold(o.path) || fold(path).startsWith(`${fold(o.path)}\\`))) out.push({ path, why: holdsData(path) ? `${why} Mogą tu być Twoje zapisy i ustawienia.` : why })
+    if (inUse(path) || out.some((o) => fold(path) === fold(o.path) || fold(path).startsWith(`${fold(o.path)}\\`))) return
+    // The window says what the profile of a browser holds.
+    if (browserProfile(path)) out.push({ path, why, personal: 'przegladarka' })
+    else out.push({ path, why: holdsData(path) ? `${why} Mogą tu być Twoje zapisy i ustawienia.` : why })
   }
   for (const f of folders) {
     if (gone.folder && fold(f.path) === fold(gone.folder)) {
@@ -93,7 +136,19 @@ export function leftoversOf(gone: ProgramEntry, left: readonly ProgramEntry[], f
     else if (maker && usable(maker) && name === maker && !makers.has(name)) {
       for (const inside of f.inside) {
         const own = simple(inside)
-        if (mine.has(own) && !theirs.has(own)) add(`${f.path}\\${inside}`, `Leży w folderze wydawcy i nazywa się tak samo jak program.`)
+        if (mine.has(own) && !theirs.has(own)) add(`${f.path}\\${inside}`, IN_MAKERS)
+      }
+    } else if (!NEVER.has(name)) {
+      for (const inside of f.inside) {
+        const path = `${f.path}\\${inside}`
+        const whose = browserAt(path)
+        if (whose) {
+          if (whose === browser && !browsers.has(whose)) add(path, 'To folder tej przeglądarki.')
+          continue
+        }
+        // Many programs share the folder around it, so its maker having others installed says nothing (D59): only its own name does.
+        const own = simple(inside)
+        if (name === maker && COMMON.has(maker) && mine.has(own) && !theirs.has(own) && !sharedWith(own) && !everybodys(path)) add(path, IN_MAKERS)
       }
     }
   }

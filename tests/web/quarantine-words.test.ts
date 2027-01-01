@@ -1,7 +1,7 @@
 /** What the page „Kwarantanna” says about time, order and the journal. */
 import { describe, expect, it } from 'vitest'
 import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
-import { BIN_ORDER, findInQuarantine, journalRoom, journalUndo, journalWhat, leftWords, progressWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
+import { BIN_ORDER, findInQuarantine, journalNote, journalOutcome, journalRoom, journalUndo, journalWhat, leftWords, progressWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
 
 const DAY = 24 * 60 * 60_000
 const NOW = 100 * DAY
@@ -48,6 +48,37 @@ describe('the journal', () => {
     expect(journalWhat(entry({ what: 'usuniecie' }))).toBe('Usunięcie trwałe')
     expect(journalRoom(entry({ what: 'zmiana', files: 0, bytes: 0 }))).toBe('nie dotyczy')
     expect(journalRoom(entry({ what: 'odinstalowanie', files: 0, bytes: 0 }))).toBe('nie wiadomo')
+  })
+  it('an empty folder takes 0 B, and „nie wiadomo” is only for what nobody counted (K1)', () => {
+    for (const what of ['przeniesienie', 'przywrocenie', 'usuniecie'] as const) expect(journalRoom(entry({ what, files: 0, bytes: 0 })), what).toBe('0\u00a0B')
+    for (const what of ['odinstalowanie', 'czyszczenie'] as const) expect(journalRoom(entry({ what, files: 0, bytes: 0 })), what).toBe('nie wiadomo')
+    expect(journalRoom(entry({ what: 'czyszczenie', files: 0, bytes: 1.1 * 1024 ** 3 }))).toBe('1,1\u00a0GB')
+  })
+  it('a removal broken off in the middle is no failure of the whole: it says what is gone and what stayed (Z7)', () => {
+    const part = entry({ what: 'usuniecie', ok: false, files: 9721, bytes: 76 * 1024 ** 2, stayed: { files: 20_279, bytes: 158 * 1024 ** 2 } })
+    expect(journalOutcome(part)).toBe('usunięto część')
+    expect(journalRoom(part)).toBe('76,0\u00a0MB')
+    expect(journalNote(part)).toBe('Zniknęło: 9\u00a0721\u00a0plików, 76,0\u00a0MB. W kwarantannie zostało: 20\u00a0279\u00a0plików, 158\u00a0MB.')
+    // Broken off before the first file: a part is not what went.
+    const none = entry({ what: 'usuniecie', ok: false, files: 0, bytes: 0, stayed: { files: 1, bytes: 1024 ** 2 } })
+    expect([journalOutcome(none), journalRoom(none), journalNote(none)]).toEqual(['nie udało się', '0\u00a0B', 'Nic z tego nie zniknęło. W kwarantannie zostało: 1\u00a0plik, 1,0\u00a0MB.'])
+    const lost = entry({ what: 'usuniecie', ok: false, files: 0, bytes: 0, stayed: null })
+    expect(journalOutcome(lost)).toBe('nie wiadomo, ile zniknęło')
+    expect(journalRoom(lost)).toBe('nie wiadomo')
+    expect(journalNote(lost)).toBe('Nie wiadomo, ile z tego zniknęło, a ile zostało w kwarantannie.')
+    // Of a network disk the entry has the numbers of the whole thing.
+    const far = entry({ what: 'usuniecie', ok: false, of: { id: 'siec-1', movedAt: 1 } })
+    expect([journalOutcome(far), journalRoom(far), journalNote(far)]).toEqual(['usunięto część', 'nie wiadomo', 'Nie wiadomo, ile z tego zniknęło. Reszta została w kwarantannie.'])
+    expect(journalOutcome(entry({ ok: false }))).toBe('nie udało się')
+    expect([journalOutcome(entry({})), journalNote(entry({}))]).toEqual([null, null])
+  })
+  it('of a thing on a disk that is not connected it does not say that it cannot be taken back (N2)', () => {
+    const away = entry({ away: true })
+    expect(journalUndo(away, new Set())).toBe('nie wiadomo')
+    expect(journalUndo({ ...away, undo: { kind: 'kwarantanna', id: 'q1' } }, new Set())).toBe('nie wiadomo')
+    // The disk has come back since the journal was read.
+    expect(journalUndo({ ...away, undo: { kind: 'kwarantanna', id: 'q1' } }, new Set(['q1']))).toBe('tak, z kwarantanny')
+    expect(journalNote(away)).toContain('nie jest podłączony')
   })
   it('says whether and where something can be taken back', () => {
     expect(journalUndo(entry({ undo: { kind: 'kwarantanna', id: 'q1' } }), new Set(['q1']))).toBe('tak, z kwarantanny')

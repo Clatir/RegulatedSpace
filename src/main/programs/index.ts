@@ -255,7 +255,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     const r = await measured(found.map((f) => f.path), mine)
     if (!r?.ok || !Array.isArray(r.items)) {
       const why = r ? `Nie udało się zmierzyć pozostałych folderów. ${r.error ?? ''}`.trim() : 'Pomiar pozostałych folderów został przerwany, więc nie wiadomo, ile zajmują.'
-      return { leftovers: [], unmeasured: found.map(({ path, why }) => ({ path, why })), gaps: [why], recheck: true, ...(!r && { stopped: true }) }
+      return { leftovers: [], unmeasured: found, gaps: [why], recheck: true, ...(!r && { stopped: true }) }
     }
     const items = r.items as (Omit<Leftover, 'why'> & NetMeasured & { error?: string })[]
     const out: Leftover[] = []
@@ -263,8 +263,8 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     const gaps: string[] = []
     for (const f of found) {
       const m = items.find((x) => x.path === f.path)
-      if (!m || m.error) unmeasured.push({ path: f.path, why: f.why, error: m?.error ?? 'Nie udało się go zmierzyć.' })
-      else out.push({ path: m.path, why: f.why, bytes: m.bytes, files: m.files, record: m.record, seq: m.seq, ...(m.stamp && { stamp: m.stamp }) })
+      if (!m || m.error) unmeasured.push({ ...f, error: m?.error ?? 'Nie udało się go zmierzyć.' })
+      else out.push({ ...f, path: m.path, bytes: m.bytes, files: m.files, record: m.record, seq: m.seq, ...(m.stamp && { stamp: m.stamp }) })
       if (m?.note) gaps.push(`${f.path}: ${m.note}`)
     }
     return { leftovers: out, gaps, ...(unmeasured.length && { unmeasured, recheck: true }) }

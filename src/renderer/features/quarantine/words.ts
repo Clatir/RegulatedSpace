@@ -71,6 +71,8 @@ export const forGoodNote = (near: boolean, far: boolean): string => `„Usuń tr
 export const FOR_GOOD_NOTE = forGoodNote(true, false)
 
 /** Why a thing stayed, with the program that holds it: the same on every screen that says it. */
+/** The helper fell silent and the quarantine cannot be read: the thing may be on either side, so no page says where it is. */
+export const UNSURE = 'nie-wiadomo'
 export const refusal = (r: PutResult, otherwise = 'Nie udało się przenieść.'): string => `${r.error ?? otherwise}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`
 
 const DOING: Record<BinProgress['what'], string> = {
@@ -110,17 +112,40 @@ export const linksWords = (note: string): string => `${note} Program przeniesie 
 /** Of a thing on a network disk the window knows only that it left the quarantine: what its server keeps, nobody says. */
 export const journalWhat = (e: JournalEntry): string => (e.what === 'usuniecie' && e.of ? 'Usunięcie z kwarantanny' : JOURNAL_WHAT[e.what])
 
+/** Of a network disk nobody counts what a removal broken off has taken: the entry has the numbers of the whole thing. */
+const farPart = (e: JournalEntry): boolean => e.what === 'usuniecie' && !e.ok && !!e.of
+const hasGone = (e: JournalEntry): boolean => e.files > 0 || e.bytes > 0
+export const FAILED = 'nie udało się'
+/** Null = it went as it was ordered. */
+export function journalOutcome(e: JournalEntry): string | null {
+  if (e.ok) return null
+  if (e.stayed === null) return 'nie wiadomo, ile zniknęło'
+  return (e.stayed && hasGone(e)) || farPart(e) ? 'usunięto część' : FAILED
+}
+const amount = (t: BinTotals): string => `${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}`
+/** What the line of an entry has no room for. */
+export function journalNote(e: JournalEntry): string | null {
+  if (e.away) return 'Dysk z tą rzeczą nie jest podłączony. Dopiero gdy go podłączysz, będzie wiadomo, czy da się ją przywrócić.'
+  if (e.ok) return null
+  if (e.stayed) return `${hasGone(e) ? `Zniknęło: ${amount(e)}` : 'Nic z tego nie zniknęło'}. W kwarantannie zostało: ${amount(e.stayed)}.`
+  if (e.stayed === null) return 'Nie wiadomo, ile z tego zniknęło, a ile zostało w kwarantannie.'
+  return farPart(e) ? 'Nie wiadomo, ile z tego zniknęło. Reszta została w kwarantannie.' : null
+}
+
+/** What nobody counts when it happens: Windows, or the program's own uninstaller, does it. */
+const UNCOUNTED: readonly JournalEntry['what'][] = ['odinstalowanie', 'czyszczenie']
 /** How much space an entry is about; a change of a setting is about none, and no number is never written as 0. */
 export function journalRoom(e: JournalEntry): string {
-  if (e.mayStay) return UNKNOWN
-  if (e.files || e.bytes) return formatSize(e.bytes)
-  return e.what === 'zmiana' || e.what === 'cofniecie' ? NOT_APPLICABLE : UNKNOWN
+  if (e.mayStay || e.stayed === null || farPart(e)) return UNKNOWN
+  if (e.what === 'zmiana' || e.what === 'cofniecie') return NOT_APPLICABLE
+  return !e.bytes && !e.files && UNCOUNTED.includes(e.what) ? UNKNOWN : formatSize(e.bytes)
 }
 
 /** `inQuarantine`: the ids lying there now; null = the quarantine could not be read. */
 export function journalUndo(e: JournalEntry, inQuarantine: ReadonlySet<string> | null): string {
+  if (e.undo && inQuarantine?.has(e.undo.id)) return 'tak, z kwarantanny'
+  if (e.away) return UNKNOWN
   if (!e.undo) return 'nie'
   if (e.undo.kind === 'zmiana') return 'tak, w „Co zamula”'
-  if (!inQuarantine) return UNKNOWN
-  return inQuarantine.has(e.undo.id) ? 'tak, z kwarantanny' : 'już nie'
+  return inQuarantine ? 'już nie' : UNKNOWN
 }

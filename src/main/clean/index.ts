@@ -190,7 +190,9 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
         running: ofCategory(category, apps)
       }
     })
-    return { ok: true, value: { rows, scannedAt: found.length ? Math.min(...found.map((x) => x.at)) : null, gaps } }
+    // An old scan of a disk with nothing for this page says nothing about the numbers.
+    const giving = found.filter((x) => x.found.some((f) => f.count > 0))
+    return { ok: true, value: { rows, scannedAt: (giving.length ? giving : found).map((x) => x.at), gaps } }
   }
 
   // ------------------------------------------------------------ before the question

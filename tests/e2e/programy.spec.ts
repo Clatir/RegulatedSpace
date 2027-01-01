@@ -10,6 +10,16 @@ import { launch, test } from './app'
 const shot = async (page: Page, name: string): Promise<void> => {
   if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/${name}.png` })
 }
+/** The same view at 150%, taken by the window itself: Playwright's own picture cuts an enlarged page. */
+const shotBig = async (app: ElectronApplication, page: Page, name: string): Promise<void> => {
+  const zoom = (by: number): Promise<void> => app.evaluate(({ BrowserWindow }, z) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(z), by)
+  if (!process.env.RS_SHOTS) return
+  await zoom(1.5)
+  await page.waitForTimeout(300)
+  const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString('base64'))
+  writeFileSync(`${process.env.RS_SHOTS}/${name}-150.png`, Buffer.from(png, 'base64'))
+  await zoom(1)
+}
 
 
 /** The made-up computer with programs, a disk to scan and data folders one of the programs leaves behind. */
@@ -152,6 +162,49 @@ test('odinstalowanie: pytanie bez cofnięcia, czekanie, a resztki tylko po zazna
   await page.getByTestId('nav-quarantine').click()
   await expect(page.getByTestId('bin-table')).toContainText('Stary Odtwarzacz')
   expect(errors).toEqual([])
+  await app.close()
+})
+
+test('przeglądarka: jej profil jest na liście niezaznaczony, z ostrzeżeniem o hasłach, a pytanie jest tylko przed „Usuń trwale”', async () => {
+  const env = computer({ RS_FAKE_BROWSER: '1' })
+  // Paths are joined with a backslash, which on Linux is a letter of the name like any other.
+  const local = `${env.LOCALAPPDATA}\\AppData\\Local`
+  mkdirSync(join(local, 'Google'), { recursive: true })
+  mkdirSync(join(`${local}\\Google`, 'Chrome'), { recursive: true })
+  const { app, page, errors } = await openPrograms({ ...env, LOCALAPPDATA: local })
+  await small(app)
+  await row(page, 'Google Chrome').click()
+  await page.getByTestId('program-uninstall').click()
+  await page.getByTestId('uninstall-confirm').click()
+  const done = page.getByTestId('finished-dialog')
+  await expect(done.getByTestId('leftover')).toHaveCount(1)
+  await expect(done.getByTestId('leftover-browser')).toContainText('hasła, historia i zakładki')
+  await expect(done.getByRole('checkbox')).not.toBeChecked()
+  await shot(page, 'programy-przegladarka')
+  await shotBig(app, page, 'programy-przegladarka')
+  await done.getByRole('checkbox').check()
+  await done.getByTestId('leftovers-erase').click()
+  const ask = page.getByTestId('browser-dialog')
+  await expect(ask).toContainText('hasła, historia i zakładki')
+  await expect(ask.getByTestId('browser-folders')).toContainText('Chrome')
+  await expect(ask.getByRole('button', { name: 'Anuluj' })).toBeFocused()
+  await shot(page, 'programy-przegladarka-pytanie')
+  await shotBig(app, page, 'programy-przegladarka-pytanie')
+  await ask.getByRole('button', { name: 'Anuluj' }).click()
+  await done.getByTestId('leftovers-move').click()
+  await expect(ask).toHaveCount(0)
+  await expect(toasts(page)).toContainText('Przeniesiono do kwarantanny: „Chrome”')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('odinstalowanie bez śladów nie obiecuje, że nic nie zostało', async () => {
+  const { app, page } = await openPrograms(computer())
+  await row(page, 'Pakiet Biurowy').click()
+  await page.getByTestId('program-uninstall').click()
+  await page.getByTestId('uninstall-confirm').click()
+  await expect(page.getByTestId('finished-dialog')).toContainText('Jego dane mogły zostać pod inną nazwą albo w folderze wydawcy.')
+  await shot(page, 'programy-nic-nie-znaleziono')
   await app.close()
 })
 

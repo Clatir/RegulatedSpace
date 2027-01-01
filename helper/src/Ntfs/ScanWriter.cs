@@ -121,8 +121,7 @@ namespace RegulatedSpace.Ntfs
             {
                 for (int i = 0; i < threads.Length; i++)
                 {
-                    threads[i] = new Thread(delegate () { Work(each, count); });
-                    threads[i].IsBackground = true;
+                    threads[i] = Hand(delegate () { Work(each, count); });
                     threads[i].Start();
                 }
                 for (int number = 0; number < count; number++)
@@ -151,6 +150,15 @@ namespace RegulatedSpace.Ntfs
                 }
                 foreach (Thread t in threads) if (t != null && (t.ThreadState & ThreadState.Unstarted) == 0) t.Join();
             }
+        }
+
+        /// <summary>A computer may have as few processors as there are of these threads: whoever works on it goes first.</summary>
+        internal static Thread Hand(ThreadStart work)
+        {
+            Thread t = new Thread(work);
+            t.IsBackground = true;
+            t.Priority = ThreadPriority.BelowNormal;
+            return t;
         }
 
         private void Work(int each, int count)

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { nodeOf, view, type Scan } from './czytnik'
 import { zrobObraz } from './obrazy'
-import { ATTR, buildCli, compare, Disk, Image, linkData, makeHoles, makeWof, MIB, reparseData, setCompressed, setXattr, TAG, type ImageOptions } from './parser-obrazy'
+import { ATTR, buildCli, cli, compare, Disk, Image, linkData, makeHoles, makeWof, MIB, reparseData, setCompressed, setXattr, TAG, type ImageOptions } from './parser-obrazy'
 
 const images: Image[] = []
 const image = (options?: ImageOptions): Image => {
@@ -518,6 +518,10 @@ describe('duże dyski i pliki', () => {
     expect(size).toBe(50_000)
     expect(scan.total).toBe(whole.total)
   })
+})
+
+it('wątki składające wynik ustępują temu, kto pracuje przy komputerze', () => {
+  expect(cli('hand').out.trim()).toBe('BelowNormal')
 })
 
 /** Moves an attribute of a file from its first record to another one of its records, as NTFS does when it needs room. */

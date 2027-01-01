@@ -48,7 +48,7 @@ namespace RegulatedSpace
             lock (Gate) return Stopped.Contains(runId);
         }
 
-        public static void Fill(JObj r, string runId, IList<object> paths, bool whole)
+        public static void Fill(JObj r, string runId, IList<object> paths, bool whole, int processors)
         {
             if (string.IsNullOrEmpty(runId) || runId.Length > 64) throw new Refusal(Codes.Argument, "Brakuje numeru szukania.");
             if (paths == null || paths.Count == 0 || paths.Count > MaxPaths) throw new Refusal(Codes.Argument, "Zła liczba plików.");
@@ -70,10 +70,15 @@ namespace RegulatedSpace
             // The ends are short reads in many places, so with them every disk gains.
             int threads = whole && !Together(paths) ? 1 : Readers;
             ThreadLocal<byte[][]> buffers = new ThreadLocal<byte[][]>(delegate() { int room = whole ? Block : 2 * End; return new[] { new byte[room], new byte[room] }; });
+            // Each of them counts as fast as a processor can. Where they would take all there are, whoever works on the computer goes
+            // first; with more processors there is room for both, and a lower place only costs time.
+            bool modest = processors < threads;
+            ThreadPriority usual = Thread.CurrentThread.Priority;
             try
             {
                 AtOnce.Each(items.Length, threads, delegate(int i)
                 {
+                    if (modest) Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
                     string path = paths[i] as string;
                     JObj item = items[i] = new JObj().Set("path", path ?? "");
                     try
@@ -88,6 +93,8 @@ namespace RegulatedSpace
                 });
             }
             catch (Interrupted) { throw new Refusal(Codes.Missing, "Szukanie przerwane."); }
+            // This thread was one of them.
+            finally { Thread.CurrentThread.Priority = usual; }
             r.Set("items", new List<object>(items));
         }
 

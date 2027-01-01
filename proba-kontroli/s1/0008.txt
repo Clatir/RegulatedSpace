@@ -1,0 +1,77 @@
+> limit 300  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rsz\z.tgz') | Out-Null …  [1.3 s]
+16607
+> ps if(!(Test-Path C:\rsb)){ git clone -q --depth 1 https://github.com/Clatir/RegulatedSpace C:\rsb 2>&1 | Out-String } …  [5.6 s]
+
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+
+
+
+
+FullName                                                                           Length LastWriteTime     
+--------                                                                           ------ -------------     
+C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe 721920 1.01.2027 11:15:14
+C:\rsz\oryginalny-rs-agent.exe                                                     718336 1.01.2027 08:17:40
+
+
+
+f64e23e3a00978ef5cc2b3d5a2bdf75dd5703d3e34ba6d9800400814d3e25675
+e11be0d15c477cf9a1e57b86f50fba68708709c585d675e9db1a6f6688131ebb
+> host mk() { # name image port …  [7.0 s]
+Added user nas.
+Version 4.15.13
+Added user nas.
+Version 4.20.6
+LISTEN 0      50           0.0.0.0:445       0.0.0.0:*    users:(("smbd",pid=4881,fd=29))                        
+LISTEN 0      50           0.0.0.0:4415      0.0.0.0:*    users:(("smbd",pid=8946,fd=47))                        
+LISTEN 0      50           0.0.0.0:4420      0.0.0.0:*    users:(("smbd",pid=9065,fd=30))                        
+LISTEN 0      50              [::]:445          [::]:*    users:(("smbd",pid=4881,fd=27))                        
+LISTEN 0      50              [::]:4415         [::]:*    users:(("smbd",pid=8946,fd=46))                        
+LISTEN 0      50              [::]:4420         [::]:*    users:(("smbd",pid=9065,fd=29))                        
+
+[błędy] Unable to find image 'alpine:3.9' locally
+3.9: Pulling from library/alpine
+31603596830f: Pulling fs layer
+31603596830f: Download complete
+31603596830f: Pull complete
+Digest: sha256:414e0518bb9228d35e4cd5165567fb91d26c6a214e9c95899e1e056fcd349011
+Status: Downloaded newer image for alpine:3.9
+Error response from daemon: container 3b9a7b4960d361210bbef8b4b7a6edd816ee0ee39de9727699c94b7d1795976a is not running
+Unable to find image 'alpine:3.16' locally
+3.16: Pulling from library/alpine
+a88dc8b54e91: Pulling fs layer
+a88dc8b54e91: Download complete
+a88dc8b54e91: Pull complete
+Digest: sha256:452e7292acee0ee16c332324d7de05fa2c99f9994ecc9f0779c602916a672ae4
+Status: Downloaded newer image for alpine:3.16
+Unable to find image 'alpine:3.21' locally
+3.21: Pulling from library/alpine
+871d48e9bf6b: Pulling fs layer
+871d48e9bf6b: Download complete
+55971c3da804: Download complete
+871d48e9bf6b: Pull complete
+3544a6103257: Download complete
+Digest: sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
+Status: Downloaded newer image for alpine:3.21
+> psu foreach ($v in @('R:','zwykly',4448),@('S:','pelny',4415),@('T:','zwykly',4420)) { } …  [8.2 s]
+Polecenie zostało wykonane pomyślnie.
+
+cmd : Wystąpił błąd systemu 67.
+At C:\ProgramData\proba\u985280.ps1:5 char:1
++ cmd /c 'net use R: \\127.0.0.1\x nas12345 /user:nas /tcpport:4448 /pe ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Wystąpił błąd systemu 67.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Nie można odnaleźć nazwy sieciowej.
+
+Nowe połączenia nie zostaną zapamiętane.
+
+
+Stan       Lokalny     Zdalny                    Sieć
+
+-------------------------------------------------------------------------------
+OK           N:        \\nas\dane                Microsoft Windows Network
+OK           S:        \\10.0.2.2\zwykly         Microsoft Windows Network
+Polecenie zostało wykonane pomyślnie.

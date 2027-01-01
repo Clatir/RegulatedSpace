@@ -1,0 +1,82 @@
+> bez-zrzutu   [0.0 s]
+> limit 500  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Mark.cs') | Out-Null …  [0.2 s]
+3027
+> ps cd C:\rs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:Mark.exe Mark.cs
+.\Mark.exe C:\rs\mm
+'--- D:'
+.\Mark.exe D:\mm  [128.6 s]
+czwarty plik purge.json z trescia, 8 w.      0,102 ms/szt  MetaDataReads 0,06
+   drugi dodatkowy plik                      1,600 ms/szt  UserFileWrites 1,54
+   usuniecie czterech                        0,133 ms/szt  MetaDataReads 0,08
+   usuniecie ostatniego i folderu            0,171 ms/szt 
+czwarty plik purge.json pusty, 8 w.          0,065 ms/szt 
+czwarty plik p z trescia, 8 w.               0,096 ms/szt 
+czwarty plik p pusty, 8 w.                   0,064 ms/szt 
+czwarty plik zzz.json z trescia, 8 w.        0,095 ms/szt  MetaDataReads 0,06
+czwarty plik zzz.json pusty, 8 w.            0,067 ms/szt 
+czwarty plik purge.json z trescia, 1 w.      0,134 ms/szt  MetaDataReads 0,06
+   drugi dodatkowy plik                      2,045 ms/szt  UserFileWrites 1,92 MetaDataWrites 0,13 MetaDataDiskWrites 1,08 BitmapWrites 0,10 UserIndexWrites 0,92
+   usuniecie czterech                        0,213 ms/szt  MetaDataReads 0,08
+   usuniecie ostatniego i folderu            0,202 ms/szt 
+czwarty plik purge.json pusty, 1 w.          0,084 ms/szt 
+czwarty plik p z trescia, 1 w.               0,111 ms/szt 
+czwarty plik p pusty, 1 w.                   0,081 ms/szt 
+czwarty plik zzz.json z trescia, 1 w.        0,124 ms/szt  MetaDataReads 0,06
+czwarty plik zzz.json pusty, 1 w.            0,083 ms/szt 
+czwarty plik purge.json z trescia, 8 w.      0,095 ms/szt  MetaDataReads 0,06
+   drugi dodatkowy plik                      1,661 ms/szt  UserFileWrites 1,25
+   usuniecie czterech                        0,126 ms/szt  MetaDataReads 0,08
+   usuniecie ostatniego i folderu            0,181 ms/szt 
+czwarty plik purge.json pusty, 8 w.          0,067 ms/szt 
+czwarty plik p z trescia, 8 w.               0,095 ms/szt 
+czwarty plik p pusty, 8 w.                   0,067 ms/szt 
+czwarty plik zzz.json z trescia, 8 w.        0,096 ms/szt  MetaDataReads 0,06
+czwarty plik zzz.json pusty, 8 w.            0,067 ms/szt 
+czwarty plik purge.json z trescia, 1 w.      0,111 ms/szt  MetaDataReads 0,06
+   drugi dodatkowy plik                      1,821 ms/szt  UserFileWrites 1,12
+   usuniecie czterech                        0,218 ms/szt  MetaDataReads 0,08
+   usuniecie ostatniego i folderu            0,232 ms/szt 
+czwarty plik purge.json pusty, 1 w.          0,086 ms/szt 
+czwarty plik p z trescia, 1 w.               0,107 ms/szt 
+czwarty plik p pusty, 1 w.                   0,080 ms/szt 
+czwarty plik zzz.json z trescia, 1 w.        0,110 ms/szt  MetaDataReads 0,06
+czwarty plik zzz.json pusty, 1 w.            0,083 ms/szt 
+--- D:
+czwarty plik purge.json z trescia, 8 w.      0,062 ms/szt  MetaDataReads 0,06
+   drugi dodatkowy plik                      0,062 ms/szt 
+   usuniecie czterech                        0,081 ms/szt  MetaDataReads 0,08
+   usuniecie ostatniego i folderu            0,067 ms/szt 
+czwarty plik purge.json pusty, 8 w.          0,042 ms/szt 
+czwarty plik p z trescia, 8 w.               0,065 ms/szt 
+czwarty plik p pusty, 8 w.                   0,045 ms/szt 
+czwarty plik zzz.json z trescia, 8 w.        0,064 ms/szt  MetaDataReads 0,06
+czwarty plik zzz.json pusty, 8 w.            0,042 ms/szt 
+czwarty plik purge.json z trescia, 1 w.      0,067 ms/szt  MetaDataReads 0,06
+   drugi dodatkowy plik                      0,064 ms/szt 
+   usuniecie czterech                        0,139 ms/szt  MetaDataReads 0,08
+   usuniecie ostatniego i folderu            0,079 ms/szt 
+czwarty plik purge.json pusty, 1 w.          0,065 ms/szt 
+czwarty plik p z trescia, 1 w.               0,070 ms/szt 
+czwarty plik p pusty, 1 w.                   0,048 ms/szt 
+czwarty plik zzz.json z trescia, 1 w.        0,075 ms/szt  MetaDataReads 0,06
+czwarty plik zzz.json pusty, 1 w.            0,048 ms/szt 
+czwarty plik purge.json z trescia, 8 w.      0,063 ms/szt  MetaDataReads 0,06
+   drugi dodatkowy plik                      0,064 ms/szt 
+   usuniecie czterech                        0,088 ms/szt  MetaDataReads 0,08
+   usuniecie ostatniego i folderu            0,065 ms/szt 
+czwarty plik purge.json pusty, 8 w.          0,041 ms/szt 
+czwarty plik p z trescia, 8 w.               0,064 ms/szt 
+czwarty plik p pusty, 8 w.                   0,043 ms/szt 
+czwarty plik zzz.json z trescia, 8 w.        0,061 ms/szt  MetaDataReads 0,06
+czwarty plik zzz.json pusty, 8 w.            0,040 ms/szt 
+czwarty plik purge.json z trescia, 1 w.      0,068 ms/szt  MetaDataReads 0,06
+   drugi dodatkowy plik                      0,065 ms/szt 
+   usuniecie czterech                        0,148 ms/szt  MetaDataReads 0,08
+   usuniecie ostatniego i folderu            0,078 ms/szt 
+czwarty plik purge.json pusty, 1 w.          0,061 ms/szt 
+czwarty plik p z trescia, 1 w.               0,070 ms/szt 
+czwarty plik p pusty, 1 w.                   0,050 ms/szt 
+czwarty plik zzz.json z trescia, 1 w.        0,074 ms/szt  MetaDataReads 0,06
+czwarty plik zzz.json pusty, 1 w.            0,050 ms/szt

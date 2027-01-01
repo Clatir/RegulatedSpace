@@ -1,0 +1,25 @@
+> klik 1089 216  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> host ls -la /proba/s415/zwykly /proba/s415/zwykly/*siec; stat -c '%n | otw %x | zm %y' /proba/s415/zwykly/Album /proba/s415/zwykly/Album/*; cd /proba/s415/ …  [0.0 s]
+/proba/s415/zwykly:
+total 48844
+drwxr-xr-x  3 packer root       4096 Jan  1 10:25 .
+drwxr-xr-x  4 packer root       4096 Jan  1 10:15 ..
+drwxr-xr-x+ 4 packer packer     4096 Jan 27  2017 Album
+-rwxr--r--+ 1 packer packer 50000003 Jan 14  2017 jeden plik.bin
+/proba/s415/zwykly/Album | otw 2027-01-01 10:25:12.983840903 +0000 | zm 2017-01-27 13:00:00.000000000 +0000
+/proba/s415/zwykly/Album/2019 | otw 2027-01-01 10:21:12.793579623 +0000 | zm 2017-01-27 11:00:00.000000000 +0000
+/proba/s415/zwykly/Album/drobne | otw 2027-01-01 10:21:12.793579623 +0000 | zm 2017-01-27 05:00:00.000000000 +0000
+/proba/s415/zwykly/Album/pobrany.pdf | otw 2027-01-01 10:21:12.799579729 +0000 | zm 2017-01-14 16:00:00.000000000 +0000
+/proba/s415/zwykly/Album/pusty.txt | otw 2027-01-01 10:21:12.803579800 +0000 | zm 2017-01-14 15:00:00.000000000 +0000
+/proba/s415/zwykly/Album/zdjęcie ąęśżźćńół.jpg | otw 2027-01-01 10:21:12.803579800 +0000 | zm 2017-01-14 14:00:00.000000000 +0000
+c374aac20e84f40f82cbda9231daa0d7081a0a708f5bad67de5a9c55924a0ba1  -
+
+[błędy] ls: cannot access '/proba/s415/zwykly/*siec': No such file or directory
+> ps gci 'D:\Do przeniesienia' | select Name | Out-String  [1.6 s]
+
+Name 
+---- 
+Album
+Duży

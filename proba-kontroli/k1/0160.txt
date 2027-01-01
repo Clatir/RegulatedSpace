@@ -1,0 +1,16 @@
+> klik 832 596  [0.3 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]
+> psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\prof9.ps1  [7.0 s]
+C:\Users\Test\AppData\Local\Google\Chrome: 1110 plikow, 205,3 MB
+C:\Users\Test\AppData\Local\Mozilla\Firefox: 2348 plikow, 191,6 MB
+C:\Users\Test\AppData\Roaming\Mozilla\Firefox: 224 plikow, 101,6 MB
+C:\Program Files\Google : nie ma
+C:\Program Files\Mozilla Firefox : nie ma
+C:\Users\Test\AppData\Local\Google\Chrome\User Data\Default\History : True
+C:\Users\Test\AppData\Local\Google\Chrome\User Data\Default\Network\Cookies : True
+C:\Users\Test\AppData\Local\Google\Chrome\User Data\Default\Login Data : True
+C:\Users\Test\AppData\Local\Google\Chrome
+C:\Users\Test\AppData\Local\Mozilla\Firefox
+C:\Users\Test\AppData\Roaming\Mozilla\Firefox
+na liscie Windowsa:

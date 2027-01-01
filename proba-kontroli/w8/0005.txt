@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\baza.txt -Tail 12 | Out-String -Width 200  [0.3 s]
+v22.24.0

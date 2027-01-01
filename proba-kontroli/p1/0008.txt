@@ -1,0 +1,9 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 8 | % { $_.Substring(0, [Math]::Min(900, $_.Length)) }  [1.3 s]
+03:07:15.135 === pomocnik
+03:07:49.823 WYNIK {"op":"instalacja-pomocnika","ms":32141}
+03:07:51.340 PomocnikPomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania spisu plików dysku, do kwarantanny i do zmian w „Co zamula”. Bez niego skan nie zobaczy wszystkiego, a usuwać ani zmieniać się nie da. Windows zapyta o zgodę przy instalacji, a potem przy usunięciu pomocnika, gdy nowa wersja programu zmieni jego samego, przy trwałym usuwaniu plików i przy zmianie usługi Windowsa albo chronionego programu. Uruchamia się, gdy program go potrzebuje, i kończy się minutę po jego zamknięciu.Skan pokazuje nazwy i rozmiary plików wszystkich kont tego komputera. Ich treści w wyniku nie ma.Pomocnik jest zainstalowany, wersja 1.1.3.Usuń pomocnika…
+03:07:51.342 === skan:C:1
+03:07:53.939 cisza po 2554 ms
+03:07:59.989 WYNIK {"op":"skan","dysk":"C","zimno":false,"ms":3248,"fail":null,"zapisany":3257,"stan":"✓ Skan pełny","liczby":"201 422 pliki w 46 526 folderach","etapy":[[2,"scan-phase: Zaczynam skan ¦ dymek: Pomocnik został zainstalowany.×"],[842,"scan-phase: Zaczynam skan"],[1733,"scan-phase: Czytam spis plików ¦ scan-amount: 0%"],[2533,"scan-phase: Układam foldery ¦ scan-amount: 0%"],[2574,"scan-phase: Zapisuję wynik ¦ scan-amount: 0%"],[2621,"scan-phase: Zapisuję wynik"],[3248,""]],"zasoby":{"s":3.66,"cpu":36,"C":{"odczyty":1003,"MBodcz":271.5,"zapisy":4071,"MBzap":42.5,"zajety":50,"msOdcz":0.7,"msZap":0.34,"kolejka":0.6},"D":{"odczyty":0,"MBodcz":0,"zapisy":0,"MBzap":0,"zajety":0,"msOdcz":0,"msZap":0,"kol
+03:07:59.989 === KONIEC
+> bez-zrzutu   [0.0 s]

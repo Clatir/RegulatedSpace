@@ -1,0 +1,27 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\crash.ps1') | Out-Null …  [0.2 s]
+1264
+> ps cd C:\rs
+pwsh -NoProfile -ExecutionPolicy Bypass -File C:\rs\crash.ps1 2>&1 | Out-String -Width 300  [74.4 s]
+nic: zapisy 21 ms, obraz dysku wziety 159 ms po nich
+  nic: cale 0, brak 150, zla tresc 0, rzecz we wpisie 0
+Windows has scanned the file system and found no problems.
+ostatni: zapisy 21 ms, obraz dysku wziety 143 ms po nich
+  ostatni: cale 1, brak 0, zla tresc 149, rzecz we wpisie 0 [0: 40/40 pierwszy bajt 0] [1: 707/707 pierwszy bajt 0] [2: 0/5062 pierwszy bajt -1]
+Windows has scanned the file system and found no problems.
+grupa1: zapisy 41 ms, obraz dysku wziety 145 ms po nich
+  grupa1: cale 150, brak 0, zla tresc 0, rzecz we wpisie 0
+Windows has scanned the file system and found no problems.
+grupa2: zapisy 45 ms, obraz dysku wziety 144 ms po nich
+  grupa2: cale 150, brak 0, zla tresc 0, rzecz we wpisie 0
+Windows has scanned the file system and found no problems.
+kazdy: zapisy 70 ms, obraz dysku wziety 141 ms po nich
+  kazdy: cale 150, brak 0, zla tresc 0, rzecz we wpisie 0
+Windows has scanned the file system and found no problems.
+grupa1: zapisy 49 ms, obraz dysku wziety 144 ms po nich
+  grupa1 przenies: cale 150, brak 0, zla tresc 0, rzecz we wpisie 121
+Windows has scanned the file system and found no problems.
+grupa1: zapisy 49 ms, obraz dysku wziety 146 ms po nich
+  grupa1 flush: cale 150, brak 0, zla tresc 0, rzecz we wpisie 150
+Windows has scanned the file system and found no problems.

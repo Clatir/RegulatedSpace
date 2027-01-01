@@ -1,0 +1,18 @@
+klik 290 454 3
+tekst ((([a-z]*.+?\\%_' OR 1=1 --
+czekaj 2
+zrzut
+klik 290 454 3
+psu Set-Clipboard ('ż'*5000)
+klik 290 454 3
+klawisz ctrl-v
+czekaj 2
+zrzut
+klik 290 454 3
+tekst *.exe
+czekaj 2
+zrzut
+klik 290 454 3
+klawisz spacja 3
+czekaj 2
+zrzut

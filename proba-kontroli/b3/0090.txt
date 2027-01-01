@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','')  …  [0.2 s]
+ta sama usluga: True
+
+  ok 10 tests\windows\quarantine.spec.ts:574:1 › straż ścieżek odmawia tekstom, które mówią co innego, niż otwierają (2.8s)
+  ok 11 tests\windows\quarantine.spec.ts:602:1 › straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury (4.0s)
+  ok 12 tests\windows\quarantine.spec.ts:657:1 › program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a dowiązanie do sieci nikogo nie zatrzymuje (4.8s)
+  ok 13 tests\windows\quarantine.spec.ts:695:1 › dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa (4.5s)
+  ok 14 tests\windows\quarantine.spec.ts:713:1 › inny plik pod tą samą nazwą i inna zawartość folderu: „zmienione”, nic się nie dzieje (1.4s)

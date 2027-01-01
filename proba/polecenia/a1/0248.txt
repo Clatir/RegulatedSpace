@@ -1,0 +1,9 @@
+klik 230 830
+czekaj 5
+zrzut
+klik 500 399
+czekaj 2
+klik 330 830
+czekaj 6
+zrzut
+ps schtasks /query /fo csv | Select-String -Pattern Regulated,Steam; Get-ScheduledTask | ? { $_.TaskPath -match 'Regul' -or $_.TaskName -match 'Regul' } | % { "$($_.TaskPath)$($_.TaskName) | $($_.Actions.Execute) $($_.Actions.Arguments)" }

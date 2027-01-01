@@ -1,0 +1,101 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe3-test.txt -Encoding UTF8 | ? { $_ -match '^::error' } | % { $_.Replace('%0A',"`n").Replace('%3A',':').Replace('%2C',',') } | Ou …  [0.2 s]
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:246:5 › samba: rs-samba-stara, udział zwykly: a folder and a file go there and back, and nothing else stays,line=294,col=54::  1) tests\windows\samba.spec.ts:246:5 › samba: rs-samba-stara, udział zwykly: a folder and a file go there and back, and nothing else stays › kwarantanna na serwerze i z powrotem 
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "$RegulatedSpace.Quarantine.siec"
+    Received: "$RegulatedSpace.Quarantine.siec Test"
+
+      292 |         expect(put, JSON.stringify(put)).toEqual(paths.map((path) => ({ path, id: expect.any(String) })))
+      293 |         const ids = put.map((i) => i.id!)
+    > 294 |         expect(linux(s, `cd /dane/${share}; ls -A`)).toBe('$RegulatedSpace.Quarantine.siec')
+          |                                                      ^
+      295 |         expect(behind(s, share, `\\$RegulatedSpace.Quarantine.siec/${ids[0]!.slice(5)}/item`)).toEqual(listed)
+      296 |         expect(((await ask('net.list', { offset: 0 })).items as QuarantineItem[]).map((i) => i.path).sort()).toEqual(paths)
+      297 |         expect((await ask('net.restore', { ids })).results).toEqual(ids.map((id, i) => ({ id, path: paths[i] })))
+        at C:\rs\nowe3\tests\windows\samba.spec.ts:294:54
+        at C:\rs\nowe3\tests\windows\samba.spec.ts:283:7
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:246:5 › samba: rs-samba-stara, udział pelny: a folder and a file go there and back, and nothing else stays,line=184,col=54::  2) tests\windows\samba.spec.ts:246:5 › samba: rs-samba-stara, udział pelny: a folder and a file go there and back, and nothing else stays › z serwera 
+    Error: T:\Album → C:\rs-test\samba\z powrotem\Album: {"re":6,"ok":false,"code":"odmowa","error":"W folderze docelowym jest już coś o nazwie „Album”. Program niczego nie nadpisuje."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 3
+    + Received  + 4
+
+      Object {
+    -   "path": "T:\\Album",
+    -   "to": "C:\\rs-test\\samba\\z powrotem\\Album",
+    -   "type": "move.done",
+    +   "code": "odmowa",
+    +   "error": "W folderze docelowym jest już coś o nazwie „Album”. Program niczego nie nadpisuje.",
+    +   "ok": false,
+    +   "re": 6,
+      }
+
+      182 |   const r = await move(path, to)
+      183 |   console.log(`${path} → ${to}: ${Date.now() - from} ms`)
+    > 184 |   expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', path, to })
+          |                                                      ^
+      185 | }
+      186 |
+      187 | // ------------------------------------------------------------------ what lies there
+        at done (C:\rs\nowe3\tests\windows\samba.spec.ts:184:54)
+        at C:\rs\nowe3\tests\windows\samba.spec.ts:274:9
+        at C:\rs\nowe3\tests\windows\samba.spec.ts:273:7
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:246:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays,line=184,col=54::  3) tests\windows\samba.spec.ts:246:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays › z serwera 
+    Error: T:\Album → C:\rs-test\samba\z powrotem\Album: {"re":6,"ok":false,"code":"odmowa","error":"W folderze docelowym jest już coś o nazwie „Album”. Program niczego nie nadpisuje."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 3
+    + Received  + 4
+
+      Object {
+    -   "path": "T:\\Album",
+    -   "to": "C:\\rs-test\\samba\\z powrotem\\Album",
+    -   "type": "move.done",
+    +   "code": "odmowa",
+    +   "error": "W folderze docelowym jest już coś o nazwie „Album”. Program niczego nie nadpisuje.",
+    +   "ok": false,
+    +   "re": 6,
+      }
+
+      182 |   const r = await move(path, to)
+      183 |   console.log(`${path} → ${to}: ${Date.now() - from} ms`)
+    > 184 |   expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', path, to })
+          |                                                      ^
+      185 | }
+      186 |
+      187 | // ------------------------------------------------------------------ what lies there
+        at done (C:\rs\nowe3\tests\windows\samba.spec.ts:184:54)
+        at C:\rs\nowe3\tests\windows\samba.spec.ts:274:9
+        at C:\rs\nowe3\tests\windows\samba.spec.ts:273:7
+::error file=tests\windows\samba.spec.ts,title=tests\windows\samba.spec.ts:246:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays,line=184,col=54::  4) tests\windows\samba.spec.ts:246:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays › z serwera 
+    Error: T:\Album → C:\rs-test\samba\z powrotem\Album: {"re":6,"ok":false,"code":"odmowa","error":"W folderze docelowym jest już coś o nazwie „Album”. Program niczego nie nadpisuje."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 3
+    + Received  + 4
+
+      Object {
+    -   "path": "T:\\Album",
+    -   "to": "C:\\rs-test\\samba\\z powrotem\\Album",
+    -   "type": "move.done",
+    +   "code": "odmowa",
+    +   "error": "W folderze docelowym jest już coś o nazwie „Album”. Program niczego nie nadpisuje.",
+    +   "ok": false,
+    +   "re": 6,
+      }
+
+      182 |   const r = await move(path, to)
+      183 |   console.log(`${path} → ${to}: ${Date.now() - from} ms`)
+    > 184 |   expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ type: 'move.done', path, to })
+          |                                                      ^
+      185 | }
+      186 |
+      187 | // ------------------------------------------------------------------ what lies there
+        at done (C:\rs\nowe3\tests\windows\samba.spec.ts:184:54)
+        at C:\rs\nowe3\tests\windows\samba.spec.ts:274:9
+        at C:\rs\nowe3\tests\windows\samba.spec.ts:273:7

@@ -1,0 +1,12 @@
+> klik 762 271  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 0.5  [0.5 s]
+> ps $p=gcim Win32_Process -filter "Name='rs-admin.exe'"; $p | % { "rs-admin $($_.ProcessId) $($_.CommandLine)"; Stop-Process -Id $_.ProcessId -Force }; sl …  [5.3 s]
+rs-admin 11904 "C:\Program Files\RegulatedSpace\rs-admin.exe" run --ticket 74407dbd68344b70ad4bd36a09e9922a --summary "Usuń trwale: 30 000 plików, 234 MB"
+902ff7bbe8a84defb608f45977d48e72 plikow w rzeczy: 5323
+> czekaj 3  [3.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\ile.ps1  [1.3 s]
+902ff7bbe8a84defb608f45977d48e72 plikow w rzeczy: 5323

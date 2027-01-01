@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb2.ps1') | Out-Null …  [0.2 s]
+1066
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\piec.patch') | Out-Null …  [0.3 s]
+168722
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-piec.ps1') | Out-Null …  [0.2 s]
+831
+> ps Remove-Item C:\rs\out-piec.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy Byp …  [0.2 s]
+ruszylo

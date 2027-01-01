@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-ChildItem C:\rs | % Name; "---"; Get-ChildItem C:\ -Directory | % Name; "---"; Get-Command node,git,npm -ErrorAction SilentlyContinue | % Source; Test-Path C:\rs-test; Get-Volume | ft DriveLetter,FileSystemLabel,Size,SizeRemaining | Out-String; gci $env:GITHUB_WORKSPACE | % Name; $env:GITHUB_WORKSPACE
+XX

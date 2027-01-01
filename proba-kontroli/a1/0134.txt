@@ -1,0 +1,5 @@
+> klik 912 237  [0.3 s]
+> czekaj 5  [5.0 s]
+> kolko 800 600 7  [0.8 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

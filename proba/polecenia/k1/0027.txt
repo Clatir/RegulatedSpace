@@ -1,0 +1,10 @@
+klik 1009 247
+czekaj 2
+zrzut
+klawisz esc
+czekaj 1
+kolko 620 600 10
+czekaj 1
+zrzut
+kolko 620 600 15
+czekaj 1

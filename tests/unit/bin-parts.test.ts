@@ -1371,6 +1371,53 @@ describe('a part without an answer', () => {
       const r = await t.b.eraseMeasured(things(2), 'Próba')
       expect(r).toMatchObject({ ok: false, code: 'blad', waiting: [{ id: 'q1' }, { id: 'q2' }], error: 'Program rs-admin zakończył się kodem 1. Nic nie zostało usunięte. Pliki leżą teraz w kwarantannie.' })
     })
+    it('with the end unknown it names also what never left its place', async () => {
+      let after = false
+      const t: ReturnType<typeof bin> = bin({
+        put: (path) => (path.endsWith('f3.tmp') ? { code: 'uzywane', error: 'Inny program ma to otwarte.' } : null),
+        consent: () => ((after = true), t.purged(1), no('blad', 'Program rs-admin zakończył się kodem 1.')),
+        list: () => (after ? ok({ items: t.lying().slice(1), total: 1, version: 9, gaps: [] }) : null)
+      })
+      const r = await t.b.eraseMeasured(things(4), 'Próba')
+      expect(r).toMatchObject({ ok: false, code: 'blad', unsure: true, nowhere: ['C:\\Temp\\f1.tmp'], stayed: ['C:\\Temp\\f3.tmp'], error: expect.stringMatching(/W kwarantannie zostało: C:\\Temp\\f2\.tmp\. Na swoim miejscu zostało: C:\\Temp\\f3\.tmp\.$/) as string })
+    })
+    describe('what somebody else has taken out of the quarantine meanwhile does not lie there', () => {
+      const OTHER = 'Nie ma tej rzeczy w kwarantannie.'
+      const without = (t: ReturnType<typeof bin>, n: number) => t.lie(t.lying().slice(n))
+      it('when the whole ticket is refused for it', async () => {
+        const t: ReturnType<typeof bin> = bin({ service: (cmd) => (cmd === 'q.ticket' ? (without(t, 2), no('brak', OTHER)) : null) })
+        const r = await t.b.eraseMeasured(things(2), 'Próba')
+        expect(r).toEqual({ ok: false, code: 'brak', unsure: true, nowhere: ['C:\\Temp\\f0.tmp', 'C:\\Temp\\f1.tmp'], error: `${OTHER} Nie wiadomo, czy coś zostało usunięte. Sprawdź to na ekranie „Kwarantanna”.` })
+      })
+      it('when the ticket is about the rest', async () => {
+        const t: ReturnType<typeof bin> = bin({ service: (cmd) => (cmd === 'q.ticket' ? (without(t, 1), ok({ ticketId: 't', summary: 'Usuń', files: 1, bytes: 10, left: [{ id: 'q1', code: 'brak', error: OTHER }] })) : null), consent: () => (t.purged(1), ok()) })
+        expect(await t.b.eraseMeasured(things(2), 'Próba')).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\f0.tmp'], error: expect.stringContaining('Usunięto trwale: 1\u00a0pozycja z 2.') as string })
+      })
+      it('when rs-admin does not find it', async () => {
+        let end = false
+        const t: ReturnType<typeof bin> = bin({
+          service: (cmd) => (cmd === 'q.purging' && end ? ok({ state: 'koniec', gone: 0, files: 0, bytes: 0, left: [{ id: 'q1', path: null, error: 'nie ma tego w kwarantannie' }, { id: 'q2', path: null, error: 'Plik jest otwarty.' }] }) : null),
+          consent: () => ((end = true), without(t, 1), no('blad', 'Nie wszystko.'))
+        })
+        const r = await t.b.eraseMeasured(things(2), 'Próba')
+        expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['C:\\Temp\\f0.tmp'], error: expect.stringMatching(/W kwarantannie zostało: C:\\Temp\\f1\.tmp\.$/) as string })
+      })
+      it('when it was to go back after a „Nie”', async () => {
+        const t: ReturnType<typeof bin> = bin({ consent: () => no('zgoda', 'Nie.'), service: (cmd, a) => (cmd === 'q.restore' ? ok({ results: (a.ids as string[]).map((id) => ({ id, code: 'brak', error: OTHER })) }) : null) })
+        expect(await t.b.eraseMeasured(things(1), 'Próba')).toEqual({ ok: false, code: 'zgoda', nowhere: ['C:\\Temp\\f0.tmp'], error: 'Nie. Nie wiadomo, czy wszystkie pliki wróciły. Sprawdź to na ekranie „Kwarantanna”.' })
+      })
+    })
+    it('from the screen of the quarantine: each keeps the path it had before, though the list does not show it any more', async () => {
+      let away = false
+      const t: ReturnType<typeof bin> = bin({
+        service: (cmd) => (cmd === 'q.purging' && away ? ok({ state: 'koniec', gone: 1, files: 1, bytes: 10, left: [{ id: 'q2', path: null, error: 'na dysku D: nie ma teraz tej kwarantanny' }], moreLeft: 1 }) : null),
+        consent: () => ((away = true), t.purged(1), t.lie([]), no('czesciowo', 'Nie wszystko.'))
+      })
+      t.lie([of('C:\\a', 3, 'q1'), of('D:\\b', 2, 'q2'), of('D:\\c', 1, 'q3')])
+      await t.b.list()
+      const r = await t.b.purge(['q1', 'q2', 'q3'], { files: 3, bytes: 30 })
+      expect(r.ok && r.value.left.map((l) => [l.path, l.code])).toEqual([['D:\\b', undefined], ['D:\\c', 'nie-wiadomo']])
+    })
     describe('what the list does not show is not gone for that', () => {
       const BOTH: PutItem[] = [...things(2), ...things(2, 'g').map((i) => ({ ...i, path: i.path.replace('C:', 'D:') }))]
       const ON_D = ['D:\\Temp\\g0.tmp', 'D:\\Temp\\g1.tmp']

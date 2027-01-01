@@ -423,7 +423,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const back = new Map(r.ok ? r.value.map((b) => [b.id, b]) : [])
     for (const { m, i, p, id, why } of away) {
       const b = back.get(id)
-      if (b?.code === UNKNOWN) m.went.set(i.path, { path: i.path, code: UNKNOWN, error: b.error! })
+      if (b?.code === UNKNOWN || b?.code === 'brak') m.went.set(i.path, { path: i.path, code: UNKNOWN, error: b.error! })
       else if (!b || b.error) m.went.set(i.path, { ...p, error: torn(why, true) })
       else m.went.set(i.path, { path: i.path, code: 'zestaw', error: `Wróciło ${b.path && b.path !== i.path ? `jako „${nameOf(b.path)}”` : 'na swoje miejsce'}, bo plik „${why}” z tej samej bazy danych zostaje.` })
     }

@@ -1,14 +1,30 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as fc from 'fast-check'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ProgramEntry, ProgramRow, UsageCoverage, UsageSource, UsageTrace } from '@shared/programs'
 import { unusedTotal } from '@shared/todo'
 import { ambiguousNames, MONTH_MS, usageOf } from '@shared/usage'
 import { createHistory } from '../../../src/main/programs/history'
 import { NOW } from './dysk'
 import { answerFor, historyReach, unusedSum, type Reading } from './programy'
+
+/** Files that are kept here and never reach the disk, as the text that would lie there; null = not written yet. Every other file is a real one. */
+const memory = vi.hoisted(() => new Map<string, string | null>())
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>()
+  const read = (p: string): string => {
+    const text = memory.get(p)
+    if (typeof text !== 'string') throw Object.assign(new Error('ENOENT: no'), { code: 'ENOENT' })
+    return text
+  }
+  return { ...fs, readFileSync: ((p: string, o: never) => (memory.has(p) ? read(p) : fs.readFileSync(p, o))) as typeof fs.readFileSync }
+})
+vi.mock('../../../src/main/atomic', async (original) => {
+  const atomic = await original<typeof import('../../../src/main/atomic')>()
+  return { ...atomic, writeFileAtomic: async (p: string, text: string) => (memory.has(p) ? void memory.set(p, text) : atomic.writeFileAtomic(p, text)) }
+})
 
 const RUNS = 5000
 const MONTHS = 6
@@ -113,7 +129,6 @@ describe('unused programs against the oracle', () => {
 
 describe('the reach of the own history against the oracle', () => {
   let folder = ''
-  let files = 0
   beforeAll(() => {
     folder = mkdtempSync(join(tmpdir(), 'rs-wyrocznia-'))
   })
@@ -121,8 +136,7 @@ describe('the reach of the own history against the oracle', () => {
   const DAY = 86_400_000
 
   /** The history opened anew each time, as with every start of the program. */
-  async function compare(readings: readonly Reading[]): Promise<void> {
-    const file = join(folder, `${files++}.json`)
+  async function compare(file: string, readings: readonly Reading[]): Promise<void> {
     for (const [i, r] of readings.entries()) {
       const { coverage: got } = await createHistory({ file, log: () => {} }).take([], [{ source: 'prefetch', since: r.since }], r.at)
       if (r.since !== null) expect([i, got.since]).toEqual([i, historyReach(readings.slice(0, i + 1))])
@@ -130,20 +144,34 @@ describe('the reach of the own history against the oracle', () => {
   }
 
   it('readings that touch add up, a hole begins it anew', async () => {
+    // About 700 writes with fsync took more than 30 s on a slow disk of CI, so these files lie in the memory; the examples below write real ones.
+    const nowhere = join(folder, 'pamiec')
     const steps = fc.array(fc.record({ later: fc.integer({ min: 1, max: 30 }), back: fc.integer({ min: 0, max: 40 }) }), { minLength: 1, maxLength: 6 })
     await fc.assert(
       fc.asyncProperty(steps, async (list) => {
         let at = NOW
         // Prefetch only forgets: a later reading never reaches further back than the one before it.
         let since = 0
-        await compare(list.map((s) => ({ at: (at += s.later * DAY), since: (since = Math.max(since, at - s.back * DAY)) })))
+        const file = join(nowhere, `${memory.size}.json`)
+        memory.set(file, null)
+        await compare(file, list.map((s) => ({ at: (at += s.later * DAY), since: (since = Math.max(since, at - s.back * DAY)) })))
       }),
       { numRuns: 200 }
     )
+    expect(existsSync(nowhere)).toBe(false)
+  })
+
+  it('the same from a real file: two readings that touch, a hole, and one that touches again', async () => {
+    await compare(join(folder, 'dziura.json'), [
+      { at: NOW, since: NOW - 30 * DAY },
+      { at: NOW + 20 * DAY, since: NOW - 10 * DAY },
+      { at: NOW + 60 * DAY, since: NOW + 25 * DAY },
+      { at: NOW + 70 * DAY, since: NOW + 40 * DAY }
+    ])
   })
 
   it('one opening without the helper does not take the history away', async () => {
-    await compare([
+    await compare(join(folder, 'bez pomocnika.json'), [
       { at: NOW, since: NOW - 30 * DAY },
       { at: NOW + 20 * DAY, since: NOW - 10 * DAY },
       { at: NOW + 21 * DAY, since: null },

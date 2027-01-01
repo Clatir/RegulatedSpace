@@ -1,0 +1,12 @@
+> klik 864 572  [0.2 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.2 s]
+> klik 392 601  [0.2 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.2 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> ps gc C:\ProgramData\kier\zabij.txt; (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+czekam: do 600, rs-service 8780
+zabite przy 600 o 16:30:54.776
+16:31:12

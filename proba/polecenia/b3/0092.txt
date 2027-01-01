@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Date; Get-Item C:\rs\m9-test.txt | Select CreationTime,LastWriteTime,Length | Out-String; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "playwright|m9-test" } | Select ProcessId,CreationDate,Name | Out-String

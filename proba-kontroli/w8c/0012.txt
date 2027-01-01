@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb2.ps1') | Out-Null …  [4.3 s]
+1066
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-test2.ps1') | Out-Null …  [8.8 s]
+507
+> ps Remove-Item C:\rs\out-test2.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy By …  [5.8 s]
+ruszylo

@@ -12,10 +12,10 @@
 //   P|path             the numbers the list of a folder tells of itself and of the one it lies in, on stdout: id|up|how many names
 //   V|path             the first folder on this way that is a link the server follows, on stdout; „-” = there is none
 //   N|path[|check]   what the quarantine of network disks counts there, on stdout: files|bytes|stamp|content|link|unsure, or code|sentence
-//   Q|ms|n|second|last   the server answers `n` questions at once, the others wait, and each answer takes it so long; after `last` of
+//   Q|ms|n|second|last[|after|then]   the server answers `n` questions at once, the others wait, and each answer takes it so long; after `last` of
 //                    them (0 = never) it is gone. A second of the walk has so many milliseconds: who has waited for 60 of them gives
 //                    up, and the server works on for nobody. After the scan, on stdout: how many were asked for at once at most |
-//                    how many gave up | how many of these were asked for again at once
+//                    how many gave up | how many of these were asked for again at once. After `after` answers each takes `then`
 //   K              „yes” to the removal of a link, and nothing happens, as Samba does with `wide links`
 //   Y|path|names       the other name of the same thing in its folder, „-” = none; `names` = how many names the file says it has
 //   H|path             gives back the names a removal has left changed, then the files left on the disk
@@ -305,7 +305,7 @@ namespace RegulatedSpace.WalkCli
     {
         public readonly int Second;
         readonly IFolderReader of;
-        readonly int ms, last;
+        readonly int ms, last, after, then;
         readonly long[] freeAt;
         readonly object gate = new object();
         readonly Stopwatch clock = Stopwatch.StartNew();
@@ -320,6 +320,8 @@ namespace RegulatedSpace.WalkCli
             freeAt = new long[int.Parse(line[2], CultureInfo.InvariantCulture)];
             Second = int.Parse(line[3], CultureInfo.InvariantCulture);
             last = int.Parse(line[4], CultureInfo.InvariantCulture);
+            after = line.Length > 5 ? int.Parse(line[5], CultureInfo.InvariantCulture) : int.MaxValue;
+            then = line.Length > 5 ? int.Parse(line[6], CultureInfo.InvariantCulture) : ms;
         }
 
         public FolderPlace Read(string path, List<FolderEntry> into)
@@ -330,8 +332,8 @@ namespace RegulatedSpace.WalkCli
             {
                 int first = 0;
                 for (int i = 1; i < freeAt.Length; i++) if (freeAt[i] < freeAt[first]) first = i;
-                freeAt[first] = Math.Max(freeAt[first], clock.ElapsedMilliseconds) + ms;
-                wait = last > 0 && ++answers > last ? long.MaxValue : freeAt[first] - clock.ElapsedMilliseconds;
+                freeAt[first] = Math.Max(freeAt[first], clock.ElapsedMilliseconds) + (++answers > after ? then : ms);
+                wait = last > 0 && answers > last ? long.MaxValue : freeAt[first] - clock.ElapsedMilliseconds;
                 Most = Math.Max(Most, ++now);
                 repeated = late.Contains(path);
                 if (repeated) Again = Math.Max(Again, ++again);

@@ -145,6 +145,15 @@ describe('walk of folders', () => {
       expect(r.again).toBeLessThanOrEqual(3)
     })
 
+    it('a quick one that gets very slow while it is asked for 32 at once gives the whole disk', () => {
+      // 7 seconds of the walk each, and it works on for those who have given up: the few that ask again stand behind all 32.
+      const r = from(['Q|0|1|20|0|150|140', ...tree(190)])
+      expect(r.v.s.header.skipped).toEqual([])
+      expect(r.v.summary().balance.files).toBe(190 * 4096)
+      expect(r.late).toBeGreaterThan(8)
+      expect(r.again).toBeLessThanOrEqual(3)
+    })
+
     it('a quick one is soon asked for 32 at once', () => {
       const r = from(['Q|4|64|1000|0', ...tree(400)])
       expect(r.v.summary().balance.files).toBe(400 * 4096)
@@ -156,8 +165,8 @@ describe('walk of folders', () => {
       const skipped = r.v.s.header.skipped
       expect(skipped.at(-1)).toMatchObject({ path: 'N:\\', reason: 'offline' })
       expect(skipped.length - 1 + Number(/nie dotarł: (\d+)\.$/.exec(skipped.at(-1)!.detail)![1])).toBe(300 - 99)
-      // All that were on their way, two more times for three of them, and two that took the place of the first given up.
-      expect(r.late).toBeLessThanOrEqual(32 + 2 * 3 + 2)
+      // All that were on their way, four more times for three of them, and two that took the place of the first given up.
+      expect(r.late).toBeLessThanOrEqual(32 + 4 * 3 + 2)
     })
   })
 })

@@ -143,6 +143,11 @@ namespace RegulatedSpace.Walk
         int limit, most;
         /// <summary>Quick answers in a row.</summary>
         int quick;
+        /// <summary>
+        /// So many more times is a silent server asked once it has been asked for more than at first: one that became slow with all of
+        /// these on their way works on for nobody, and whoever asks again stands behind them.
+        /// </summary>
+        volatile int patience;
         readonly Stopwatch clock = Stopwatch.StartNew();
         long lastAnswer;
         int offlineInARow;
@@ -284,7 +289,7 @@ namespace RegulatedSpace.Walk
                 {
                     if (e.Reason != "offline") Answered(took.ElapsedMilliseconds);
                     else if (!Queued(took.ElapsedMilliseconds)) silent++;
-                    if (e.Reason == "offline" && silent < OfflineInARow && tries < Tries && Again()) continue;
+                    if (e.Reason == "offline" && silent < OfflineInARow + patience && tries < Tries && Again()) continue;
                     Failed(at, e);
                     return;
                 }
@@ -317,6 +322,7 @@ namespace RegulatedSpace.Walk
                 {
                     if (++quick < limit || limit >= most) return;
                     limit = Math.Min(most, 2 * limit);
+                    if (limit > pace.First) patience = 2;
                 }
                 else if (ms > (long)Slow * pace.QuickMs) limit = Math.Min(limit, pace.First);
                 quick = 0;

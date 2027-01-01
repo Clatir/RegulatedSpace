@@ -515,5 +515,5 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T785 | Duplikaty czytają cztery pliki naraz tylko z dysku bez ruchomej głowicy; brak odpowiedzi Windowsa znaczy po jednym. |
 | T786 | Część duplikatów rośnie do 4 GB, gdy poprzednia trwała poniżej 8 s, i maleje po błędzie albo powyżej 20 s. Każdy dysk liczy to dla siebie, a część z kilku dysków bierze najmniejszą. |
 | T787 | Plik powyżej 16 MB jest przy duplikatach czytany z wyprzedzeniem o 4 MB. |
-| T788 | Dysk sieciowy: skan zaczyna od 8 folderów naraz i dochodzi do 32 tylko, dopóki serwer odpowiada szybko; po pierwszej odpowiedzi, która nie przyszła, pyta o 3. Dysk na miejscu dalej po 4. |
+| T788 | Dysk sieciowy: skan zaczyna od 8 folderów naraz i dochodzi do 32 tylko, dopóki serwer odpowiada szybko; po pierwszej odpowiedzi, która nie przyszła, pyta o 3, a gdy pytał już o więcej niż 8, każdy folder do 5 razy zamiast 3. Dysk na miejscu dalej po 4. |
 | T789 | Kosz opróżnia wątek STA, bo z innego Windows robi to trzy razy wolniej. |

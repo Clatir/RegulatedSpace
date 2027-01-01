@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n16-test.txt -Tail 1  [0.2 s]
+  ok 14 tests\windows\quarantine.spec.ts:3324:1 â€º zanik prÄ…du zaraz po wpisie â€žprzywrÃ³conoâ€ w dzienniku: rzecz jest na swoim miejscu takÅ¼e na innym dysku niÅ¼ dziennik (31.0s)

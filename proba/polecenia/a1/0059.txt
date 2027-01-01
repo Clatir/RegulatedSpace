@@ -1,0 +1,15 @@
+ps & C:\ProgramData\dowod\kwar.ps1; 187,188,189,190,191 | % { "stary-$_ w Temp: " + (Test-Path "C:\Users\Test\AppData\Local\Temp\stary-$_.tmp") }
+klik 1330 138
+tekst stary-187
+czekaj 3
+zrzut
+klik 1330 138
+klawisz ctrl-a
+klawisz delete
+czekaj 1
+klik 202 182
+czekaj 2
+klik 1175 182
+czekaj 6
+spokoj 60
+zrzut

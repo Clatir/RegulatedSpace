@@ -1,0 +1,8 @@
+klik 825 611
+czekaj 4
+zrzut
+klik 825 611
+czekaj 4
+psu! Stop-Process -Name 7z2409*,npp* -Force -ea 0
+klik 700 290
+spokoj 20

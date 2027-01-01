@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.2 s]
+Running 19 tests using 1 worker
+
+  ok  1 tests\windows\quarantine-group.spec.ts:206:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (4.5s)
+  ok  2 tests\windows\quarantine-group.spec.ts:259:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem (1.5s)
+  ok  3 tests\windows\quarantine-group.spec.ts:280:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana (3.0s)
+  ok  4 tests\windows\quarantine-group.spec.ts:301:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (18.3s)
+  ok  5 tests\windows\quarantine-group.spec.ts:349:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich (2.4s)
+  ok  6 tests\windows\quarantine-group.spec.ts:374:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam (11.6s)
+dowiązanie w trzymanym pustym folderze: 0
+  ok  7 tests\windows\quarantine-group.spec.ts:411:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie (8.6s)
+  ok  8 tests\windows\quarantine-group.spec.ts:440:1 › rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a ruszona w kwarantannie nie wraca (12.5s)

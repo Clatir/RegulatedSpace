@@ -1,0 +1,44 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\t1-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Out-String -Width 260  [0.2 s]
+Running 1 test using 1 worker
+
+DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+This operation takes effect immediately (no reboot required)
+ DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+porównanie: 50868224 B z dysku, kopia ma 49840743 B
+przerwanie (copy): 142 ms od początku
+przerwanie (compare): 5046 ms od początku
+  x  1 tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them (2.0m)
+
+
+
+  1) tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them › originals written to while others are on their way 
+
+    Error: kopia po zmianie w trakcie (2):
+    \f00\001.txt
+        jest: otw 134432929753310380
+        było: otw 134432929641161944
+    \f39\099.txt
+        jest: otw 134432929753322702
+        było: otw 134432929641166269
+
+      45 |     if (is || was) lines.push(`${path.length > 90 ? `${path.slice(0, 40)}…${path.slice(-40)}` : path}\n    jest: ${is}\n    było: ${was}`)
+      46 |   }
+    > 47 |   throw new Error(`${what} (${lines.length}):\n${lines.slice(0, 12).join('\n')}`)
+         |         ^
+      48 | }
+      49 | /**
+      50 |  * Everything of the original as before. In the folder where the account may not write attributes Windows notes the opening and
+        at same (C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:47:9)
+        at C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:548:5
+        at C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:532:3
+
+    Error Context: test-results\windows\windows-system-przenoszeni-e629f-nd-trouble-with-one-of-them\error-context.md
+
+    Error Context: test-results\windows\windows-system-przenoszeni-e629f-nd-trouble-with-one-of-them\error-context.md
+
+  1 failed
+    tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them 
+KONIEC 1

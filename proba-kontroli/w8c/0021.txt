@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Process czesto,node,schtasks -EA 0 | select Id,Name,CPU,StartTime | ft -auto | Out-String  [4.2 s]
+  Id Name           CPU StartTime         
+  -- ----           --- ---------         
+6816 czesto 3262,890625 1.01.2027 22:33:30

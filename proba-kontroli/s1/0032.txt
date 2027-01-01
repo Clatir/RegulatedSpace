@@ -1,0 +1,53 @@
+> siec on  [0.0 s]
+kabel sieciowy: on
+> czekaj 3  [3.0 s]
+> host date +%T; ls -A /proba/nas/Kopie; smbstatus -L 2>/dev/null | tail -12  [0.0 s]
+10:31:12
+Projekt
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+5018         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp   Fri Jan  1 10:27:12 2027
+5018         1002       DENY_NONE  0x11019f    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp   Fri Jan  1 10:27:12 2027
+5018         1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   Kopie   Fri Jan  1 10:27:12 2027
+5018         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 10:22:00 2027
+5018         1002       DENY_NONE  0x100183    RDWR       LEASE(RWH)       /proba/nas   Kopie/~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp/film 10.mkv   Fri Jan  1 10:27:15 2027
+5018         1002       DENY_NONE  0x11019f    RDWR       LEASE(RWH)       /proba/nas   Kopie/~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp/film 10.mkv   Fri Jan  1 10:27:15 2027
+5018         1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   .   Fri Jan  1 10:27:12 2027
+5018         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 10:21:59 2027
+5018         1002       DENY_NONE  0x11019f    RDWR       LEASE(RH)        /proba/nas   Kopie/Projekt   Fri Jan  1 10:22:29 2027
+> klik 1018 510  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie; smbstatus 2>/dev/null | tail -22  [0.0 s]
+10:31:16
+Projekt
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+~RegulatedSpace proba 7aa9d81cd0994fb1ae4c10b3adc8b8eb.tmp
+
+Samba version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8
+PID     Username     Group        Machine                                   Protocol Version  Encryption           Signing              
+----------------------------------------------------------------------------------------------------------------------------------------
+5018    nas          nas          127.0.0.1 (ipv4:127.0.0.1:43030)          SMB3_11           -                    AES-128-CMAC         
+
+Service      pid     Machine       Connected at                     Encryption   Signing     
+---------------------------------------------------------------------------------------------
+dane         5018    127.0.0.1     Fri Jan  1 10:31:13 2027 UTC     -            AES-128-CMAC
+
+
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+5018         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 10:31:12 2027
+5018         1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   Kopie   Fri Jan  1 10:31:12 2027
+5018         1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 7aa9d81cd0994fb1ae4c10b3adc8b8eb.tmp/b   Fri Jan  1 10:31:12 2027
+5018         1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 7aa9d81cd0994fb1ae4c10b3adc8b8eb.tmp   Fri Jan  1 10:31:12 2027
+5018         1002       DENY_NONE  0x100183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba 7aa9d81cd0994fb1ae4c10b3adc8b8eb.tmp   Fri Jan  1 10:31:12 2027
+5018         1002       DENY_NONE  0x11019b    RDWR       LEASE(RWH)       /proba/nas   Kopie/~RegulatedSpace proba 7aa9d81cd0994fb1ae4c10b3adc8b8eb.tmp/a   Fri Jan  1 10:31:12 2027
+5018         1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   .   Fri Jan  1 10:31:12 2027
+> czekaj 20  [20.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie  [0.0 s]
+10:31:36
+Projekt
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp

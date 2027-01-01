@@ -87,6 +87,10 @@ describe('moving to another disk', () => {
     expect(net(['G 2 5 32 87 112 145 183', 'G 23 1117 1393'])).toEqual(['2-- 5-- 32-- 87-- 112-- 145-- 183--', '23-+ 1117-+ 1393-+'])
   })
 
+  it('a scan does not take a folder on another server, which refuses this account, for the end of the disk', () => {
+    expect(net(['Y 5 1326 2 32 53 64 1460 50 1392'])).toEqual(['5:denied 1326:denied 2:changed 32:busy 53:offline 64:offline 1460:offline 50:damaged 1392:damaged'])
+  })
+
   it('takes two ways for one place only when what it wrote there is seen from both', () => {
     // Folders as number/date from the root down; `f:t` = seen from that one of the first way below that one of the second.
     expect(net(['D 5/1,7/1|5/1,7/1,8/1|1:1'])[0]).toContain('do samej siebie')

@@ -116,10 +116,10 @@ async function recount(): Promise<void> {
   }
 }
 
-/** The window of another program is being read, or a queue will tell of all at once. */
+/** The window of another program is being read, or a queue will tell of all at once. The window of a queue has a row of its own for each of its programs. */
 function taken(id?: string): boolean {
   const { finished, queueResult, queue, uninstalling } = usePrograms.getState()
-  return (finished !== null && finished.program.id !== id) || queueResult !== null || queue.length > 0 || uninstalling !== null
+  return (finished !== null && finished.program.id !== id) || (queueResult !== null && !queueResult.some((r) => r.id === id)) || queue.length > 0 || uninstalling !== null
 }
 
 /** Results that wait for that window to close. */
@@ -143,7 +143,7 @@ async function lookForGone(rows: readonly ProgramRow[] | null): Promise<void> {
   for (const program of [...waiting, ...stayed]) {
     if (looking.has(program.id) || !followed(program.id) || rows?.some((r) => r.id === program.id)) continue
     // This one waits for the next look.
-    if (taken(program.id)) return
+    if (taken(program.id)) continue
     looking.add(program.id)
     const forget = () => set((s) => ({ waiting: s.waiting.filter((w) => w.id !== program.id), stayed: s.stayed.filter((w) => w.id !== program.id) }))
     try {
@@ -158,6 +158,7 @@ async function lookForGone(rows: readonly ProgramRow[] | null): Promise<void> {
         setResult(program.id, r.value)
         // Measured for minutes: another window may have opened meanwhile.
         if (taken(program.id)) found.push([program, r.value])
+        else if (usePrograms.getState().queueResult) showLastQueue()
         else tellFinished(program, r.value)
       } else if (!r.ok && rows) {
         forget()

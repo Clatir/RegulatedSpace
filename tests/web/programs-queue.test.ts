@@ -184,6 +184,21 @@ describe('wynik', () => {
     expect(document.activeElement).toBe(at('finished-dialog'))
   })
 
+  it('program, który zniknął po końcu kolejki, zmienia otwarte okno z wynikiem, a nie otwiera drugiego', async () => {
+    await show(h(FinishedDialog))
+    const stays = { gone: false, launcher: false, leftovers: [], gaps: [] }
+    await queue(queued('a', 'zostal', { result: stays }), queued('b', 'zostal', { result: stays }))
+    expect(at('queue-result')!.textContent).toContain('Program a')
+    calls.leftovers.mockImplementation(async (id: string) => ({ ok: true, value: id === 'a' ? gone('C:\\Dane\\a') : stays }))
+    rows = rows.filter((r) => r.id !== 'a')
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(usePrograms.getState().queueResult).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }, { id: 'b', state: 'zostal' }])
+    expect(at('leftover')!.textContent).toContain('C:\\Dane\\a')
+    await press([...document.querySelectorAll('button')].find((b) => b.textContent === 'Zamknij'))
+    expect(usePrograms.getState()).toMatchObject({ finished: null, queueResult: null })
+  })
+
   it('zamknięty da się pokazać jeszcze raz, aż zacznie się następna kolejka', async () => {
     await show(h(ProgramsPage))
     expect(at('queue-last')).toBeNull()

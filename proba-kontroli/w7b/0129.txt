@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 6 tests using 1 worker
+
+  ok 1 tests\windows\quarantine.spec.ts:3273:1 › wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zależy, w swojej kolejności (2.5s)
+  ok 2 tests\windows\quarantine.spec.ts:3322:3 › wiele plików razem przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz (2.7s)
+  ok 3 tests\windows\quarantine.spec.ts:3322:3 › wiele folderów naraz przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz (2.9s)
+  ok 4 tests\windows\quarantine.spec.ts:3766:1 › liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis (1.3s)
+q.put, punkt 200: w kwarantannie 15, na miejscu 65, w połowie 5
+q.put, punkt 330: w kwarantannie 31, na miejscu 49, w połowie 6
+q.restore, punkt 150: w kwarantannie 58, na miejscu 22, w połowie 5
+q.restore, punkt 260: w kwarantannie 45, na miejscu 35, w połowie 2
+  ok 5 tests\windows\quarantine.spec.ts:3776:1 › usługa przerwana w środku wielu osobnych rzeczy: w połowie jest najwyżej osiem, każda cała (5.2s)

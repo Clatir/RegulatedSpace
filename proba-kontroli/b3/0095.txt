@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps schtasks /end /tn rs-testy-m9 | Out-Null …  [0.3 s]
+konczy 5940 cmd.exe
+konczy 8640 node.exe
+  ok 31 tests\windows\quarantine.spec.ts:1463:1 › foldery pomocnika w trakcie pracy usługi: nie da się ich podmienić, a po zmianie praw usługa niczego nie robi (3.1s)
+  ok 32 tests\windows\quarantine.spec.ts:1487:1 › rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo miejsce i tylko raz (36.5s)
+  ok 33 tests\windows\quarantine.spec.ts:1577:1 › rzecz ruszona już po zgodzie Windowsa nie wraca w miejsce administratora, a usunąć ją można (8.7s)

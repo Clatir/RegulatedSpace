@@ -1,0 +1,16 @@
+> ps [IO.File]::WriteAllText('C:\ProgramData\kier\pliki.ps1', "`$q='C:\'+[char]36+'RegulatedSpace.Quarantine'; `$f=@(gci `$q -Recurse -File -Force | ? { `$ …  [3.3 s]
+czekam: do 1500, rs-service 8568
+> klik 1286 790  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 1014 475  [0.2 s]
+> czekaj 16  [16.0 s]
+> spokoj 40  [1.2 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pliki.ps1  [0.8 s]
+na dysku w kwarantannie: rzeczy 1481, plikow 1512
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan.ps1  [16.4 s]
+kwarantanna: razem 1481 (stary: 1478, inne: 3), numery 1..1481
+nie ma w Temp: 1478; nie ma nigdzie: 0
+czekam: do 1500, rs-service 8568
+zabite przy 1509 o 11:24:10.651
+usluga: Running 2800

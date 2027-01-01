@@ -1,0 +1,32 @@
+> bez-zrzutu   [0.0 s]
+> ps gc C:\rs\kg-test.txt -Encoding UTF8 | select -last 6; gci T:\ -Force -EA 0 | % { $_.Name }; gci C:\rs\kg\wyniki -EA 0 | % { $_.Name }; gci 'C:\Program …  [0.4 s]
+  x   5 tests\windows\quarantine-group.spec.ts:334:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich (2.5s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A334%3A1 › pliki otwarte w programie nie zatrzymują pozostałych%2C a zwolniony w porę idzie po nich,line=349,col=26::  5) tests\windows\quarantine-group.spec.ts:334:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich %0A    Error: expect(received).toMatch(expected)%0A%0A    Expected pattern: /0000$/%0A    Received string:  "f361e140f9804fdc8d4882f1b9396e1f"%0A%0A      347 |   closeSync(holds[1]!)%0A      348 |   expect(results.filter((r) => r.error)).toMatchObject([{ path: paths[20], code: 'uzywane' }])%0A    > 349 |   expect(results[3]!.id).toMatch(/0000$/)%0A          |                          ^%0A      350 |   // And on the way back: it need not be closed, because nobody else has written to it.%0A      351 |   const kept = results.filter((r) => r.id)%0A      352 |   const reading = openSync(itemOf(kept[7]!.id!), 'r')%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:349:26
+  x   6 tests\windows\quarantine-group.spec.ts:359:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam (12.0s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A359%3A1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim%2C a zmieniony tuż przedtem zostaje sam,line=186,col=46::  6) tests\windows\quarantine-group.spec.ts:359:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam %0A    Error: expect(received).toEqual(expected) // deep equality%0A%0A    - Expected  - 1%0A    + Received  + 3%0A%0A    - Array []%0A    + Array [%0A    +   "uzywany-3a95690ee5774ac6966ef1cd8c338751",%0A    + ]%0A%0A      184 |   expect(held()).toEqual([])%0A      185 |   expect((await list()).total).toBe(0)%0A    > 186 |   expect(readdirSync(`${TEST.data}\\seals`)).toEqual([])%0A          |                                              ^%0A      187 | }%0A      188 |%0A      189 | // ------------------------------------------------------------------ there and back%0A        at nothing (C:\rs\kg\tests\windows\quarantine-group.spec.ts:186:46)%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:393:3
+System Volume Information
+grupa-0-service.log
+grupa-1-service.log
+grupa-2-service.log
+grupa-3-service.log
+grupa-4-service.log
+grupa-5-service.log
+node.exe "C:\Program Files\nodejs\\node.exe"  "C:\Program Files\nodejs\\node_modules\npm\bin\npx-cli.js" playwright test -c playwright.windows.config.ts tests/windows/quarantine-group.spec.ts
+node.exe "node"   "C:\rs\kg\node_modules\.bin\\..\@playwright\test\cli.js" test -c playwright.windows.config.ts tests/windows/quarantine-group.spec.ts
+node.exe "C:\Program Files\nodejs\node.exe" C:\rs\kg\node_modules\playwright\lib\worker\workerProcessEntry.js
+powershell.exe powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ProgramData\proba-s.ps1
+2027-01-01T16:14:15.837Z INFO start 1.1.5, proces 3696
+2027-01-01T16:14:55.835Z INFO start 1.1.5, proces 8152
+2027-01-01T16:14:58.223Z INFO naraz: 8
+2027-01-01T16:14:58.511Z INFO naraz: 32
+2027-01-01T16:14:58.611Z INFO naraz: 8
+2027-01-01T16:15:35.937Z INFO start 1.1.5, proces 8044
+2027-01-01T16:15:39.681Z INFO naraz: 8
+2027-01-01T16:16:17.545Z INFO start 1.1.5, proces 6976
+2027-01-01T16:16:20.625Z INFO naraz: 8
+2027-01-01T16:17:14.426Z INFO start 1.1.5, proces 4556
+2027-01-01T16:17:16.759Z INFO naraz: 8
+2027-01-01T16:17:54.715Z INFO start 1.1.5, proces 6220
+2027-01-01T16:17:57.111Z INFO naraz: 8

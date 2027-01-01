@@ -251,7 +251,7 @@ export function createNet(link: NetLink, books: NetBooks) {
       const r = answered(await link.agent('net.restore', { ids, ...(expect.some((p) => p !== null) && { expect }) }, LONG_MS))
       if (r.ok && Array.isArray(r.results)) {
         const back = (r.results as RestoreResult[]).filter((x) => !x.error)
-        await books.note(back.flatMap((x) => (x.path ?? was.get(x.id) ? [entry('przywrocenie', 'Przywrócono z kwarantanny', { files: was.get(x.id)?.files ?? 0, bytes: was.get(x.id)?.bytes ?? 0, path: x.path ?? was.get(x.id)!.path })] : [])))
+        await books.note(back.flatMap((x) => (x.path ?? was.get(x.id) ? [entry('przywrocenie', 'Przywrócono z kwarantanny', { files: 0, bytes: 0, ...was.get(x.id), path: x.path ?? was.get(x.id)!.path }, was.has(x.id) ? {} : { unsized: true })] : [])))
       }
       return r
     },

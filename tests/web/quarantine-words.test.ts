@@ -52,6 +52,7 @@ describe('the journal', () => {
   it('an empty folder takes 0 B, and „nie wiadomo” is only for what nobody counted (K1)', () => {
     for (const what of ['przeniesienie', 'przywrocenie', 'usuniecie'] as const) expect(journalRoom(entry({ what, files: 0, bytes: 0 })), what).toBe('0\u00a0B')
     for (const what of ['odinstalowanie', 'czyszczenie'] as const) expect(journalRoom(entry({ what, files: 0, bytes: 0 })), what).toBe('nie wiadomo')
+    for (const unsized of [true, false]) expect(journalRoom(entry({ what: 'przywrocenie', files: 0, bytes: 0, unsized }))).toBe(unsized ? 'nie wiadomo' : '0\u00a0B')
     expect(journalRoom(entry({ what: 'czyszczenie', files: 0, bytes: 1.1 * 1024 ** 3 }))).toBe('1,1\u00a0GB')
   })
   it('a removal broken off in the middle is no failure of the whole: it says what is gone and what stayed (Z7)', () => {

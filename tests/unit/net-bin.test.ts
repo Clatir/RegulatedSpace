@@ -330,6 +330,14 @@ describe('the journal of network disks', () => {
     if (!r.ok) throw new Error(r.error)
     return r.value
   }
+  it('says that nobody knows how much came back when nothing tells of the thing, and not 0 (K1)', async () => {
+    const t = computer({ says: { 'net.restore': (a) => ok({ results: (a.ids as string[]).map((id) => ({ id, path: `Z:\\film\\${id}.mkv` })) }) } })
+    await t.b.restore(['siec-9'])
+    await t.b.put(FAR, [t.node('Z:\\film\\a.mkv')])
+    await t.b.restore(['siec-1'])
+    const back = (await rows(t)).rows.filter((e) => e.what === 'przywrocenie')
+    expect(new Map(back.map((e) => [e.path, [e.bytes, e.unsized]]))).toEqual(new Map([['Z:\\film\\siec-9.mkv', [0, true]], ['Z:\\film\\siec-1.mkv', [5 * MB, undefined]]]))
+  })
   it('writes down each move, return and removal, and keeps it after a new start', async () => {
     const t = computer()
     await t.b.put(FAR, [t.node('Z:\\film\\a.mkv')])

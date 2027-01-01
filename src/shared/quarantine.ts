@@ -111,6 +111,8 @@ export interface JournalEntry {
   stayed?: { files: number; bytes: number } | null
   /** It came and, as far as the journal knows, never left, and it lies on no disk that is connected now. */
   away?: boolean
+  /** true = nobody knew how much came back: `files` and `bytes` are 0. */
+  unsized?: boolean
   /** Removed from the quarantine, but its server has a bin of its own: nobody knows whether the space came back. */
   mayStay?: boolean
 }

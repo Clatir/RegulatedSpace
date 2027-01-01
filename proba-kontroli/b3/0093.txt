@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> ps $s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))).Replace('-','')  …  [0.3 s]
+ta sama usluga: True
+
+  ok 16 tests\windows\quarantine.spec.ts:779:1 › między ostatnim sprawdzeniem a zmianą nazwy nikt nie podmieni ani pliku, ani folderu nad nim (19.5s)
+  ok 17 tests\windows\quarantine.spec.ts:805:1 › ze znacznikiem przenosi tylko to, czego nikt nie zmienił od sprawdzenia, choćby rozmiar i liczba plików były te same (1.5s)
+  ok 18 tests\windows\quarantine.spec.ts:857:1 › znacznik nie zmienia się sam: Windows zapisuje daty folderów w tablicy plików dopiero po chwili (7.8s)
+  ok 19 tests\windows\quarantine.spec.ts:875:1 › przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc oryginał idzie do kwarantanny, a zmieniony w trakcie zostaje (2.3s)
+  ok 20 tests\windows\quarantine.spec.ts:960:1 › files.measure przed przeniesieniem: folder programu znanego tylko z ikony jest odrzucany od razu, a sam pomiar dalej działa (1.9s)
+  ok 21 tests\windows\quarantine.spec.ts:979:1 › files.measure przed przeniesieniem odmawia tam, gdzie kwarantanna potem nie weźmie oryginału: repozytorium i folder w zgodzie z chmurą (2.4s)
+  ok 22 tests\windows\quarantine.spec.ts:1012:1 › zapis w folderze między ostatnim sprawdzeniem a zmianą nazwy: folder wraca z nową treścią (9.6s)
+  ok 23 tests\windows\quarantine.spec.ts:1065:1 › program, który bez przerwy podmienia folder na dowiązanie, nie przenosi cudzych plików (7.1s)
+  ok 24 tests\windows\quarantine.spec.ts:1118:1 › zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, który ktoś mógł poprawić, wstawia plik tylko tam, gdzie właściciel s
+am może pisać (13.3s)
+  ok 25 tests\windows\quarantine.spec.ts:1186:1 › opis podmieniony po „Kontynuuj” nie wstawia pliku tam, gdzie może pisać tylko administrator, choćby prawa wróciły same (7.3s)
+  ok 26 tests\windows\quarantine.spec.ts:1208:1 › uchwyt do wpisu otwarty przed naprawą praw nie wstawia pliku tam, gdzie może pisać tylko administrator (6.6s)
+  ok 27 tests\windows\quarantine.spec.ts:1253:1 › kwarantanna, którą ktoś przejął na własność: nic nie znika z oczu, nic nowego do niej nie trafia, a pomocnik zostaje (2.6s)
+  ok 28 tests\windows\quarantine.spec.ts:1292:1 › rzeczy innego konta Windowsa: lista mówi tylko, ile ich jest, a przywrócić i usunąć ich stąd nie można (2.7s)
+  ok 29 tests\windows\quarantine.spec.ts:1331:1 › dziennik, do którego nie da się pisać (pełny dysk): lista, przywracanie i usuwanie działają, a wpisy dochodzą później (2.2s)

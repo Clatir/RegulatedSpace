@@ -1,0 +1,17 @@
+> limit 250  [0.0 s]
+> ps [IO.Directory]::Delete('D:\Duzo',$true); [IO.Directory]::Delete('D:\Duzo2',$true); del C:\Users\Test\AppData\Local\Temp\stary-*.tmp; & C:\ProgramData\ …  [14.5 s]
+stan przed1 zapisany
+8
+> klik 72 119  [0.3 s]
+> czekaj 4  [4.0 s]
+> spokoj 30  [2.6 s]
+> zrzut   [0.2 s]
+> klik 338 123  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> klik 385 123  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> klik 455 123  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]

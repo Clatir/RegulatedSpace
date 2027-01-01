@@ -1,0 +1,6 @@
+klik 825 611
+czekaj 4
+zrzut
+ps gsv RegulatedSpace* ; test-path 'C:\Program Files\RegulatedSpace'
+klik 1324 239
+czekaj 5

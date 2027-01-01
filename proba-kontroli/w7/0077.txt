@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b105622.txt -Encoding utf8  [0.2 s]
+{"scen":"duzy-1@CD","build":"base","round":0,"ms":23642,"f.start":150,"f.check":63,"f.copy":10171,"f.compare":13258,"cpu":11,"C":{"odcz":2328,"zap":408,"MBo":6446,"MBz":5},"D":{"odcz":766,"zap":428,"MBo":3213,"MBz":3217},"p.rs-agent":2297,"p.System":407,"pliki":1}
+{"scen":"duzy-1@CD","build":"r1","round":0,"ms":22773,"f.start":124,"f.check":67,"f.copy":10098,"f.compare":12484,"cpu":10,"C":{"odcz":2053,"zap":217,"MBo":6429,"MBz":5},"D":{"odcz":761,"zap":429,"MBo":3192,"MBz":3209},"p.rs-agent":2281,"p.System":359,"pliki":1}
+{"scen":"duzy-1@CD","build":"r1n1","round":0,"ms":23478,"f.start":115,"f.check":67,"f.copy":10488,"f.compare":12809,"cpu":10,"C":{"odcz":2058,"zap":358,"MBo":6443,"MBz":6},"D":{"odcz":768,"zap":432,"MBo":3221,"MBz":3221},"p.rs-agent":2157,"p.System":406,"pliki":1}

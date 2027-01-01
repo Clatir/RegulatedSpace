@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\m5-test.txt -Encoding utf8 -Tail 5 | Out-String -Width 300  [0.2 s]
+  ok  6 tests\windows\quarantine.spec.ts:466:1 › wiele plików otwartych naraz nie zatrzymuje przenoszenia na minuty, a wolne idą (2.7s)
+files.measure = skan: \ 608/2027520, \Strumienie 1/1474560, \Strumienie\a 1/1421312, \Nazwy 2/40960, \Nazwy\Głębiej 0/0, \Nazwy\w środku 1 1/20480, \Nazwy\Głębiej\w środku 2 0/0, \Nazwy\krótszy na zewnątrz 0/0, \x 1/20480, \Nazwy\y 1/20480, \dłuższy na zewnątrz 0/0, \Kompresja 1/126976, \Kompresja\tekst 1/126976, \WOF 1/73728, \WOF\tekst 1/73728, \Dziury 1/131072, \Dziury\d 1/131072, \Duży 600/159744, \Pusty 0/0, \Dowiązania 1/0
+  ok  7 tests\windows\quarantine.spec.ts:489:1 › files.measure podaje te same liczby co skan: strumienie, twarde dowiązania, kompresja, WOF, dziury (4.5s)
+  ok  8 tests\windows\quarantine.spec.ts:541:1 › files.measure mówi, kiedy ostatnio coś tam powstało albo się zmieniło, także głęboko i przy starej dacie zmiany (2.7s)
+  ok  9 tests\windows\quarantine.spec.ts:559:1 › straż ścieżek odmawia tekstom, które mówią co innego, niż otwierają (6.8s)

@@ -1,0 +1,8 @@
+bez-zrzutu
+limit 300
+ps <<XX
+rm C:\rs\prof.txt -EA 0
+$env:N='600'
+node C:\rs\bench.mjs 1 small p3=C:\rs\p3\build\helper 2>&1 | Out-String -Width 2000
+Get-Content C:\rs\prof.txt | Out-String -Width 200
+XX

@@ -1,0 +1,13 @@
+> klik 1365 453  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> ps (gi C:\Users\Test\Narzedzia\*.exe | % {"$($_.Name) $($_.Length)"})  [1.3 s]
+alfa.exe 2943472
+beta.exe 2943472
+gamma.exe 2943472
+> kolko 800 700 40  [4.1 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> kolko 800 700 40  [4.1 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]

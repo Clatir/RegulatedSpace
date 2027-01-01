@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\kg.tgz') | Out-Null …  [0.2 s]
+30414
+> ps $d='C:\rs\kg'; $ErrorActionPreference='Continue' …  [4.7 s]
+rs-service.exe 1.1.5: zbudowany, 156 plików
+rs-admin.exe 1.1.5: zbudowany, 102 plików
+rs-agent.exe 1.1.5: zbudowany, 176 plików
+rs-setup.exe 1.1.5: zbudowany, 100 plików
+rs-service.exe 1.1.5 (test): zbudowany, 156 plików
+rs-admin.exe 1.1.5 (test): zbudowany, 102 plików
+rs-agent.exe 1.1.5 (test): zbudowany, 176 plików
+rs-setup.exe 1.1.5 (test): zbudowany, 100 plików
+59df001 Testy pojedynczych wpisów dalej mówią o pojedynczych wpisach: dziesięć plików w jednym poleceniu dzieli teraz jeden
+ M helper/src/Common/QuarantineSeal.cs
+ M helper/src/Service/QuarantineGroupMover.cs
+ M tests/windows/quarantine-group.spec.ts

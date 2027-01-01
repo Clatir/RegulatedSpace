@@ -1,0 +1,16 @@
+bez-zrzutu
+ps <<XX
+'@echo off
+chcp 65001 >nul
+cd /d C:\rs\skan
+set CI=1
+call npx playwright test -c playwright.windows.config.ts tests/windows/scan.spec.ts  > C:\rs\skan-test.txt 2>&1
+echo KONIEC %errorlevel% >> C:\rs\skan-test.txt' | Out-File C:\rs\skan-test.tmp; [IO.File]::WriteAllText("C:\rs\skan-test.cmd", (Get-Content C:\rs\skan-test.tmp -Raw))
+Remove-Item C:\rs\skan-test.txt -EA 0
+Remove-Item 'C:\ProgramData\RegulatedSpace Test\config.json' -Force -EA 0
+Remove-Item 'C:\rs-test\programy' -Recurse -Force -EA 0
+'stare ustawienia: ' + (Test-Path 'C:\ProgramData\RegulatedSpace Test\config.json') + ', stara kopia: ' + (Test-Path 'C:\rs-test\programy')
+schtasks /create /f /tn rs-testy-skan /tr C:\rs\skan-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-String
+schtasks /run /tn rs-testy-skan | Out-String
+Start-Sleep 5; Get-Content C:\rs\skan-test.txt -EA 0
+XX

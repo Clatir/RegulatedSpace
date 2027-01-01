@@ -1,0 +1,7 @@
+kolko 700 500 20
+czekaj 1
+wytnij 264 220 1088 480
+zrzut
+psu Get-ChildItem 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages' | % { $n=$_.GetValue('DisplayName'); "$($_.PSChildName) => $n" } | sls 'Terminal|StartExp|Copilot|Teams|ms-resource:[^/]' | % Line
+klik 169 119
+spokoj 10

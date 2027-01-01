@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 121 tests using 1 worker
+
+  ok   1 tests\windows\quarantine.spec.ts:248:1 › folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy (2.2s)
+  ok   2 tests\windows\quarantine.spec.ts:292:1 › pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z drugą nazwą gdzie indziej (1.8s)
+  ok   3 tests\windows\quarantine.spec.ts:315:1 › we wpisie kwarantanny nie ma krótkich nazw, a rzecz wraca ze swoją (1.3s)
+  ok   4 tests\windows\quarantine.spec.ts:330:1 › lista mówi, że miejsce nie wróci w całości, gdy plik ma drugą nazwę poza folderem (1.3s)
+  ok   5 tests\windows\quarantine.spec.ts:346:1 › przywrócenie niczego nie nadpisuje i odtwarza brakujące foldery z ich prawami (3.7s)
+  ok   6 tests\windows\quarantine.spec.ts:368:1 › plik otwarty w programie zostaje, a wynik mówi, w którym (4.1s)
+czas: q.put ze 100 otwartymi plikami 1390 ms
+  ok   7 tests\windows\quarantine.spec.ts:392:1 › wiele plików otwartych naraz nie zatrzymuje przenoszenia na minuty, a wolne idą (2.6s)
+files.measure = skan: \ 608/2027520, \Strumienie 1/1474560, \Strumienie\a 1/1421312, \Nazwy 2/40960, \Nazwy\Głębiej 0/0, \Nazwy\w środku 1 1/20480, \Nazwy\Głębiej\w środku 2 0/0, \Nazwy\krótszy na zewnątrz 0/0, \x 1/20480, \Nazwy\y 1/20480, \dłuższy na zewnątrz 0/0, \Kompresja 1/126976, \Kompresja\tekst 1/126976, \WOF 1/73728, \WOF\tekst 1/73728, \Dziury 1/131072, \Dziury\d 1/131072, \Duży 600/159744, \Pusty 0/0, \Dowiązania 1/0
+  ok   8 tests\windows\quarantine.spec.ts:415:1 › files.measure podaje te same liczby co skan: strumienie, twarde dowiązania, kompresja, WOF, dziury (4.5s)
+  ok   9 tests\windows\quarantine.spec.ts:467:1 › files.measure mówi, kiedy ostatnio coś tam powstało albo się zmieniło, także głęboko i przy starej dacie zmiany (2.9s)
+  ok  10 tests\windows\quarantine.spec.ts:485:1 › straż ścieżek odmawia tekstom, które mówią co innego, niż otwierają (3.6s)
+  ok  11 tests\windows\quarantine.spec.ts:513:1 › straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury (4.6s)
+dowiązania: 6 odmów w 449 ms
+  ok  12 tests\windows\quarantine.spec.ts:568:1 › program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a dowiązanie do sieci nikogo nie zatrzymuje (12.5s)
+  ok  13 tests\windows\quarantine.spec.ts:606:1 › dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa (4.6s)
+  ok  14 tests\windows\quarantine.spec.ts:624:1 › inny plik pod tą samą nazwą i inna zawartość folderu: „zmienione”, nic się nie dzieje (1.4s)
+  ok  15 tests\windows\quarantine.spec.ts:653:1 › rzecz podmieniona między sprawdzeniem a zajęciem: ani nowa rzecz, ani cel dowiązania nie znika (16.8s)
+  ok  16 tests\windows\quarantine.spec.ts:690:1 › między ostatnim sprawdzeniem a zmianą nazwy nikt nie podmieni ani pliku, ani folderu nad nim (19.8s)
+  ok  17 tests\windows\quarantine.spec.ts:716:1 › ze znacznikiem przenosi tylko to, czego nikt nie zmienił od sprawdzenia, choćby rozmiar i liczba plików były te same (1.6s)
+  ok  18 tests\windows\quarantine.spec.ts:768:1 › znacznik nie zmienia się sam: Windows zapisuje daty folderów w tablicy plików dopiero po chwili (7.8s)
+  ok  19 tests\windows\quarantine.spec.ts:786:1 › przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc oryginał idzie do kwarantanny, a zmieniony w trakcie zostaje (2.7s)
+  ok  20 tests\windows\quarantine.spec.ts:871:1 › plik i folder z atrybutem rozszerzonym przechodzą całą drogę: skan, „Duplikaty”, „Przenieś”, kwarantanna, „Cofnij” (7.2s)
+  ok  21 tests\windows\quarantine.spec.ts:932:1 › files.measure przed przeniesieniem: folder programu znanego tylko z ikony jest odrzucany od razu, a sam pomiar dalej działa (2.0s)

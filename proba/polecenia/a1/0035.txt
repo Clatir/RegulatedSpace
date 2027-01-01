@@ -1,0 +1,25 @@
+klik 400 488
+czekaj 1
+klik 1315 822
+czekaj 3
+zrzut
+klik 777 271
+czekaj 6
+klik 618 611
+czekaj 2
+zrzut
+czekaj 1
+prad
+czekaj-na-windows
+czekaj 15
+ps <<X
+gci D:\ -force | % Name
+'zostalo plikow: ' + @([IO.Directory]::EnumerateFiles('D:\$RegulatedSpace.Quarantine','*','AllDirectories')).Count
+chkdsk D: | select -last 12
+X
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 10
+zrzut
+klik 72 255
+czekaj 4

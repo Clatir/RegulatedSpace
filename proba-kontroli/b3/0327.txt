@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12159
+> ps $env:LETTER='D' …  [21.9 s]
+{"round":0,"scen":"scan D","build":"base","odpowiedz":3,"pierwszy":1388,"ms":3016,"phases":{"mft":1495,"names":49,"write":83},"size":53082280}
+{"round":0,"scen":"scan D","build":"l4","odpowiedz":3,"pierwszy":1330,"ms":2964,"phases":{"mft":1499,"names":49,"write":86},"size":53082280}
+{"round":1,"scen":"scan D","build":"l4","odpowiedz":3,"pierwszy":1342,"ms":2973,"phases":{"mft":1496,"names":50,"write":85},"size":53082280}
+{"round":1,"scen":"scan D","build":"base","odpowiedz":3,"pierwszy":1311,"ms":2937,"phases":{"mft":1491,"names":50,"write":84},"size":53082280}
+{"round":2,"scen":"scan D","build":"base","odpowiedz":3,"pierwszy":1341,"ms":2962,"phases":{"mft":1489,"names":49,"write":84},"size":53082280}
+{"round":2,"scen":"scan D","build":"l4","odpowiedz":3,"pierwszy":1318,"ms":2948,"phases":{"mft":1494,"names":48,"write":87},"size":53082280}

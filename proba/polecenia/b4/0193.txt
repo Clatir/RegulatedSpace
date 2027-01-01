@@ -1,0 +1,5 @@
+ps <<X
+$w=@([IO.File]::ReadAllLines('C:\pomiar\wyniki.jsonl') | select -Skip 400 -First 70); $b=[Text.Encoding]::UTF8.GetBytes(($w -join "`n")); $o=New-Object IO.MemoryStream; $g=New-Object IO.Compression.GZipStream($o,[IO.Compression.CompressionMode]::Compress); $g.Write($b,0,$b.Length); $g.Close()
+'GZ:'+[Convert]::ToBase64String($o.ToArray())
+X
+bez-zrzutu

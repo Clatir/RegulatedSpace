@@ -1,0 +1,6 @@
+kolko 500 450 5
+czekaj 1
+zrzut
+kolko 500 450 20
+czekaj 1
+zrzut

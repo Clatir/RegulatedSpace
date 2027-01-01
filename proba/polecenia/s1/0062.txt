@@ -1,0 +1,2 @@
+zrzut
+host date +%T; ls -la /proba/nas/Pelny /proba/nas/Pelny/~*; df -h /proba/nas/Pelny | tail -1

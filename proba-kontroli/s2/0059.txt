@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe3-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 20 | Out-String -Width 1500  [0.2 s]
+Running 1 test using 1 worker
+
+lista z milczącym dyskiem: 8016 ms
+przenoszenie na milczącym dysku: 30025 ms
+zerwij w net.put.meta, 1489 ms: {"re":12,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.back.folders, 1507 ms: {"re":16,"ok":true,"results":[{"id":"siec-430f824cb95543e1aa4f43516ee0790c","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}

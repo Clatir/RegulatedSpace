@@ -1,0 +1,10 @@
+klik 1330 138 3
+klawisz ctrl-a
+tekst User Data
+czekaj 3
+klik 202 182
+czekaj 2
+zrzut
+klik 1098 822
+czekaj 8
+zrzut

@@ -1,0 +1,20 @@
+bez-zrzutu
+limit 260
+ps <<XX
+'@echo off
+chcp 65001 >nul
+cd /d C:\rs\koniec2
+set CI=1
+call npx playwright test -c playwright.windows.config.ts tests/windows/system-czyszczenie.spec.ts -g "the bin is emptied" > C:\rs\koniec2-test.txt 2>&1
+echo KONIEC %errorlevel% >> C:\rs\koniec2-test.txt' | Out-File C:\rs\koniec2-test.tmp; [IO.File]::WriteAllText("C:\rs\koniec2-test.cmd", (Get-Content C:\rs\koniec2-test.tmp -Raw))
+Remove-Item C:\rs\koniec2-test.txt -EA 0
+Remove-Item 'C:\ProgramData\RegulatedSpace Test\config.json' -Force -EA 0
+Remove-Item 'C:\rs-test\programy' -Recurse -Force -EA 0
+'stare ustawienia: ' + (Test-Path 'C:\ProgramData\RegulatedSpace Test\config.json') + ', stara kopia: ' + (Test-Path 'C:\rs-test\programy')
+schtasks /create /f /tn rs-testy-koniec2 /tr C:\rs\koniec2-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-Null
+schtasks /run /tn rs-testy-koniec2 | Out-Null
+$end=(Get-Date).AddSeconds(200)
+while((Get-Date) -lt $end){ Start-Sleep 3; if((Test-Path C:\rs\koniec2-test.txt) -and (Select-String -Path C:\rs\koniec2-test.txt -Pattern '^KONIEC' -Quiet)){ break } }
+if(!(Select-String -Path C:\rs\koniec2-test.txt -Pattern '^KONIEC' -Quiet)){ 'czas minal, koncze testy'; schtasks /end /tn rs-testy-koniec2 | Out-Null; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*C:\rs\koniec2*' -and $_.Name -match 'node|cmd' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -EA 0 } }
+Get-Content C:\rs\koniec2-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|rror: |passed|failed|KONIEC|Expected|Received|^ +>|w po.owie|^ +[+-] |ziarno|punkt' | Out-String -Width 260
+XX

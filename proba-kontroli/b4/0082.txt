@@ -1,0 +1,15 @@
+> ps gcim Win32_Process -Filter "name='node.exe'" | ? { $_.CommandLine -like '*zad.mjs*' } | % { taskkill /PID $_.ProcessId /T /F }; taskkill /IM Regulated …  [1.0 s]
+SUCCESS: The process with PID 8260 (child process of PID 4792) has been terminated.
+SUCCESS: The process with PID 7424 (child process of PID 4792) has been terminated.
+SUCCESS: The process with PID 9884 (child process of PID 4792) has been terminated.
+SUCCESS: The process with PID 9348 (child process of PID 4792) has been terminated.
+SUCCESS: The process with PID 4792 (child process of PID 6388) has been terminated.
+SUCCESS: The process with PID 484 (child process of PID 6388) has been terminated.
+SUCCESS: The process with PID 9180 (child process of PID 6388) has been terminated.
+SUCCESS: The process with PID 9160 (child process of PID 6388) has been terminated.
+SUCCESS: The process with PID 1384 (child process of PID 6388) has been terminated.
+SUCCESS: The process with PID 6388 (child process of PID 7492) has been terminated.
+
+[błędy] ERROR: The process "RegulatedSpace.exe" with PID 4792 could not be terminated.
+Reason: There is no running instance of the task.
+> bez-zrzutu   [0.0 s]

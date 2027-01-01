@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> psu $env:RS='1'; $env:RSPROF='1';  cd C:\g; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c node przen.mjs 1 male-3000@CD p3?WATKI=C:\rs\1= …  [5.2 s]

@@ -1,0 +1,8 @@
+klik 1367 708
+czekaj 5
+ps & C:\ProgramData\dowod\dodcisk.ps1 | sc C:\ProgramData\dowod\dz3.txt; "po cofnieciu pliku: $((compare (gc C:\ProgramData\dowod\dz2.txt) (gc C:\ProgramData\dowod\dz3.txt)|measure).Count)"
+kolko 800 600 -20
+czekaj 1
+klik 300 586
+czekaj 1
+zrzut

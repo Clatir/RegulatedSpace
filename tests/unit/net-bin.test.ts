@@ -136,6 +136,7 @@ function computer(o: Options = {}) {
     again: make,
     moved: () => b.moved(),
     far: () => far,
+    near: () => near,
     /** How many things one answer about the list holds. */
     pages: (n: number) => void (long = n),
     /** Every write of the journal leaves another file in its place. */
@@ -416,7 +417,7 @@ describe('the journal of network disks', () => {
   }
   const intents = (t: ReturnType<typeof computer>) => (JSON.parse(readFileSync(t.files.moves, 'utf8')) as { path: string }[]).map((m) => m.path)
   it('gets one also for a thing of which the agent itself could not say whether it is there already', async () => {
-    const doubt = { path: 'Z:\\film\\a.mkv', code: 'blad', error: 'Serwer przestał odpowiadać. Nie wiadomo, czy ta rzecz jest już w kwarantannie.' }
+    const doubt = { path: 'Z:\\film\\a.mkv', code: 'nie-wiadomo', error: 'Serwer przestał odpowiadać. Nie wiadomo, czy ta rzecz jest już w kwarantannie.' }
     let silent = true
     const t = computer({
       says: {
@@ -485,6 +486,40 @@ describe('the journal of network disks', () => {
     it('a thing of somebody else with that path is not it', async () => {
       expect((await put(([a]) => [item('siec-9', a!.path, Date.now(), { share: '\\\\inny\\dane' })])).said).toBe(LATE)
       expect((await put(([a]) => [item('siec-9', a!.path, Date.now() - 60_000)])).said).toBe(LATE)
+      // Two shares with the same folders: the letters alone do not tell them apart.
+      const two = { volumes: [letter('Z'), letter('W', '\\\\drugi\\dane')] }
+      const said = async (share: string) => {
+        const t: ReturnType<typeof computer> = computer({ ...two, says: { 'net.put': () => (t.lie([item('siec-9', 'P:\\film\\a.mkv', Date.now(), { share })]), no('blad', LATE, { lost: true })), 'net.weigh': () => no('brak', 'Nie ma tej rzeczy w kwarantannie.') } })
+        const r = await late(t.b.putMeasured(['W', 'Z'].map((l) => ({ ...films('a')[0]!, path: `${l}:\\film\\a.mkv` })), 'Próba'))
+        return r.ok && r.value.map((x) => [x.path, x.id ?? x.code])
+      }
+      expect(await said(SHARE)).toEqual([['W:\\film\\a.mkv', 'blad'], ['Z:\\film\\a.mkv', 'siec-9']])
+      expect(await said('\\\\drugi\\dane')).toEqual([['W:\\film\\a.mkv', 'siec-9'], ['Z:\\film\\a.mkv', 'blad']])
+    })
+    it('is found also when the window read the list while it was on its way', async () => {
+      for (const look of [false, true]) {
+        let end = (): void => undefined
+        const t: ReturnType<typeof computer> = computer({ says: { 'net.put': (a) => (t.lie([item('siec-9', (a.items as PutItem[])[0]!.path, Date.now())]), new Promise((done) => (end = () => done(no('blad', LATE, { lost: true })))) as never), 'net.weigh': () => no('brak', 'Nie ma tej rzeczy w kwarantannie.') } })
+        await t.b.list()
+        const work = t.b.putMeasured(films('a', 'b'), 'Próba')
+        await vi.waitFor(() => expect(t.names()).toContain('net.put'))
+        if (look) expect(await t.b.list()).toMatchObject({ ok: true, value: { items: [{ id: 'siec-9' }] } })
+        end()
+        const r = await late(work)
+        expect(r.ok && r.value.map((x) => x.id ?? x.code), String(look)).toEqual(['siec-9', 'blad'])
+      }
+    })
+    it('another silent disk does not keep the list of this one waiting', async () => {
+      const W = 'Nie wiadomo, gdzie leży ta rzecz, bo nie odpowiada dysk sieciowy: W: (\\\\drugi\\dane). Podłącz go i spróbuj jeszcze raz.'
+      const { t, said } = await put(([a]) => [item('siec-9', a!.path, Date.now())], { volumes: [letter('Z'), letter('W', '\\\\drugi\\dane')], says: { 'net.weigh': () => no('blad', W) } })
+      expect(said).toEqual(['siec-9', 'blad'])
+      expect(t.names().filter((c) => c === 'net.weigh')).toHaveLength(1)
+      // The agent that is busy, or gone, does.
+      for (const busy of [no('zajete', 'Trwa inna operacja na kwarantannie.'), no('blad', LATE, { lost: true }), no('blad', LATE, { lost: true, sent: false })]) {
+        let asks = 0
+        const next = await put(([a]) => [item('siec-9', a!.path, Date.now())], { says: { 'net.weigh': () => (++asks < 4 ? busy : no('brak', 'Nie ma tej rzeczy w kwarantannie.')) } })
+        expect([next.said, asks]).toEqual([['siec-9', 'blad'], 4])
+      }
     })
     it('a silent disk says nothing of it', async () => {
       let silent = false
@@ -502,12 +537,24 @@ describe('the journal of network disks', () => {
       const doubt = 'Dysk sieciowy przestał odpowiadać w trakcie przenoszenia. Nie wiadomo, czy ta rzecz jest już w kwarantannie.'
       const t = computer({
         says: {
-          'net.put': () => ok({ results: [{ path: a!.path, code: 'blad', error: doubt }, { path: b!.path, code: 'blad', error: 'Serwer odmówił.' }] }),
-          'net.restore': () => ok({ results: [{ id: 'siec-1', code: 'blad', error: doubt.replace('jest już w kwarantannie', 'wróciła na swoje miejsce') }] })
+          'net.put': () => ok({ results: [{ path: a!.path, code: 'nie-wiadomo', error: doubt }, { path: b!.path, code: 'blad', error: 'Serwer odmówił.' }] }),
+          'net.restore': () => ok({ results: [{ id: 'siec-1', code: 'nie-wiadomo', error: doubt.replace('jest już w kwarantannie', 'wróciła na swoje miejsce') }] })
         }
       })
       expect(await t.b.putMeasured([a!, b!], 'Próba')).toEqual({ ok: true, value: [{ path: a!.path, code: 'nie-wiadomo', error: doubt }, { path: b!.path, code: 'blad', error: 'Serwer odmówił.' }] })
       expect(await t.b.restore(['siec-1'])).toMatchObject({ ok: true, value: [{ id: 'siec-1', code: 'nie-wiadomo' }] })
+    })
+    it('of a removal: what the one side says is said, and only of the silent one nobody knows', async () => {
+      let silent = false
+      const t: ReturnType<typeof computer> = computer({
+        says: { 'net.list': () => (silent ? no('blad', LATE, { lost: true }) : null) },
+        // The service removed the first one of its own and then broke off.
+        consent: (id) => (id === 'sieć' ? null : ((silent = true), t.lie([...t.far(), ...t.near().slice(1)]), no('blad', LATE)))
+      })
+      const near: PutItem[] = ['x', 'y'].map((n, k) => ({ path: `C:\\Temp\\${n}`, record: k + 1, seq: 1, bytes: 1, files: 1 }))
+      const r = await late(t.b.eraseMeasured([...near, ...films('a')], 'Próba'))
+      expect(t.near().map((i) => i.path)).toEqual(['C:\\Temp\\y'])
+      expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['Z:\\film\\a.mkv'], error: expect.stringContaining('przerwał pracę: C:\\Temp\\y.') })
     })
     it('of this computer does not stop the network, nor the other way round', async () => {
       const near: PutItem[] = ['x', 'y'].map((n, k) => ({ path: `C:\\Temp\\${n}`, record: k + 1, seq: 1, bytes: 1, files: 1 }))

@@ -1,0 +1,3 @@
+limit 300
+bez-zrzutu
+psu gci 'C:\Users\Test\Downloads' | select Name,Length,CreationTime,LastWriteTime,LastAccessTime | ft -Auto | out-string -Width 200

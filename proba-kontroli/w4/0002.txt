@@ -1,0 +1,5 @@
+> ps mkdir C:\ProgramData\kier -Force | Out-Null …  [0.2 s]
+stan.ps1 1169
+stare.ps1 466
+zabij.ps1 766
+> bez-zrzutu   [0.0 s]

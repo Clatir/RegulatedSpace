@@ -1,0 +1,7 @@
+klik 849 506
+czekaj 1
+klik 986 876
+czekaj 2
+klawisz alt-f4
+czekaj 4
+zrzut

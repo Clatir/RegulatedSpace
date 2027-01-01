@@ -1,0 +1,5 @@
+klik 1170 182
+czekaj 10
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\przegl.ps1 pr4 | sls 'History|ookies'

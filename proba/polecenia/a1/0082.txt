@@ -1,0 +1,4 @@
+klik 1010 494
+czekaj 5
+zrzut
+ps powercfg /getactivescheme; gp 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' | select Active* | fl

@@ -1,0 +1,8 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 6 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.2 s]
+03:43:44.007 cisza po 4040 ms
+03:43:49.462 cisza po 4033 ms
+03:43:54.950 cisza po 4042 ms
+03:44:01.020 cisza po 4528 ms
+03:44:03.256 WYNIK {"op":"odniesienie","dane":"nazwy","dysk":"D","zimno":false,"plikow":3000,"bajtow":0,"proba":3,"move":11.1,"zmiana-pewna":8.5,"rmdir":384,"usun-8-watkow":437,"robocopy-mir":2227}
+03:44:03.270 === KONIEC
+> bez-zrzutu   [0.0 s]

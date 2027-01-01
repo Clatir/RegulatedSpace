@@ -1,0 +1,6 @@
+klik 768 508
+czekaj 10
+zrzut
+klawisz enter
+czekaj 8
+zrzut

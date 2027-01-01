@@ -1,0 +1,2 @@
+ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 5 | % { $_.Substring(0, [Math]::Min(660, $_.Length)) }
+spokoj 3

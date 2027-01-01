@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-czesto.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($ …  [2.5 s]
+start systemu 22:31:13, teraz 22:32:41
+spokoj, naraz 1: pytan 7290, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 1327 ms na liste
+spokoj, naraz 4: pytan 7299, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 565 ms na liste
+spokoj, naraz 8: pytan 7290, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 597 ms na liste
+procesor, naraz 1: pytan 7290, bez odpowiedzi 0, z tego po ponownym pytaniu dobrze 0, 1625 ms na liste

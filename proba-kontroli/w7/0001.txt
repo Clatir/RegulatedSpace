@@ -1,0 +1,80 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Volume | Format-Table -Auto | Out-String …  [26.0 s]
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining      Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------      ----
+D           Temp         NTFS           Fixed     Healthy      OK                    219.85 GB 219.98 GB
+                         FAT32          Fixed     Healthy      OK                     60.67 MB     95 MB
+C           Windows      NTFS           Fixed     Healthy      OK                      24.7 GB 149.89 GB
+
+
+
+
+FriendlyName                  MediaType BusType         Size
+------------                  --------- -------         ----
+Virtual_Disk NVME Premium     SSD       NVMe    161061273600
+Microsoft NVMe Direct Disk v2 SSD       NVMe    236223201280
+
+
+
+
+actionarchivecache       
+actions-runner           
+Android                  
+azureCli                 
+azureDevOpsCli           
+cobertura-2.1.1          
+ghcup                    
+hostedtoolcache          
+image                    
+inetpub                  
+Julia                    
+mingw32                  
+mingw64                  
+Miniconda                
+Modules                  
+msys64                   
+npm                      
+Packages                 
+PerfLogs                 
+post-generation          
+PostgreSQL               
+Program Files            
+Program Files (x86)      
+PSModuleAnalysisCachePath
+rtools45                 
+selenium                 
+SeleniumWebDrivers       
+shells                   
+Strawberry               
+Temp                     
+tools                    
+Users                    
+vcpkg                    
+Windows                  
+WindowsAzure             
+imagedata.json           
+software-report.json     
+software-report.md       
+
+
+
+Intel(R) Xeon(R) 6973P-C
+15,9948692321777
+
+RealTimeProtectionEnabled
+-------------------------
+                    False
+
+
+
+v22.24.0
+git version 2.56.1.windows.2
+
+a   
+
+
+
+
+Path                              
+----                              
+D:\a\RegulatedSpace\RegulatedSpace

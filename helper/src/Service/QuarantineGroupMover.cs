@@ -376,6 +376,7 @@ namespace RegulatedSpace
             bool passed = false;
             try
             {
+                QuarantinePoints.At("group.claim");
                 // Nobody waits for one that is in use while all the others are held.
                 if (NtFile.OpenExact(from.Handle, name, Native.DELETE | Attributes | ReadOwnerAndRights, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, 0, out a.Handle) < 0) return null;
                 BY_HANDLE_FILE_INFORMATION info;
@@ -594,7 +595,8 @@ namespace RegulatedSpace
                 over = true;
             }
             finally { if (!over) QuarantineJournal.Owed = true; }
-            QuarantineGroupTidy.Drop(store, g);
+            // None of them may have come at all. After a way back it has gone already, or stays until the journal knows of that.
+            if (back.Count == 0) QuarantineGroupTidy.Drop(store, g);
         }
 
         /// <summary>One that Windows does not let go stays where it is, and goes alone after the others.</summary>

@@ -79,6 +79,7 @@ namespace RegulatedSpace
         /// <summary>One more line; on the disk when this returns, if `lasting`.</summary>
         public static void Line(FileStream f, JObj line, bool lasting)
         {
+            if (lasting) QuarantinePoints.Asked("seal.line");
             byte[] b = Encoding.UTF8.GetBytes("\n" + Signature.Seal(Kind, line) + "\n");
             f.Write(b, 0, b.Length);
             f.Flush();

@@ -2,6 +2,7 @@
  * Many plain files at once on a real Windows (docs/kontrakty.md 6, D60): one description for all of them, and still everything that
  * holds for a single thing. On a disk of its own, as quarantine.spec.ts. Windows CI only.
  */
+import { spawn } from 'node:child_process'
 import { appendFileSync, closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -191,6 +192,18 @@ function once(paths: string[], why: string): void {
 async function waitHere(): Promise<void> {
   for (const end = Date.now() + 60_000; !existsSync(`${POINT}.here`); await sleep(5)) if (Date.now() > end) throw new Error('usługa nie stanęła')
 }
+/** An operation of the account, and what somebody else does while the service waits at this point of it. */
+async function meanwhile(point: object, what: string, work: () => PutResult[]): Promise<{ results: PutResult[]; said: string }> {
+  writeFileSync(POINT, JSON.stringify({ ...point, ms: 5000 }))
+  const beside = spawn('powershell.exe', ['-NoProfile', '-Command', `while (-not (Test-Path '${POINT}.here')) { Start-Sleep -Milliseconds 20 }; ${what}`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  let said = ''
+  beside.stdout.setEncoding('utf8').on('data', (t: string) => (said += t))
+  const end = new Promise((go) => beside.once('exit', go))
+  const results = work()
+  await end
+  await ready()
+  return { results, said: said.trim() }
+}
 /** Who may do what, whether by its own rights or by those of the folder. */
 const rightsOf = (path: string): string => sddl(path).replace(/D:P?/, 'D:').replace(/\(A;\w*;/g, '(A;;')
 /** Without the mark of the service that holds the folder. */
@@ -339,15 +352,16 @@ test('w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i ta
   ps(`icacls '${dir}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
   const plain = files(`${dir}\\zwykłe`, 15, 'zwykły')
   const [kept] = files(`${dir}\\nie ruszać`, 1, 'zostaje')
-  const [code] = files(`${dir}\\projekt\\src`, 1, 'kod')
+  // Two in each: what was found out about a folder holds for the next one in it.
+  const code = files(`${dir}\\projekt\\src`, 2, 'kod')
   mkdirSync(`${dir}\\projekt\\.git`)
-  const [synced] = files(`${dir}\\chmura`, 1, 'z chmury')
+  const synced = files(`${dir}\\chmura`, 2, 'z chmury')
   mkdirSync(`${dir}\\chmura\\.stfolder`)
-  const [foreign, changed, other, gone, busy, grown] = files(dir, 6, 'inny')
+  const [foreign, alike, changed, other, gone, busy, grown] = files(dir, 7, 'inny')
   ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*${owner.sid}:RX' | Out-Null
-    icacls '${foreign}' /inheritance:r /grant '*S-1-5-32-544:F' '*${owner.sid}:R' | Out-Null
+    foreach ($f in '${foreign}', '${alike}') { icacls $f /inheritance:r /grant '*S-1-5-32-544:F' '*${owner.sid}:R' | Out-Null }
     foreach ($f in '${[changed, other, gone, busy, grown].join("', '")}') { icacls $f /grant '*${owner.sid}:M' | Out-Null }`)
-  const odd = [kept!, code!, synced!, foreign!, changed!, other!, gone!, busy!, grown!]
+  const odd = [kept!, ...code, ...synced, foreign!, alike!, changed!, other!, gone!, busy!, grown!]
   const measured = await measure([...plain, ...odd])
   const items = measured.map(({ path, record, seq, bytes, files: n, stamp }, i): Wish => {
     // The repository and the folder of a cloud are refused already when they are measured; the service must not rely on that.
@@ -373,12 +387,37 @@ test('w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i ta
   const at = (path: string): PutResult => together.find((r) => r.path === path)!
   expect(together.map((r) => r.path)).toEqual(order.map((w) => w.path))
   expect(odd.map(at)).toEqual(single)
-  expect(single.map((r) => r.code)).toEqual(['odmowa', 'odmowa', 'odmowa', 'uprawnienia', 'zmienione', 'zmienione', 'brak', 'uzywane', 'zmienione'])
+  expect(single.map((r) => r.code)).toEqual(['odmowa', 'odmowa', 'odmowa', 'odmowa', 'odmowa', 'uprawnienia', 'uprawnienia', 'zmienione', 'zmienione', 'brak', 'uzywane', 'zmienione'])
   expect(plain.filter((p) => !at(p).id)).toEqual([])
   expect(new Set(plain.map((p) => groupOf(at(p).id!))).size).toBe(1)
   expect(held()).toEqual(groups())
   for (const p of odd.filter((x) => x !== gone)) expect(existsSync(p), p).toBe(true)
   await back(plain.map((p) => at(p).id!))
+  await nothing()
+})
+
+test('prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma', async () => {
+  const dir = fresh('Prawa w trakcie')
+  const paths = files(dir, 14)
+  const mine = (allow: string, ...some: string[]): void => void ps(`foreach ($f in '${some.join("', '")}') { icacls $f /inheritance:r /grant:r '*S-1-5-32-544:F' '*${owner.sid}:${allow}' | Out-Null }`)
+  ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*${owner.sid}:RX' | Out-Null`)
+  mine('M', ...paths)
+  mine('R', paths[1]!)
+  const during = async (point: object, what: string): Promise<{ results: PutResult[]; said: string }> => {
+    const items = await wishes(paths.filter((p) => existsSync(p)))
+    return meanwhile(point, what, () => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[])
+  }
+  const open = (path: string): string => `try { [IO.File]::Open('${path}', 'Open', 'ReadWrite', 'None').Dispose(); 'wolny' } catch { 'zajęty'.Substring(0, 3) }`
+  const first = await during({ pause: 'group.claimed' }, `${open(paths[1]!)}; ${open(paths[2]!)}`)
+  expect(first.said.split(/\s+/)).toEqual(['wolny', 'zaj'])
+  expect(first.results.filter((r) => r.error)).toMatchObject([{ path: paths[1], code: 'uprawnienia' }])
+  await back(first.results.filter((r) => r.id).map((r) => r.id!))
+  // The eighth one of them: its rights change after the first look at them.
+  const second = await during({ pause: 'group.claim', after: 6 }, `icacls '${paths[7]}' /inheritance:r /grant:r '*S-1-5-32-544:F' '*${owner.sid}:R'`)
+  expect(second.results.filter((r) => r.error)).toMatchObject([1, 7].map((i) => ({ path: paths[i], code: 'uprawnienia' })))
+  expect(groups()).toHaveLength(1)
+  await back(second.results.filter((r) => r.id).map((r) => r.id!))
+  once(paths, 'po powrocie')
   await nothing()
 })
 
@@ -526,6 +565,45 @@ test('rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a r
   ps(`icacls '${dir}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
   await back([ids[2]!, ids[3]!])
   await nothing()
+})
+
+test('ktoś dostaje prawa do jednej z rzeczy administratora w trakcie ich przenoszenia: ona jedna zostaje i nie wraca za zgodą', async () => {
+  const dir = programFiles('W trakcie razem')
+  const paths = files(dir, 12, 'biblioteka')
+  const t = await allowed(paths)
+  const grant = `icacls ((Get-ChildItem -LiteralPath '${HOLD}' -Directory)[0].FullName + '\\item\\0003') /grant '*${owner.sid}:F' | Out-Null`
+  const { results } = await meanwhile({ pause: 'group.moved' }, grant, () => asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[])
+  expect(results[3]).toMatchObject({ path: paths[3], code: 'zmienione', id: expect.any(String), error: expect.stringContaining('Rzecz leży w kwarantannie.') })
+  const others = results.filter((_, i) => i !== 3)
+  expect(others.filter((r) => r.error ?? !r.id)).toEqual([])
+  expect(readdirSync(dir)).toEqual([])
+  expect(asOwner('q.allowBack', { ids: [results[3]!.id] })).toMatchObject({ ok: false, code: 'odmowa' })
+  const agreed = consented(asOwner('q.allowBack', { ids: others.map((r) => r.id) }) as Ticket)
+  expect((asOwner('q.restore', { ticketId: agreed.ticketId }).results as RestoreResult[]).filter((r) => r.error)).toEqual([])
+  expect(readdirSync(dir)).toHaveLength(11)
+  await back([results[3]!.id!])
+  await nothing()
+})
+
+test('gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód', async () => {
+  for (const administrators of [false, true]) {
+    const dir = administrators ? programFiles('Bez pieczęci') : fresh('Bez pieczęci swoje')
+    const paths = files(dir, 12)
+    const ticket = administrators ? await allowed(paths) : null
+    const items = ticket ? [] : await wishes(paths)
+    writeFileSync(POINT, '{"fail":"seal.line","passes":0}')
+    const results = ticket ? (asOwner('q.put', { ticketId: ticket.ticketId }).results as PutResult[]) : await putAs(items)
+    await ready()
+    // Those of an administrator get their seals by eight, so of them the others have not moved yet, and go alone.
+    const failed = results.slice(0, administrators ? 8 : 12)
+    for (const r of failed) expect(r).toMatchObject({ code: 'blad', error: expect.stringMatching(/^Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny .*więc wszystko wróciło na miejsce/) })
+    expect(results.slice(failed.length).filter((r) => r.error)).toEqual([])
+    expect(readdirSync(dir)).toHaveLength(failed.length)
+    expect(held().sort()).toEqual(results.slice(failed.length).map((r) => r.id!).sort())
+    once(paths, 'po błędzie pieczęci')
+    await back(results.slice(failed.length).map((r) => r.id!))
+    await nothing()
+  }
 })
 
 test('zanik prądu w połowie rzeczy administratora: bez znacznika zostaje najwyżej osiem, reszta wraca za zgodą', async () => {

@@ -1,0 +1,16 @@
+ps <<X
+New-Item -ItemType Directory C:\Users\Test\Documents\Otwarte -Force|Out-Null
+'aaa' | Set-Content C:\Users\Test\Documents\Otwarte\zwykly.txt
+'bbb' | Set-Content C:\Users\Test\Documents\Otwarte\zajety.txt
+icacls C:\Users\Test\Documents\Otwarte /setowner Test /t | Out-Null
+'$f=[IO.File]::Open("C:\Users\Test\Documents\Otwarte\zajety.txt","Open","ReadWrite","None"); Start-Sleep 600' | Set-Content C:\ProgramData\dowod\trzymaj.ps1
+Start-Process schtasks -ArgumentList '/create /tn ProbaTrz /tr "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\ProgramData\dowod\trzymaj.ps1" /sc once /st 23:59 /ru SYSTEM /f' -Wait -WindowStyle Hidden
+Start-Process schtasks -ArgumentList '/run /tn ProbaTrz' -Wait -WindowStyle Hidden
+Start-Sleep 4
+try{[IO.File]::OpenRead('C:\Users\Test\Documents\Otwarte\zajety.txt').Close();'wolny'}catch{'zajety'}
+X
+klik 72 85
+czekaj 3
+klik 451 106
+czekaj 15
+zrzut

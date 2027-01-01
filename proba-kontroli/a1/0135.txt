@@ -1,0 +1,8 @@
+> klik 830 726  [0.3 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.1 s]
+> klik 912 237  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 982 621  [0.3 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.1 s]

@@ -1,0 +1,100 @@
+> bez-zrzutu   [0.0 s]
+> limit 460  [0.0 s]
+> ps '@echo off …  [366.8 s]
+stare ustawienia: False, stara kopia: False
+
+  x  1 tests\windows\quarantine.spec.ts:2920:1 › przerwane usuwanie folderu z twardymi dowiązaniami: liczby się nie zmieniły, a dziennik mówi, że zniknęły nazwy (1.9s)
+  x  2 tests\windows\quarantine.spec.ts:2950:1 › policzyć resztę udaje się dopiero za drugim razem: wpis o przerwanym usuwaniu nie przepada (2.1s)
+  x  3 tests\windows\quarantine.spec.ts:2966:1 › nieprzewidziany błąd przy liczeniu reszty jednej rzeczy nie przerywa usuwania pozostałych (3.3s)
+  x  4 tests\windows\quarantine.spec.ts:2986:1 › wpis o sprzątaniu Windowsa czeka w pliku: dochodzi raz, a gdy nie daje się zapisać, kwarantanna nie robi przez to pełnego porządku (3.6s)
+  x  5 tests\windows\quarantine.spec.ts:3517:1 › na całkiem pełnym dysku przeniesienie i przywrócenie mówią zdaniem, co zrobić, i niczego nie ruszają (10.2s)
+  x  6 tests\windows\quarantine.spec.ts:3694:1 › zanik prądu zaraz po wpisie o trwałym usunięciu: na innym dysku niż dziennik jest tak, jak mówi wpis (31.7s)
+    Error: expect(received).toMatchObject(expected)
+    - Expected  - 2
+    + Received  + 1
+    -   "names": 4,
+    -   "summary": "Zniknęły tylko nazwy plików, które mają jeszcze inne nazwy, więc miejsce na dysku się nie zmieniło. Reszta została w kwarantannie: Folder",
+    +   "summary": "Nie usunięto żadnego pliku, rzecz została w kwarantannie: Folder",
+    > 2934 |     expect((await journal(1))[0]).toMatchObject({
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 12
+    + Received  +  1
+    - Array [
+    -   Object {
+    -     "bytes": 81920,
+    -     "files": 2,
+    -     "ok": false,
+    -     "stayed": Object {
+    -       "bytes": 196608,
+    -       "files": 3,
+    -     },
+    -     "what": "usuniecie",
+    -   },
+    - ]
+    + Array []
+    > 2961 |   expect(told(id).slice(2)).toEqual([{ what: 'usuniecie', ok: false, files: one.files - two.files, bytes: one.bytes - two.bytes, stayed: two }])
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: 51
+    Received: 1
+    > 2972 |   try { expect(purge(t)).toBe(51) } finally {
+    Error: expect(received).toBe(expected) // Object.is equality
+    Expected: "O:SYG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;S-1-5-21-1326781838-1725453237-3268527573-1003)"
+    Received: "O:SYG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+    > 3005 |     expect(sddl(entry)).toBe(loose)
+    Error: put.settle
+    expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 1
+    -     "error": "Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (dysk T: jest całkiem pełny), więc wszystko wróciło na miejsce: T:\\Pieczec\\plik.txt. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz.",
+    +     "error": "Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (dysk C: jest całkiem pełny), więc wszystko wróciło na miejsce: T:\\Pieczec\\plik.txt. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz.",
+    > 3556 |     try { expect(await putAs([wish((await measure(path))[0]!)]), point).toEqual([{ path, ...said }]) } finally { rmSync(POINT) }
+    Error: całe
+    expect(received).toEqual(expected) // deep equality
+    - Expected  -  1
+    + Received  + 42
+    - Array []
+    + Array [
+    +   "0",
+    +   "1",
+    +   "10",
+    +   "11",
+    +   "12",
+    +   "13",
+    +   "14",
+    +   "15",
+    +   "16",
+    +   "17",
+    +   "18",
+    +   "19",
+    +   "2",
+    +   "20",
+    +   "21",
+    +   "22",
+    +   "23",
+    +   "24",
+    +   "25",
+    +   "26",
+    +   "27",
+    +   "28",
+    +   "29",
+    +   "3",
+    +   "30",
+    +   "31",
+    +   "32",
+    +   "33",
+    +   "34",
+    +   "35",
+    +   "36",
+    +   "37",
+    +   "38",
+    +   "39",
+    +   "4",
+    +   "5",
+    +   "6",
+    +   "7",
+    +   "8",
+    +   "9",
+    + ]
+    > 3745 |       expect(existsSync(item) ? readdirSync(item) : [], how).toEqual(how === 'część' ? ['7'] : [])
+  6 failed
+KONIEC 1

@@ -1,0 +1,25 @@
+> host rm /proba/nas/Pelny/cudzy.bin  [0.0 s]
+> ps Test-Path N:\Pelny; gci N:\ | select Name | Out-String  [1.6 s]
+False
+
+
+[błędy] gci : Cannot find drive. A drive with the name 'N' does not exist.
+ At line:2 char:21
+ + Test-Path N:\Pelny; gci N:\ | select Name | Out-String
+ +                     ~~~~~~~
+     + CategoryInfo          : ObjectNotFound: (N:String) [Get-ChildItem], DriveNotFoundException
+     + FullyQualifiedErrorId : DriveNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+> psu Test-Path N:\Pelny; gci N:\ | select Name | Out-String  [3.7 s]
+False
+
+Name     
+----     
+Dokumenty
+Filmy    
+Kopie    
+Zdjecia
+> klawisz enter  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 738 499  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

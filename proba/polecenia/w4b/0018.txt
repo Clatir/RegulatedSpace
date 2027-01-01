@@ -1,0 +1,3 @@
+bez-zrzutu
+limit 280
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pomiar.ps1

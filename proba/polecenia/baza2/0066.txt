@@ -1,0 +1,25 @@
+bez-zrzutu
+limit 260
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 200 <<'XPS'
+$d = "$env:USERPROFILE\Documents"
+Get-Process soffice* -ErrorAction Ignore | Stop-Process -Force
+Set-Location $d
+$s = 'C:\Program Files\LibreOffice\program\soffice.com'
+$t = Get-ChildItem $d\*.txt | select -First 20 | % FullName
+& $s --headless --convert-to docx:"MS Word 2007 XML" --outdir $d\Word @t | Out-Null
+$w = Get-ChildItem $d\Word\*.docx | select -First 12 | % FullName
+& $s --headless --convert-to pdf --outdir $d\PDF @w | Out-Null
+"docx i pdf: $((Get-ChildItem $d\Word, $d\PDF).Count)"
+Start-Process 'C:\Program Files\LibreOffice\program\soffice.exe' "`"$($w[0])`""
+Start-Process notepad "`"$($t[0])`""
+Start-Process 'C:\Program Files\Notepad++\notepad++.exe' "`"$($t[1])`""
+$v = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
+& $v createvm --name 'Linux testowy' --ostype Ubuntu_64 --register | select -last 2
+& $v createmedium disk --filename "$env:USERPROFILE\VirtualBox VMs\Linux testowy\dysk.vdi" --size 2048 --variant Fixed 2>$null
+& $v storagectl 'Linux testowy' --name SATA --add sata
+& $v storageattach 'Linux testowy' --storagectl SATA --port 0 --device 0 --type hdd --medium "$env:USERPROFILE\VirtualBox VMs\Linux testowy\dysk.vdi"
+Start-Process 'C:\Program Files\Oracle\VirtualBox\VirtualBox.exe'
+
+XPS
+XHOST

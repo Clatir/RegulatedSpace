@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> limit 280  [0.0 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pomiar.ps1  [28.4 s]
+w kwarantannie na C: 20092 rzeczy, okno otwarte: 4
+pierwszy wiersz: {"re":0,"ok":false,"code":"argument","error":"Nieczytelne polecenie."}
+init 12 ms
+rozgrzewka: pytanie 1925 ms: {"re":2,"ok":false,"code":"nie-wiadomo","error":"Nie wiadomo, gdzie jest ta rzecz: nie ma jej na podłączonych dyskach, a
+po restarcie 1: pytanie 3832 ms ("code":"nie-wiadomo")
+lista: 20092 rzeczy, pierwsza strona 3108 ms, cala 3274 ms
+razem od pytania do calej listy: 7113 ms
+po restarcie 2: pytanie 3747 ms ("code":"nie-wiadomo")
+lista: 20092 rzeczy, pierwsza strona 3207 ms, cala 3347 ms
+razem od pytania do calej listy: 7096 ms
+po restarcie 3: pytanie 3818 ms ("code":"nie-wiadomo")
+lista: 20092 rzeczy, pierwsza strona 3110 ms, cala 3239 ms
+razem od pytania do calej listy: 7059 ms
+bez restartu: lista: 20092 rzeczy, pierwsza strona 3056 ms, cala 3193 ms

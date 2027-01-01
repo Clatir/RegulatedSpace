@@ -1,0 +1,6 @@
+ps compare (gc C:\ProgramData\dowod\dz2.txt) (gc C:\ProgramData\dowod\dz3.txt) | fl; [IO.Directory]::GetFileSystemEntries('\\?\D:\Dziwne') | % {$n=$_.Substring(14); "$n  [$(($n.ToCharArray()|? {[int]$_ -ge 0xD800 -or [int]$_ -eq 0xFFFD}|%{'{0:X4}' -f [int]$_}) -join ' ')]"}
+klik 72 255
+czekaj 3
+klik 240 93
+czekaj 2
+zrzut

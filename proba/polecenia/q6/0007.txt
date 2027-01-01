@@ -1,0 +1,2 @@
+bez-zrzutu
+ps gc C:\rs\nap1.txt,C:\rs\nap1.err -Encoding UTF8

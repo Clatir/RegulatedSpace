@@ -1,0 +1,17 @@
+wroc zegar0
+siec on
+czekaj 15
+klik 72 85
+czekaj 3
+klik 451 106
+czekaj 15
+spokoj 120
+klik 72 187
+czekaj 8
+zrzut
+kolko 800 600 7
+czekaj 2
+zrzut
+kolko 800 600 7
+czekaj 2
+zrzut

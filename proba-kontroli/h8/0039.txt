@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [2.9 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\FileDigest.cs') | Out-Null …  [2.0 s]
+11712
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skroty.mjs') | Out-Null …  [1.9 s]
+2699
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [1.9 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-skroty2.ps1') | Out-Null …  [1.9 s]
+381
+> psu! Remove-Item C:\rs\out-skroty2.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy  …  [6.5 s]
+ruszylo

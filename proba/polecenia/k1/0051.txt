@@ -1,0 +1,5 @@
+klik 500 488
+czekaj 1
+klik 1387 796
+czekaj 2
+zrzut

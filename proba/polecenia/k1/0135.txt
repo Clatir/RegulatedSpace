@@ -1,0 +1,6 @@
+klik 928 219
+czekaj 3
+klik 75 153
+czekaj 2
+klik 58 85
+czekaj 6

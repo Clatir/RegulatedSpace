@@ -1,0 +1,9 @@
+bez-zrzutu
+limit 150
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 90 <<'XPS'
+defrag C: /L | select -last 4
+defrag D: /L | select -last 2
+
+XPS
+XHOST

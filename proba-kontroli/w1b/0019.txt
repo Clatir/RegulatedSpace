@@ -1,0 +1,27 @@
+> bez-zrzutu   [0.0 s]
+> limit 260  [0.0 s]
+> ps '@echo off …  [6.4 s]
+stare ustawienia: False, stara kopia: False
+
+windows-old: 0 s, {"re":3,"ok":false,"code":"blad","error":"Program pomocnika zakończył się błędem (kod 1)."}, zwolnione 0
+  x  1 tests\windows\system-czyszczenie.spec.ts:282:1 › a tool that Windows could not even start has done nothing, so the journal says nothing (1.2s)
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  -  1
+    + Received  + 13
+    - Array []
+    + Array [
+    +   Object {
+    +     "at": 1798818340204,
+    +     "bytes": 0,
+    +     "files": 0,
+    +     "id": "cd5062fc39224b2eb5258813f0be69e1",
+    +     "ok": false,
+    +     "path": null,
+    +     "summary": "Usuwanie poprzedniego Windowsa z dysku C: nie udało się w całości",
+    +     "undo": null,
+    +     "what": "czyszczenie",
+    +   },
+    + ]
+    > 110 |   if (summary === undefined) expect(after).toEqual(before)
+  1 failed
+KONIEC 1

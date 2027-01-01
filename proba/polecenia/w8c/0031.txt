@@ -1,0 +1,2 @@
+bez-zrzutu
+ps cmd /c 'start /b /wait /affinity 3 powershell -NoProfile -Command "[Environment]::ProcessorCount; [Environment]::Version.ToString()"'; [Environment]::ProcessorCount

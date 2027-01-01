@@ -1,0 +1,10 @@
+wroc z6
+czekaj 2
+ps Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\ProgramData\kier\zabij6.ps1','1500'; sleep 3; gc C:\ProgramData\kier\zabij6.txt
+klik 1374 825
+czekaj 5
+klik 1014 398
+czekaj 40
+spokoj 30
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan6.ps1

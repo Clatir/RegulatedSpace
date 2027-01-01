@@ -1,0 +1,27 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-siec3.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f …  [3.5 s]
+net : Wyst�pi� b��d systemu 85.
+At C:\rs\bieg-siec3.ps1:2 char:1
++ net use W: \\nas\dane nas12345 /user:nas /persistent:no 2>&1 | Out-St ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Wyst�pi� b��d systemu 85.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Nazwa lokalnego urz�dzenia jest ju� w u�yciu.
+
+
+lista 122.0615
+W:\male\ NTFS znaki False
+rozgrzewka watkow  8: 8904 ms listy, 47 ms wynik, procesor 14656
+watkow  8: 9276 ms listy, 26 ms wynik, procesor 14984
+watkow  4: 15493 ms listy, 23 ms wynik, procesor 19547
+watkow 16: 7390 ms listy, 13 ms wynik, procesor 12859
+watkow 32: 7063 ms listy, 14 ms wynik, procesor 12594
+watkow  8: 9793 ms listy, 15 ms wynik, procesor 16469
+watkow  4: 13990 ms listy, 19 ms wynik, procesor 16453
+watkow 16: 7560 ms listy, 23 ms wynik, procesor 13344
+watkow 32: 6280 ms listy, 38 ms wynik, procesor 10828
+36211 wezlow, 2878320 B, pominietych 0, bajtow 131072000
+KONIEC

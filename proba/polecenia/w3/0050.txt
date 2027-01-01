@@ -1,0 +1,4 @@
+klik 768 506
+czekaj 45
+zrzut
+psu Get-Process | ? { $_.Name -match 'Regulated|rs-|RS-|consent' } | select Name,Id,StartTime | ft -AutoSize | Out-String -Width 200; foreach($f in 'rs-agent.exe','rs-service.exe','rs-admin.exe','rs-setup.exe'){ foreach($d in 'C:\Users\Test\AppData\Local\Programs\regulated-space\resources\helper','C:\Program Files\RegulatedSpace','D:\bud\RegulatedSpace-claude-w-spis\release\win-unpacked\resources\helper'){ $p=Join-Path $d $f; if(Test-Path $p){ (Get-FileHash $p).Hash.Substring(0,12)+' '+$p } } }

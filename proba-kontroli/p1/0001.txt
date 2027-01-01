@@ -1,0 +1,20 @@
+> limit 100  [0.0 s]
+> ps $ProgressPreference='SilentlyContinue' …  [9.3 s]
+Microsoft Windows 11 Pro 10.0.26100 | Intel(R) Xeon(R) 6975P-C x 4 | 8 GB
+C: 3 NTFS 159 GB wolne 105 GB
+D: 3 NTFS 80 GB wolne 75 GB
+1 QEMU HARDDISK SSD SATA
+0 QEMU HARDDISK SSD SATA
+Defender: True node: C:\Program Files\nodejs\node.exe
+UAC: 5 konto PC-TEST$
+program: False
+> psu "konto psu $env:USERNAME $env:LOCALAPPDATA"; net use  [8.2 s]
+konto psu Test C:\Users\Test\AppData\Local
+Nowe połączenia zostaną zapamiętane.
+
+
+Stan       Lokalny     Zdalny                    Sieć
+
+-------------------------------------------------------------------------------
+OK           N:        \\nas\dane                Microsoft Windows Network
+Polecenie zostało wykonane pomyślnie.

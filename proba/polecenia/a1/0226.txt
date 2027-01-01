@@ -1,0 +1,8 @@
+limit 200
+klik 265 167
+czekaj 4
+zrzut
+ps & C:\ProgramData\dowod\obciaz.ps1
+klawisz ctrl-shift-f9
+czekaj 6
+zrzut

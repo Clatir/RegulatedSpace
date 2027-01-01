@@ -1,0 +1,10 @@
+> ps gcim Win32_Process -Filter "name='node.exe'" | ? { $_.CommandLine -like '*zad.mjs*' } | % { taskkill /PID $_.ProcessId /T /F }; taskkill /IM Regulated …  [0.7 s]
+SUCCESS: The process with PID 5396 (child process of PID 8324) has been terminated.
+SUCCESS: The process with PID 1496 (child process of PID 8324) has been terminated.
+SUCCESS: The process with PID 7436 (child process of PID 8324) has been terminated.
+SUCCESS: The process with PID 9308 (child process of PID 8324) has been terminated.
+SUCCESS: The process with PID 8324 (child process of PID 5112) has been terminated.
+SUCCESS: The process with PID 5148 (child process of PID 5112) has been terminated.
+SUCCESS: The process with PID 8932 (child process of PID 5112) has been terminated.
+SUCCESS: The process with PID 5112 (child process of PID 7940) has been terminated.
+> bez-zrzutu   [0.0 s]

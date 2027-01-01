@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\m6-test.txt -Encoding utf8 | Select-String "ok|x  |passed|failed|KONIEC|czekanie|punkt" | Select-Object -Last 30 | Out-String -Width 220

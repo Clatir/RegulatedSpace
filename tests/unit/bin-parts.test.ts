@@ -464,7 +464,7 @@ describe('programs', () => {
       engine: later(engine),
       history: createHistory({ file: join(dir, 'usage.json'), log: () => undefined }),
       settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
-      dataFolders: o.dataFolders ?? [],
+      dataFolders: (o.dataFolders ?? []).map((path) => ({ path, whose: 'konto' as const })),
       profile: 'C:\\Users\\Test',
       removed: async (path) => void went.push(path),
       ended: () => undefined,
@@ -616,7 +616,18 @@ describe('foldersOf', () => {
   // The paths of Windows are only made with „\\”: on Linux such a name is one folder, which is enough here.
   it('gives nothing for folders that cannot be read', async () => {
     mkdirSync(join(dir, 'x'))
-    expect(await foldersOf([join(dir, 'brak')], 'C:\\nie\\ma')).toEqual([])
+    expect(await foldersOf([{ path: join(dir, 'brak'), whose: 'konto' }], 'C:\\nie\\ma')).toEqual([])
+  })
+})
+
+describe('the root of a folder', () => {
+  it('goes with what lies in it, and with an installation there as well', async () => {
+    const root = { path: dir, whose: 'konto' as const }
+    mkdirSync(join(dir, 'x'))
+    expect(await foldersOf([root], `${dir}\\Programs\\x`)).toEqual([{ path: `${dir}\\x`, inside: [], root }])
+    mkdirSync(`${dir}\\Programs\\`, { recursive: true })
+    mkdirSync(join(`${dir}\\Programs\\`, 'x'))
+    expect(await foldersOf([root], `${dir}\\Programs\\x`)).toContainEqual({ path: `${dir}\\Programs\\x`, inside: [], root })
   })
 })
 

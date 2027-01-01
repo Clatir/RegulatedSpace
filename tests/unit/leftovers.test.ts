@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { builtInNote } from '@shared/builtin'
 import { CATALOG } from '@shared/catalog'
-import { browserProfile, type FolderAt, leftoversOf, simple } from '@shared/leftovers'
+import { browserProfile, type DataRoot, type FolderAt, leftoversOf, simple } from '@shared/leftovers'
 import type { ProgramEntry } from '@shared/programs'
 
 const program = (o: Partial<ProgramEntry>): ProgramEntry => ({ id: 'p', name: 'Edytor Pro 3.1 (x64)', publisher: 'Zielona Firma Sp. z o.o.', version: '3.1', source: 'windows', installedAt: null, folder: 'C:\\Program Files\\EdytorPro', executables: [], claimedBytes: null, canUninstall: true, builtIn: false, essential: null, ...o })
-const at = (path: string, inside: string[] = []): FolderAt => ({ path, inside })
 const LOCAL = 'C:\\Users\\Test\\AppData\\Local'
 const ROAMING = 'C:\\Users\\Test\\AppData\\Roaming'
+const ROOTS: DataRoot[] = [{ path: LOCAL, whose: 'konto' }, { path: ROAMING, whose: 'konto' }, { path: 'D:\\Roaming', whose: 'konto' }, { path: 'C:\\ProgramData', whose: 'wszyscy' }]
+const rootOf = (path: string): DataRoot => ROOTS.find((r) => path.startsWith(`${r.path}\\`))!
+const at = (path: string, inside: string[] = []): FolderAt => ({ path, inside, ...(rootOf(path) && { root: rootOf(path) }) })
 const paths = (gone: ProgramEntry, left: ProgramEntry[], folders: FolderAt[]): string[] => leftoversOf(gone, left, folders).map((l) => l.path)
 
 describe('simple', () => {
@@ -115,7 +117,39 @@ describe('a maker whose name many programs share (D59)', () => {
     const acrobat = program({ id: 'hklm64:{B}', name: 'Adobe Acrobat', publisher: 'Adobe', folder: null })
     expect(paths(acrobat, [], data)).toEqual(['C:\\ProgramData\\Adobe\\Acrobat'])
     // Installed for this account alone: another one may have a copy of its own, and Windows does not list it.
-    expect(paths({ ...acrobat, id: 'hkcu:{B}' }, [], data)).toEqual([])
+    for (const id of ['hkcu:{B}', 'store:Adobe.Acrobat_abc']) expect(paths({ ...acrobat, id }, [], data), id).toEqual([])
+  })
+  it('a name that holds the name of the folder protects it, whoever its maker is said to be', () => {
+    const roaming = [at(`${ROAMING}\\Adobe`, ['Acrobat', 'Lightroom'])]
+    const of = (name: string, publisher: string | null = 'Adobe') => program({ id: name, name, publisher, folder: null })
+    for (const [gone, stays] of [
+      [of('Adobe Acrobat (64-bit)'), of('Adobe Acrobat Reader DC', 'Adobe Systems Incorporated')],
+      [of('Adobe Acrobat (64-bit)'), of('Adobe Acrobat Reader DC', null)],
+      [of('Adobe Lightroom'), of('Adobe Photoshop Lightroom Classic CC', 'Adobe Systems Incorporated')]
+    ] as const) {
+      expect(paths(gone, [], roaming), gone.name).toHaveLength(1)
+      expect(paths(gone, [stays], roaming), stays.name).toEqual([])
+      expect(leftoversOf(gone, [], roaming, [{ name: stays.name, publisher: stays.publisher, folder: null }]), stays.name).toEqual([])
+    }
+  })
+  it('the same holds for the other ways a folder is found by its name', () => {
+    const gone = program({ folder: null })
+    const other = (name: string, publisher: string | null) => program({ id: 'q', name, publisher, folder: null })
+    // Named as the program.
+    expect(paths(gone, [other('Nowy Edytor Pro dla szkół', null)], [at(`${ROAMING}\\Edytor Pro`)])).toEqual([])
+    // In the folder of its maker, which another program writes differently or only has in its name.
+    const made = [at(`${ROAMING}\\Zielona Firma`, ['EdytorPro'])]
+    expect(paths(gone, [], made)).toHaveLength(1)
+    for (const left of [other('Kalkulator', 'Zielona Firma Systems'), other('Kalkulator', 'Zielona'), other('Zielona Firma Kalkulator', null)]) expect(paths(gone, [left], made), `${left.name} ${left.publisher}`).toEqual([])
+    // The profile of a browser is known and not guessed: what only has the name of the browser does not use it.
+    expect(paths(chrome, [other('Chrome Remote Desktop Host', 'Google LLC')], [google])).toHaveLength(1)
+  })
+  it('of a program of one account it says that a folder of everyone may be somebody else’s, and still shows it', () => {
+    const shared = [at('C:\\ProgramData\\Edytor Pro'), at('C:\\ProgramData\\Zielona Firma', ['EdytorPro']), at(`${LOCAL}\\Edytor Pro`)]
+    const why = (id: string): string[] => leftoversOf(program({ id, folder: null }), [], shared).map((l) => l.why)
+    const doubt = 'Mogą z tego korzystać inne konta tego komputera.'
+    for (const id of ['hkcu:Edytor', 'store:Edytor_abc']) expect(why(id).map((w) => w.includes(doubt)), id).toEqual([true, true, false])
+    expect(why('hklm64:Edytor').map((w) => w.includes(doubt))).toEqual([false, false, false])
   })
 })
 
@@ -132,6 +166,22 @@ describe('the profile of a browser', () => {
     expect(leftoversOf(gone, [], [at(maker, ['Inny', folder])])).toEqual([{ path: `${maker}\\${folder}`, why: expect.stringContaining('przeglądark'), personal: 'przegladarka' }])
     expect(leftoversOf(gone, [{ ...gone, id: 'q' }], [at(maker, ['Inny', folder])])).toEqual([])
   })
+  it.each([
+    ['Google Chrome Canary', 'Google LLC', `${LOCAL}\\Google`, 'Chrome SxS'],
+    ['Opera developer 131.0.5846.0', 'Opera Software', `${ROAMING}\\Opera Software`, 'Opera Developer']
+  ])('%s', (name, publisher, maker, folder) => {
+    const gone = browser(name, publisher)
+    const folders = [at(maker, ['Chrome', 'Opera Stable', folder])]
+    expect(leftoversOf(gone, [], folders)).toMatchObject([{ path: `${maker}\\${folder}`, personal: 'przegladarka' }])
+    expect(leftoversOf(gone, [{ ...gone, id: 'q' }], folders)).toEqual([])
+  })
+  it('is known by the root it lies in: Windows lets a person move AppData to another disk', () => {
+    const firefox = browser('Mozilla Firefox (x64 pl)', 'Mozilla')
+    expect(leftoversOf(firefox, [], [at('D:\\Roaming\\Mozilla', ['Firefox'])])).toMatchObject([{ path: 'D:\\Roaming\\Mozilla\\Firefox', personal: 'przegladarka' }])
+    expect(leftoversOf(program({ folder: null }), [], [at('D:\\Roaming\\Edytor Pro')])[0]!.why).toContain('Mogą tu być Twoje zapisy i ustawienia.')
+    // A folder with such words in its path that is none of those roots.
+    expect(leftoversOf(program({ folder: 'D:\\AppData\\Local\\EdytorPro' }), [], [at('D:\\AppData\\Local\\EdytorPro')])[0]!.why).toContain('jeśli program trzymał je u siebie')
+  })
   it('Vivaldi has no folder of a maker around it', () => {
     expect(leftoversOf(browser('Vivaldi', 'Vivaldi Technologies AS', `${LOCAL}\\Vivaldi`), [], [at(`${LOCAL}\\Vivaldi`), at(`${LOCAL}\\Vivaldi`, ['Application', 'User Data'])])).toEqual([{ path: `${LOCAL}\\Vivaldi`, why: expect.any(String), personal: 'przegladarka' }])
   })
@@ -145,7 +195,7 @@ describe('the profile of a browser', () => {
   it('knows every browser whose files „Czyszczenie” knows', () => {
     const places = CATALOG.filter((c) => c.family === 'Przeglądarki').flatMap((c) => c.places)
     expect(places.length).toBeGreaterThan(10)
-    for (const p of places) expect(browserProfile(p.replace('%LOCALAPPDATA%', LOCAL).replace('%APPDATA%', ROAMING).replace('\\Opera Software\\*', '\\Opera Software\\Opera Stable').split('\\').slice(0, 7).join('\\')), p).toBe(true)
+    for (const p of places) expect(browserProfile(p.replace('%LOCALAPPDATA%', LOCAL).replace('%APPDATA%', ROAMING).replace('\\Opera Software\\*', '\\Opera Software\\Opera Stable').split('\\').slice(0, 7).join('\\'), rootOf(p.replace('%LOCALAPPDATA%', LOCAL).replace('%APPDATA%', ROAMING))), p).toBe(true)
   })
 })
 

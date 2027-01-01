@@ -6,6 +6,7 @@ import { powerSaveBlocker } from 'electron'
 import type { RsApi } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import type { Identity } from '@shared/identity'
+import type { DataRoot } from '@shared/leftovers'
 import { join } from 'node:path'
 import { createAwake } from './awake'
 import { createBin } from './quarantine'
@@ -80,7 +81,10 @@ export interface Features {
   files: FilesFeature
 }
 
-const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA, env.PROGRAMDATA].filter((x): x is string => !!x)
+const dataFolders = (env: NodeJS.ProcessEnv): DataRoot[] => [
+  ...[env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA].flatMap((path) => (path ? [{ path, whose: 'konto' as const }] : [])),
+  ...(env.PROGRAMDATA ? [{ path: env.PROGRAMDATA, whose: 'wszyscy' as const }] : [])
+]
 
 export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)

@@ -1,0 +1,3 @@
+klik 307 265
+kolko 714 600 30
+czekaj 2

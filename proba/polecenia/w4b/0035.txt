@@ -1,0 +1,17 @@
+ps sc.exe config RegulatedSpaceHelper start= demand
+klik 703 696
+czekaj 1
+klik 170 289
+czekaj 6
+klik 290 216
+czekaj 1
+klik 1083 216
+czekaj 14
+zrzut
+klik 170 221
+czekaj 5
+klik 1286 790
+czekaj 8
+spokoj 30
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan2.ps1 3000

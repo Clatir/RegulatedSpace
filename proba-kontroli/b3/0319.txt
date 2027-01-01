@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12060
+> ps $env:N='500' …  [184.8 s]
+{"round":0,"scen":"small","build":"base","n":500,"measure":111,"put":3667,"putParts":[[40,463],[80,621],[160,1040],[200,1244],[20,300]],"list":63,"listFirst":63,"restore":1005,"restoreParts":[[40,119],[80,152],[160,293],[200,360],[20,79]],"ticket":69,"purge":315}
+{"round":0,"scen":"small","build":"n19","n":500,"measure":104,"put":1744,"putParts":[[40,363],[80,275],[160,452],[200,563],[20,91]],"list":62,"listFirst":62,"restore":936,"restoreParts":[[40,98],[80,144],[160,294],[200,357],[20,42]],"ticket":81,"purge":309}
+{"round":1,"scen":"small","build":"n19","n":500,"measure":109,"put":1805,"putParts":[[40,363],[80,343],[160,446],[200,550],[20,102]],"list":73,"listFirst":73,"restore":1006,"restoreParts":[[40,97],[80,193],[160,317],[200,353],[20,45]],"ticket":71,"purge":306}
+{"round":1,"scen":"small","build":"base","n":500,"measure":116,"put":3829,"putParts":[[40,486],[80,662],[160,1107],[200,1290],[20,284]],"list":94,"listFirst":94,"restore":1006,"restoreParts":[[40,115],[80,147],[160,307],[200,371],[20,66]],"ticket":67,"purge":286}
+{"round":2,"scen":"small","build":"base","n":500,"measure":105,"put":3784,"putParts":[[40,501],[80,630],[160,1069],[200,1284],[20,300]],"list":74,"listFirst":74,"restore":991,"restoreParts":[[40,117],[80,174],[160,285],[200,364],[20,51]],"ticket":70,"purge":286}
+{"round":2,"scen":"small","build":"n19","n":500,"measure":112,"put":1741,"putParts":[[40,364],[80,252],[160,442],[200,584],[20,99]],"list":93,"listFirst":93,"restore":943,"restoreParts":[[40,96],[80,155],[160,299],[200,332],[20,60]],"ticket":64,"purge":295}
+{"round":3,"scen":"small","build":"n19","n":500,"measure":106,"put":1823,"putParts":[[40,379],[80,271],[160,504],[200,577],[20,92]],"list":86,"listFirst":86,"restore":1259,"restoreParts":[[40,95],[80,173],[160,336],[200,579],[20,76]],"ticket":66,"purge":317}
+{"round":3,"scen":"small","build":"base","n":500,"measure":103,"put":3883,"putParts":[[40,463],[80,617],[160,1107],[200,1326],[20,370]],"list":96,"listFirst":96,"restore":1050,"restoreParts":[[40,93],[80,155],[160,295],[200,385],[20,121]],"ticket":65,"purge":278}
+{"round":4,"scen":"small","build":"base","n":500,"measure":101,"put":3684,"putParts":[[40,478],[80,611],[160,1042],[200,1257],[20,297]],"list":96,"listFirst":96,"restore":942,"restoreParts":[[40,101],[80,158],[160,285],[200,348],[20,50]],"ticket":81,"purge":279}
+{"round":4,"scen":"small","build":"n19","n":500,"measure":120,"put":1700,"putParts":[[40,347],[80,264],[160,444],[200,550],[20,95]],"list":120,"listFirst":120,"restore":909,"restoreParts":[[40,88],[80,173],[160,252],[200,342],[20,54]],"ticket":65,"purge":297}
+{"round":5,"scen":"small","build":"n19","n":500,"measure":113,"put":1858,"putParts":[[40,370],[80,261],[160,479],[200,604],[20,143]],"list":118,"listFirst":118,"restore":973,"restoreParts":[[40,112],[80,167],[160,303],[200,350],[20,42]],"ticket":71,"purge":288}
+{"round":5,"scen":"small","build":"base","n":500,"measure":120,"put":3756,"putParts":[[40,458],[80,634],[160,1051],[200,1310],[20,303]],"list":116,"listFirst":116,"restore":926,"restoreParts":[[40,87],[80,144],[160,290],[200,333],[20,71]],"ticket":72,"purge":295}
+{"round":6,"scen":"small","build":"base","n":500,"measure":100,"put":3736,"putParts":[[40,462],[80,660],[160,1076],[200,1249],[20,289]],"list":113,"listFirst":113,"restore":953,"restoreParts":[[40,114],[80,144],[160,272],[200,374],[20,49]],"ticket":74,"purge":280}
+{"round":6,"scen":"small","build":"n19","n":500,"measure":111,"put":1652,"putParts":[[40,346],[80,243],[160,434],[200,541],[20,88]],"list":114,"listFirst":114,"restore":876,"restoreParts":[[40,71],[80,147],[160,263],[200,357],[20,39]],"ticket":75,"purge":281}

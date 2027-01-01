@@ -1,0 +1,40 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 4 | % { $_.Substring(0, [Math]::Min(900, $_.Length)) } …  [13.4 s]
+02:30:58.916 cisza po 3523 ms
+02:32:35.698 cisza po 3525 ms
+02:36:15.326 cisza po 4545 ms
+02:40:03.304 cisza po 6042 ms
+
+Filter Name                     Num Instances    Altitude    Frame
+------------------------------  -------------  ------------  -----
+bindflt                                 1       409800         0
+WdFilter                                4       328010         0
+storqosflt                              0       244000         0
+wcifs                                   0       189900         0
+PrjFlt                                  0       189800         0
+CldFlt                                  0       180451         0
+bfs                                     6       150000         0
+FileCrypt                               0       141100         0
+luafv                                   1       135000         0
+UnionFS                                 0       130850         0
+npsvctrig                               1        46000         0
+Wof                                     1        40700         0
+
+Name              Id       CPU
+----              --       ---
+rs-service      2512 68,640625
+System             4 32,671875
+svchost         5460 31,890625
+WindowsTerminal 9748    12,375
+RegulatedSpace  7556   9,90625
+svchost         2676  8,421875
+narz            6180    6,9375
+explorer        2404  6,421875
+
+
+
+The volume state is: 0 (8dot3 name creation is ENABLED)
+The registry state is: 2 (Per volume setting - the default)
+
+Based on the above settings, 8dot3 name creation is ENABLED on "C:"
+pliki w odn: 3317
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,5 @@
+> ps mkdir C:\ProgramData\kier -Force | Out-Null; [IO.File]::WriteAllBytes('C:\ProgramData\kier\stan2.ps1',[Convert]::FromBase64String('JG09R2V0LU1wQ29tcHV …  [13.8 s]
+plat 4.18.23110.3 sig 1.469.65.0 RT True
+uptime 00:39:39.7218046  build 10.0.26100.0.4349
+cpu razem 79 %: svchost 45,1, MsMpEng 21,2, System 8,0, svchost 1,0, SearchIndexer 0,9
+kopia+uruchomienie whoami.exe [ms]: 119+122, 1+75, 2+104, 5+76, 1+45, 1+44

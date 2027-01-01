@@ -1,0 +1,26 @@
+> klik 745 253  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 170 289  [0.4 s]
+> czekaj 3  [3.0 s]
+> klik 290 216  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> klik 1085 216  [0.3 s]
+> czekaj 9  [9.0 s]
+> zrzut   [0.1 s]
+> host ls -A /proba/s415/zwykly /proba/s420/pelny /proba/s48/zwykly; rm -rf /proba/nas/Kopie/Du*  [0.1 s]
+/proba/s415/zwykly:
+Album
+Duży
+jeden plik.bin
+
+/proba/s420/pelny:
+Projekt
+
+/proba/s48/zwykly:
+Album
+> klik 145 119  [0.4 s]
+> czekaj 2  [2.0 s]
+> klik 675 200  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

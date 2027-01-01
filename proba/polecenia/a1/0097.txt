@@ -1,0 +1,13 @@
+host rm -rf "$DYSKI/nas/Kopie/"~Reg*; ls -la $DYSKI/nas/Kopie
+klik 1021 157
+czekaj 3
+tekst N:\Kopie
+klawisz enter
+czekaj 2
+klawisz enter
+czekaj 5
+zrzut
+host date +%T; ls -la --time-style=full-iso $DYSKI/nas/Kopie; smbstatus -L 2>/dev/null | tail -12
+czekaj 35
+zrzut
+host date +%T; ls -la --time-style=full-iso $DYSKI/nas/Kopie; smbstatus -L 2>/dev/null | tail -12

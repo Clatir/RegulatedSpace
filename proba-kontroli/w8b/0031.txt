@@ -1,0 +1,56 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-reszta2.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.3 s]
+3a973666 Lista zmian: dymki przy otwartym oknie
+programow 4
+testowych 4
+=== s11 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 677 ms, rs-admin 4530 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 134 ms, rs-admin 3438 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (46.0s)
+
+  1 passed (47.7s)
+=== base tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 945 ms, rs-admin 4331 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 130 ms, rs-admin 3728 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (48.0s)
+
+  1 passed (49.7s)
+=== p15 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 654 ms, rs-admin 4230 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 136 ms, rs-admin 3485 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (45.2s)
+
+  1 passed (47.0s)
+=== s11 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 628 ms, rs-admin 4346 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 135 ms, rs-admin 3395 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (45.8s)
+
+  1 passed (47.5s)
+=== base tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 655 ms, rs-admin 4352 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 131 ms, rs-admin 3357 ms
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (46.1s)
+
+  1 passed (47.7s)
+=== p15 tests/windows/system-czyszczenie-czas.spec.ts
+
+Running 1 test using 1 worker
+
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 911 ms, rs-admin 4470 ms

@@ -1,0 +1,22 @@
+klik 1010 271
+czekaj 5
+klik 825 611
+czekaj 4
+zrzut
+klawisz esc
+czekaj 1
+klik 400 256
+czekaj 1
+klik 1098 822
+czekaj 4
+ps & C:\ProgramData\dowod\odcisk.ps1 'D:\Archiwum' C:\ProgramData\dowod\arch2.txt; gci D:\ -force | select Name
+zrzut
+klik 72 85
+czekaj 3
+klik 650 150
+czekaj 2
+klik 400 392
+czekaj 1
+klik 1315 822
+czekaj 3
+zrzut

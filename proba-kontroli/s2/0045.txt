@@ -1,0 +1,154 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -match '^::error' } | % { $_.Replace('%0A',"`n").Replace('%3A',':').Replace('%2C',',') } | Ou …  [0.3 s]
+::error file=tests\windows\system-przenoszenie-siec.spec.ts,title=tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place,line=559,col=41::  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+    Error: N:\Mały → \\127.0.0.1\rs-near\Mały\Pusty\x
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "odmowa",
+    +   "code": "blad",
+        "ok": false,
+      }
+
+      557 |     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+    > 559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+          |                                         ^
+      560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+      561 |     }
+      562 |   }
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:559:41
+::error file=tests\windows\system-przenoszenie-siec.spec.ts,title=tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place,line=560,col=55::  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+    Error: N:\Mały → \\127.0.0.1\rs-near\Mały\Pusty\x
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "trafiłaby do samej siebie"
+    Received string:    "Dysk \\\\127.0.0.1\\rs-near nie odpowiada. The network path was not found."
+
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+      559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+    > 560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+          |                                                       ^
+      561 |     }
+      562 |   }
+      563 |   expect(readdirSync(`${near}\\Pusty`)).toEqual(['W środku'])
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:560:55
+::error file=tests\windows\system-przenoszenie-siec.spec.ts,title=tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place,line=559,col=41::  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+    Error: N:\Mały → \\127.0.0.1\rs-near\Mały\Pusty\x
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "odmowa",
+    +   "code": "blad",
+        "ok": false,
+      }
+
+      557 |     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+    > 559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+          |                                         ^
+      560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+      561 |     }
+      562 |   }
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:559:41
+::error file=tests\windows\system-przenoszenie-siec.spec.ts,title=tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place,line=560,col=55::  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+    Error: N:\Mały → \\127.0.0.1\rs-near\Mały\Pusty\x
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "trafiłaby do samej siebie"
+    Received string:    "Dysk \\\\127.0.0.1\\rs-near nie odpowiada. The network path was not found."
+
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+      559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+    > 560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+          |                                                       ^
+      561 |     }
+      562 |   }
+      563 |   expect(readdirSync(`${near}\\Pusty`)).toEqual(['W środku'])
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:560:55
+::error file=tests\windows\system-przenoszenie-siec.spec.ts,title=tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place,line=559,col=41::  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+    Error: N:\Mały → \\127.0.0.1\rs-near\x
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "odmowa",
+    +   "code": "blad",
+        "ok": false,
+      }
+
+      557 |     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+    > 559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+          |                                         ^
+      560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+      561 |     }
+      562 |   }
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:559:41
+::error file=tests\windows\system-przenoszenie-siec.spec.ts,title=tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place,line=560,col=55::  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+    Error: N:\Mały → \\127.0.0.1\rs-near\x
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ten sam dysk"
+    Received string:    "Dysk \\\\127.0.0.1\\rs-near nie odpowiada. The network path was not found."
+
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+      559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+    > 560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+          |                                                       ^
+      561 |     }
+      562 |   }
+      563 |   expect(readdirSync(`${near}\\Pusty`)).toEqual(['W środku'])
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:560:55
+::error file=tests\windows\system-przenoszenie-siec.spec.ts,title=tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place,line=559,col=41::  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+    Error: N:\Mały → \\127.0.0.1\rs-near\x
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "code": "odmowa",
+    +   "code": "blad",
+        "ok": false,
+      }
+
+      557 |     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+    > 559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+          |                                         ^
+      560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+      561 |     }
+      562 |   }
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:559:41
+::error file=tests\windows\system-przenoszenie-siec.spec.ts,title=tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place,line=560,col=55::  1) tests\windows\system-przenoszenie-siec.spec.ts:531:1 › network: one place under two names is one place 
+    Error: N:\Mały → \\127.0.0.1\rs-near\x
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "ten sam dysk"
+    Received string:    "Dysk \\\\127.0.0.1\\rs-near nie odpowiada. The network path was not found."
+
+      558 |     for (const r of [await check(path, to), await move(path, to)]) {
+      559 |       expect.soft(r, `${path} → ${to}`).toMatchObject({ ok: false, code: 'odmowa' })
+    > 560 |       expect.soft(String(r.error), `${path} → ${to}`).toContain(why)
+          |                                                       ^
+      561 |     }
+      562 |   }
+      563 |   expect(readdirSync(`${near}\\Pusty`)).toEqual(['W środku'])
+        at C:\rs\nowe2\tests\windows\system-przenoszenie-siec.spec.ts:560:55

@@ -1,0 +1,4 @@
+klik 1031 315
+czekaj 8
+zrzut
+ps gci C:\Users\Test\Documents\Otwarte -Recurse | % FullName; 'D:'; gci D:\ -Force | % FullName

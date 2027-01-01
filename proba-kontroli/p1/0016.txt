@@ -1,0 +1,14 @@
+> ps function P { $h=@{}; gcim Win32_Process | % { $h["$($_.Name) $($_.ProcessId)"]=@([double]$_.WriteTransferCount,[double]$_.ReadTransferCount,[double]($ …  [18.4 s]
+
+System Idle Process 0       0     0 59,45
+powershell.exe 3988      0,07     0  0,14
+Discord.exe 8360            0     0  0,08
+System 4                 0,07     0  0,05
+MsMpEng.exe 4172            0     0  0,06
+WmiPrvSE.exe 10968          0     0  0,05
+steam.exe 9388              0     0  0,05
+steamwebhelper.exe 9444     0     0  0,03
+services.exe 916            0     0  0,03
+> ps C:\pomiar\narz.exe cisza CD 20  [3.7 s]
+cisza po 2543 ms
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,20 @@
+klik 400 480
+czekaj 1
+wytnij 176 740 1264 112
+klik 300 335 3
+tekst RegulatedSpace-Setup
+czekaj 2
+klik 600 430
+czekaj 1
+zrzut
+klik 300 335 3
+tekst explorer.exe
+czekaj 2
+klik 600 430
+czekaj 1
+zrzut
+klik 492 293
+czekaj 2
+zrzut
+klik 388 293
+czekaj 2

@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\m5-test.txt -Tail 12 | Out-String -Width 300  [0.2 s]
+
+Running 95 tests using 1 worker
+
+  ok  1 tests\windows\quarantine.spec.ts:339:1 â€º folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy (2.2s)
+  ok  2 tests\windows\quarantine.spec.ts:383:1 â€º pojedynczy plik: tylko do odczytu, ze strumieniem, z krÃ³tkÄ… nazwÄ… i z drugÄ… nazwÄ… gdzie indziej (2.0s)
+  ok  3 tests\windows\quarantine.spec.ts:406:1 â€º lista mÃ³wi, Å¼e miejsce nie wrÃ³ci w caÅ‚oÅ›ci, gdy plik ma drugÄ… nazwÄ™ poza folderem (1.4s)
+  ok  4 tests\windows\quarantine.spec.ts:422:1 â€º przywrÃ³cenie niczego nie nadpisuje i odtwarza brakujÄ…ce foldery z ich prawami (4.0s)

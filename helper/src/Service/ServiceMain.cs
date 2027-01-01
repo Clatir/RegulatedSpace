@@ -13,6 +13,7 @@ namespace RegulatedSpace
             Hardening.Apply();
 #if RS_TEST
             if (args.Length == 2 && args[0] == "selftest-guard") return GuardSelfTest.Run(args[1]);
+            if (args.Length == 4 && args[0] == "selftest-flush") return FlushSelfTest.Run(args[1], args[2], args[3]);
 #endif
             return ServiceHost.Run(new HelperService()) ? 0 : ExitCode.Arguments;
         }

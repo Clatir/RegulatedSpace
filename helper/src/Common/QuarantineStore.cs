@@ -486,11 +486,19 @@ namespace RegulatedSpace
             return Entries(items);
         }
 
+        /// <summary>
+        /// Held by whoever adds a name to a folder or takes one away while many threads do so in the same folder. NTFS lets in one at
+        /// a time, and those who queue there wait many times longer than it would take them all one after another.
+        /// </summary>
+        static readonly object Turn = new object();
+
         public QuarantineEntry Create()
         {
             QuarantineEntry e = new QuarantineEntry();
             e.Id = Guid.NewGuid().ToString("N");
-            int status = NtFile.Open(folder, e.Id, Look, NtFile.FILE_CREATE, FolderOptions, Native.SHARE_ALL, Folders.Descriptor(Rights), out e.Folder);
+            byte[] rights = Folders.Descriptor(Rights);
+            int status;
+            lock (Turn) status = NtFile.Open(folder, e.Id, Look, NtFile.FILE_CREATE, FolderOptions, Native.SHARE_ALL, rights, out e.Folder);
             if (status < 0) throw NtFile.Error(status, "wpis kwarantanny");
             return e;
         }
@@ -641,8 +649,10 @@ namespace RegulatedSpace
             }
             e.Folder.Dispose();
             SafeFileHandle h;
-            if (NtFile.Open(folder, e.Id, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, null, out h) < 0) return;
-            using (h) if (NtFile.DeleteNow(h) < 0) Log.Warn("wpis kwarantanny " + e.Id + " nie jest pusty");
+            int status = NtFile.Open(folder, e.Id, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, null, out h);
+            if (status < 0) return;
+            using (h) lock (Turn) status = NtFile.DeleteNow(h);
+            if (status < 0) Log.Warn("wpis kwarantanny " + e.Id + " nie jest pusty");
         }
 
         /// <summary>Counted under the name the thing had before, so that its files with more names count as they did there.</summary>
@@ -743,16 +753,17 @@ namespace RegulatedSpace
         /// <summary>Written and on the disk when it returns the open file; the caller closes it.</summary>
         public static FileStream Create(SafeFileHandle folder, string name, byte[] content)
         {
-            return Create(folder, name, content, true, 0);
-        }
-
-        /// <summary>
-        /// Sent to the disk, and there for sure as soon as `Create` or `Flush(true)` for another file of this disk returns: of two
-        /// files that have to be there before a third step only the last one needs the disk to empty its memory.
-        /// </summary>
-        public static void Before(SafeFileHandle folder, string name, byte[] content)
-        {
-            Create(folder, name, content, false, NtFile.FILE_WRITE_THROUGH).Dispose();
+            FileStream f = Sent(folder, name, content);
+            try
+            {
+                DiskFlush.Lasting(f.SafeFileHandle);
+                return f;
+            }
+            catch
+            {
+                f.Dispose();
+                throw;
+            }
         }
 
         /// <summary>
@@ -761,22 +772,27 @@ namespace RegulatedSpace
         /// </summary>
         public static void Mark(SafeFileHandle folder, string name, byte[] content)
         {
-            Create(folder, name, content, false, 0).Dispose();
+            Made(folder, name, content, false).Dispose();
         }
 
-        static FileStream Create(SafeFileHandle folder, string name, byte[] content, bool lasting, uint more)
+        /// <summary>Written and not waited for: for whoever waits for several files at once (DiskFlush.Lasting). The caller closes it.</summary>
+        public static FileStream Sent(SafeFileHandle folder, string name, byte[] content) { return Made(folder, name, content, true); }
+
+        static FileStream Made(SafeFileHandle folder, string name, byte[] content, bool apart)
         {
             // Named, because Windows makes Administrators the owner of what its own account creates, and `Read` tells the two apart.
             // The rights come from the folder.
             string rights = System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem ? "O:SYG:SY" : "O:BAG:BA";
             SafeFileHandle h;
-            int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, Options | more, 1, Folders.Descriptor(rights), out h);
+            const uint access = Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES;
+            int status = apart ? NtFile.OpenApart(folder, name, access, NtFile.FILE_CREATE, Options, 1, Folders.Descriptor(rights), content.Length, out h)
+                : NtFile.Open(folder, name, access, NtFile.FILE_CREATE, Options, 1, Folders.Descriptor(rights), out h);
             if (status < 0) throw NtFile.Error(status, name);
             FileStream f = new FileStream(h, FileAccess.Write, 1, false);
             try
             {
                 f.Write(content, 0, content.Length);
-                f.Flush(lasting);
+                f.Flush();
                 return f;
             }
             catch

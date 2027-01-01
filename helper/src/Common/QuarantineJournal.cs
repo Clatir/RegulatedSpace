@@ -178,7 +178,7 @@ namespace RegulatedSpace
                 if (saved >= line) return;
                 long all;
                 lock (Gate) all = added;
-                using (FileStream f = Opened(FileMode.Open)) f.Flush(true);
+                using (FileStream f = Opened(FileMode.Open)) DiskFlush.Lasting(f.SafeFileHandle);
                 saved = all;
             }
         }

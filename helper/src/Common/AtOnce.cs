@@ -24,7 +24,10 @@ namespace RegulatedSpace
         /// Returns once all of it is done. `work` gets the place of a thing on the list and may touch nothing the others touch. The
         /// first failure ends it and is thrown here. Threads of its own: those of the pool come one in half a second.
         /// </summary>
-        public static void Each(int count, Action<int> work)
+        public static void Each(int count, Action<int> work) { Each(count, Most, work); }
+
+        /// <summary>`most` threads: more than usual are worth it only for work that mainly waits for the disk, all of it for the same thing.</summary>
+        public static void Each(int count, int most, Action<int> work)
         {
             int next = -1;
             Exception failed = null;
@@ -34,10 +37,10 @@ namespace RegulatedSpace
                 catch (Exception e) { Interlocked.CompareExchange(ref failed, e, null); }
             };
             // With room for all of them: a thread that runs is on the list whatever happens next.
-            List<Thread> threads = new List<Thread>(Most);
+            List<Thread> threads = new List<Thread>(most);
             try
             {
-                for (int i = 1; i < Math.Min(count, Most); i++)
+                for (int i = 1; i < Math.Min(count, most); i++)
                     try
                     {
                         Thread t = new Thread(go);

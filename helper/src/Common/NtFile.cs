@@ -62,7 +62,7 @@ namespace RegulatedSpace
         }
 
         [DllImport("ntdll.dll")]
-        static extern int NtCreateFile(out SafeFileHandle handle, uint access, ref OBJECT_ATTRIBUTES attributes, out IO_STATUS_BLOCK io, IntPtr allocation, uint fileAttributes, uint share, uint disposition, uint options, IntPtr ea, uint eaLength);
+        static extern int NtCreateFile(out SafeFileHandle handle, uint access, ref OBJECT_ATTRIBUTES attributes, out IO_STATUS_BLOCK io, ref long allocation, uint fileAttributes, uint share, uint disposition, uint options, IntPtr ea, uint eaLength);
         [DllImport("ntdll.dll")]
         static extern int NtSetInformationFile(SafeFileHandle file, out IO_STATUS_BLOCK io, byte[] info, int length, int infoClass);
         [DllImport("ntdll.dll")]
@@ -84,16 +84,25 @@ namespace RegulatedSpace
         /// </summary>
         public static int Open(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, out SafeFileHandle handle)
         {
-            return Open(root, name, access, disposition, options, share, security, OBJ_CASE_INSENSITIVE, out handle);
+            return Open(root, name, access, disposition, options, share, security, OBJ_CASE_INSENSITIVE, 0, out handle);
+        }
+
+        /// <summary>
+        /// A file to be waited for with others (DiskFlush): it gets its place on the disk at once, for at least a cluster. A small one
+        /// would lie in the file table otherwise, and to send it the disk first has to take the log of NTFS: for each file again.
+        /// </summary>
+        public static int OpenApart(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, int bytes, out SafeFileHandle handle)
+        {
+            return Open(root, name, access, disposition, options, share, security, OBJ_CASE_INSENSITIVE, Math.Max(4096, bytes), out handle);
         }
 
         /// <summary>For a name read from the folder itself: in a folder where „a” and „A” are two files, it is this one.</summary>
         public static int OpenExact(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, out SafeFileHandle handle)
         {
-            return Open(root, name, access, disposition, options, share, null, 0, out handle);
+            return Open(root, name, access, disposition, options, share, null, 0, 0, out handle);
         }
 
-        static int Open(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, uint letterCase, out SafeFileHandle handle)
+        static int Open(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, uint letterCase, long allocation, out SafeFileHandle handle)
         {
             byte[] text = Raw(name);
             if (text.Length > 65532) { handle = null; return STATUS_OBJECT_NAME_INVALID; }
@@ -123,7 +132,7 @@ namespace RegulatedSpace
                     oa.SecurityDescriptor = securityPin.AddrOfPinnedObject();
                 }
                 IO_STATUS_BLOCK io;
-                int status = NtCreateFile(out handle, access | Native.SYNCHRONIZE, ref oa, out io, IntPtr.Zero, 0x80, share, disposition, options | FILE_SYNCHRONOUS_IO_NONALERT, IntPtr.Zero, 0);
+                int status = NtCreateFile(out handle, access | Native.SYNCHRONIZE, ref oa, out io, ref allocation, 0x80, share, disposition, options | FILE_SYNCHRONOUS_IO_NONALERT, IntPtr.Zero, 0);
                 if (status < 0)
                 {
                     if (handle != null) handle.SetHandleAsInvalid();

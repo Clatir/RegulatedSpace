@@ -3114,6 +3114,74 @@ test('zmyślona bardzo długa ścieżka: odmowa od razu, a usługa nie bierze na
   expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
 })
 
+test('wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu', () => {
+  test.setTimeout(5 * 60_000)
+  const disk = 'D:\\rs-zrzut.vhd', image = 'D:\\rs-zrzut-obraz.vhd', letter = 'V'
+  // The fixed kind: the disk as it is and one sector of its own at the end, so an image of the disk is a disk as well.
+  const text = (i: number): string => `opis ${i} `.padEnd(i % 3 === 0 ? 40 : i % 3 === 1 ? 700 + i * 7 : 5000 + i * 31, String.fromCharCode(97 + (i % 26)))
+  const read = (path: string): string | undefined => (existsSync(path) ? readFileSync(path, 'latin1') : undefined)
+  detach(disk)
+  detach(image)
+  try {
+    diskpart([`create vdisk file=${disk} maximum=80 type=fixed`])
+    copyFileSync(disk, image)
+    diskpart([`select vdisk file=${disk}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', `assign letter=${letter}`])
+    const number = ps(`(Get-Partition -DriveLetter ${letter}).DiskNumber`)
+    const r = run(exe('helper-test', 'rs-service'), ['selftest-flush', `${letter}:`, `\\\\.\\PhysicalDrive${number}`, image])
+    expect(r.code, r.out).toBe(0)
+    say(`wspólne czekanie na dysk: ${r.out.trim()}`)
+    const n = JSON.parse(r.out) as Record<'things' | 'asked' | 'rounds', number>
+    // Together, or there would be nothing here to check.
+    expect(n.rounds).toBeLessThan(n.asked / 2)
+    detach(disk)
+    diskpart([`select vdisk file=${image}`, 'attach vdisk', 'select partition 1', `assign letter=${letter}`])
+    const at = (i: number, name: string): string => `${letter}:\\wpis ${i}\\${name}`
+    const bad: string[] = []
+    let loose = 0
+    for (let i = 0; i < n.things; i++) {
+      if (read(at(i, 'content.bin')) !== text(i + 1)) bad.push(`spis ${i}`)
+      if (read(at(i, 'meta.json')) !== text(i)) bad.push(`opis ${i}`)
+      if (read(at(i, 'item')) === undefined || existsSync(`${letter}:\\rzecz ${i}`)) bad.push(`rzecz ${i}`)
+      if (read(`${letter}:\\luzem ${i}`) !== text(i)) loose++
+    }
+    expect(bad).toEqual([])
+    // The proof that the image is from that moment: what nobody waited for is not there yet.
+    expect(loose).toBeGreaterThan(0)
+    const check = run('chkdsk.exe', [`${letter}:`, '/f', '/x'])
+    expect(check.code, check.out).toBe(0)
+  } finally {
+    detach(image)
+    detach(disk)
+  }
+})
+
+test('usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała', async () => {
+  const most = 8
+  for (const [what, n] of [['q.put', 200], ['q.put', 330], ['q.restore', 150], ['q.restore', 260]] as const) {
+    const v = victims('Wiele w polowie', 80, 1, `${what}${n}`)
+    const items = (await measure(...v.paths)).map(exact)
+    const ids = what === 'q.restore' ? (await moved(items)).map((r) => r.id!) : []
+    writeFileSync(POINT, JSON.stringify({ crash: n }))
+    await pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).catch(() => null)
+    const inside = held().filter((id) => existsSync(`${HOLD}\\${id}\\item`))
+    const there = v.paths.filter((p) => existsSync(p))
+    expect(inside.length + there.length, `${what} ${n}`).toBe(v.paths.length)
+    expect(inside.length, `${what} ${n}: przerwane w środku`).toBeGreaterThan(0)
+    expect(there.length, `${what} ${n}: przerwane w środku`).toBeGreaterThan(0)
+    const told = readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { what: string; item: string }).filter((l) => l.what === 'przywrocenie').map((l) => l.item)
+    const half = what === 'q.put'
+      ? inside.filter((id) => !/"stamp"/.test(readFileSync(`${TEST.data}\\seals\\${id}.json`, 'utf8')))
+      : held().filter((id) => !inside.includes(id) && !told.includes(id))
+    say(`${what}, punkt ${n}: w kwarantannie ${inside.length}, na miejscu ${there.length}, w połowie ${half.length}`)
+    expect(half.length, `${what} ${n}`).toBeLessThanOrEqual(most)
+    await ready()
+    const kept = await list()
+    expect([...kept.map((i) => i.path), ...v.paths.filter((p) => existsSync(p))].sort(), `${what} ${n}`).toEqual([...v.paths].sort())
+    await back(...kept.map((i) => i.id))
+    expect(textsBelow(v.dir).sort()).toEqual([...v.texts].sort())
+  }
+})
+
 test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest dokładnie raz', async () => {
   test.setTimeout(20 * 60_000)
   let points = 0

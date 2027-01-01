@@ -9,6 +9,8 @@ namespace RegulatedSpace
     {
         /// <summary>With fewer than these it is not worth the threads.</summary>
         public const int Few = 8;
+        /// <summary>Those who wait for the disk at the same moment wait for it once (DiskFlush), so more of them make the wait of each cheaper.</summary>
+        const int Threads = 32;
         /// <summary>
         /// A path with more letters goes alone. Whoever asks may have made it up, and to keep every folder above one of a hundred
         /// thousand names would take all the memory there is.
@@ -72,7 +74,7 @@ namespace RegulatedSpace
                 foreach (Action<QuarantineMover> work in all) work(Mover);
                 return;
             }
-            AtOnce.Each(all.Length, delegate(int i)
+            AtOnce.Each(all.Length, Threads, delegate(int i)
             {
                 QuarantineMover m = null;
                 lock (idle) if (idle.Count > 0) m = idle.Pop();

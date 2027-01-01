@@ -9,8 +9,7 @@ namespace RegulatedSpace
 {
     public static class WalkCommand
     {
-        /// <summary>Nearly all of the time a folder on a server takes is the way there and back; a disk of this computer answers at once.</summary>
-        const int NetworkThreads = 32, DiskThreads = 4;
+        const int DiskThreads = 4;
         const int AtOnce = 3;
         const int RetryMs = 2000;
         const long EveryMs = 200;
@@ -119,7 +118,7 @@ namespace RegulatedSpace
                     report("write", 0, 0);
                 };
                 using (FileStream s = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20))
-                    WalkScan.Run(new FolderReader(f.Fs), f, after, s, report, delegate() { return walk.Cancelled; }, network ? NetworkThreads : DiskThreads, RetryMs, listed);
+                    WalkScan.Run(new FolderReader(f.Fs), f, after, s, report, delegate() { return walk.Cancelled; }, network ? WalkPace.Network(1000) : WalkPace.Steady(DiskThreads, RetryMs), listed);
                 end.Set("type", "scan.done").Set("scanId", scanId).Set("file", output);
                 done = true;
             }

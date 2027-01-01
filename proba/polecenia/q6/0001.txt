@@ -1,0 +1,16 @@
+bez-zrzutu
+limit 900
+ps <<X
+$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'
+"$((gcim Win32_OperatingSystem).Caption) $((gcim Win32_OperatingSystem).Version) | $((gcim Win32_Processor).Name) x $env:NUMBER_OF_PROCESSORS"
+gcim Win32_LogicalDisk | % { "$($_.DeviceID) $($_.DriveType) $($_.FileSystem) $([math]::Round($_.Size/1GB)) GB wolne $([math]::Round($_.FreeSpace/1GB)) GB" }
+"Defender: $((Get-MpComputerStatus).RealTimeProtectionEnabled) node: $((gcm node -ea 0).Source) git: $((gcm git -ea 0).Source) 8.3: $(fsutil 8dot3name query C:)"
+mkdir C:\rs -Force | Out-Null; icacls C:\rs /grant "*S-1-5-32-545:(OI)(CI)M" | Out-Null
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/archive/99ce5f23.zip -OutFile C:\rs\zrodla.zip -UseBasicParsing; tar -xf C:\rs\zrodla.zip -C C:\rs; ren (gci C:\rs -Directory -Filter RegulatedSpace-* | select -first 1).FullName base; "zrodla $((gci C:\rs\base\helper\src -Recurse -Filter *.cs).Count)"
+foreach($f in 'RegulatedSpace-Setup.exe','SHA256SUMS.txt'){ Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.4/$f -OutFile C:\rs\$f -UseBasicParsing }
+$h=(certutil -hashfile C:\rs\RegulatedSpace-Setup.exe SHA256)[1]; "suma zgodna: " + [bool]((gc C:\rs\SHA256SUMS.txt) -match $h)
+X
+psu <<X
+$p=Start-Process C:\rs\RegulatedSpace-Setup.exe -ArgumentList '/S' -PassThru -Wait; "instalacja kod $($p.ExitCode)"; sleep 3; Get-Process RegulatedSpace -ea 0 | Stop-Process -Force
+node --version; (gci "$env:LOCALAPPDATA\Programs\regulated-space" -Recurse -Filter rs-*.exe).FullName
+X

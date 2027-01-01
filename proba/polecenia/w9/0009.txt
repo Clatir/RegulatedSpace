@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content "C:\ProgramData\RegulatedSpace Test\log\admin.log" -Encoding UTF8 -Tail 60 | Out-String -Width 400
+XX

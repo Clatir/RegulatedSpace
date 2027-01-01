@@ -1,0 +1,44 @@
+> klik 1010 565  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> limit 300  [0.0 s]
+> restart-windows   [34.6 s]
+pulpit jest
+> czekaj-na-windows   [3.5 s]
+pulpit jest
+> czekaj 60  [60.0 s]
+> klawisz win-d  [0.1 s]
+> ps Get-Process firefox,steam,Discord,msedge,Greenshot,OneDrive,armsvc -ea 0 | sort StartTime | group Name | % { "$($_.Name) x$($_.Count) od $($_.Group[0] …  [8.1 s]
+armsvc x1 od 01/01/2027 03:07:19
+OneDrive x1 od 01/01/2027 03:07:38
+Discord x6 od 01/01/2027 03:07:41
+steam x1 od 01/01/2027 03:07:49
+Greenshot x1 od 01/01/2027 03:07:55
+firefox x9 od 01/01/2027 03:07:58
+msedge x5 od 01/01/2027 03:08:03
+AdobeARMservice Running Automatic
+DiagTrack Running Automatic
+stan porest2 zapisany
+== uslugi
+=> TrustedInstaller|Manual|False|C:\WINDOWS\servicing\TrustedInstaller.exe
+<= TrustedInstaller|Auto|False|C:\WINDOWS\servicing\TrustedInstaller.exe
+== zadania
+=> \Microsoft\Windows\UpdateOrchestrator\Schedule Work|True
+<= \Microsoft\Windows\UpdateOrchestrator\Schedule Work|False
+== autostart
+== autostart-sklep
+=> Microsoft.GamingApp_8wekyb3d8bbwe|Xbox.App.Tasks.FullTrustComponent|0|0
+== ustawienia
+=> HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power|POSTTime|1387
+<= HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power|POSTTime|1488
+== zasilanie
+> psu Start-Process explorer.exe -ArgumentList 'C:\Users\Test\Downloads'  [4.6 s]
+> czekaj 6  [6.0 s]
+> klik 767 872  [0.4 s]
+> czekaj 2  [2.0 s]
+> klawisz ctrl-a  [0.1 s]
+> klawisz shift-f10  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 453 754  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]

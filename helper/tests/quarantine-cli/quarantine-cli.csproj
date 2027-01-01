@@ -24,6 +24,7 @@
     <Compile Include="../../src/Common/WindowsPlaces.cs" />
     <Compile Include="../../src/Common/Protected.cs" />
     <Compile Include="../../src/Common/QuarantineMeta.cs" />
+    <Compile Include="../../src/Common/QuarantineTold.cs" />
     <Compile Include="../../src/Common/QuarantineRecord.cs" />
     <Compile Include="../../src/Common/QuarantineWords.cs" />
     <Compile Include="../../src/Common/QuarantineTexts.cs" />

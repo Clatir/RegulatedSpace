@@ -65,7 +65,7 @@ namespace RegulatedSpace
 
     public static class QuarantineJournal
     {
-        public const string Moved = "przeniesienie", Restored = "przywrocenie", Purged = "usuniecie";
+        public const string Moved = QuarantineTold.Moved, Restored = QuarantineTold.Restored, Purged = QuarantineTold.Purged;
         const long MostBytes = 16 * 1024 * 1024;
 
         static string File_ { get { return Places.Journal + "\\operations.jsonl"; } }
@@ -131,26 +131,46 @@ namespace RegulatedSpace
             if (f != null) f.Dispose();
         }
 
-        static string Sentence(string what, bool ok, string name)
+        static string Sentence(string what, string path)
         {
+            string name = NameOf(path);
             switch (what)
             {
                 case Moved: return "Przeniesiono do kwarantanny: " + name;
                 case Restored: return "Przywrócono z kwarantanny: " + name;
-                default: return ok ? "Usunięto trwale: " + name : "Usunięto tylko część, reszta została w kwarantannie: " + name;
+                default: return "Usunięto trwale: " + name;
             }
+        }
+
+        static string PartlySentence(QuarantineSum gone, string path)
+        {
+            string what = gone == null ? "Usuwanie przerwane i nie wiadomo, ile zniknęło, reszta została w kwarantannie: " : gone.Nothing ? "Nie usunięto żadnego pliku, rzecz została w kwarantannie: " : "Usunięto tylko część, reszta została w kwarantannie: ";
+            return what + NameOf(path);
+        }
+
+        static string NameOf(string path) { return path.Substring(path.LastIndexOf('\\') + 1); }
+
+        /// <summary>A line with what every line has; `sum` null = nobody knows how much it was.</summary>
+        static JObj Line(string what, string summary, string item, string path, QuarantineSum sum, bool ok, long atMs)
+        {
+            JObj line = (sum ?? new QuarantineSum(0, 0)).Into(new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", summary).Set("path", path)).Set("ok", ok);
+            if (item != null) line.Set("item", item);
+            return sum == null ? line.Set("stayed", null) : line;
         }
 
         /// <summary>
         /// `path` = where the thing was, or for a restoring, where it is now. `movedAtMs`: of a removal, when the thing had come; the line
-        /// of that move may be far back or gone by now. 0 = not said. Returns the number of the line, which is on the disk
-        /// only after `Lasting`. The caller holds the lock.
+        /// of that move may be far back or gone by now. 0 = not said.
         /// </summary>
-        static long Add(string what, string item, string path, long files, long bytes, bool ok, long atMs, long movedAtMs)
+        static JObj Whole(string what, string item, string path, QuarantineSum sum, long atMs, long movedAtMs)
         {
-            JObj line = new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", Sentence(what, ok, path.Substring(path.LastIndexOf('\\') + 1)))
-                .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
-            if (movedAtMs > 0) line.Set("movedAt", movedAtMs);
+            JObj line = Line(what, Sentence(what, path), item, path, sum, true, atMs);
+            return movedAtMs > 0 ? line.Set("movedAt", movedAtMs) : line;
+        }
+
+        /// <summary>Returns the number of the line, which is on the disk only after `Lasting`. The caller holds the lock.</summary>
+        static long Add(JObj line)
+        {
             byte[] b = Lines.Bytes(Json.Write(line));
             if (Full()) using (Turn.Take()) lock (Gate) Shorten();
             lock (Gate)
@@ -206,12 +226,20 @@ namespace RegulatedSpace
         /// false = the journal could not be written (a full disk). The operation is done all the same; the entry of the
         /// quarantine stays as it is, and the next run writes the line from it (QuarantineReconcile).
         /// </summary>
-        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs) { return TryAdd(what, item, path, files, bytes, ok, atMs, 0); }
-
-        public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs, long movedAtMs)
+        public static bool TryAdd(string what, string item, string path, QuarantineSum sum, long atMs, long movedAtMs)
         {
-            return Tried(delegate() { Lasting(Add(what, item, path, files, bytes, ok, atMs, movedAtMs)); });
+            return Written(Whole(what, item, path, sum, atMs, movedAtMs));
         }
+
+        /// <summary>A removal broken off in the middle: how much is gone and how much stayed, both or none of them known.</summary>
+        public static bool TryAddPartly(string item, string path, QuarantineSum gone, QuarantineSum left)
+        {
+            if (left == null) gone = null;
+            JObj line = Line(Purged, PartlySentence(gone, path), item, path, gone, false, Tickets.NowMs());
+            return Written(gone == null ? line : line.Set("stayed", left.Into(new JObj())));
+        }
+
+        static bool Written(JObj line) { return Tried(delegate() { Lasting(Add(line)); }); }
 
         /// <summary>
         /// A line about a thing that has come, one of many: on the disk only after `Save`. A loss of power before it takes the line
@@ -219,13 +247,13 @@ namespace RegulatedSpace
         /// </summary>
         public static bool TryAddMoved(QuarantineMeta m, string path)
         {
-            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs, 0); });
+            return Tried(delegate() { Add(Whole(Moved, m.Id, path, QuarantineSum.Came(m), m.MovedAtMs, 0)); });
         }
 
         /// <summary>The same for a thing that is gone for good, all of it: its entry has to stay until `Save`.</summary>
-        public static bool TryAddPurged(string item, string path, long files, long bytes, long movedAtMs)
+        public static bool TryAddPurged(string item, string path, QuarantineSum sum, long movedAtMs)
         {
-            return Tried(delegate() { Add(Purged, item, path, files, bytes, true, Tickets.NowMs(), movedAtMs); });
+            return Tried(delegate() { Add(Whole(Purged, item, path, sum, Tickets.NowMs(), movedAtMs)); });
         }
 
         /// <summary>All the lines so far are on the disk after this; false = they may not be.</summary>
@@ -306,37 +334,5 @@ namespace RegulatedSpace
             }
             return all;
         }
-
-        /// <summary>What the lines say was moved, restored or removed whole, as `Mark` names it.</summary>
-        public static HashSet<string> Done(List<string> lines)
-        {
-            HashSet<string> done = new HashSet<string>();
-            foreach (string line in lines)
-            {
-                Dictionary<string, object> o;
-                try { o = Json.ParseObject(line); }
-                catch (FormatException) { continue; }
-                if (Json.Bool(o, "ok", false)) done.Add(Mark(Json.Str(o, "what"), Json.Str(o, "item")));
-            }
-            return done;
-        }
-
-        /// <summary>The numbers of things that should lie in the quarantine now, on whatever disk: letters change, and they came and did not leave.</summary>
-        public static HashSet<string> Kept()
-        {
-            List<string> lines = Read();
-            HashSet<string> done = Done(lines), kept = new HashSet<string>();
-            foreach (string line in lines)
-            {
-                Dictionary<string, object> o;
-                try { o = Json.ParseObject(line); }
-                catch (FormatException) { continue; }
-                string id = Json.Str(o, "item");
-                if (id != null && Json.Str(o, "what") == Moved && !done.Contains(Mark(Restored, id)) && !done.Contains(Mark(Purged, id))) kept.Add(id);
-            }
-            return kept;
-        }
-
-        public static string Mark(string what, string item) { return what + " " + item; }
     }
 }

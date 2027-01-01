@@ -29,6 +29,8 @@ namespace RegulatedSpace
         // These are read and written only under QuarantineLock, which another thread of this service cannot take either.
         /// <summary>Runs since the last time every entry was gone through; stopped = something may have been left unfinished since.</summary>
         readonly Stopwatch whole = new Stopwatch();
+        /// <summary>Another program had the quarantine since then: rs-admin, or this service before it was started.</summary>
+        bool others = true;
         /// <summary>A step failed in a way nobody foresaw, so it may have left something half done.</summary>
         volatile bool broken;
         /// <summary>Grows with everything that may change what the list says.</summary>
@@ -82,17 +84,21 @@ namespace RegulatedSpace
         /// </summary>
         void InOrder(List<QuarantineStore> stores, QuarantineLock held, bool anew)
         {
-            if (!anew && Fresh(held)) return;
+            // Asked in any case: who held the lock before is said only once.
+            bool fresh = Fresh(held);
+            if (!anew && fresh) return;
             changes++;
             whole.Reset();
             broken = false;
-            QuarantineReconcile.Run(stores);
+            QuarantineReconcile.Run(stores, others);
+            others = false;
             whole.Start();
         }
 
         bool Fresh(QuarantineLock held)
         {
-            if (held.AfterOther) whole.Reset();
+            if (held.AfterOther) others = true;
+            if (others) whole.Reset();
             return !broken && whole.IsRunning && whole.ElapsedMilliseconds < FreshMs && !QuarantineJournal.Owed;
         }
 
@@ -971,6 +977,10 @@ namespace RegulatedSpace
             long moved = Json.Long(o, "movedAt", 0);
             JObj entry = new JObj().Set("id", Json.Str(o, "id")).Set("at", Json.Long(o, "at", 0)).Set("what", what).Set("summary", summary).Set("path", other ? null : path)
                 .Set("files", Json.Long(o, "files", 0)).Set("bytes", Json.Long(o, "bytes", 0)).Set("ok", Json.Bool(o, "ok", false)).Set("undo", undo);
+            object stayed;
+            if (o.TryGetValue("stayed", out stayed)) entry.Set("stayed", stayed);
+            // Before 1.1.5 such a line had the numbers of the whole thing, and how much of it had gone nobody wrote down.
+            else if (what == QuarantineJournal.Purged && !Json.Bool(o, "ok", false)) entry.Set("files", 0L).Set("bytes", 0L).Set("stayed", null);
             return moved > 0 ? entry.Set("movedAt", moved) : entry;
         }
     }

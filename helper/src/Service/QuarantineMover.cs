@@ -899,6 +899,9 @@ namespace RegulatedSpace
             }
         }
 
+        /// <summary>In a mark: there are no numbers, which is not the same as the numbers of the day it came.</summary>
+        static readonly QuarantineSum Uncounted = new QuarantineSum(-1, -1);
+
         /// <summary>
         /// The way back of an open thing, under the name Windows has consented to or, `path` null, any that is free. With `last`,
         /// the number of its last change, it goes only as it was counted in `was`; without it, whatever it is.
@@ -906,8 +909,11 @@ namespace RegulatedSpace
         string GiveBack(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, ref SafeFileHandle parent, List<QuarantineParent> gone, QuarantineAccess who, string path, long? last, QuarantineContent was, List<Sibling> siblings)
         {
             QuarantineVolume volume = VolumeOf(store.Volume);
+            bool partial = e.State == QuarantineState.PartlyPurged;
+            // After a removal that was broken off less comes back than had come, so that one is counted; the others are not, for it takes time.
+            QuarantineSum sum = !partial ? QuarantineSum.Came(e.Meta) : was != null ? new QuarantineSum(was.Files, was.Bytes) : QuarantineTables.SumOf(e.Id, delegate() { return QuarantineStore.Count(e, volume); });
             MakeAgain(ref parent, e.Meta, gone, store.Volume, who);
-            string full = store.Volume.Letter + ":" + Back(store, e, item, parent, path == null ? null : path.Substring(2), last);
+            string full = store.Volume.Letter + ":" + Back(store, e, item, parent, path == null ? null : path.Substring(2), last, partial ? sum ?? Uncounted : null);
             QuarantinePoints.At("restore.moved");
             string name = full.Substring(full.LastIndexOf('\\') + 1);
             string unread;
@@ -935,7 +941,7 @@ namespace RegulatedSpace
             // The log of NTFS keeps the order on one disk. On another one than that of the journal the line could outlive the rename it tells of.
             string unsettled = QuarantineJournal.On(store.Volume.Device) ? null : Written(delegate() { QuarantineFile.Settle(e.Folder, QuarantineMeta.Restoring); });
             if (unsettled != null) QuarantineJournal.Owed = true;
-            bool written = unsettled == null && QuarantineJournal.TryAdd(QuarantineJournal.Restored, e.Id, full, e.Meta.Files, e.Meta.Bytes, true, Tickets.NowMs());
+            bool written = unsettled == null && QuarantineJournal.TryAdd(QuarantineJournal.Restored, e.Id, full, sum, Tickets.NowMs(), 0);
             LeaveMiddle();
             QuarantinePoints.At("restore.journal");
             if (written) store.Clear(e);
@@ -1084,9 +1090,9 @@ namespace RegulatedSpace
 
         /// <summary>
         /// The rename back; returns the path without the letter. What is there now is never replaced. `agreed` = the only path
-        /// it may get; null = any that is free. `last`: as for GiveBack.
+        /// it may get; null = any that is free. `last`: as for GiveBack. `rest` = how much comes back when that is not what had come.
         /// </summary>
-        string Back(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, string agreed, long? last)
+        string Back(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, string agreed, long? last, QuarantineSum rest)
         {
             for (int i = 0; ; )
             {
@@ -1094,7 +1100,8 @@ namespace RegulatedSpace
                 // Says, should the program end right after the rename, that this was a restoring and where to.
                 QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
                 QuarantinePoints.At("restore.mark");
-                QuarantineFile.Write(e.Folder, QuarantineMeta.Restoring, new JObj().Set("path", path).Set("at", Tickets.NowMs()), store.Roomy);
+                JObj mark = new JObj().Set("path", path).Set("at", Tickets.NowMs());
+                QuarantineFile.Write(e.Folder, QuarantineMeta.Restoring, rest == null ? mark : rest.Into(mark), store.Roomy);
                 EnterMiddle();
                 QuarantinePoints.At("restore.checked");
                 if (last != null && (DiskLog.Last(item) != last || DiskLog.Last(e.Folder) != e.Last)) throw No(QuarantineSeal.Touched);

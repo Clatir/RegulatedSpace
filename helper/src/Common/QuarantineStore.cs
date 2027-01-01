@@ -234,7 +234,7 @@ namespace RegulatedSpace
         /// <summary>What the journal says lies in the quarantine; null = it cannot be read.</summary>
         internal static HashSet<string> Known()
         {
-            try { return QuarantineJournal.Kept(); }
+            try { return new QuarantineTold(QuarantineJournal.Read()).Kept(); }
             catch (IOException e) { Log.Warn("dziennik: " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("dziennik: " + e.Message); }
             return null;
@@ -757,6 +757,27 @@ namespace RegulatedSpace
             }
             try { return QuarantineStore.Count(e, v); }
             finally { lock (idle) idle.Add(v); }
+        }
+
+        /// <summary>The same only for its numbers; null = it cannot be counted, and that is no reason to stop what they are for.</summary>
+        public QuarantineSum Sum(QuarantineStore s, QuarantineEntry e) { return SumOf(e.Id, delegate() { return Count(s, e); }); }
+
+        public static QuarantineSum SumOf(string id, Func<QuarantineContent> count)
+        {
+            string why;
+            try
+            {
+                QuarantinePoints.Asked("sum");
+                QuarantineContent now = count();
+                return new QuarantineSum(now.Files, now.Bytes);
+            }
+            catch (IOException e) { why = e.Message; }
+            catch (UnauthorizedAccessException e) { why = e.Message; }
+            catch (Refusal e) { why = e.Message; }
+            catch (Win32Exception e) { why = e.Message; }
+            catch (BadRecord e) { why = e.Message; }
+            Log.Warn("liczenie tego, co zostało, " + id + ": " + why);
+            return null;
         }
 
         public void Dispose() { foreach (QuarantineVolume v in idle) v.Dispose(); }

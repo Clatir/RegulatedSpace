@@ -2826,6 +2826,127 @@ test('przerwany w środku folder leży dalej w części, której nie zdążył u
   expect(await list()).toEqual([])
 })
 
+type Sum = { files: number; bytes: number }
+type JournalLine = Sum & { what: string; item: string; ok: boolean; at: number; summary: string; stayed?: Sum | null }
+const journalLines = (): JournalLine[] => readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as JournalLine)
+const told = (id: string, lines = journalLines()): Pick<JournalLine, 'what' | 'ok' | 'files' | 'bytes' | 'stayed'>[] =>
+  lines.filter((l) => l.item === id).map(({ what, ok, files, bytes, stayed }) => ({ what, ok, files, bytes, ...(stayed !== undefined && { stayed }) }))
+/** All that had come went somewhere, back or away for good, and the lines say how much each time. */
+function adds(ids: string[], why = ''): void {
+  const lines = journalLines()
+  for (const id of ids) {
+    const [came, ...rest] = told(id, lines)
+    const sum = rest.reduce((a, l) => ({ files: a.files + l.files, bytes: a.bytes + l.bytes }), { files: 0, bytes: 0 })
+    expect({ what: came!.what, ...sum }, `${why} ${id}: ${JSON.stringify(rest)}`).toEqual({ what: 'przeniesienie', files: came!.files, bytes: came!.bytes })
+  }
+}
+
+/** A folder in the quarantine whose files are of different sizes, so that no number fits by chance. */
+async function sized(name: string, files: number): Promise<{ id: string; path: string; bytes: number }> {
+  const path = `${fresh(name)}\\Folder`
+  mkdirSync(path)
+  for (let i = 0; i < files; i++) file(`${path}\\${i}`, 9000 * (i + 1))
+  const [r] = await put(path)
+  return { id: r!.id!, path, bytes: told(r!.id!)[0]!.bytes }
+}
+
+/** rs-admin ends at its point `n` of this removal. */
+async function cut(id: string, n: number): Promise<void> {
+  const t = await ticket(id)
+  writeFileSync(POINT, JSON.stringify({ crash: n }))
+  expect(purge(t)).toBe(99)
+  rmSync(POINT)
+}
+const left = async (id: string): Promise<Sum> => (await list()).filter((i) => i.id === id).map(({ files, bytes }) => ({ files, bytes }))[0]!
+
+test('przerwane usuwanie: dziennik mówi, ile zniknęło i ile zostało, a następny wpis ma liczby reszty', async () => {
+  for (const end of ['przywrocenie', 'usuniecie']) {
+    const { id, path, bytes } = await sized('Przerwane', 3)
+    const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${itemOf(id)}\\1', 'Open', 'Read', 'Read'); 'trzymam'; Start-Sleep 60`], { stdio: ['ignore', 'pipe', 'inherit'] })
+    await new Promise((go) => hold.stdout!.once('data', go))
+    expect(purge(await ticket(id))).toBe(51)
+    hold.kill()
+    await new Promise((go) => hold.once('exit', go))
+    const stayed = await left(id)
+    expect(stayed.files).toBe(1)
+    expect((await journal(1))[0]).toMatchObject({ what: 'usuniecie', path, ok: false, files: 2, bytes: bytes - stayed.bytes, stayed, undo: null })
+    if (end === 'przywrocenie') await back(id)
+    else expect(purge(await ticket(id))).toBe(0)
+    expect((await journal(1))[0]).toMatchObject({ what: end, path, ok: true, ...stayed })
+    expect(told(id)).toHaveLength(3)
+    adds([id], end)
+  }
+})
+
+test('zabity rs-admin: wpis o tym, co zniknęło, dopisuje się raz, a po drugim przerwaniu drugi, o reszcie', async () => {
+  const { id, bytes } = await sized('Zabity', 8)
+  const again = async (): Promise<void> => {
+    await stopService(TEST)
+    await ready()
+    await list()
+  }
+  await cut(id, 4)
+  const one = await left(id)
+  expect(one.files).toBeGreaterThan(0)
+  expect(one.files).toBeLessThan(8)
+  const first = { what: 'usuniecie', ok: false, files: 8 - one.files, bytes: bytes - one.bytes, stayed: one }
+  expect(told(id).slice(1)).toEqual([first])
+  await list()
+  await again()
+  expect(told(id).slice(1)).toEqual([first])
+  // Cut off before anything went: there is nothing to tell again.
+  await cut(id, 1)
+  await again()
+  expect(told(id).slice(1)).toEqual([first])
+  await cut(id, 3)
+  const two = await left(id)
+  expect(two.files).toBeLessThan(one.files)
+  const second = { what: 'usuniecie', ok: false, files: one.files - two.files, bytes: one.bytes - two.bytes, stayed: two }
+  expect(told(id).slice(1)).toEqual([first, second])
+  await again()
+  expect(told(id).slice(1)).toEqual([first, second])
+  expect(purge(await ticket(id))).toBe(0)
+  expect(told(id).slice(3)).toEqual([{ what: 'usuniecie', ok: true, ...two }])
+  adds([id])
+})
+
+test('przywrócenie reszty przerwane zaraz po zmianie nazwy: dziennik ma liczby tej reszty', async () => {
+  const { id, path } = await sized('Reszta wraca', 6)
+  await cut(id, 3)
+  const stayed = await left(id)
+  writeFileSync(POINT, JSON.stringify({ crash: 'restore.moved' }))
+  await pipe.ask('q.restore', { ids: [id] }, LONG).catch(() => null)
+  expect(readdirSync(path)).toHaveLength(stayed.files)
+  await ready()
+  expect(await list()).toEqual([])
+  expect(told(id).at(-1)).toEqual({ what: 'przywrocenie', ok: true, ...stayed })
+  adds([id])
+})
+
+test('reszty nie da się policzyć: dziennik mówi „nie wiadomo” i nie zgaduje, a całych rzeczy nikt nie liczy od nowa', async () => {
+  const some = await sized('Nieznane', 4), whole = await sized('Całe', 2), comes = await sized('Wraca', 2)
+  const [t, all] = [await ticket(some.id), await ticket(whole.id)]
+  writeFileSync(POINT, JSON.stringify({ fail: 'sum', passes: 0, times: 1000 }))
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${itemOf(some.id)}\\1', 'Open', 'Read', 'Read'); 'trzymam'; Start-Sleep 60`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  try {
+    await new Promise((go) => hold.stdout!.once('data', go))
+    expect(purge(t)).toBe(51)
+    expect(purge(all)).toBe(0)
+    await back(comes.id)
+  } finally {
+    rmSync(POINT, { force: true })
+    hold.kill()
+    await new Promise((go) => hold.once('exit', go))
+  }
+  const unknown = { what: 'usuniecie', ok: false, files: 0, bytes: 0, stayed: null }
+  expect(told(some.id).slice(1)).toEqual([unknown])
+  expect((await journal(5)).find((e) => e.what === 'usuniecie' && e.path === some.path)).toMatchObject({ stayed: null, summary: 'Usuwanie przerwane i nie wiadomo, ile zniknęło, reszta została w kwarantannie: Folder' })
+  adds([whole.id, comes.id])
+  const stayed = await left(some.id)
+  await back(some.id)
+  expect(told(some.id).slice(1)).toEqual([unknown, { what: 'przywrocenie', ok: true, ...stayed }])
+})
+
 test('„Przerwij” przy ostatnim pliku folderu: folder zniknął cały, więc nic nie zostało', async () => {
   const dir = fresh('Ostatni')
   const big = `${dir}\\Duży`
@@ -3234,8 +3355,6 @@ test('gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rz
   expect((await page()).items.map((i) => i.id)).not.toContain(id)
 })
 
-const journalLines = (): { what: string; item: string }[] => readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { what: string; item: string })
-
 /** A small disk of its own, for a test that fills it or looks at it past Windows. `shortNames`: as the disk with Windows has them; others as a rule do not. */
 async function smallDisk(file: string, letter: string, shortNames: boolean, body: () => Promise<void>, megabytes = 80): Promise<void> {
   detach(file)
@@ -3469,6 +3588,7 @@ test('rs-admin przerwany w każdym punkcie usuwania: reszta jest cała, a usuwan
     expect(removed, `punkt ${n}: dziennik`).toBeGreaterThanOrEqual(ids.length - left.length)
     if (left.length) expect(purge(await ticket(...left)), `punkt ${n}: dokończenie`).toBe(0)
     const rest = await list()
+    adds(ids, `punkt ${n}`)
     expect(rest.map((i) => i.path).sort()).toEqual([...beside.paths].sort())
     await back(...rest.map((i) => i.id))
     expect(textsBelow(beside.dir).sort()).toEqual([...beside.texts].sort())
@@ -3566,6 +3686,8 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     expect(textsBelow(beside.dir).sort(), why).toEqual([...beside.texts].sort())
     expect(textsBelow(v.dir).sort(), why).toEqual(n % 2 ? [] : texts.filter((x) => v.texts.includes(x)).sort())
     expect(held(), why).toEqual([])
+    await journal(1)
+    adds(ids, why)
   }
   say(`rs-admin zabity ${tries} razy, z tego ${cut} w trakcie (ziarno ${SEED}), w tym ${half} razy w połowie; całość trwa ${took} ms`)
   expect(cut).toBe(CUTS)

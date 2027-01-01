@@ -165,6 +165,35 @@ describe('długa praca nie zasłania programu', () => {
     expect(button('clean-strip')).toBeNull()
   })
 
+  it('czekanie na pomocnika ma swoje zdanie i działające „Przerwij”, także gdy raz już było kliknięte', async () => {
+    const LOOKING = 'Pomocnik przerwał pracę. Trwa sprawdzanie, co już zostało zrobione.'
+    const stop = vi.fn(async () => undefined)
+    Object.assign(window.rs.clean, { run: () => new Promise(() => undefined) })
+    Object.assign(window.rs.bin, { stop })
+    await ask()
+    await press('clean-confirm-go')
+    for (const what of ['przeniesienie', 'pozwolenie'] as const) {
+      await act(async () => {
+        useClean.setState({ step: { id: 'temp', what, since: 0 } })
+        useBin.setState({ progress: { what: 'przeniesienie', done: 200, total: 900 } })
+      })
+      expect(text('clean-progress')).not.toContain(LOOKING)
+      if (what === 'przeniesienie') await press('clean-stop')
+      await act(async () => useBin.setState({ progress: { what: 'przeniesienie', done: 200, total: 900, note: LOOKING } }))
+      expect(text('clean-progress')).toMatch(/przenoszę do kwarantanny, 200 z 900/)
+      expect(text('clean-progress')).toContain(LOOKING)
+      expect(button('clean-stop'), what).toMatchObject({ disabled: false, textContent: 'Przerwij' })
+      stop.mockClear()
+      await press('clean-stop')
+      expect(stop).toHaveBeenCalledTimes(1)
+      await act(async () => useBin.setState({ progress: null }))
+    }
+    await press('clean-hide')
+    await act(async () => useBin.setState({ progress: { what: 'przywrocenie', done: 0, total: 1, note: LOOKING } }))
+    expect(text('clean-strip')).toContain(LOOKING)
+    await act(async () => useBin.setState({ progress: null }))
+  })
+
   it('liczenie też: pytanie wraca, gdy jest gotowe, a „Anuluj” je przerywa', async () => {
     let finish: (r: unknown) => void = () => undefined
     const measured: unknown[] = []
@@ -271,6 +300,30 @@ describe('co zostaje do zrobienia', () => {
   it('gdy wszystko leży w kwarantannie, nie ma o co pytać drugi raz', async () => {
     await erase({ ...back, ids: ['q1', 'q2', 'q3'], refused: [A, B, C].map((path, i) => ({ path, id: `q${i + 1}`, code: 'zmienione', error: 'Zmienił się po drodze.' })) })
     expect(button('clean-again')).toBeNull()
+  })
+
+  const lost = (path: string) => ({ path, code: 'nie-wiadomo', error: 'Pomocnik przestał odpowiadać.' })
+  it('o czym nie wiadomo, gdzie leży, to nie jest do zrobienia ani pozostawione na miejscu', async () => {
+    await erase({ refused: [lost(A), lost(B)], moved: { files: 1, bytes: 1 }, ids: ['q1'] })
+    expect(useClean.getState().picked.size).toBe(0)
+    expect(text('clean-done')).not.toMatch(/Zostało na/)
+    expect(text('clean-done-lost')).toMatch(/^Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie: 2.pozycje\.$/)
+    expect(button('clean-again')).toBeNull()
+  })
+
+  it('a z tego, co jest na miejscu, wraca do pytania tylko to', async () => {
+    await erase({ skipped: 'Przerwano.', why: 'przerwane', refused: [lost(A)] })
+    expect([...useClean.getState().picked.keys()]).toEqual([B, C])
+    expect(await again()).toEqual([{ id: 'downloads', only: [B, C] }])
+  })
+
+  it('gdy nie wiadomo o niczym, okno prowadzi do Kwarantanny, a zwykła kategoria nie zostaje zaznaczona', async () => {
+    Object.assign(window.rs.clean, { run: async () => ({ ok: true, value: [done('temp', { refused: [lost(A)] })] }) })
+    useClean.setState({ ticked: new Set(['temp']) })
+    await ask()
+    await press('clean-confirm-go')
+    expect(useClean.getState().ticked.size).toBe(0)
+    expect(button('clean-to-bin')).not.toBeNull()
   })
 
   it('plik pominięty przy sprawdzaniu zostaje zaznaczony, bo dalej tam leży', async () => {

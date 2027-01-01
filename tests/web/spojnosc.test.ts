@@ -12,6 +12,7 @@ import { RemoveDialog } from '../../src/renderer/features/scan/RemoveDialog'
 import { useDisk } from '../../src/renderer/features/scan/store'
 import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
 import { startMove, useMove } from '../../src/renderer/features/move/store'
+import { BinProgress } from '../../src/renderer/features/quarantine/BinProgress'
 import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
 import { QuarantinePage } from '../../src/renderer/features/quarantine/QuarantinePage'
 import { OldPage } from '../../src/renderer/features/old/OldPage'
@@ -66,6 +67,25 @@ afterEach(async () => {
 })
 
 const item = (id: string, path: string): QuarantineItem => ({ id, path, bytes: 4096, files: 1, dir: false, movedAt: 1, expired: false, reason: 'Usunięte z ekranu „Dysk”' })
+
+describe('czekanie na pomocnika', () => {
+  it('ma zdanie i działające „Przerwij” także przy jednej rzeczy i po wcześniejszym kliknięciu', async () => {
+    const stop = vi.fn(async () => undefined)
+    answers({ bin: rest({ stop }) })
+    const note = 'Pomocnik przerwał pracę. Trwa sprawdzanie, co już zostało zrobione.'
+    for (const total of [1, 900]) {
+      useBin.setState({ progress: { what: 'przeniesienie', done: 0, total } })
+      await show(h(BinProgress, { or: 'przeniesienie' }))
+      if (total > 1) await click(at('bin-stop'))
+      await act(async () => useBin.setState({ progress: { what: 'przeniesienie', done: 0, total, note } }))
+      expect(plain(at('bin-progress'))).toContain(note)
+      stop.mockClear()
+      await click(at('bin-stop'))
+      expect(stop, String(total)).toHaveBeenCalledTimes(1)
+      await act(async () => useBin.setState({ progress: null }))
+    }
+  })
+})
 
 describe('kwarantanna', () => {
   afterEach(() => useBin.setState({ items: null, error: null, gaps: [] }))
@@ -149,6 +169,7 @@ describe('okna przed przeniesieniem', () => {
       const check = (dialog: string, list: string): void => {
         expect(at(dialog)!.querySelector('h2')!.textContent, dialog).toBe(title)
         expect(plain(at('unsure-paths')), dialog).toBe(`${lost.path}${lost.error}`)
+        expect(plain(at(dialog)), dialog).toContain('Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie: 1 pozycja.')
         expect(at(list)?.textContent ?? null, dialog).toBe(results.length > 1 ? `${held.path}${held.error}` : null)
       }
       answers({ bin: rest({ put: async () => ({ ok: true, value: results }), list: async () => ({ ok: false, error: 'brak' }) }), doubles: rest({ last: async () => null, take: async () => ({ ok: true, value: { results, lost: [], removed: null, notRemoved: null } }) }) })

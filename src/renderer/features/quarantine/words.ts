@@ -72,6 +72,8 @@ export const FOR_GOOD_NOTE = forGoodNote(true, false)
 
 /** No window says where a thing lies when nobody knows it, nor that it did not go: [the rest, those]. */
 export const apartFromLost = (all: readonly PutResult[]): [PutResult[], PutResult[]] => [all.filter((r) => r.code !== LOST), all.filter((r) => r.code === LOST)]
+/** Of `n` things that may have been moved or not. */
+export const lostWords = (n: number): string => `Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie: ${counted(n, 'pozycja', 'pozycje', 'pozycji')}.`
 /** The title of a window that has nothing else to tell. */
 export const LOST_TITLE = 'Sprawdź, gdzie to teraz leży'
 /** Why a thing stayed, with the program that holds it: the same on every screen that says it. */
@@ -87,14 +89,18 @@ const DOING: Record<BinProgress['what'], string> = {
   sprawdzanie: 'Zgoda jest. Sprawdzam, czy nic się nie zmieniło',
   usuwanie: 'Usuwam trwale'
 }
+const questions = (p: BinProgress): boolean => p.what === 'zgoda' || p.what === 'pozwolenie'
+/** The helper broke off and what it has done is being looked up: it may take minutes, and „Przerwij” ends that as well. Beside a question of Windows the note says something else. */
+export const lookingWords = (p: BinProgress | null): string | null => (p?.note && !questions(p) ? p.note : null)
 /** `share`: of the bar, null = how far it is nobody knows. `stops`: „Przerwij” still means something; once Windows asks, only its own window can say no. */
 export function progressWords(p: BinProgress): { text: string; share: number | null; stops: boolean } {
-  const asks = p.what === 'zgoda' || p.what === 'pozwolenie'
+  const asks = questions(p)
+  const waits = lookingWords(p) !== null
   const doing = p.far && p.what === 'usuwanie' ? 'Usuwam z dysku sieciowego' : DOING[p.what]
   // Files are counted as they go; before that only the things are looked at, one after another.
   const files = p.what === 'usuwanie' && p.files?.total ? p.files : null
   const of = p.what === 'kolejka' ? null : (files ?? (p.total > 1 && !p.far ? p : null))
-  if (asks || !of) return { text: `${doing}…`, share: null, stops: !asks && !p.far && (p.what === 'kolejka' || p.what === 'sprawdzanie' || p.what === 'usuwanie') }
+  if (asks || !of) return { text: `${doing}…`, share: null, stops: waits || (!asks && !p.far && (p.what === 'kolejka' || p.what === 'sprawdzanie' || p.what === 'usuwanie')) }
   return { text: `${doing}: ${formatNumber(of.done)} z ${files ? counted(of.total, 'pliku', 'plików', 'plików') : formatNumber(of.total)}`, share: (100 * of.done) / of.total, stops: true }
 }
 

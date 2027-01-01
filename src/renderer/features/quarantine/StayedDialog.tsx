@@ -1,4 +1,5 @@
 /** What „Przywróć” or „Cofnij” did not bring back, over whatever page it was asked for on. */
+import { formatNumber } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
 import { useBin } from './store'
@@ -32,7 +33,7 @@ export function StayedDialog() {
       )}
       {unsure.length > 0 && (
         <>
-          <p className="leading-snug">O tych pozycjach nie wiadomo, czy wróciły. Sprawdź, czy są na swoim miejscu.</p>
+          <p className="leading-snug">O tych pozycjach nie wiadomo, czy wróciły: {formatNumber(unsure.length)}. Sprawdź, czy są na swoim miejscu.</p>
           <PathList label="O czym nie wiadomo, czy wróciło" testId="stayed-unsure" rows={unsure.map((r) => ({ path: r.path, note: r.error, bad: true }))} />
         </>
       )}

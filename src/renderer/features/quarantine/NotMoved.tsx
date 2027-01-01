@@ -1,7 +1,7 @@
 /** What did not go as asked: what stayed, and apart from it what nobody knows the place of. */
 import type { PutResult } from '@shared/quarantine'
 import { PathList } from '../../components/PathList'
-import { apartFromLost, refusal } from './words'
+import { apartFromLost, lostWords, refusal } from './words'
 
 export function NotMoved({ rows, testId, otherwise }: { rows: readonly PutResult[]; testId: string; otherwise?: string }) {
   const [refused, lost] = apartFromLost(rows)
@@ -10,7 +10,7 @@ export function NotMoved({ rows, testId, otherwise }: { rows: readonly PutResult
     <>
       {lost.length > 0 && (
         <>
-          <p className="leading-snug">Nie wiadomo, czy to leży na swoim miejscu, czy w kwarantannie:</p>
+          <p className="leading-snug">{lostWords(lost.length)}</p>
           <PathList label="O czym nie wiadomo, gdzie leży" testId="unsure-paths" rows={list(lost)} />
         </>
       )}

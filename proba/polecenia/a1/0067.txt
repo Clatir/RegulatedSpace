@@ -1,0 +1,14 @@
+klik 1047 259
+czekaj 1
+klik 72 255
+czekaj 4
+klik 400 256
+czekaj 2
+zrzut
+klik 1098 822
+czekaj 6
+spokoj 60
+klik 327 93
+czekaj 3
+zrzut
+ps "w D:\Duzo: " + @([IO.Directory]::EnumerateFiles('D:\Duzo','*','AllDirectories')).Count

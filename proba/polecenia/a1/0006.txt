@@ -1,0 +1,8 @@
+ps & C:\ProgramData\dowod\stan.ps1 start
+ps <<X
+auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable; auditpol /set /subcategory:"{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable
+Get-ComputerRestorePoint -ea 0 | select Description
+gc C:\ProgramData\dowod\start\autostart.txt -Encoding UTF8 | % { $_.Substring(0,[Math]::Min(190,$_.Length)) }
+X
+psu Start-Process msedge 'https://github.com/Clatir/RegulatedSpace/releases/tag/v1.1.2'
+czekaj 12

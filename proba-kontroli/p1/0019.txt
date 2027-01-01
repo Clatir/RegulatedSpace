@@ -1,0 +1,42 @@
+> limit 1500  [0.0 s]
+> ps $e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmat …  [472.5 s]
+zgoda 04:33:40
+> klawisz alt-t  [0.1 s]
+> ps sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"  [4.0 s]
+okien zgody: 0
+> ps $e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmat …  [251.1 s]
+zgoda 04:37:55
+> klawisz alt-t  [0.1 s]
+> ps sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"  [3.7 s]
+okien zgody: 0
+> ps $e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmat …  [511.4 s]
+zgoda 04:46:31
+> klawisz alt-t  [0.1 s]
+> ps sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"  [3.8 s]
+okien zgody: 0
+> ps $e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmat …  [252.0 s]
+zgoda 04:50:47
+> klawisz alt-t  [0.1 s]
+> ps sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"  [4.3 s]
+okien zgody: 0
+> ps $e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmat …  [522.4 s]
+zgoda 04:59:33
+> klawisz alt-t  [0.1 s]
+> ps sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"  [3.8 s]
+okien zgody: 0
+> ps $e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmat …  [250.2 s]
+zgoda 05:03:48
+> klawisz alt-t  [0.1 s]
+> ps sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"  [4.0 s]
+okien zgody: 0
+> ps $e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmat …  [39.0 s]
+bez okna
+> klawisz alt-t  [0.1 s]
+> ps sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"  [3.4 s]
+okien zgody: 0
+> ps $e=(Get-Date).AddSeconds(1400); while (-not (gps consent -ea 0) -and (Get-Date) -lt $e -and -not ((gc C:\pomiar\bieg.log -Tail 1 -Encoding UTF8) -cmat …  [1.6 s]
+bez okna
+> klawisz alt-t  [0.1 s]
+> ps sleep 2; $n=(gps consent -ea 0).Count; "okien zgody: $n"  [3.4 s]
+okien zgody: 0
+> bez-zrzutu   [0.0 s]

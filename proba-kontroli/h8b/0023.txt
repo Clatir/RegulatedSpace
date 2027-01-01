@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb2.ps1') | Out-Null …  [8.2 s]
+1066
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\piec.patch') | Out-Null …  [5.4 s]
+168722
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\narz.ps1') | Out-Null …  [4.6 s]
+762
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Chodz2.cs') | Out-Null …  [4.4 s]
+2398
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Czesto.cs') | Out-Null …  [6.1 s]
+4302
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-siec.ps1') | Out-Null …  [4.5 s]
+456
+> psu! Remove-Item C:\rs\out-siec.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy Byp …  [22.0 s]
+ruszylo

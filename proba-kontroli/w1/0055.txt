@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps "select vdisk file=D:\rs-kwarantanna-exfat.vhdx`r`ndetach vdisk" | Out-File -Encoding ascii C:\rs\d.txt …  [1.4 s]
+The virtual disk is already detached.
+
+jest: False

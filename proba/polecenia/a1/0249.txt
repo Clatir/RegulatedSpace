@@ -1,0 +1,14 @@
+klik 72 85
+czekaj 2
+klik 955 150
+czekaj 3
+klik 290 336 3
+tekst Kopie
+czekaj 3
+klik 400 438
+klik 1315 822
+czekaj 4
+zrzut
+klik 978 271
+czekaj 6
+zrzut

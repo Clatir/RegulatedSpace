@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+46510
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+12261
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 11:02:26
+> ps foreach($p in 'C:\$RegulatedSpace.Proto','D:\$RegulatedSpace.Proto'){ cmd /c "rmdir /s /q `"$p`"" }; rmdir -r -fo C:\gt,D:\gt,C:\ProgramData\rs-proto …  [22.3 s]
+{"scen":"grupa","dysk":"D","n":1000,"part":200,"watki":1,"own":0,"batch":0,"put":{"ms":1679,"cpu":1141,"defender":0,"zapisy":100},"list":10,"listed":1000,"restore":{"ms":166,"cpu":156,"defender":0,"zapisy":55},"wrocilo":1000,"takie_same":1000,"purge":{"ms":99,"cpu":94,"defender":0,"zapisy":40},"usuniete":1000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":2775,"p.foldery":21,"p.zajecie":189,"p.opis":12,"p.zrzut-opisu":14,"p.pieczec-wstepna":6,"p.nazwy":96,"p.zrzut-nazw":3,"p.porownanie":12,"p.pieczec":192,"p.dziennik":84,"r.zasady":4,"r.opis":3,"r.foldery":39,"r.otwarcie":18,"r.znak":3,"r.nazwy":49,"r.zrzut-nazw":1,"r.dziennik":41,"r.sprzatanie":4,"t.opis":7,"t.liczenie":6,"u.opis":6,"u.znak":2,"u.usuwanie":68,"u.zrzut":1,"u.dziennik":4,"u.sprzatanie":2}}
+
+{"scen":"grupa","dysk":"C","n":1000,"part":200,"watki":1,"own":0,"batch":0,"put":{"ms":1897,"cpu":1250,"defender":0,"zapisy":96},"list":10,"listed":1000,"restore":{"ms":382,"cpu":203,"defender":0,"zapisy":60},"wrocilo":1000,"takie_same":1000,"purge":{"ms":342,"cpu":172,"defender":0,"zapisy":42},"usuniete":1000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1688,"p.foldery":22,"p.zajecie":254,"p.opis":17,"p.zrzut-opisu":74,"p.pieczec-wstepna":6,"p.nazwy":570,"p.zrzut-nazw":56,"p.porownanie":14,"p.pieczec":61,"p.dziennik":45,"r.zasady":4,"r.opis":3,"r.foldery":39,"r.otwarcie":24,"r.znak":32,"r.nazwy":232,"r.zrzut-nazw":17,"r.dziennik":22,"r.sprzatanie":6,"t.opis":7,"t.liczenie":6,"u.opis":8,"u.znak":122,"u.usuwanie":182,"u.zrzut":7,"u.dziennik":4,"u.sprzatanie":4}}

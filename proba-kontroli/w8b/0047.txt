@@ -1,0 +1,137 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-reszta4.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.2 s]
+7366d26c Kolejka: foldery należą do programu, nie do okna; programy ze Scoopa tylko pojedynczo w Duplikatach
+programow 4
+testowych 4
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":33}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (17.1s)
+
+  1 passed (57.0s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":35}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.6s)
+
+  1 passed (59.3s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":27}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.8s)
+
+  1 passed (56.6s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":47}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.8s)
+
+  1 passed (56.2s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":29}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.4s)
+
+  1 passed (56.4s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":30}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.4s)
+
+  1 passed (56.0s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":33}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.5s)
+
+  1 passed (56.0s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":28}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.7s)
+
+  1 passed (56.3s)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":24}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.8s)
+
+  1 passed (56.4s)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 1 test using 1 worker
+
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":31}
+  ok 1 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (17.3s)
+
+  1 passed (56.8s)
+=== s11 tests/windows/system-diagnoza.spec.ts
+
+Running 4 tests using 1 worker
+
+diagnosis.read: 389 ms {"re":1,"ok":true,"displays":[{"id":"\\\\.\\DISPLAY1","name":"HyperVMonitor","width":1440,"height":900,"hz":64,"bestHz":64,"dynamic":false}],"memory":{"modules":[{"bytes":1073741824,"declared":null,"running":null,"place":"M0001"},{"bytes":16106127360,"declared":null,"running":null,"place":"M0002"}],"slots":2},"systemDisk":{"id":"dysk:0","name":"Virtual_Disk NVME Premium","spins":false},"powerMode":"wydajny","savingPlan":false,"onBattery":false,"bios":{"date":"2026-04-22","version":"Hyper-V UEFI Release v4.1"},"batteries":[],"zones":null,"cards":null,"gaps":[]}
+{"M":[{"C":1073741824,"S":null,"R":0},{"C":16106127360,"S":null,"R":0}],"Slots":2,"Bios":"2026-04-22","Version":"Hyper-V UEFI Release v4.1","Disk":0,"Kind":"SSD","Batteries":0,"Width":1440,"Height":900}
+zwykłe konto: {"re":1,"ok":true,"displays":[{"id":"\\\\.\\DISPLAY1","name":"HyperVMonitor","width":1440,"height":900,"hz":64,"bestHz":64,"dynamic":false}],"memory":{"modules":[{"bytes":1073741824,"declared":null,"running":null,"place":"M0001"},{"bytes":16106127360,"declared":null,"running":null,"place":"M0002"}],"slots":2},"systemDisk":{"id":"dysk:0","name":"Virtual_Disk NVME Premium","spins":false},"powerMode":"wydajny","savingPlan":false,"onBattery":false,"bios":{"date":"2026-04-22","version":"Hyper-V UEFI Release v4.1"},"batteries":[],"zones":null,"cards":null,"gaps":[]}
+  ok 1 tests\windows\system-diagnoza.spec.ts:35:1 › diagnosis.read: memory, BIOS and the disk of Windows as its own tools give them (4.9s)
+Microsoft-Windows-Kernel-Power 41 v10: wynik 0, kanał 0, poziom 1, słowa 0x8000400000000002, bajtów 90
+Microsoft-Windows-Kernel-Power 41 v10: wynik 0, kanał 0, poziom 1, słowa 0x8000400000000002, bajtów 90
+Microsoft-Windows-Resource-Exhaustion-Detector 2004 v0: wynik 0, kanał 0, poziom 3, słowa 0x8000000020000000, bajtów 352
+<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-Resource-Exhaustion-Detector' Guid='{9988748e-c2e8-4054-85f6-0c3e1cad2470}'/><EventID>2004</EventID><Version>0</Version><Level>3</Level><Task>3</Task><Opcode>33</Opcode><Keywords>0x8000000020000000</Keywords><TimeCreated SystemTime='2027-01-01T16:27:52.7084235Z'/><EventRecordID>6697</EventRecordID><Correlation ActivityID='{0c1733f8-9992-0000-bde7-dc47049add01}'/><Execution ProcessID='4360' ThreadID='7976'/><Channel>System</Channel><Computer>runnervm8z2it</Computer><Security UserID='S-1-5-21-1326781838-1725453237-3268527573-500'/></System><UserData><MemoryExhaustionInfo xmlns='http://www.microsoft.com/Windows/Resource/Exhaustion/Detector/Events'><SystemInfo><SystemCommitLimit>0</SystemCommitLimit><SystemCommitCharge>0</SystemCommitCharge><ProcessCommitCharge>0</ProcessCommitCharge><PagedPoolUsage>0</PagedPoolUsage><PhysicalMemorySize>0</PhysicalMemorySize><PhysicalMemoryUsage>0</PhysicalMemoryUsage><NonPagedPoolUsage>0</NonPagedPoolUsage><Processes>0</Processes></SystemInfo><PagedPoolInfo><Tag_1><Name></Name><PoolUsed>0</PoolUsed></Tag_1><Tag_2><Name></Name><PoolUsed>0</PoolUsed></Tag_2><Tag_3><Name></Name><PoolUsed>0</PoolUsed></Tag_3></PagedPoolInfo><NonPagedPoolInfo><Tag_1><Name></Name><PoolUsed>0</PoolUsed></Tag_1><Tag_2><Name></Name><PoolUsed>0</PoolUsed></Tag_2><Tag_3><Name></Name><PoolUsed>0</PoolUsed></Tag_3></NonPagedPoolInfo><ProcessInfo><Process_1><Name>rs-a.exe</Name><ID>0</ID><CreationTime>2027-01-01T16:27:52.7008688Z</CreationTime><CommitCharge>9000</CommitCharge><HandleCount>0</HandleCount><Version></Version><TypeInfo>0</TypeInfo></Process_1><Process_2><Name>rs-b.exe</Name><ID>0</ID><CreationTime>2027-01-01T16:27:52.7069811Z</CreationTime><CommitCharge>8000</CommitCharge><HandleCount>0</HandleCount><Version></Version><TypeInfo>0</TypeInfo></Process_2><Process_3><Name></Name><ID>0</ID><CreationTime>2027-01-01T16:27:52.7069811Z</CreationTime><CommitCharge>0</CommitCharge><HandleCount>0</HandleCount><Version></Version><TypeInfo>0</TypeInfo></Process_3><Process_4><Name></Name><ID>0</ID><CreationTime>2027-01-01T16:27:52.7069811Z</CreationTime><CommitCharge>0</CommitCharge><HandleCount>0</HandleCount><Version></Version><TypeInfo>0</TypeInfo></Process_4><Process_5><Name></Name><ID>0</ID><CreationTime>2027-01-01T16:27:52.7069811Z</CreationTime><CommitCharge>0</CommitCharge><HandleCount>0</HandleCount><Version></Version><TypeInfo>0</TypeInfo></Process_5><Process_6><Name></Name><ID>0</ID><CreationTime>2027-01-01T16:27:52.7069811Z</CreationTime><CommitCharge>0</CommitCharge><HandleCount>0</HandleCount><Version></Version><TypeInfo>0</TypeInfo></Process_6></ProcessInfo><ExhaustionEventInfo><Time>2027-01-01T16:27:52.7069811Z</Time></ExhaustionEventInfo></MemoryExhaustionInfo></UserData></Event>
+<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-Kernel-Power' Guid='{331c3b3a-2005-44c2-ac5e-77220c37d6b4}'/><EventID>41</EventID><Version>10</Version><Level>1</Level><Task>63</Task><Opcode>0</Opcode><Keywords>0x8000400000000002</Keywords><TimeCreated SystemTime='2027-01-01T16:27:52.6617022Z'/><EventRecordID>6696</EventRecordID><Correlation ActivityID='{0c1733f8-9992-0003-1233-dc47049add01}'/><Execution ProcessID='4360' ThreadID='7976'/><Channel>System</Channel><Computer>runnervm8z2it</Computer><Security UserID='S-1-5-21-1326781838-1725453237-3268527573-500'/></System><EventData><Data Name='BugcheckCode'>0</Data><Data Name='BugcheckParameter1'>0x0</Data><Data Name='BugcheckParameter2'>0x0</Data><Data Name='BugcheckParameter3'>0x0</Data><Data Name='BugcheckParameter4'>0x0</Data><Data Name='SleepInProgress'>4</Data><Data Name='PowerButtonTimestamp'>0</Data><Data Name='BootAppStatus'>0</Data><Data Name='Checkpoint'>0</Data><Data Name='ConnectedStandbyInProgress'>false</Data><Data Name='SystemSleepTransitionsToOn'>0</Data><Data Name='CsEntryScenarioInstanceId'>0</Data><Data Name='BugcheckInfoFromEFI'>false</Data><Data Name='CheckpointStatus'>0</Data><Data Name='CsEntryScenarioInstanceIdV2'>0</Data><Data Name='LongPowerButtonPressDetected'>true</Data><Data Name='LidReliability'>false</Data><Data Name='InputSuppressionState'>0</Data><Data Name='PowerButtonSuppressionState'>0</Data><Data Name='LidState'>0</Data><Data Name='WHEABootErrorCount'>0</Data></EventData></Event>
+<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-Kernel-Power' Guid='{331c3b3a-2005-44c2-ac5e-77220c37d6b4}'/><EventID>41</EventID><Version>10</Version><Level>1</Level><Task>63</Task><Opcode>0</Opcode><Keywords>0x8000400000000002</Keywords><TimeCreated SystemTime='2027-01-01T16:27:52.6099104Z'/><EventRecordID>6695</EventRecordID><Correlation ActivityID='{0c1733f8-9992-0003-0733-dc47049add01}'/><Execution ProcessID='4360' ThreadID='7976'/><Channel>System</Channel><Computer>runnervm8z2it</Computer><Security UserID='S-1-5-21-1326781838-1725453237-3268527573-500'/></System><EventData><Data Name='BugcheckCode'>159</Data><Data Name='BugcheckParameter1'>0x0</Data><Data Name='BugcheckParameter2'>0x0</Data><Data Name='BugcheckParameter3'>0x0</Data><Data Name='BugcheckParameter4'>0x0</Data><Data Name='SleepInProgress'>0</Data><Data Name='PowerButtonTimestamp'>0</Data><Data Name='BootAppStatus'>0</Data><Data Name='Checkpoint'>0</Data><Data Name='ConnectedStandbyInProgress'>false</Data><Data Name='SystemSleepTransitionsToOn'>0</Data><Data Name='CsEntryScenarioInstanceId'>0</Data><Data Name='BugcheckInfoFromEFI'>false</Data><Data Name='CheckpointStatus'>0</Data><Data Name='CsEntryScenarioInstanceIdV2'>0</Data><Data Name='LongPowerButtonPressDetected'>false</Data><Data Name='LidReliability'>false</Data><Data Name='InputSuppressionState'>0</Data><Data Name='PowerButtonSuppressionState'>0</Data><Data Name='LidState'>0</Data><Data Name='WHEABootErrorCount'>0</Data></EventData></Event>
+koniec programu: True
+troubles.list: 123 ms {"re":2,"ok":true,"rows":[{"at":1798820872661,"kind":"wylaczenie","stopCode":0,"button":true,"sleeping":true},{"at":1798820872609,"kind":"wylaczenie","stopCode":159,"button":false,"sleeping":false},{"at":1798820872708,"kind":"pamiec","programs":[{"name":"rs-a.exe","bytes":9000},{"name":"rs-b.exe","bytes":8000}]},{"at":1798820872191,"kind":"dysk","what":"powtorka","disk":7,"driver":"disk"},{"at":1798820872193,"kind":"dysk","what":"reset","disk":null,"driver":"stornvme"},{"at":1798820872195,"kind":"karta","driver":"rsproba"},{"at":1798820874214,"kind":"awaria","program":"rs-awaria.exe","path":"C:\\rs-test\\programy\\rs-awaria.exe","module":"KERNELBASE.dll"}],"since":1797213729631,"partial":[],"gaps":[]}
+{"awaria":1,"zawieszenie":0,"wylaczenie":2,"karta":1,"pamiec":1,"powtorka":1,"najstarsze":1797213725839}
+troubles.list: 86 ms {"re":3,"ok":true,"rows":[{"at":1798820872661,"kind":"wylaczenie","stopCode":0,"button":true,"sleeping":true},{"at":1798820872609,"kind":"wylaczenie","stopCode":159,"button":false,"sleeping":false},{"at":1798820872708,"kind":"pamiec","programs":[{"name":"rs-a.exe","bytes":9000},{"name":"rs-b.exe","bytes":8000}]},{"at":1798820872191,"kind":"dysk","what":"powtorka","disk":7,"driver":"disk"},{"at":1798820872193,"kind":"dysk","what":"reset","disk":null,"driver":"stornvme"},{"at":1798820872195,"kind":"karta","driver":"rsproba"},{"at":1798820874214,"kind":"awaria","program":"rs-awaria.exe","path":"C:\\rs-test\\programy\\rs-awaria.exe","module":"KERNELBASE.dll"}],"since":1797213729631,"partial":[],"gaps":[]}
+33 ms, whole True, failed False: System *[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+5 ms, whole True, failed False: System *[System[Provider[@Name='Microsoft-Windows-WHEA-Logger'] and (Level=1 or Level=2 or (Level=3 and EventID=29)) and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+6 ms, whole True, failed False: System *[System[Provider[@Name='Microsoft-Windows-Resource-Exhaustion-Detector'] and EventID=2004 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+6 ms, whole True, failed False: System *[System[Provider[@Name='disk'] and EventID=153 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+5 ms, whole True, failed False: System *[System[EventID=129 and Provider[@Name!='Microsoft-Windows-Time-Service'] and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+5 ms, whole True, failed False: System *[System[Provider[@Name='Display'] and EventID=4101 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+1 ms, whole True, failed False: Application *[System[Provider[@Name='Application Error'] and EventID=1000 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+0 ms, whole True, failed False: Application *[System[Provider[@Name='Application Hang'] and EventID=1002 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+5 ms, whole True, failed False: System *[System[Provider[@Name='Microsoft-Windows-WHEA-Logger'] and Level=3 and EventID!=17 and EventID!=29 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+9 ms, whole True, failed False: System *[System[Provider[@Name='Microsoft-Windows-WHEA-Logger'] and Level=3 and EventID=17 and TimeCreated[timediff(@SystemTime) <= 2592000000]]]
+
+  ok 2 tests\windows\system-diagnoza.spec.ts:69:1 › troubles.list: a real crash and what the drivers and Windows write (5.9s)
+startup.other: 13 ms {"re":4,"ok":true,"entries":[],"gaps":[]}
+{"S":"explorer.exe","U":"C:\\Windows\\system32\\userinit.exe,"}
+startup.other: 12 ms {"re":5,"ok":true,"entries":[{"id":"once-user:RsRaz","source":"once-user","name":"Notepad","command":"\"C:\\Windows\\System32\\notepad.exe\" /p","program":"C:\\Windows\\System32\\notepad.exe","publisher":"Microsoft Corporation","gone":false},{"id":"once-machine:!RsRazBrak","source":"once-machine","name":"!RsRazBrak","command":"C:\\nie ma\\start.exe -x","program":null,"publisher":null,"gone":true},{"id":"once-machine-32:RsRaz32","source":"once-machine-32","name":"RsRaz32","command":"Q:\\nieobecny\\start.exe","program":null,"publisher":null,"gone":false},{"id":"policy-user:RsZasada","source":"policy-user","name":"Notepad","command":"C:\\Windows\\System32\\notepad.exe","program":"C:\\Windows\\System32\\notepad.exe","publisher":"Microsoft Corporation","gone":false},{"id":"policy-machine:RsZasadaKomputera","source":"policy-machine","name":"Notepad","command":"C:\\Windows\\System32\\notepad.exe","program":"C:\\Windows\\System32\\notepad.exe","publisher":"Microsoft Corporation","gone":false},{"id":"logon-shell:C:\\Windows\\System32\\notepad.exe /a","source":"logon-shell","name":"Notepad","command":"C:\\Windows\\System32\\notepad.exe /a","program":"C:\\Windows\\System32\\notepad.exe","publisher":"Microsoft Corporation","gone":false},{"id":"logon-init:C:\\nie ma\\init.exe","source":"logon-init","name":"C:\\nie ma\\init.exe","command":"C:\\nie ma\\init.exe","program":null,"publisher":null,"gone":true}],"gaps":[]}
+startup.other: 1 ms {"re":6,"ok":true,"entries":[],"gaps":[]}
+  ok 3 tests\windows\system-diagnoza.spec.ts:166:1 › startup.other: RunOnce, the policies and Winlogon, only what does not belong to Windows (1.5s)
+processes.sample: 576 ms {"re":7,"ok":true,"at":1798820879811,"ms":503,"cpuPercent":31.82,"memoryUsed":3695919104,"memoryTotal":17174360064,"rows":[{"pid":4,"born":"134432907093673495","name":"System","program":null,"publisher":null,"protected":null,"unread":false,"windows":0,"endable":"nie","why":"To jądro Windowsa, a nie program. Bez niego komputer nie działa.","service":null,"services":[],"cpuPercent":0.78,"memoryBytes":16384,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":92,"born":"134432907065493312","name":"Secure System","program":null,"publisher":null,"protected":null,"unread":false,"windows":0,"endable":"nie","why":"To jądro Windowsa, a nie program. Bez niego komputer nie działa.","service":null,"services":[],"cpuPercent":0,"memoryBytes":54992896,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":132,"born":"134432907066123630","name":"Registry","program":null,"publisher":null,"protected":null,"unread":false,"windows":0,"endable":"nie","why":"To jądro Windowsa, a nie program. Bez niego komputer nie działa.","service":null,"services":[],"cpuPercent":0,"memoryBytes":2084864,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":580,"born":"134432907094866628","name":"Windows Session Manager","program":"C:\\Windows\\System32\\smss.exe","publisher":"Microsoft Corporation","protected":null,"unread":false,"windows":0,"endable":"nie","why":"To część Windowsa, od której zależy pulpit, logowanie albo sprzęt. Program jej nie kończy.","service":null,"services":[],"cpuPercent":0,"memoryBytes":339968,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":732,"born":"134432907186739329","name":"Client Server Runtime Process","program":"C:\\Windows\\System32\\csrss.exe","publisher":"Microsoft Corporation","protected":null,"unread":false,"windows":0,"endable":"nie","why":"To część Windowsa, od której zależy pulpit, logowanie albo sprzęt. Program jej nie kończy.","service":null,"services":[],"cpuPercent":0,"memoryBytes":1474560,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":828,"born":"134432907196693513","name":"Windows Start-Up Application","program":"C:\\Windows\\System32\\wininit.exe","publisher":"Microsoft Corporation","protected":null,"unread":false,"windows":0,"endable":"nie","why":"To część Windowsa, od której zależy pulpit, logowanie albo sprzęt. Program jej nie kończy.","service":null,"services":[],"cpuPercent":0,"memoryBytes":1273856,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":948,"born":"134432907200979962","name":"Services and Controller app","program":"C:\\Windows\\System32\\services.exe","publisher":"Microsoft Corporation","protected":null,"unread":false,"windows":0,"endable":"nie","why":"To część Windowsa, od której zależy pulpit, logowanie albo sprzęt. Program jej nie kończy.","service":null,"services":[],"cpuPercent":0,"memoryBytes":4935680,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":968,"born":"134432907203769621","name":"Credential Guard & VBS Key Isolation","program":"C:\\Windows\\System32\\LsaIso.exe","publisher":"Microsoft Corporation","protected":null,"unread":false,"windows":0,"endable":"nie","why":"To część Windowsa, od której zależy pulpit, logowanie albo sprzęt. Program jej nie kończy.","service":null,"services":[],"cpuPercent":0,"memoryBytes":843776,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":976,"born":"134432907203884740","name":"Local Security Authority Process","program":"C:\\Windows\\System32\\lsass.exe","publisher":"Microsoft Corporation","protected":null,"unread":false,"windows":0,"endable":"nie","why":"To proces usług „Encrypting File System (EFS)”, „CNG Key Isolation”, „Security Accounts Manager” i jeszcze 1. Co można z nimi zrobić, jest na liście usług.","service":null,"services":[],"cpuPercent":0,"memoryBytes":8830976,"readBytesPerSec":0,"writeBytesPerSec":0},{"pid":800,"born":"134432907221115327","name":"Host Process for Windows Services","program":"C:\\Windows\\System32\\svchost.exe","publisher":"Microsoft Corporation","protected":null,"unread":false,"windows":0,"endable":"nie","why":"To proces usług „Background 
+800: Background Tasks Infrastructure Service, DCOM Server Process Launcher, Plug and Play, Power, System Events Broker | 1076: RPC Endpoint Mapper, Remote Procedure Call (RPC) | 1132: Local Session Manager | 1280: Remote Desktop Services | 1316: HV Host Service | 1476: Network Connection Broker | 1516: Time Broker | 1528: TCP/IP NetBIOS Helper | 1604: Network Store Interface Service | 1648: Hyper-V Heartbeat Service | 1656: Hyper-V Data Exchange Service | 1672: Network List Service | 1688: Hyper-V Guest Shutdown Service | 1708: Hyper-V Time Synchronization Service | 1940: Windows Management Instrumentation | 1408: DNS Client | 468: Remote Desktop Services UserMode Port Redirector | 2216: Certificate Propagation | 2272: DHCP Client | 2320: Host Network Service | 2328: Group Policy Client | 2384: Workstation | 2456: WinHTTP Web Proxy Auto-Discovery Service | 2552: Remote Desktop Configuration | 2568: Windows Event Log | 2592: Task Scheduler | 2656: COM+ Event System | 2664: Themes | 2672: User Profile Service | 2804: Network Virtualization Service | 2828: CoreMessaging | 2920: System Event Notification Service | 2980: Windows Audio Endpoint Builder | 3000: Windows Font Cache Service | 3052: Base Filtering Engine, Windows Defender Firewall | 3108: User Manager | 3140: Windows Audio | 3172: Text Input Management Service | 3232: Windows Connection Manager | 3264: Shell Hardware Detection | 3316: Internet Connection Sharing (ICS) | 3492: Application Host Helper Service | 3500: State Repository Service | 3528: Cryptographic Services | 3552: Display Policy Service | 3592: IP Helper | 3676: World Wide Web Publishing Service, Windows Process Activation Service | 3788: Special Administration Console Helper | 3856: Server | 3900: Distributed Link Tracking Client | 3936: Windows Time | 4016: Windows Remote Management (WS-Management) | 4040: Windows Push Notifications System Service | 4052: WSAIFabricSvc | 5116: Capability Access Manager Service | 5692: Radio Management Service | 6584: Performance Logs & Alerts | 5620: Windows License Manager Service | 6536: Windows Push Notifications User Service_e0c19 | 7328: Application Information | 7672: Udk User Service_e0c19 | 7744: Web Account Manager | 8932: Connected Devices Platform Service | 6124: Diagnostic Policy Service | 8468: Program Compatibility Assistant Service | 3064: Storage Service | 6688: User Access Logging Service | 7340: Update Orchestrator Service | 8600: Clipboard User Service_e0c19 | 1588: Secondary Logon | 1912: Geolocation Service | 6216: Microsoft Storage Spaces SMP | 4652: Diagnostic System Host | 2416: Portable Device Enumerator Service | 9620: Device Setup Manager | 1464: Cloud Backup and Restore Service_e0c19 | 2800: AppX Deployment Service (AppXSVC) | 7132: Microsoft Store Install Service | 4240: Microsoft Software Shadow Copy Provider | 9368: Network Setup Service | 9776: Windows Error Reporting Service
+  ok 4 tests\windows\system-diagnoza.spec.ts:207:1 › processes.sample: every svchost.exe with the services that run in it (1.4s)
+
+  4 passed (16.0s)
+=== s11 tests/windows/siec.spec.ts
+
+Running 4 tests using 1 worker
+
+  ok 1 tests\windows\siec.spec.ts:328:1 › sieć: pomiar plików z sieci i z tego komputera w jednym pytaniu, w kolejności pytania (470ms)
+  ok 2 tests\windows\siec.spec.ts:365:1 › sieć: udostępniony dysk z Windowsem ma nietykalne te same foldery co dysk tego komputera (6.3s)
+lista z milczącym dyskiem: 8010 ms
+przenoszenie na milczącym dysku: 30005 ms
+zerwij w net.put.meta, 1495 ms: {"re":12,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.back.folders, 1506 ms: {"re":16,"ok":true,"results":[{"id":"siec-51bfb699016d49d58037891643a2710b","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+cisza w net.put.meta, 31517 ms: {"re":20,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"nie-wiadomo","error":"Dysk sieciowy przestał odpowiadać w trakcie przenoszenia. Nie wiadomo, czy ta rzecz jest już w kwarantannie. Nic nie zginęło: gdy dysk wróci, będzie tam albo na swoim miejscu."}]}

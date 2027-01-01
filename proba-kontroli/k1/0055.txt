@@ -1,0 +1,26 @@
+> klik 618 611  [0.4 s]
+> czekaj 8  [8.0 s]
+> spokoj 20  [1.3 s]
+> zrzut   [0.1 s]
+> ps fsutil volume diskfree D: | select -first 1; Test-Path D:\Filmy\Wakacje-2022.mkv …  [5.5 s]
+Total free bytes                :  1 051 824 128 (1003,1 MB)
+False
+  100 percent completed
+
+
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+pelny: Za mało miejsca na dysku.
+
+zostalo 139264
+File E:\zapychacz.bin is created
+Total free bytes                :           0 (  0,0 KB)
+film.mkv 403701760
+zapychacz.bin 139264
+E:\ BUILTIN\Administratorzy:(F)
+    BUILTIN\Administratorzy:(OI)(CI)(IO)(F)
+    ZARZ�DZANIE NT\SYSTEM:(F)
+    ZARZ�DZANIE NT\SYSTEM:(OI)(CI)(IO)(F)
+    ZARZ�DZANIE NT\U�ytkownicy uwierzytelnieni:(M)
+    ZARZ�DZANIE NT\U�ytkownicy uwierzytelnieni:(OI)(CI)(IO)(M)

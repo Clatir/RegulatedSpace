@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\ZadaniaR.cs') | Out-Null …  [0.3 s]
+2331
+> psu! C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:C:\rs\zadaniar.exe C:\rs\ZadaniaR.cs; C:\rs\zadaniar.exe  [2.6 s]
+1 watkow: lista 37, razem 293 ms, zadan 210, bledow 0
+2 watkow: lista 26, razem 165 ms, zadan 210, bledow 0
+4 watkow: lista 26, razem 138 ms, zadan 210, bledow 0
+8 watkow: lista 27, razem 122 ms, zadan 210, bledow 0
+1 watkow: lista 26, razem 313 ms, zadan 210, bledow 0
+2 watkow: lista 27, razem 176 ms, zadan 210, bledow 0
+4 watkow: lista 26, razem 134 ms, zadan 210, bledow 0
+8 watkow: lista 26, razem 124 ms, zadan 210, bledow 0
+1 watkow: lista 26, razem 276 ms, zadan 210, bledow 0
+2 watkow: lista 26, razem 166 ms, zadan 210, bledow 0
+4 watkow: lista 26, razem 134 ms, zadan 210, bledow 0
+8 watkow: lista 26, razem 125 ms, zadan 210, bledow 0

@@ -1,0 +1,19 @@
+limit 400
+ps <<X
+[IO.File]::WriteAllText('C:\ProgramData\kier\zabij8.ps1',[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('IyB6YWJpajgucHMxIDxuPiA8bGV0dGVyPiA8dmhkPiA6IG9uY2UgbiB0aGluZ3Mgb2YgdGhlIHF1YXJhbnRpbmUgb2YgQzogaGF2ZSBubyBpdGVtIGFueSBtb3JlLCBycy1hZG1pbiBpcyBoZWxkIHN0aWxsLCB0aGUgdmlydHVhbCBkaXNrIGdvZXMgYXdheSwgYW5kIHRoZW4gcnMtYWRtaW4gZW5kcwpwYXJhbShbaW50XSRuLFtzdHJpbmddJGxldHRlcixbc3RyaW5nXSR2aGQpCkFkZC1UeXBlIC1OYW1lIFAgLU5hbWVzcGFjZSBXIC1NZW1iZXJEZWZpbml0aW9uICdbRGxsSW1wb3J0KCJudGRsbC5kbGwiKV0gcHVibGljIHN0YXRpYyBleHRlcm4gaW50IE50U3VzcGVuZFByb2Nlc3MoSW50UHRyIGgpOycKJHE9J0M6XCcrW2NoYXJdMzYrJ1JlZ3VsYXRlZFNwYWNlLlF1YXJhbnRpbmUnOyAkbG9nPSdDOlxQcm9ncmFtRGF0YVxraWVyXHphYmlqLnR4dCcKInNlbGVjdCB2ZGlzayBmaWxlPSR2aGRgcmBuZGV0YWNoIHZkaXNrIiB8IHNjIEM6XFByb2dyYW1EYXRhXGtpZXJcZHAudHh0CiJjemVrYW0gbmEgcnMtYWRtaW4sICRuIiB8IHNjICRsb2cKJGFsbD1AKCk7ICRlbmQ9KEdldC1EYXRlKS5BZGRNaW51dGVzKDUpCndoaWxlKChHZXQtRGF0ZSkgLWx0ICRlbmQpewogICRwPUAoR2V0LVByb2Nlc3MgcnMtYWRtaW4gLUVBIDApCiAgaWYoJHAuQ291bnQpewogICAgaWYoLW5vdCAkYWxsLkNvdW50KXsgJGFsbD1AKFtJTy5EaXJlY3RvcnldOjpHZXREaXJlY3RvcmllcygkcSkpIH0KICAgICRjPTA7IGZvcmVhY2goJGQgaW4gJGFsbCl7IGlmKC1ub3QgW0lPLkZpbGVdOjpFeGlzdHMoIiRkXGl0ZW0iKSl7ICRjKys7IGlmKCRjIC1nZSAkbil7IGJyZWFrIH0gfSB9CiAgICBpZigkYyAtZ2UgJG4pewogICAgICAkcj1bVy5QXTo6TnRTdXNwZW5kUHJvY2VzcygkcFswXS5IYW5kbGUpOyAicnMtYWRtaW4gd3N0cnp5bWFueSAoJHIpIHByenkgJGMgeiAkKCRhbGwuQ291bnQpIG8gJCgoR2V0LURhdGUpLlRvU3RyaW5nKCdISDptbTpzcy5mZmYnKSkiIHwgYWMgJGxvZwogICAgICBkaXNrcGFydCAvcyBDOlxQcm9ncmFtRGF0YVxraWVyXGRwLnR4dCB8IHNlbGVjdCAtbGFzdCAyIHwgYWMgJGxvZwogICAgICAiJHtsZXR0ZXJ9OiBqZXN0OiAkKFRlc3QtUGF0aCAiJHtsZXR0ZXJ9OlwiKSBvICQoKEdldC1EYXRlKS5Ub1N0cmluZygnSEg6bW06c3MuZmZmJykpIiB8IGFjICRsb2cKICAgICAgU3RvcC1Qcm9jZXNzIC1JZCAkcC5JZCAtRm9yY2U7ICJycy1hZG1pbiB6YWJpdHkgbyAkKChHZXQtRGF0ZSkuVG9TdHJpbmcoJ0hIOm1tOnNzLmZmZicpKSIgfCBhYyAkbG9nOyBicmVhayB9IH0KICBbVGhyZWFkaW5nLlRocmVhZF06OlNsZWVwKDIpCn0K')),(New-Object Text.UTF8Encoding $true))
+"select vdisk file=C:\probny.vhdx`r`nattach vdisk" | sc C:\ProgramData\kier\da.txt; diskpart /s C:\ProgramData\kier\da.txt | select -last 1
+Start-Sleep 3; "V: $(Test-Path V:\)"
+$q='V:\'+[char]36+'RegulatedSpace.Quarantine'; "na V: w kwarantannie: $(@([IO.Directory]::GetDirectories($q)).Count)"
+powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stare2.ps1 1500
+Get-Process RegulatedSpace -EA 0 | ? { $_.MainWindowHandle -ne 0 } | % { [void]$_.CloseMainWindow() }
+Start-Sleep 4
+cd C:\rs\base; git pull -q --ff-only 2>&1 | Out-String; git log --oneline -1
+cmd /c "npm run dist:win 2>&1" | select -last 2
+"przed: " + (Get-Process RegulatedSpace -EA 0).Count
+Start-Process C:\rs\base\release\RegulatedSpace-Setup.exe
+Start-Sleep 25
+$a="$env:LOCALAPPDATA\Programs"; gci $a -Recurse -Filter app.asar | % { "$($_.FullName) $($_.LastWriteTime) $((Get-FileHash $_.FullName).Hash.Substring(0,12))" }
+"zbudowany: " + (Get-FileHash C:\rs\base\release\win-unpacked\resources\app.asar).Hash.Substring(0,12)
+X
+spokoj 20
+zrzut

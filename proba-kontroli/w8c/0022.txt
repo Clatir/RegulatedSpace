@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Stop-Process -Name czesto -Force; Start-Sleep 1; (Get-Process czesto -EA 0 | measure).Count  [4.8 s]
+0

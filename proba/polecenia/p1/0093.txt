@@ -1,0 +1,9 @@
+ps gcim Win32_Process -Filter "name='node.exe'" | ? { $_.CommandLine -like '*zad.mjs*' } | % { taskkill /PID $_.ProcessId /T /F }
+psu <<X
+cmd /c "mkdir N:\Proba & echo x> N:\Proba\a.txt & ren N:\Proba\a.txt b.txt & dir /b N:\Proba & ren N:\Proba Proba2 & dir /b N:\ & rmdir /s /q N:\Proba2"
+cmd /c "dir N:\Cel & icacls N:\Cel"
+X
+host <<X
+cat /etc/samba/smb.conf | grep -v '^#' | head -40; ls -la $DYSKI/nas | head
+X
+bez-zrzutu

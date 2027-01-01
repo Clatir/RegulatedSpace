@@ -1,0 +1,31 @@
+> klik 72 85  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 700 150  [0.3 s]
+> czekaj 3  [3.0 s]
+> prawy 300 361  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 485 520  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1021 157  [0.3 s]
+> czekaj 3  [3.0 s]
+> tekst N:\Kopie  [0.4 s]
+> klawisz enter  [0.1 s]
+> czekaj 2  [2.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> host date +%T; smbstatus -L 2>/dev/null | tail -10  [0.0 s]
+02:22:20
+
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:20:20 2027
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:22:14 2027
+> czekaj 20  [20.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -la --time-style=full-iso $DYSKI/nas/Kopie  [0.0 s]
+02:22:40
+total 8
+drwxr-xr-x 2 nas root 4096 2027-01-01 02:22:16.862175113 +0000 .
+drwxr-xr-x 6 nas root 4096 2027-01-01 02:12:37.729579305 +0000 ..

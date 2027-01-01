@@ -1,0 +1,18 @@
+> bez-zrzutu   [0.0 s]
+> host date; find /proba/s415/zwykly; docker exec s415 smbstatus 2>/dev/null | tail -25  [0.1 s]
+Fri Jan  1 10:19:22 UTC 2027
+/proba/s415/zwykly
+
+Samba version 4.15.13
+PID     Username     Group        Machine                                   Protocol Version  Encryption           Signing              
+----------------------------------------------------------------------------------------------------------------------------------------
+32      nas          nas          127.0.0.1 (ipv4:127.0.0.1:45446)          SMB3_11           -                    partial(AES-128-GMAC)
+
+Service      pid     Machine       Connected at                     Encryption   Signing     
+---------------------------------------------------------------------------------------------
+zwykly       32      127.0.0.1     Fri Jan  1 10:15:31 2027 UTC     -            AES-128-GMAC
+
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+32           1000       DENY_NONE  0x100081    RDONLY     NONE             /dane/zwykly   .   Fri Jan  1 10:19:06 2027

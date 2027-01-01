@@ -1,0 +1,65 @@
+> limit 400  [0.0 s]
+> psu! $p=Start-Process msiexec '/i C:\proba-pliki\node.msi /qn /l*v C:\proba-pliki\node.log' -Wait -PassThru; "node $($p.ExitCode)" …  [10.3 s]
+node 1603
+Action ended 11:09:34: LaunchConditions. Return value 3.
+Action ended 11:09:34: INSTALL. Return value 3.
+Property(S): ErrorDialog = ErrorDlg
+
+
+DisplayName     : 7-Zip 26.07 (x64)
+UninstallString : "C:\Program Files\7-Zip\Uninstall.exe"
+
+DisplayName     : Git
+UninstallString : "C:\Program Files\Git\unins000.exe"
+
+DisplayName     : Mozilla Firefox (x64 pl)
+UninstallString : "C:\Program Files\Mozilla Firefox\uninstall\helper.exe"
+
+DisplayName     : Mozilla Maintenance Service
+UninstallString : "C:\Program Files (x86)\Mozilla Maintenance Service\uninstall.exe"
+
+DisplayName     : Notepad++ (64-bit x64)
+UninstallString : "C:\Program Files\Notepad++\uninstall.exe"
+
+DisplayName     : qBittorrent
+UninstallString : "C:\Program Files\qBittorrent\uninst.exe"
+
+DisplayName     : VLC media player
+UninstallString : "C:\Program Files\VideoLAN\VLC\uninstall.exe"
+
+DisplayName     : Epic Games Launcher
+UninstallString : MsiExec.exe /X{1A535FAC-29A9-4C1C-8529-174E62771F77}
+
+DisplayName     : Microsoft Visual C++ 2022 X64 Additional Runtime - 14.52.37029
+UninstallString : MsiExec.exe /I{24486C0E-319F-4DF7-A234-5F6B153E4846}
+
+DisplayName     : Google Chrome
+UninstallString : MsiExec.exe /X{3BB9EA8C-8ED1-32BE-B987-81824D84FA03}
+
+DisplayName     : Oracle VirtualBox 7.2.24
+UninstallString : MsiExec.exe /I{68AA0ED2-F473-44C1-8207-F13CD67089CF}
+
+DisplayName     : Audacity 4.0
+UninstallString : MsiExec.exe /X{6CECECEA-CC25-46AF-AACE-DD7EA6FB83D3}
+
+DisplayName     : LibreOffice 26.8.4.1
+UninstallString : MsiExec.exe /I{7B904AE8-D9DD-40F2-8FC6-B4CEBE8A8F7B}
+
+DisplayName     : Adobe Acrobat (64-bit)
+UninstallString : MsiExec.exe /I{AC76BA86-1033-FF00-7760-BC15014EA700}
+
+DisplayName     : Microsoft Visual C++ 2022 X64 Minimum Runtime - 14.52.37029
+UninstallString : MsiExec.exe /I{B3040AC3-4248-4745-83E9-DD2B95B3CF73}
+
+DisplayName     : QEMU guest agent
+UninstallString : MsiExec.exe /X{CF3894FA-EA82-4917-A8E9-4C1C8E123AAF}
+
+DisplayName     : Microsoft GameInput
+UninstallString : MsiExec.exe /I{ECB4BDD1-984C-9F25-299C-A9EF75C14197}
+
+DisplayName     : Node.js
+UninstallString : MsiExec.exe /I{ECB60BEB-D396-40B7-932D-1C3A23CF6F7D}
+
+DisplayName     : Zoom Workplace (64-bit)
+UninstallString : MsiExec.exe /X{FBFA7D1E-0384-45C0-BE31-1A23D56A4573}
+> spokoj 20  [1.5 s]

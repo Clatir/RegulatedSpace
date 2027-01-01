@@ -1,0 +1,7 @@
+> limit 400  [0.0 s]
+> ps @' …  [3.3 s]
+> klik 1014 432  [0.2 s]
+> czekaj 215  [215.0 s]
+> ps gc C:\pomiar\bezportu.txt  [0.2 s]
+pierwszy zniknal 3.6546643 s, ostatni 183.9001967 s, razem 180.2455324 s, 06:41:09
+> spokoj 5  [1.2 s]

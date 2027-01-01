@@ -1,0 +1,8 @@
+> klik 330 336  [0.3 s]
+> tekst Mozilla\Firefox  [0.8 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> klik 330 336 3  [0.6 s]
+> klawisz ctrl-a  [0.1 s]
+> tekst Chrome  [0.3 s]
+> czekaj 4  [4.0 s]

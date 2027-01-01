@@ -1,0 +1,12 @@
+> ps taskkill /PID 4412 /T /F; taskkill /IM RegulatedSpace.exe /F; Get-Date  [13.2 s]
+SUCCESS: The process with PID 3312 (child process of PID 4412) has been terminated.
+SUCCESS: The process with PID 1840 (child process of PID 4412) has been terminated.
+SUCCESS: The process with PID 6360 (child process of PID 4412) has been terminated.
+SUCCESS: The process with PID 4412 (child process of PID 5036) has been terminated.
+SUCCESS: The process "RegulatedSpace.exe" with PID 1532 has been terminated.
+SUCCESS: The process "RegulatedSpace.exe" with PID 8716 has been terminated.
+SUCCESS: The process "RegulatedSpace.exe" with PID 4784 has been terminated.
+SUCCESS: The process "RegulatedSpace.exe" with PID 9592 has been terminated.
+
+piątek, 1 stycznia 2027 05:07:03
+> bez-zrzutu   [0.0 s]

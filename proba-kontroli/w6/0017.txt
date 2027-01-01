@@ -1,0 +1,49 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+61586
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [0.2 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+13258
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [0.2 s]
+1770
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.mjs') | Out-Null …  [0.2 s]
+10686
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.ps1') | Out-Null …  [0.2 s]
+624
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [0.2 s]
+11348
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 11:55:11
+> ps $env:INDEKS='1'; $env:N=10000; $env:OUT='C:\rs\wyniki.jsonl'; foreach($p in 'D:\rs-b','C:\rs-b'){ $env:PLACE=$p; cmd /c "node C:\rs\pelna.mjs C:\rs\ba …  [169.0 s]
+pusta {"put":190,"lista":130,"strona1":130,"dziennik":40,"powrot":11,"lista_po":2,"ile":1,"KB":0,"kopia_ms":0}
+pelna 10000 {"put":37,"lista":1388,"strona1":1328,"dziennik":61,"powrot":9,"lista_po":1409,"ile":10001,"KB":1654,"kopia_ms":13}
+BLAD System.ComponentModel.Win32Exception (0x80004005): The volume change journal is not active
+   at RegulatedSpace.Grupa.LogNow(Int64& id, Int64& next)
+   at RegulatedSpace.Grupa.Index(String dir)
+   at RegulatedSpace.Grupa.Main(String[] a)
+
+
+oproznienie 1442 + 4060
+pusta {"put":205,"lista":195,"strona1":195,"dziennik":58,"powrot":14,"lista_po":2,"ile":1,"KB":0,"kopia_ms":0}
+pelna 10000 {"put":49,"lista":1609,"strona1":1557,"dziennik":40,"powrot":16,"lista_po":1580,"ile":10001,"KB":1655,"kopia_ms":13}
+  pelny odczyt: 10000 rzeczy, 559 ms
+  nic: 0.6 ms, 3 zmian dysku, wpis�w do odczytu 0
+  atrybuty opisu: 0.3 ms, 4 zmian dysku, wpis�w do odczytu 1
+  podmieniony bajt opisu: 2.2 ms, 3 zmian dysku, wpis�w do odczytu 1 Held \Unknow
+  opis jak byl: 0.7 ms, 3 zmian dysku, wpis�w do odczytu 1 UnknowHeld \
+  rzecz zabrana z wpisu: 0.5 ms, 3 zmian dysku, wpis�w do odczytu 1 Held \NotMov
+  rzecz z powrotem: 0.3 ms, 3 zmian dysku, wpis�w do odczytu 1 NotMovHeld \
+  prawa wpisu: 0.0 ms, 0 zmian dysku, wpis�w do odczytu 0
+  obcy folder w skladzie: 8.8 ms, 2 zmian dysku, wpis�w do odczytu 1 -nie ma
+  obcy folder znika: 5.8 ms, 1 zmian dysku, wpis�w do odczytu 0
+  5000 obcych plik�w: 1.5 ms, 20000 zmian dysku, wpis�w do odczytu 0
+  sprawdzenie pelnym odczytem: 520 ms, r�znic 0
+
+
+oproznienie 1673 + 13306

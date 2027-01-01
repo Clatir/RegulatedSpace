@@ -1,0 +1,38 @@
+> zrzut   [0.1 s]
+> host date +%T; smbstatus -L 2>/dev/null | tail -12  [0.0 s]
+02:30:41
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+16280        1002       DENY_NONE  0x100189    RDONLY     LEASE(RH)        /proba/nas   Zdjecia   Fri Jan  1 02:30:08 2027
+16280        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   Zdjecia   Fri Jan  1 02:30:08 2027
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Zdjecia   Fri Jan  1 02:30:08 2027
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Zdjecia/2024-Mazury   Fri Jan  1 02:30:06 2027
+16280        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   .   Fri Jan  1 02:30:08 2027
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:30:07 2027
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Zdjecia/2025-Tatry   Fri Jan  1 02:30:08 2027
+16280        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:30:06 2027
+> ps gci D:\ -Force | ft Name,LastWriteTime -auto | out-string  [1.6 s]
+
+Name                      LastWriteTime     
+----                      -------------     
+$RECYCLE.BIN              1.01.2027 01:05:41
+Archiwum                  1.01.2027 01:05:41
+Filmy                     1.01.2027 00:26:49
+Kopia zdjęć               1.01.2027 00:42:28
+System Volume Information 1.01.2027 02:21:32
+> czekaj 30  [30.0 s]
+> zrzut   [0.1 s]
+> host date +%T; smbstatus -L 2>/dev/null | tail -12  [0.1 s]
+02:31:13
+16280        1002       DENY_WRITE 0x100189    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0065.jpg   Fri Jan  1 02:31:07 2027
+16280        1002       DENY_WRITE 0x100181    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0025.jpg   Fri Jan  1 02:31:00 2027
+16280        1002       DENY_WRITE 0x100189    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0025.jpg   Fri Jan  1 02:31:00 2027
+16280        1002       DENY_WRITE 0x100181    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0034.jpg   Fri Jan  1 02:31:02 2027
+16280        1002       DENY_WRITE 0x100189    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0034.jpg   Fri Jan  1 02:31:02 2027
+16280        1002       DENY_WRITE 0x100181    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0093.jpg   Fri Jan  1 02:31:12 2027
+16280        1002       DENY_WRITE 0x100189    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0093.jpg   Fri Jan  1 02:31:12 2027
+16280        1002       DENY_WRITE 0x100181    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0072.jpg   Fri Jan  1 02:31:08 2027
+16280        1002       DENY_WRITE 0x100189    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0072.jpg   Fri Jan  1 02:31:08 2027
+16280        1002       DENY_WRITE 0x100181    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0058.jpg   Fri Jan  1 02:31:06 2027
+16280        1002       DENY_WRITE 0x100189    RDONLY     LEASE(RWH)       /proba/nas   Zdjecia/2025-Tatry/DSC_0058.jpg   Fri Jan  1 02:31:06 2027

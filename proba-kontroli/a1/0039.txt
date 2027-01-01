@@ -1,0 +1,20 @@
+> klik 1019 285  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> prad   [0.6 s]
+prąd odcięty; QEMU 9234
+> czekaj-na-windows   [19.9 s]
+pulpit jest
+> czekaj 15  [15.0 s]
+> ps gci C:\Users\Test\Videos\Cel -recurse -force | % { "$($_.FullName) $($_.Length)" }
+& C:\ProgramData\dowod\odcisk.ps1 'D:\Filmy' C:\ProgramData\dowod\filmy2.txt  [18.0 s]
+C:\Users\Test\Videos\Cel\~RegulatedSpace 445072553a874ccd8be0b8d23d4d3a29.tmp 1
+C:\Users\Test\Videos\Cel\~RegulatedSpace 445072553a874ccd8be0b8d23d4d3a29.tmp\Wakacje-2022.mkv 1051813076
+C:\Users\Test\Videos\Cel\~RegulatedSpace 445072553a874ccd8be0b8d23d4d3a29.tmp\Wesele-2023.mp4 1577831607
+D:\Filmy : rzeczy 3, bajtow 2629644683, odcisk 633AB50CE098A786
+> klawisz win-d  [0.1 s]
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [6.4 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> klik 72 255  [0.3 s]
+> czekaj 4  [4.0 s]

@@ -1,0 +1,11 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 | sls 'Twój Kosz \(D' | % { $_.Line -replace '.*Bez cof','Bez cof' } | % { $_.Substring(0,[Math]::Min(160,$_.Leng …  [0.3 s]
+Bez cofnięcia: Twój Kosz (D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500): 1 000 plików, 8,2 MB. Usuwa to Windows i przedtem zapyta o zgodę.Anulu
+Bez cofnięcia: Twój Kosz (D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500): 10 000 plików, 81,7 MB. Usuwa to Windows i przedtem zapyta o zgodę.Anu
+Bez cofnięcia: Twój Kosz (D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500): 10 000 plików, 81,7 MB. Usuwa to Windows i przedtem zapyta o zgodę.Anu
+Bez cofnięcia: Twój Kosz (D:\$Recycle.Bin\S-1-5-21-1326781838-1725453237-3268527573-500): 10 000 plików, 81,7 MB. Usuwa to Windows i przedtem zapyta o zgodę.Anu
+    at Rs.wait (file:///C:/pomiar/rs.mjs:90:134)
+    at async Object.kwarantanna (file:///C:/pomiar/zad.mjs:157:63)
+    at async main (file:///C:/pomiar/zad.mjs:289:11)
+06:09:12.986 === oproznij:osobne:C:30000
+06:09:16.084 cisza po 2508 ms
+> bez-zrzutu   [0.0 s]

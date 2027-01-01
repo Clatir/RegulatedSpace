@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agg.mjs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICK04N2sCA2FnZy5tanMAZVLfb5swEH7PX3GpImEv1JCu7aZWGQ9dediWNlrUhwqYSsBErNhGtpNlivK/70xI220vcPfddz/83dWiVdrCDjTPy7hu+OK3LGAPlVYCPKlKflUZb1AoaSwkFRJ8aLUqYAqeNqeG601dcC9D38HcGJbr1YaZBmFyRvtMi/G3HYirRK+hj/KtI9gkxDrTKYTbqoIILLNqYXUtV8Rb22py2XCPwtW/+Efv2GWORST/BbO8JdSH2d9u/NY9ts7LEmEifHj2YUNh+gkEM9wSdIlgK2dRiCIIKYyRMKiUBnLIbUBV3ezMtE1tSZDqKJUBpSjngSGwdvAjNe8IG0cUUuLMtBzTlPpH0xlJWrJs7KyTqKOeRMMXC9FRwPiWF6TBuesKyFBQ18HWcs2PLxEGm92txZJrIpL3GYUAJmEYXrs3krkPIplkDGUTTgxh+lIdWsuiWZfcELfDbn6XM3M551lPdkh8QFAJb+jhVyQXhzBezP64atX2ispOzoQxJjJm8MwIyX1YdugS28Ip5Pij/bGELoMJ3A5J3DKyjvg02m1w33G95SUJKWvzcmFzrPWB7mG0e94/UfZT1ZJ4qewPQTWcNQqPY/79/uZ28YgDYgzHxdGcEJMz2u//hTm7//zw7fGVhU+fXP7Hih/uvt58uX2loR7nF5QO/gBMza6JRgMAAA==')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\agg.mjs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\agg.mjs').Length
+XX
+ps node C:\rs\agg.mjs C:\rs\restore-prof.txt 2>&1 | Out-String -Width 150

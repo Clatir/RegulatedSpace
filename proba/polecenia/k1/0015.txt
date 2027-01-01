@@ -1,0 +1,7 @@
+klik 618 611
+czekaj 12
+spokoj 20
+klik 1282 41
+czekaj 2
+klik 160 119
+czekaj 3

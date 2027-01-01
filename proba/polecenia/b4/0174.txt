@@ -1,0 +1,5 @@
+ps <<X
+Get-Process node, narz -ea 0 | Stop-Process -Force; sleep 1; Get-Process RegulatedSpace -ea 0 | Stop-Process -Force
+$w = gc C:\pomiar\wyniki.jsonl -Encoding UTF8; $k = @($w | ? { $_ -notmatch '"wersja":"1.1.4"' }); "usuniete: $($w.Count - $k.Count)"; [IO.File]::WriteAllLines('C:\pomiar\wyniki.jsonl', $k)
+X
+bez-zrzutu

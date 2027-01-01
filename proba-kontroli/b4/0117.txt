@@ -1,0 +1,11 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 9 | % { $_.Substring(0, [Math]::Min(900, $_.Length)) }  [0.2 s]
+06:06:20.787 WYNIK {"op":"odniesienie","co":"dism-drugi-raz","ms":377}
+06:06:20.788 === KONIEC
+06:07:09.814 === kwarantanna:2
+06:09:11.976 BŁĄD kwarantanna:2 Error: nie doczekano: q('bin-table')?.querySelector('[data-testid="table-row"]') || q('bin-empty') | 
+    at Rs.wait (file:///C:/pomiar/rs.mjs:90:134)
+    at async Object.kwarantanna (file:///C:/pomiar/zad.mjs:157:63)
+    at async main (file:///C:/pomiar/zad.mjs:289:11)
+06:09:12.986 === oproznij:osobne:C:30000
+06:09:16.084 cisza po 2508 ms
+> spokoj 2  [1.2 s]

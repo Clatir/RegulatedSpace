@@ -1,0 +1,5 @@
+ps Get-CimInstance Win32_Process -Filter "Name='msiexec.exe' or Name='rs-agent.exe'" | % { "$($_.ProcessId) rodzic $($_.ParentProcessId) $($_.CommandLine)" }; (Get-Process -Id 920 -EA 0).ProcessName
+klik 917 596
+czekaj 6
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc.ps1 15 | sls 'Un_A|consent|msiexec'

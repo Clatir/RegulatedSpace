@@ -1,0 +1,16 @@
+klik 868 512
+czekaj 4
+zrzut
+ps (gci C:\Users\Test\AppData\Local\Programs\regulated-space -Recurse -File).Count; Get-Service RegulatedSpaceHelper | % {"$($_.Name) $($_.Status)"}
+klik 1011 315
+czekaj 2
+klik 807 390
+czekaj 2
+klik 969 423
+czekaj 6
+klik 733 493
+czekaj 7
+zrzut
+klik 778 512
+czekaj 6
+zrzut

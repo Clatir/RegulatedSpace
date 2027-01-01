@@ -1,0 +1,2 @@
+ps gci C:\Users\Test\Downloads -Filter *Regul* | % { "$($_.Name) $($_.Length)" }; gci C:\Users\Test\AppData\Local -Directory | ? Name -match regul | % FullName; psu
+psu gci N:\ -Force | % Name

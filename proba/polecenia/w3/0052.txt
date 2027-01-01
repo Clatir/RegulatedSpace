@@ -1,0 +1,5 @@
+zrzut
+psu gci 'C:\Program Files\RegulatedSpace\*.exe' | % { (Get-FileHash $_).Hash.Substring(0,12)+' '+$_.Name+' '+$_.LastWriteTime }; Get-Process consent,rs-setup -ea 0 | select Name,Id | ft | Out-String
+klik 163 323
+czekaj 3
+zrzut

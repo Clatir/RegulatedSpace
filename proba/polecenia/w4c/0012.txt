@@ -1,0 +1,9 @@
+klik 385 612
+czekaj 6
+spokoj 60
+zrzut
+ps <<X
+$q='C:\'+[char]36+'RegulatedSpace.Quarantine'
+"wpisow: $(@([IO.Directory]::GetDirectories($q)).Count); w Temp: $(@([IO.Directory]::GetFiles("$env:USERPROFILE\AppData\Local\Temp",'stary-*.tmp')).Count)"
+X
+bez-zrzutu

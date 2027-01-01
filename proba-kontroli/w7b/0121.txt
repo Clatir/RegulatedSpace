@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.2 s]
+Running 3 tests using 1 worker
+
+  ok 1 tests\windows\quarantine-group.spec.ts:562:1 › jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno (9.0s)

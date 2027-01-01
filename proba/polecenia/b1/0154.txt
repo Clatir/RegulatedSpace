@@ -1,0 +1,10 @@
+klik 327 93
+czekaj 3
+zrzut
+ps diskpart /s C:\ProgramData\dowod\odlacz.txt | select -last 1
+klik 72 85
+czekaj 2
+klik 72 255
+czekaj 3
+klik 327 93
+czekaj 3

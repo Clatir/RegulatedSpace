@@ -1,0 +1,7 @@
+klik 1330 197
+tekst paint
+czekaj 3
+klik 300 270
+czekaj 2
+zrzut
+ps Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | ? Name -match 'mspaint|vlc' | % { "$($_.Name) priv WS $([math]::Round($_.WorkingSetPrivate/1MB,1)) WS $([math]::Round($_.WorkingSet/1MB,1))" }; $o=Get-CimInstance Win32_OperatingSystem; "$([math]::Round(($o.TotalVisibleMemorySize-$o.FreePhysicalMemory)/1MB,2)) z $([math]::Round($o.TotalVisibleMemorySize/1MB,2))"

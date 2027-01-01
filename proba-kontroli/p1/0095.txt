@@ -1,0 +1,4 @@
+> ps $f='C:\pomiar\wyniki.jsonl'; $l=[IO.File]::ReadAllLines($f); [IO.File]::WriteAllLines($f, @($l | ? { $_ -notmatch 'Serwer nie pozwala' })); $l.Count;  …  [1.6 s]
+58
+1
+> bez-zrzutu   [0.0 s]

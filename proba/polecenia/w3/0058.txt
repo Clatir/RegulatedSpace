@@ -1,0 +1,7 @@
+limit 300
+kolko 800 650 -10
+czekaj 2
+zrzut
+kolko 800 650 -10
+czekaj 2
+zrzut

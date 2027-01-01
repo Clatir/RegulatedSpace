@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> ps rm C:\rs\prof.txt -EA 0 …  [22.8 s]
+{"round":0,"scen":"small","build":"p3","n":600,"measure":133,"put":8353,"putParts":[[40,744],[80,1197],[134,1732],[155,2045],[152,1981],[39,653]],"list":205,"listFirst":205,"restore":3106,"restoreParts":[[40,204],[80,348],[160,711],[200,1268],[120,575]],"ticket":84,"purge":1397}
+
+
+
+[błędy] Get-Content : Cannot find path 'C:\rs\prof.txt' because it does not exist.
+At C:\ProgramData\proba-s.ps1:5 char:1
++ Get-Content C:\rs\prof.txt | Out-String -Width 200
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\rs\prof.txt:String) [Get-Content], ItemNotFoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand

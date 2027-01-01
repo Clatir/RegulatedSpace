@@ -1,0 +1,6 @@
+ps <<XKONIECX
+mkdir C:\ProgramData\dowod -Force | Out-Null
+[IO.File]::WriteAllText('C:\ProgramData\dowod\ile.ps1',[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('cGFyYW0oW3N0cmluZ10kZHlzaz0nRDonKQokcT0iJGR5c2tcIitbY2hhcl0zNisnUmVndWxhdGVkU3BhY2UuUXVhcmFudGluZScKaWYoW0lPLkRpcmVjdG9yeV06OkV4aXN0cygkcSkpeyBmb3JlYWNoKCRkIGluIFtJTy5EaXJlY3RvcnldOjpHZXREaXJlY3RvcmllcygkcSkpeyAkaT0iJGRcaXRlbSI7ICRuPWlmKFtJTy5EaXJlY3RvcnldOjpFeGlzdHMoJGkpKXtAKFtJTy5EaXJlY3RvcnldOjpFbnVtZXJhdGVGaWxlcygkaSwnKicsJ0FsbERpcmVjdG9yaWVzJykpLkNvdW50fWVsc2V7J3BsaWsgJytbSU8uRmlsZV06OkV4aXN0cygkaSl9OyAiJChbSU8uUGF0aF06OkdldEZpbGVOYW1lKCRkKSkgcGxpa293IHcgcnplY3p5OiAkbiIgfSB9IGVsc2UgeyAiYnJhayBmb2xkZXJ1IGt3YXJhbnRhbm55IG5hICRkeXNrIiB9Cg==')),(New-Object Text.UTF8Encoding $true))
+gci C:\ProgramData\dowod\*.ps1 | % { "$($_.Name) $($_.Length)" }
+XKONIECX
+bez-zrzutu

@@ -1,6 +1,7 @@
 /** A list of the quarantine that comes in pages, each as long as a message may be. */
 import type { Outcome } from '@shared/api'
 import type { BinContent } from '@shared/bin'
+import { applied } from '@shared/binNews'
 import type { HelperReply } from '@shared/protocol'
 import type { QuarantineItem } from '@shared/quarantine'
 
@@ -10,22 +11,55 @@ const READS = 5
 export type Fail = { ok: false; error: string; code?: string }
 export const said = (r: { error?: string; code?: string }, or: string): Fail => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
+const sentences = (gaps: unknown): string[] => (Array.isArray(gaps) ? gaps : []).filter((g): g is string => typeof g === 'string')
+type Paged = Outcome<BinContent> & { version?: unknown }
+
 /** All pages of one state. */
 export async function allPages(ask: (offset: number) => Promise<HelperReply>): Promise<Outcome<BinContent>> {
+  const { version: _, ...r } = await pages(ask)
+  return r
+}
+/** `first`: the first page, when it has come already. */
+async function pages(ask: (offset: number) => Promise<HelperReply>, first?: HelperReply): Promise<Paged> {
   for (let again = 0; again < READS; again++) {
     const items: QuarantineItem[] = []
     let version: unknown
     for (;;) {
-      const r = await ask(items.length)
+      const r = first ?? (await ask(items.length))
+      first = undefined
       if (!r.ok || !Array.isArray(r.items)) return said(r, 'Nie udało się odczytać kwarantanny.')
       if (items.length && r.version !== version) break
       version = r.version
       items.push(...(r.items as QuarantineItem[]))
       const total = r.total
       if (typeof total !== 'number') return { ok: false, error: 'Pomocnik nie powiedział, ile pozycji jest w kwarantannie.' }
-      if (items.length >= total) return { ok: true, value: { items, gaps: (Array.isArray(r.gaps) ? r.gaps : []).filter((g): g is string => typeof g === 'string'), ...(Array.isArray(r.gapsOf) && { gapsOf: r.gapsOf as BinContent['gapsOf'] }) } }
+      if (items.length >= total) return { ok: true, version, value: { items, gaps: sentences(r.gaps), ...(Array.isArray(r.gapsOf) && { gapsOf: r.gapsOf as BinContent['gapsOf'] }) } }
       if (!r.items.length) return { ok: false, error: `Pomocnik pokazał ${items.length} z ${total} pozycji kwarantanny.` }
     }
   }
   return { ok: false, error: 'Kwarantanna zmieniała się w trakcie odczytu.' }
+}
+
+/**
+ * The list of the service, read whole once and from then on by what is different (`since`, docs/kontrakty.md 6). Whatever does not fit
+ * is no reason to guess: then all of it is read once more. An older service gives its versions as numbers and is not asked.
+ */
+export function createKnown(ask: (args: { offset: number; since?: string }) => Promise<HelperReply>): () => Promise<Outcome<BinContent>> {
+  let known: { version: string; items: QuarantineItem[] } | null = null
+  const whole = async (first?: HelperReply): Promise<Outcome<BinContent>> => {
+    const { version, ...r } = await pages((offset) => ask({ offset }), first)
+    known = r.ok && typeof version === 'string' ? { version, items: r.value.items } : null
+    return r
+  }
+  return async () => {
+    if (!known) return whole()
+    const was = known
+    const r = await ask({ offset: 0, since: was.version })
+    if (!r.ok || Array.isArray(r.items)) return whole(r)
+    const fits = r.since === was.version && typeof r.version === 'string' && typeof r.total === 'number' && Array.isArray(r.changed) && Array.isArray(r.gone)
+    const items = fits ? applied(was.items, { changed: r.changed as QuarantineItem[], gone: r.gone as string[], total: r.total as number }) : null
+    if (!items) return whole()
+    known = { version: r.version as string, items }
+    return { ok: true, value: { items, gaps: sentences(r.gaps) } }
+  }
 }

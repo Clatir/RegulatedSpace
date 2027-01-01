@@ -1,0 +1,25 @@
+> klik 170 221  [0.2 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.2 s]
+> klik 307 265  [0.2 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> ps (Get-Process RegulatedSpace | select -first 1).Path; sc.exe qc RegulatedSpaceHelper | Out-String; Get-Service RegulatedSpaceHelper | Out-String  [0.6 s]
+C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe
+[SC] QueryServiceConfig SUCCESS
+
+SERVICE_NAME: RegulatedSpaceHelper
+        TYPE               : 10  WIN32_OWN_PROCESS 
+        START_TYPE         : 3   DEMAND_START
+        ERROR_CONTROL      : 1   NORMAL
+        BINARY_PATH_NAME   : "C:\Program Files\RegulatedSpace\rs-service.exe"
+        LOAD_ORDER_GROUP   : 
+        TAG                : 0
+        DISPLAY_NAME       : RegulatedSpace - pomocnik
+        DEPENDENCIES       : 
+        SERVICE_START_NAME : LocalSystem
+
+
+Status   Name               DisplayName                           
+------   ----               -----------                           
+Running  RegulatedSpaceH... RegulatedSpace – pomocnik

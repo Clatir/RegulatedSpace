@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b165819.txt -Encoding utf8  [0.2 s]
+{"rodzaj":"duzy","plikow":1,"bajtow":3221225472,"ms":1688}
+{"scen":"duzy-1@CD","build":"base","round":0,"ms":29462,"f.start":119,"f.check":60,"f.copy":13903,"f.compare":15380,"cpu":9,"C":{"odcz":3457,"zap":334,"MBo":6426,"MBz":5},"D":{"odcz":763,"zap":423,"MBo":3200,"MBz":3205},"p.rs-agent":1860,"p.System":328,"pliki":1}
+{"scen":"duzy-1@CD","build":"n1","round":0,"ms":26472,"f.start":101,"f.check":385,"f.copy":13156,"f.compare":12829,"cpu":8,"C":{"odcz":3456,"zap":224,"MBo":6421,"MBz":4},"D":{"odcz":766,"zap":788,"MBo":3213,"MBz":3222},"p.rs-agent":719,"p.System":562,"pliki":1}
+{"scen":"duzy-1@CD","build":"n1","round":1,"ms":26559,"f.start":103,"f.check":83,"f.copy":12856,"f.compare":13516,"cpu":8,"C":{"odcz":3459,"zap":289,"MBo":6427,"MBz":4},"D":{"odcz":767,"zap":789,"MBo":3217,"MBz":3222},"p.rs-agent":907,"p.System":157,"pliki":1}
+{"scen":"duzy-1@CD","build":"base","round":1,"ms":27981,"f.start":113,"f.check":62,"f.copy":13270,"f.compare":14536,"cpu":10,"C":{"odcz":3462,"zap":396,"MBo":6442,"MBz":7},"D":{"odcz":768,"zap":453,"MBo":3221,"MBz":3222},"p.rs-agent":1984,"p.System":469,"pliki":1}
+{"scen":"duzy-1@CD","build":"base","round":2,"ms":28362,"f.start":100,"f.check":59,"f.copy":13203,"f.compare":15000,"cpu":10,"C":{"odcz":3466,"zap":265,"MBo":6431,"MBz":5},"D":{"odcz":764,"zap":426,"MBo":3204,"MBz":3205},"p.rs-agent":2282,"p.System":469,"pliki":1}
+{"scen":"duzy-1@CD","build":"n1","round":2,"ms":26312,"f.start":104,"f.check":70,"f.copy":12946,"f.compare":13192,"cpu":8,"C":{"odcz":3461,"zap":207,"MBo":6438,"MBz":4},"D":{"odcz":768,"zap":789,"MBo":3221,"MBz":3222},"p.rs-agent":984,"p.System":125,"pliki":1}
+{"scen":"duzy-1@CD","build":"n1","round":3,"ms":26635,"f.start":163,"f.check":88,"f.copy":13248,"f.compare":13135,"cpu":8,"C":{"odcz":3459,"zap":289,"MBo":6430,"MBz":5},"D":{"odcz":768,"zap":786,"MBo":3221,"MBz":3222},"p.rs-agent":797,"p.System":125,"pliki":1}
+{"scen":"duzy-1@CD","build":"base","round":3,"ms":27950,"f.start":99,"f.check":58,"f.copy":13353,"f.compare":14439,"cpu":8,"C":{"odcz":3460,"zap":207,"MBo":6430,"MBz":3},"D":{"odcz":765,"zap":451,"MBo":3209,"MBz":3209},"p.rs-agent":1829,"p.System":281,"pliki":1}

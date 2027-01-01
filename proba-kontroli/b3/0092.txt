@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Date; Get-Item C:\rs\m9-test.txt | Select CreationTime,LastWriteTime,Length | Out-String; Get-CimInstance Win32_Process | Where-Object { $_.Comman …  [0.3 s]
+
+piątek, 1 stycznia 2027 05:09:18
+
+CreationTime       LastWriteTime      Length
+------------       -------------      ------
+1.01.2027 04:55:35 1.01.2027 05:09:00   2786
+
+
+
+
+ProcessId CreationDate       Name    
+--------- ------------       ----    
+     5940 1.01.2027 05:07:55 cmd.exe 
+     7972 1.01.2027 05:07:55 node.exe
+     2192 1.01.2027 05:07:55 cmd.exe 
+     8640 1.01.2027 05:07:55 node.exe
+    11856 1.01.2027 05:07:56 node.exe

@@ -1,0 +1,3 @@
+klik 618 611
+czekaj 8
+spokoj 20

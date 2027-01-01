@@ -1,0 +1,12 @@
+wroc zainstalowany
+czekaj 2
+ps <<X
+mkdir C:\ProgramData\kier -Force | Out-Null
+foreach($d in 'C','D'){ "$d " + ((gci "${d}:\`$Recycle.Bin" -Recurse -Force -File -ea 0 | measure Length -Sum).Sum) }
+gci C:\ProgramData\RegulatedSpace -Recurse -ea 0 | % FullName | select -first 30
+X
+klik 80 187
+czekaj 6
+spokoj 20
+kolko 1250 600 12
+czekaj 1

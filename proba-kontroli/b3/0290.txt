@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\skan-test.txt -Tail 3  [0.2 s]
+  3 passed (48.2s)
+::notice title=ðŸŽ­ Playwright Run Summary::  3 passed (48.2s)
+KONIEC 0

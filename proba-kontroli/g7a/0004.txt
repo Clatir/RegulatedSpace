@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps mkdir C:\g -Force | Out-Null; [IO.File]::WriteAllBytes('C:\g\Pytania.cs',[Convert]::FromBase64String('Ly8gcHl0YW5pYSA8Zm9sZGVyPiA8Y291bnQ+OiB3aGF0IGVh …  [1.6 s]

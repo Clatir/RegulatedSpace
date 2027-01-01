@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps mkdir C:\g -Force | Out-Null; [IO.File]::WriteAllBytes('C:\g\Zapis.cs',[Convert]::FromBase64String('Ly8gemFwaXMgPHNyYz4gPGRzdD4gPG1vZGUsLi4+OiBjb3BpZX …  [0.3 s]

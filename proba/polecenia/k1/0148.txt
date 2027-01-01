@@ -1,0 +1,5 @@
+host docker rm -f s413 s415 s417 s419 s422 >/dev/null; docker rmi debian:11 ubuntu:22.04 debian:12 ubuntu:24.04 debian:13 | grep -c Untagged; docker ps -aq | wc -l; systemctl restart smbd; ls -A /proba/nas /proba/nas/Kopie; df -h /proba | tail -1
+wroc zainstalowany
+czekaj 5
+migawki
+psu Get-PSDrive -PSProvider FileSystem | select Name,Root | ft -auto | out-string; Test-Path C:\Udzial; @(Get-ChildItem N:\Kopie -Force).Count

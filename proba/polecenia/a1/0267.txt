@@ -1,0 +1,20 @@
+klik 72 255
+czekaj 3
+zrzut
+klik 72 119
+czekaj 3
+klik 400 433
+czekaj 1
+klik 225 830
+czekaj 5
+klik 1330 228
+tekst Steam
+czekaj 2
+klik 400 301
+czekaj 1
+zrzut
+klik 225 830
+czekaj 5
+zrzut
+psu gci N:\ -Force | % Name
+ps Get-ScheduledTask | ? TaskPath -match Regul | % TaskName; gci D:\ -Force | % Name

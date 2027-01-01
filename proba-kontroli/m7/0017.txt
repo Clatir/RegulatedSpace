@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> psu "zyje"  [18.8 s]
+zyje

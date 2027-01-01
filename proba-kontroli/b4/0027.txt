@@ -1,0 +1,5 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 3 | % { $_.Substring(0, [Math]::Min(500, $_.Length)) }  [0.3 s]
+02:49:28.886 WYNIK {"op":"czyszczenie-cofnij","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":67269,"koniec":"Przywrócono: 10 000 pozycji.×","etapy":[[7,""],[67269,"dymek: Przywrócono: 10 000 pozycji.×"]],"pts":[[67269,"dymek: Przywrócono: 10 000 pozycji.×"],[67692,"dymek: Przywrócono: 10 000 pozycji.×"]],"zasoby":{"s":67.36,"cpu":26,"C":{"odczyty":3,"MBodcz":0.1,"zapisy":67628,"MBzap":704.8,"zajety":90,"msOdcz":99.11,"msZap":1.92,"kolejka":1.9},"D":{"odc
+02:49:31.430 cisza po 2518 ms
+02:49:39.959 Zaznaczone: 1 kategoria, 81,7 MB
+> bez-zrzutu   [0.0 s]

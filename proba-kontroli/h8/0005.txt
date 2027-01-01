@@ -1,0 +1,83 @@
+> bez-zrzutu   [0.0 s]
+> limit 600  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\listy.mjs') | Out-Null …  [2.0 s]
+1566
+> psu! cd C:\rs; node listy.mjs 3 s2=C:\rs\s2 2>&1 | Out-String -Width 400  [46.0 s]
+helper.status KB 0
+volumes KB 0
+startup.list KB 4
+startup.other KB 0
+tasks.list KB 105
+services.list KB 159
+addons.list KB 2
+programs.list KB 68
+app.list {"re":2,"ok":false,"code":"argument","error":"Brakuje nazw program├│w."}
+processes.sample KB 66
+sensors.read KB 1
+system.facts KB 0
+diagnosis.read KB 0
+troubles.list KB 0
+usage.user KB 1
+system.settings KB 1
+q.list KB 0
+journal.list KB 0
+usage.list {"re":2,"ok":false,"code":"nieznane","error":"Pomocnik nie zna takiego polecenia."}
+addons.list    a pierwszy     s2     mediana      115  (92.5..587, 3)
+addons.list    b drugi        s2     mediana     64.9  (61.8..68.3, 3)
+addons.list    c trzeci       s2     mediana     58.8  (57.9..87.8, 3)
+app.list       a pierwszy     s2     mediana      5.8  (5.6..6.4, 3)
+app.list       b drugi        s2     mediana      0.4  (0.4..0.5, 3)
+app.list       blad           s2     mediana      1.0  (1.0..1.0, 3)
+app.list       c trzeci       s2     mediana      0.4  (0.3..0.6, 3)
+diagnosis.read a pierwszy     s2     mediana      318  (309..1547, 3)
+diagnosis.read b drugi        s2     mediana      3.1  (2.3..6.0, 3)
+diagnosis.read c trzeci       s2     mediana      1.9  (1.8..2.6, 3)
+helper.status  a pierwszy     s2     mediana      3.3  (3.1..3.4, 3)
+helper.status  b drugi        s2     mediana      3.2  (3.1..3.4, 3)
+helper.status  c trzeci       s2     mediana      3.2  (3.0..3.3, 3)
+journal.list   a pierwszy     s2     mediana     14.8  (14.3..16.5, 3)
+journal.list   b drugi        s2     mediana      1.8  (1.7..2.8, 3)
+journal.list   c trzeci       s2     mediana      1.7  (1.6..1.7, 3)
+processes.sample a pierwszy     s2     mediana     1390  (1363..1612, 3)
+processes.sample b drugi        s2     mediana     1028  (1022..1037, 3)
+processes.sample c trzeci       s2     mediana     1024  (1021..1027, 3)
+programs.list  a pierwszy     s2     mediana      250  (237..1348, 3)
+programs.list  b drugi        s2     mediana      164  (146..191, 3)
+programs.list  c trzeci       s2     mediana      167  (154..194, 3)
+q.list         a pierwszy     s2     mediana     27.0  (15.2..110, 3)
+q.list         b drugi        s2     mediana      3.9  (2.2..5.3, 3)
+q.list         c trzeci       s2     mediana      2.1  (1.9..2.9, 3)
+sensors.read   a pierwszy     s2     mediana      8.8  (6.3..12.9, 3)
+sensors.read   b drugi        s2     mediana      1.4  (0.9..1.4, 3)
+sensors.read   c trzeci       s2     mediana      0.9  (0.9..1.0, 3)
+services.list  a pierwszy     s2     mediana      153  (140..2680, 3)
+services.list  b drugi        s2     mediana      112  (110..117, 3)
+services.list  c trzeci       s2     mediana      106  (102..106, 3)
+startup.list   a pierwszy     s2     mediana     92.7  (72.9..956, 3)
+startup.list   b drugi        s2     mediana     31.0  (27.7..33.1, 3)
+startup.list   c trzeci       s2     mediana     26.3  (25.9..38.4, 3)
+startup.other  a pierwszy     s2     mediana      3.9  (3.5..4.2, 3)
+startup.other  b drugi        s2     mediana      0.5  (0.5..0.5, 3)
+startup.other  c trzeci       s2     mediana      0.5  (0.5..0.6, 3)
+system.facts   a pierwszy     s2     mediana      119  (40.1..262, 3)
+system.facts   b drugi        s2     mediana     12.4  (11.6..16.4, 3)
+system.facts   c trzeci       s2     mediana     13.2  (12.2..42.2, 3)
+system.settings a pierwszy     s2     mediana     42.5  (39.1..348, 3)
+system.settings b drugi        s2     mediana      8.0  (7.9..11.8, 3)
+system.settings c trzeci       s2     mediana      7.8  (7.6..8.9, 3)
+tasks.list     a pierwszy     s2     mediana     1037  (840..2059, 3)
+tasks.list     b drugi        s2     mediana      802  (798..1202, 3)
+tasks.list     c trzeci       s2     mediana      797  (750..811, 3)
+troubles.list  a pierwszy     s2     mediana     50.1  (46.0..93.2, 3)
+troubles.list  b drugi        s2     mediana     22.8  (20.3..59.3, 3)
+troubles.list  c trzeci       s2     mediana     21.1  (20.0..30.8, 3)
+usage.list     a pierwszy     s2     mediana     12.7  (12.0..12.7, 3)
+usage.list     b drugi        s2     mediana      0.6  (0.6..0.9, 3)
+usage.list     blad           s2     mediana      1.0  (1.0..1.0, 3)
+usage.list     c trzeci       s2     mediana      0.6  (0.6..0.8, 3)
+usage.user     a pierwszy     s2     mediana      129  (116..135, 3)
+usage.user     b drugi        s2     mediana     65.2  (53.3..68.7, 3)
+usage.user     c trzeci       s2     mediana     56.3  (56.1..69.6, 3)
+volumes        a pierwszy     s2     mediana     14.7  (14.4..15.1, 3)
+volumes        b drugi        s2     mediana      1.2  (1.1..1.4, 3)
+volumes        c trzeci       s2     mediana      1.1  (1.0..1.1, 3)

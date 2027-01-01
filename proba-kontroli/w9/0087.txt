@@ -1,0 +1,34 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 1 test using 1 worker
+
+nic: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+atrybuty opisu: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+podmieniony bajt opisu: zmienione 0, ubyło 1, uporządkowane 1, odczytane 2
+opis jak był: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+rzecz zabrana z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+rzecz z powrotem w grupie: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+coś obcego w grupie: zmienione 0, ubyło 0, uporządkowane 1, odczytane 32
+bez obcego: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+druga kopia opisu grupy zepsuta: zmienione 0, ubyło 0, uporządkowane 1, odczytane 1
+prawa wpisu dla wszystkich: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+prawa wpisu dla wszystkich jeszcze raz: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+prawa folderu z rzeczami grupy dla wszystkich: zmienione 0, ubyło 0, uporządkowane 1, odczytane 31
+obcy folder w składzie: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+obcy folder leży dalej: zmienione 0, ubyło 0, uporządkowane 1, odczytane 2
+obcy folder znika: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+dużo obcych zmian obok: zmienione 0, ubyło 0, uporządkowane 0, odczytane 1
+nowa rzecz: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+druga nowa rzecz: zmienione 1, ubyło 0, uporządkowane 1, odczytane 1
+rzecz zabrana z wpisu: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+nowa grupa: zmienione 12, ubyło 0, uporządkowane 1, odczytane 1
+powrót jednej z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+powrót osobnych: zmienione 0, ubyło 2, uporządkowane 0, odczytane 1
+usunięcie na zawsze jednej z grupy: zmienione 0, ubyło 1, uporządkowane 1, odczytane 1
+druga nazwa pliku znika: zmienione 1, ubyło 0, uporządkowane 0, odczytane 1
+powrót całej grupy: zmienione 0, ubyło 12, uporządkowane 0, odczytane 1
+  ok 1 tests\windows\quarantine-group.spec.ts:1216:1 › lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek zmienił, a czytane jest tylko to (5.8s)
+
+  1 passed (45.5s)
+::notice title=🎭 Playwright Run Summary::  1 passed (45.5s)
+KONIEC 0

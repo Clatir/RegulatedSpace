@@ -1,0 +1,25 @@
+2027-01-01T09:55:11.938Z INFO start 1.1.4, proces 4124
+2027-01-01T09:55:30.147Z INFO naraz: 8
+2027-01-01T09:55:30.221Z INFO naraz: 32
+2027-01-01T09:55:31.529Z INFO naraz: 32
+2027-01-01T09:56:57.326Z INFO naraz: 8
+2027-01-01T09:56:57.358Z INFO naraz: 8
+2027-01-01T09:56:57.887Z INFO naraz: 8
+2027-01-01T09:57:03.920Z INFO naraz: 8
+2027-01-01T09:57:36.901Z WARN folder kwarantanny na T dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T09:57:36.903Z WARN wpis kwarantanny 53a7a8b3cc774003a21ce7fc15a07f1d dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T09:57:36.905Z WARN wpis kwarantanny f7cf615896cb4ea98fcee8c7de0d8e0d dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T09:57:43.657Z WARN wpis kwarantanny 53a7a8b3cc774003a21ce7fc15a07f1d dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T09:58:00.323Z WARN wpis kwarantanny 54e5c3f00e6841a48a79dc62c4796527 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T09:58:06.276Z WARN wpis kwarantanny b0464de2396d45d29625863fbe5aa651: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T09:58:06.276Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T09:58:06.286Z WARN wpis kwarantanny b0464de2396d45d29625863fbe5aa651: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T09:58:06.286Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T09:58:06.339Z WARN wpis kwarantanny b0464de2396d45d29625863fbe5aa651: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T09:58:06.339Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T09:58:06.340Z WARN wpis kwarantanny b0464de2396d45d29625863fbe5aa651: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T09:58:06.340Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T09:58:06.839Z WARN wpis kwarantanny b0464de2396d45d29625863fbe5aa651: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T09:58:06.945Z WARN wpis kwarantanny b0464de2396d45d29625863fbe5aa651: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T09:58:09.790Z WARN wpis kwarantanny 3333bfe396ea49e88a485ba3a2a2251e: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-01T09:58:09.894Z WARN wpis kwarantanny 3333bfe396ea49e88a485ba3a2a2251e: jej folder ma zmienione uprawnienia: obcy właściciel

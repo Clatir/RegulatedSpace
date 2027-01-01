@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b173420.txt -Encoding utf8  [1.3 s]
+{"rodzaj":"male","plikow":30000,"bajtow":199660904,"ms":95225}
+{"scen":"male-30000@CD","build":"base","round":0,"ms":200263,"f.start":111,"f.check":2346,"f.copy":44155,"f.compare":153652,"cpu":43,"C":{"odcz":62445,"zap":1398,"MBo":440,"MBz":10},"D":{"odcz":30002,"zap":34249,"MBo":207,"MBz":508},"p.rs-agent":48532,"pliki":30000}

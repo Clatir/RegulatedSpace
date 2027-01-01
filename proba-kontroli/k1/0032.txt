@@ -1,0 +1,38 @@
+> czekaj 60  [60.0 s]
+> psu gci C:\Users\Test\.cargo\bin -ea 0 | % { "$($_.Name) $($_.Length) linki=$((fsutil hardlink list $_.FullName).Count) ea=$(((fsutil file queryEA $_.Full …  [19.8 s]
+cargo-clippy.exe 12873728 linki=14 ea=
+cargo-fmt.exe 12873728 linki=14 ea=
+cargo-miri.exe 12873728 linki=14 ea=
+cargo.exe 12873728 linki=14 ea=
+clippy-driver.exe 12873728 linki=14 ea=
+rls.exe 12873728 linki=14 ea=
+rust-analyzer.exe 12873728 linki=14 ea=
+rust-gdb.exe 12873728 linki=14 ea=
+rust-gdbgui.exe 12873728 linki=14 ea=
+rust-lldb.exe 12873728 linki=14 ea=
+rustc.exe 12873728 linki=14 ea=
+rustdoc.exe 12873728 linki=14 ea=
+rustfmt.exe 12873728 linki=14 ea=
+rustup.exe 12873728 linki=14 ea=
+rustc.exe : error: rustup could not choose a version of rustc to run, because one wasn't specified explicitly, and no default is configured.
+At C:\ProgramData\proba\u671241.ps1:4 char:1
++ & C:\Users\Test\.cargo\bin\rustc.exe --version
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (error: rustup c... is configured.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+help: run 'rustup default stable' to download the latest stable release of Rust and set it as your default toolchain.
+cargo.exe : error: rustup could not choose a version of cargo to run, because one wasn't specified explicitly, and no default is configured.
+At C:\ProgramData\proba\u671241.ps1:5 char:1
++ & C:\Users\Test\.cargo\bin\cargo.exe --version
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (error: rustup c... is configured.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+help: run 'rustup default stable' to download the latest stable release of Rust and set it as your default toolchain.
+66189 1561957322
+
+Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName                                                                                                                                                                                                                                                                                                                                           
+-------  ------    -----      -----     ------     --  -- -----------                                                                                                                                                                                                                                                                                                                                           
+     47       4      452       2792       1,67   6408   1 rustc                                                                                                                                                                                                                                                                                                                                                 
+    415      17     7604      17508      75,81  10244   1 rustup-init

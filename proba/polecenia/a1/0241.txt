@@ -1,0 +1,13 @@
+limit 400
+ps & C:\ProgramData\dowod\odcisk.ps1 'C:\Users\Test\AppData\Local\Programs\GIMP 3' C:\ProgramData\dowod\g1.txt
+klik 964 288
+czekaj 12
+zrzut
+ps Test-Path 'C:\Users\Test\AppData\Local\Programs\GIMP 3'
+klik 72 255
+czekaj 3
+klik 240 93
+czekaj 2
+klik 500 256
+czekaj 2
+zrzut

@@ -1,0 +1,27 @@
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stare4.tgz') | Out-Null …  [0.2 s]
+109490
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\mk.ps1') | Out-Null …  [0.2 s]
+550
+> ps $env:TESTB='1'
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\mk.ps1 stare4 C:\rs\stare4.tgz 2>&1 | Out-String -Width 300  [1.1 s]
+helper\src\Service\QuarantineMover.cs(936,46): error CS0429: Warning as Error: Unreachable expression code detected
+powershell : node : rs-service: kompilacja nie udała się (kod 1)
+At C:\ProgramData\proba-s.ps1:3 char:1
++ powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\mk.ps1 star ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node : rs-servi...ała się (kod 1):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+At C:\rs\mk.ps1:7 char:8
++ cd $d; node scripts/build-helper.mjs 2>&1; if($args -contains 'test'  ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (rs-service: kom...ała się (kod 1):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+helper\src\Service\QuarantineMover.cs(936,46): error CS0429: Warning as Error: Unreachable expression code detected
+node : rs-service: kompilacja nie udała się (kod 1)
+At C:\rs\mk.ps1:7 char:87
++ ... s 'test' -or $env:TESTB){ node scripts/build-helper.mjs --test 2>&1 }
++                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (rs-service: kom...ała się (kod 1):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError

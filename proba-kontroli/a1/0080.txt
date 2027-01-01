@@ -1,0 +1,43 @@
+> ps & C:\ProgramData\dowod\proc.ps1 5 | out-null; gc C:\ProgramData\dowod\proc.ps1 | select -first 12  [2.5 s]
+# proc.ps1 [seconds] : process start/stop events from the Security log
+param([int]$sek=60,[string]$nie='conhost|svchost|WmiPrvSE|MsMpEng|dllhost|backgroundTask|git|bash|node\.exe|Runner\.')
+$t=(Get-Date).AddSeconds(-$sek)
+Get-WinEvent -FilterHashtable @{LogName='Security';Id=4688,4689;StartTime=$t} -ea 0 | Sort-Object TimeCreated | % {
+ $x=[xml]$_.ToXml(); $d=@{}; $x.Event.EventData.Data | % { $d[$_.Name]=$_.'#text' }
+ if($_.Id -eq 4688){ $n=$d.NewProcessName; $l="START {0,6} rodzic {1,6} {2}" -f [Convert]::ToInt32($d.NewProcessId,16),[Convert]::ToInt32($d.ProcessId,16),$n }
+ else { $n=$d.ProcessName; $l="KONIEC {0,5}                {1}" -f [Convert]::ToInt32($d.ProcessId,16),$n }
+ if($n -notmatch $nie){ $_.TimeCreated.ToString('HH:mm:ss.fff')+' '+$l } }
+> limit 300  [0.0 s]
+> restart-windows   [103.9 s]
+pulpit jest
+> czekaj-na-windows   [2.4 s]
+pulpit jest
+> czekaj 260  [260.0 s]
+> ps $b=(gcim Win32_OperatingSystem).LastBootUpTime; "start: $b" …  [8.3 s]
+start: 01/01/2027 02:57:02
+explorer: 01/01/2027 02:57:13
+OneDrive x1 od 01/01/2027 02:57:27
+Discord x6 od 01/01/2027 02:57:30
+Greenshot x1 od 01/01/2027 02:57:39
+msedge x5 od 01/01/2027 02:57:42
+steam x1 od 01/01/2027 03:00:12
+AdobeARMservice Stopped Disabled
+DiagTrack Stopped Manual
+Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Wysoka wydajność)hiberfil: False False
+Steam (343b89a9) Running ostatnio 01/01/2027 03:00:12 wynik 267009
+stan porest1 zapisany
+== uslugi
+== zadania
+=> \Microsoft\Windows\UpdateOrchestrator\Schedule Work|True
+<= \Microsoft\Windows\UpdateOrchestrator\Schedule Work|False
+<= \RegulatedSpace\Pomiar startu (1c51d28c)|True
+== autostart
+== autostart-sklep
+=> Microsoft.GamingApp_8wekyb3d8bbwe|Xbox.App.Tasks.FullTrustComponent|0|0
+== ustawienia
+=> HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power|POSTTime|1437
+=> HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power|SystemPowerPolicy|010000000600000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000005a00000004000000040000000400000001000000000000000000000001000000000000000500000000000000000000000100000004000000000000000a000000000000000000000001000000040000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000040000008403000000000000000000000000000000000000b004000000000000000000000000000000000000
+<= HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power|POSTTime|1488
+<= HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power|SystemPowerPolicy|010000000600000000000000000000000300000000000000000000000300000000000000000000000100000000000000030000000000000000000000000000005a00000004000000040000000400000001000000000000000000000001000000000000000500000000000000000000000100000004000000000000000a000000000000000000000001000000040000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000040000008403000000000000000000000000000000000000b004000000000000000000000000000000000000
+== zasilanie
+> zrzut   [0.2 s]

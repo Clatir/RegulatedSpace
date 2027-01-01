@@ -1,0 +1,26 @@
+> klik 1018 510  [0.3 s]
+> czekaj 8  [8.0 s]
+> zrzut   [0.1 s]
+> host find /proba/s415/zwykly -not -path '*drobne/*' -printf '%p|%s|%t\n'; find /proba/s415/zwykly -type f | wc -l; cd /proba/s415/zwykly/Album; find . -typ …  [0.6 s]
+/proba/s415/zwykly|4096|Fri Jan  1 10:20:47.8011390570 2027
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp|4096|Fri Jan  1 10:20:47.8651401850 2027
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp/.ustawienia|11|Fri Jan 27 12:00:00.0000000000 2017
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp/drobne|4096|Fri Jan  1 10:20:51.2481998210 2027
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp/2019|4096|Fri Jan  1 10:20:47.8611401140 2027
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp/2019/Wakacje nad morzem|4096|Fri Jan  1 10:20:47.8481398850 2027
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp/2019/Wakacje nad morzem/raport [kopia] & reszta (1).docx|70000|Fri Jan 27 06:00:00.0000000000 2017
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp/2019/całkiem pusty|4096|Fri Jan  1 10:20:47.8611401140 2027
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp/2019/PUSTY i nie|4096|Fri Jan  1 10:20:47.8241394620 2027
+/proba/s415/zwykly/~RegulatedSpace 10a5df3e5b754f4fb2d656744b1ad72c.tmp/2019/PUSTY i nie/x.bin|65536|Fri Jan 27 08:00:00.0000000000 2017
+/proba/s415/zwykly/jeden plik.bin|50000003|Sat Jan 14 00:00:00.0000000000 2017
+207
+0270c1af5833627c6580cf6c39d1f089dfb99a058011d074eb19df65540f8b01  -
+
+[błędy] bash: line 1: cd: /proba/s415/zwykly/Album: No such file or directory
+> ps gci 'D:\Do przeniesienia' | select Name | Out-String  [1.9 s]
+
+Name   
+----   
+Album  
+Duży   
+Projekt

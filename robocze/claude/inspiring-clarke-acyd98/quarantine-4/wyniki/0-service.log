@@ -1,453 +1,505 @@
-2027-01-01T06:39:56.829Z INFO start 1.1.4, proces 7676
-2027-01-01T06:39:58.088Z INFO naraz: 8
-2027-01-01T06:39:58.158Z INFO naraz: 8
-2027-01-01T06:39:58.468Z INFO naraz: 32
-2027-01-01T06:39:58.631Z INFO naraz: 32
-2027-01-01T06:39:58.802Z INFO naraz: 32
-2027-01-01T06:39:58.881Z INFO naraz: 32
-2027-01-01T06:39:59.309Z INFO naraz: 8
-2027-01-01T06:39:59.359Z INFO naraz: 32
-2027-01-01T06:39:59.525Z INFO naraz: 32
-2027-01-01T06:39:59.570Z INFO naraz: 32
-2027-01-01T06:40:00.843Z INFO naraz: 8
-2027-01-01T06:40:02.523Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2027-01-01T06:40:02.572Z INFO naraz: 32
-2027-01-01T06:40:02.579Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2027-01-01T06:40:02.579Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-42fe2a63
-2027-01-01T06:40:02.728Z INFO naraz: 32
-2027-01-01T06:40:05.660Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass24.<>c__DisplayClass26.<>c__DisplayClass28.<Put>b__22()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)
-2027-01-01T06:40:05.673Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 0f1164e7ea9446989a1e65a105f2fdcc
-2027-01-01T06:40:05.675Z WARN wpis kwarantanny 0f1164e7ea9446989a1e65a105f2fdcc: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T06:40:28.934Z WARN dysk dziennika: odpowiedź zmieniona przez test
-2027-01-01T06:40:32.065Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:40:32.530Z INFO start 1.1.4, proces 5264
-2027-01-01T06:40:34.541Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:40:36.272Z INFO start 1.1.4, proces 8548
-2027-01-01T06:40:39.394Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:40:39.827Z INFO start 1.1.4, proces 5388
-2027-01-01T06:40:41.860Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:40:43.575Z INFO start 1.1.4, proces 8988
-2027-01-01T06:40:46.705Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:40:47.161Z INFO start 1.1.4, proces 2840
-2027-01-01T06:40:48.930Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:40:50.624Z INFO start 1.1.4, proces 3040
-2027-01-01T06:40:53.760Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:40:54.242Z INFO start 1.1.4, proces 5436
-2027-01-01T06:41:04.103Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:41:05.854Z INFO start 1.1.4, proces 7980
-2027-01-01T06:41:10.464Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:41:10.927Z INFO start 1.1.4, proces 1556
-2027-01-01T06:41:32.816Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:41:37.076Z INFO start 1.1.4, proces 6312
-2027-01-01T06:41:42.501Z INFO naraz: 8
-2027-01-01T06:41:42.561Z INFO naraz: 8
-2027-01-01T06:41:42.869Z INFO naraz: 32
-2027-01-01T06:41:43.004Z INFO naraz: 32
-2027-01-01T06:41:44.252Z INFO naraz: 8
-2027-01-01T06:41:44.332Z INFO naraz: 32
-2027-01-01T06:41:44.561Z INFO start 1.1.4, proces 6260
-2027-01-01T06:41:44.633Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 70969b67c5c048bbbba1ac68f847d81f
-2027-01-01T06:41:44.633Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 3b80611a39d443b8b3c4f667af35ecf0
-2027-01-01T06:41:44.633Z INFO dziennik uzupełniony po przerwaniu: przeniesienie c6f923652c654572b4147ce4949145de
-2027-01-01T06:41:44.633Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 43b83089947a4d6cae1445a1205aa063
-2027-01-01T06:41:44.633Z INFO dziennik uzupełniony po przerwaniu: przeniesienie c9ead7f0c7bf4ef3b8e29adf1beb375d
-2027-01-01T06:41:44.636Z INFO dziennik uzupełniony po przerwaniu: przeniesienie ac23bf657bf74bff8ab8612463a3aa01
-2027-01-01T06:41:44.640Z WARN wpis kwarantanny c9ead7f0c7bf4ef3b8e29adf1beb375d: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T06:41:44.641Z WARN wpis kwarantanny 43b83089947a4d6cae1445a1205aa063: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T06:41:44.867Z INFO naraz: 32
-2027-01-01T06:41:45.006Z INFO naraz: 8
-2027-01-01T06:41:45.319Z INFO naraz: 32
-2027-01-01T06:41:45.627Z INFO start 1.1.4, proces 6596
-2027-01-01T06:41:45.695Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 1a20a92b25b1490ea5727eee4fa795f4
-2027-01-01T06:41:45.695Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 66311fa1dced479bb617e94dac4df045
-2027-01-01T06:41:45.697Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 2a394df0b4a7458c96e4ba539d1c65cd
-2027-01-01T06:41:45.697Z INFO dziennik uzupełniony po przerwaniu: przeniesienie ee982b8a12da4482b5091c8d33734c46
-2027-01-01T06:41:45.703Z WARN wpis kwarantanny 1a20a92b25b1490ea5727eee4fa795f4: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T06:41:45.938Z INFO naraz: 32
-2027-01-01T06:41:46.104Z INFO naraz: 8
-2027-01-01T06:41:46.430Z INFO naraz: 32
-2027-01-01T06:41:46.767Z INFO naraz: 32
-2027-01-01T06:41:46.988Z INFO start 1.1.4, proces 3040
-2027-01-01T06:41:47.061Z INFO dziennik uzupełniony po przerwaniu: przywrocenie a598a66bd13245269f3abad6be859d5b
-2027-01-01T06:41:47.061Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 0a2a0a74cc7f48a1a89faf94bad40170
-2027-01-01T06:41:47.061Z INFO dziennik uzupełniony po przerwaniu: przywrocenie e25c4161676e4d19a14bb32ce2dbcb48
-2027-01-01T06:41:47.061Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 6c67523d29154480a61b2f3f9efe2a47
-2027-01-01T06:41:47.311Z INFO naraz: 32
-2027-01-01T06:41:47.528Z INFO naraz: 8
-2027-01-01T06:41:47.853Z INFO naraz: 32
-2027-01-01T06:41:48.171Z INFO naraz: 32
-2027-01-01T06:41:48.418Z INFO start 1.1.4, proces 3788
-2027-01-01T06:41:48.492Z INFO dziennik uzupełniony po przerwaniu: przywrocenie f0bcdf673adb4e24a29af9520d4d8b7f
-2027-01-01T06:41:48.492Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 77d698b7a7074c0ebdc0734279ebee19
-2027-01-01T06:41:48.741Z INFO naraz: 32
-2027-01-01T06:41:50.513Z INFO start 1.1.4, proces 8368
-2027-01-01T06:41:51.324Z INFO start 1.1.4, proces 9212
-2027-01-01T06:41:52.131Z INFO start 1.1.4, proces 892
-2027-01-01T06:41:52.925Z INFO start 1.1.4, proces 7340
-2027-01-01T06:41:53.724Z INFO start 1.1.4, proces 1348
-2027-01-01T06:41:54.529Z INFO start 1.1.4, proces 9108
-2027-01-01T06:41:54.582Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 8c5ae65dfc4a4926acf7127403adec04
-2027-01-01T06:41:54.588Z WARN wpis kwarantanny 8c5ae65dfc4a4926acf7127403adec04: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T06:41:55.356Z INFO start 1.1.4, proces 2360
-2027-01-01T06:41:55.410Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 3b1b4d853d26408293e81b3f5cea7604
-2027-01-01T06:41:55.416Z WARN wpis kwarantanny 3b1b4d853d26408293e81b3f5cea7604: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T06:41:56.187Z INFO start 1.1.4, proces 2224
-2027-01-01T06:41:56.242Z INFO dziennik uzupełniony po przerwaniu: przeniesienie a176736ab0cc40358a1e0ce237f90c9f
-2027-01-01T06:41:56.249Z WARN wpis kwarantanny a176736ab0cc40358a1e0ce237f90c9f: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T06:41:57.033Z INFO start 1.1.4, proces 3584
-2027-01-01T06:41:59.355Z INFO start 1.1.4, proces 5700
-2027-01-01T06:42:00.252Z INFO start 1.1.4, proces 7236
-2027-01-01T06:42:01.120Z INFO start 1.1.4, proces 7232
-2027-01-01T06:42:01.175Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 160ea7a7cfe7429ba5219c265cda29f1
-2027-01-01T06:42:01.953Z INFO start 1.1.4, proces 5904
-2027-01-01T06:42:02.796Z INFO start 1.1.4, proces 3548
-2027-01-01T06:42:03.649Z INFO start 1.1.4, proces 4356
-2027-01-01T06:42:04.513Z INFO start 1.1.4, proces 4284
-2027-01-01T06:42:05.375Z INFO start 1.1.4, proces 6616
-2027-01-01T06:42:11.299Z INFO dziennik uzupełniony po przerwaniu: usuniecie 96aac3ccbbcc4b5e9b11a2516f7906a2
-2027-01-01T06:42:14.656Z INFO dziennik uzupełniony po przerwaniu: usuniecie ead200018edb4d40a26b49bdd49f7251
-2027-01-01T06:42:19.123Z INFO naraz: 8
-2027-01-01T06:42:19.177Z INFO naraz: 32
-2027-01-01T06:42:20.578Z INFO naraz: 32
-2027-01-01T06:42:20.708Z INFO naraz: 8
-2027-01-01T06:42:20.769Z INFO naraz: 32
-2027-01-01T06:42:20.928Z INFO naraz: 32
-2027-01-01T06:42:22.255Z INFO naraz: 8
-2027-01-01T06:42:22.310Z INFO naraz: 32
-2027-01-01T06:42:22.808Z INFO start 1.1.4, proces 3148
-2027-01-01T06:42:23.140Z INFO naraz: 32
-2027-01-01T06:42:23.303Z INFO naraz: 8
-2027-01-01T06:42:23.623Z INFO naraz: 32
-2027-01-01T06:42:23.826Z INFO naraz: 32
-2027-01-01T06:42:24.189Z INFO start 1.1.4, proces 6896
-2027-01-01T06:42:24.256Z INFO dziennik uzupełniony po przerwaniu: przywrocenie dd34e50a12804617b29e3473f9c4900e
-2027-01-01T06:42:24.509Z INFO naraz: 32
-2027-01-01T06:42:24.630Z INFO naraz: 8
-2027-01-01T06:42:25.081Z INFO start 1.1.4, proces 8052
-2027-01-01T06:42:25.434Z INFO naraz: 8
-2027-01-01T06:42:25.763Z INFO naraz: 32
-2027-01-01T06:42:25.985Z INFO naraz: 32
-2027-01-01T06:42:26.345Z INFO start 1.1.4, proces 3524
-2027-01-01T06:42:26.417Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 2ca9e112d7604575aa08aa905cb3d5d6
-2027-01-01T06:42:26.418Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 071dae48858f41e8abbff8f8e54aeb5a
-2027-01-01T06:42:26.418Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 93292de0dcbf4a93941851a16ad80401
-2027-01-01T06:42:26.755Z INFO naraz: 8
-2027-01-01T06:42:27.241Z INFO start 1.1.4, proces 5408
-2027-01-01T06:42:27.596Z INFO naraz: 8
-2027-01-01T06:42:27.931Z INFO naraz: 32
-2027-01-01T06:42:28.173Z INFO naraz: 32
-2027-01-01T06:42:28.502Z INFO start 1.1.4, proces 7776
-2027-01-01T06:42:28.576Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 38d3b3d742d7488e96653ef1850e9e1c
-2027-01-01T06:42:28.833Z INFO naraz: 32
-2027-01-01T06:42:28.968Z INFO naraz: 8
-2027-01-01T06:42:29.379Z INFO start 1.1.4, proces 1456
-2027-01-01T06:42:29.729Z INFO naraz: 8
-2027-01-01T06:42:30.064Z INFO naraz: 32
-2027-01-01T06:42:30.289Z INFO naraz: 32
-2027-01-01T06:42:30.656Z INFO start 1.1.4, proces 7468
-2027-01-01T06:42:31.006Z INFO naraz: 8
-2027-01-01T06:42:31.463Z INFO start 1.1.4, proces 7076
-2027-01-01T06:42:31.822Z INFO naraz: 8
-2027-01-01T06:42:32.157Z INFO naraz: 32
-2027-01-01T06:42:32.403Z INFO naraz: 32
-2027-01-01T06:42:32.736Z INFO start 1.1.4, proces 1824
-2027-01-01T06:42:32.808Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 76581ce15d31402ab58db5d1511b7840
-2027-01-01T06:42:33.064Z INFO naraz: 32
-2027-01-01T06:42:33.206Z INFO naraz: 8
-2027-01-01T06:42:33.737Z INFO start 1.1.4, proces 4116
-2027-01-01T06:42:34.088Z INFO naraz: 8
-2027-01-01T06:42:34.426Z INFO naraz: 32
-2027-01-01T06:42:34.646Z INFO naraz: 32
-2027-01-01T06:42:34.991Z INFO start 1.1.4, proces 5436
-2027-01-01T06:42:35.310Z INFO naraz: 32
-2027-01-01T06:42:35.440Z INFO naraz: 8
-2027-01-01T06:42:35.900Z INFO start 1.1.4, proces 7116
-2027-01-01T06:42:36.257Z INFO naraz: 8
-2027-01-01T06:42:36.594Z INFO naraz: 32
-2027-01-01T06:42:36.812Z INFO naraz: 32
-2027-01-01T06:42:37.167Z INFO start 1.1.4, proces 5716
-2027-01-01T06:42:37.502Z INFO naraz: 8
-2027-01-01T06:42:37.937Z INFO start 1.1.4, proces 504
-2027-01-01T06:42:38.283Z INFO naraz: 8
-2027-01-01T06:42:38.616Z INFO naraz: 32
-2027-01-01T06:42:38.837Z INFO naraz: 32
-2027-01-01T06:42:39.195Z INFO start 1.1.4, proces 6520
-2027-01-01T06:42:39.601Z INFO naraz: 8
-2027-01-01T06:42:39.993Z INFO start 1.1.4, proces 8128
-2027-01-01T06:42:40.340Z INFO naraz: 8
-2027-01-01T06:42:40.673Z INFO naraz: 32
-2027-01-01T06:42:40.896Z INFO naraz: 32
-2027-01-01T06:42:41.237Z INFO start 1.1.4, proces 5952
-2027-01-01T06:42:41.310Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 531f91ee11ed4e1ca79a9fcf9585a843
-2027-01-01T06:42:41.561Z INFO naraz: 32
-2027-01-01T06:42:41.697Z INFO naraz: 8
-2027-01-01T06:42:42.109Z INFO start 1.1.4, proces 4084
-2027-01-01T06:42:42.472Z INFO naraz: 8
-2027-01-01T06:42:42.799Z INFO naraz: 32
-2027-01-01T06:42:43.023Z INFO naraz: 32
-2027-01-01T06:42:43.398Z INFO start 1.1.4, proces 1320
-2027-01-01T06:42:43.749Z INFO naraz: 8
-2027-01-01T06:42:44.242Z INFO start 1.1.4, proces 7140
-2027-01-01T06:42:44.589Z INFO naraz: 8
-2027-01-01T06:42:44.918Z INFO naraz: 32
-2027-01-01T06:42:45.134Z INFO naraz: 32
-2027-01-01T06:42:45.487Z INFO start 1.1.4, proces 2224
-2027-01-01T06:42:45.810Z INFO naraz: 32
-2027-01-01T06:42:45.939Z INFO naraz: 8
-2027-01-01T06:42:46.367Z INFO start 1.1.4, proces 1604
-2027-01-01T06:42:46.725Z INFO naraz: 8
-2027-01-01T06:42:47.069Z INFO naraz: 32
-2027-01-01T06:42:47.349Z INFO naraz: 32
-2027-01-01T06:42:47.710Z INFO start 1.1.4, proces 1560
-2027-01-01T06:42:47.785Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 3cb2860bb3664cc88a6c7e0ee55b24fe
-2027-01-01T06:42:48.033Z INFO naraz: 32
-2027-01-01T06:42:48.160Z INFO naraz: 8
-2027-01-01T06:42:48.566Z INFO start 1.1.4, proces 2536
-2027-01-01T06:42:48.919Z INFO naraz: 8
-2027-01-01T06:42:49.258Z INFO naraz: 32
-2027-01-01T06:42:49.484Z INFO naraz: 32
-2027-01-01T06:42:49.865Z INFO start 1.1.4, proces 7140
-2027-01-01T06:42:49.927Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 831176c3187745a583c2241740652161
-2027-01-01T06:42:50.276Z INFO naraz: 8
-2027-01-01T06:42:50.675Z INFO start 1.1.4, proces 6652
-2027-01-01T06:42:51.025Z INFO naraz: 8
-2027-01-01T06:42:51.348Z INFO naraz: 32
-2027-01-01T06:42:51.563Z INFO naraz: 32
-2027-01-01T06:42:51.914Z INFO start 1.1.4, proces 680
-2027-01-01T06:42:52.334Z INFO naraz: 8
-2027-01-01T06:42:52.733Z INFO start 1.1.4, proces 5988
-2027-01-01T06:42:53.080Z INFO naraz: 8
-2027-01-01T06:42:53.406Z INFO naraz: 32
-2027-01-01T06:42:53.638Z INFO naraz: 32
-2027-01-01T06:42:53.987Z INFO start 1.1.4, proces 6064
-2027-01-01T06:42:54.307Z INFO naraz: 32
-2027-01-01T06:42:54.433Z INFO naraz: 8
-2027-01-01T06:42:54.873Z INFO start 1.1.4, proces 2204
-2027-01-01T06:42:55.234Z INFO naraz: 8
-2027-01-01T06:42:55.564Z INFO naraz: 32
-2027-01-01T06:42:55.784Z INFO naraz: 32
-2027-01-01T06:42:56.146Z INFO start 1.1.4, proces 8920
-2027-01-01T06:42:56.488Z INFO naraz: 8
-2027-01-01T06:42:56.907Z INFO start 1.1.4, proces 4600
-2027-01-01T06:42:57.260Z INFO naraz: 8
-2027-01-01T06:42:57.595Z INFO naraz: 32
-2027-01-01T06:42:57.838Z INFO naraz: 32
-2027-01-01T06:42:58.174Z INFO start 1.1.4, proces 1328
-2027-01-01T06:42:58.513Z INFO naraz: 32
-2027-01-01T06:42:58.659Z INFO naraz: 8
-2027-01-01T06:42:59.082Z INFO start 1.1.4, proces 2764
-2027-01-01T06:42:59.433Z INFO naraz: 8
-2027-01-01T06:42:59.772Z INFO naraz: 32
-2027-01-01T06:43:00.004Z INFO naraz: 32
-2027-01-01T06:43:00.399Z INFO start 1.1.4, proces 2268
-2027-01-01T06:43:00.763Z INFO naraz: 8
-2027-01-01T06:43:01.185Z INFO start 1.1.4, proces 9060
-2027-01-01T06:43:01.537Z INFO naraz: 8
-2027-01-01T06:43:01.870Z INFO naraz: 32
-2027-01-01T06:43:02.074Z INFO naraz: 32
-2027-01-01T06:43:02.428Z INFO start 1.1.4, proces 2148
-2027-01-01T06:43:02.509Z INFO dziennik uzupełniony po przerwaniu: przywrocenie edc77de3a1874fe4978438ecb079370c
-2027-01-01T06:43:02.509Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 393dc9fa426d4967bd684c7138b95187
-2027-01-01T06:43:02.509Z INFO dziennik uzupełniony po przerwaniu: przywrocenie cecb3b5044f1497c81aca15a6e296c1b
-2027-01-01T06:43:02.839Z INFO naraz: 8
-2027-01-01T06:43:03.237Z INFO start 1.1.4, proces 5988
-2027-01-01T06:43:03.583Z INFO naraz: 8
-2027-01-01T06:43:03.926Z INFO naraz: 32
-2027-01-01T06:43:04.175Z INFO naraz: 32
-2027-01-01T06:43:04.505Z INFO start 1.1.4, proces 5828
-2027-01-01T06:43:04.585Z INFO dziennik uzupełniony po przerwaniu: przywrocenie ac512bd6fd0c424a8cb9f6b21e0c6786
-2027-01-01T06:43:04.839Z INFO naraz: 32
-2027-01-01T06:43:04.972Z INFO naraz: 8
-2027-01-01T06:43:05.402Z INFO start 1.1.4, proces 6752
-2027-01-01T06:43:05.750Z INFO naraz: 8
-2027-01-01T06:43:06.079Z INFO naraz: 32
-2027-01-01T06:43:06.309Z INFO naraz: 32
-2027-01-01T06:43:06.655Z INFO start 1.1.4, proces 5440
-2027-01-01T06:43:06.731Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 4ce6ee3087694c758b4a2b1085671b95
-2027-01-01T06:43:06.731Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 3dc6b41b721f4bc9aa81646787e5c183
-2027-01-01T06:43:06.731Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 40c6eb1ca7f74fb7a86bc562fe8bbf13
-2027-01-01T06:43:06.731Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 4dc8f050d4034122a05500bf88ad0596
-2027-01-01T06:43:06.732Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 0d46ba3dccd841fcb65c58f33062c7b7
-2027-01-01T06:43:06.978Z INFO naraz: 32
-2027-01-01T06:43:07.112Z INFO naraz: 8
-2027-01-01T06:43:07.529Z INFO start 1.1.4, proces 2148
-2027-01-01T06:43:07.876Z INFO naraz: 8
-2027-01-01T06:43:08.209Z INFO naraz: 32
-2027-01-01T06:43:08.458Z INFO naraz: 32
-2027-01-01T06:43:08.798Z INFO start 1.1.4, proces 3656
-2027-01-01T06:43:08.879Z INFO dziennik uzupełniony po przerwaniu: przywrocenie cabbe32f8205425d9c8a584a3fcef8f0
-2027-01-01T06:43:08.879Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 9f9d79e1943b44759b63265001c4982e
-2027-01-01T06:43:09.251Z INFO naraz: 8
-2027-01-01T06:43:09.722Z INFO start 1.1.4, proces 2116
-2027-01-01T06:43:10.075Z INFO naraz: 8
-2027-01-01T06:43:10.400Z INFO naraz: 32
-2027-01-01T06:43:10.622Z INFO naraz: 32
-2027-01-01T06:43:10.952Z INFO start 1.1.4, proces 8688
-2027-01-01T06:43:11.028Z INFO dziennik uzupełniony po przerwaniu: przywrocenie d5627f5db4cc4915aec79e0571221d31
-2027-01-01T06:43:11.028Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 52dba4d750524dd88b5b0d01c2402bdd
-2027-01-01T06:43:11.030Z INFO dziennik uzupełniony po przerwaniu: przywrocenie a7ebdc28a9404303b56de8f62e02b424
-2027-01-01T06:43:11.276Z INFO naraz: 32
-2027-01-01T06:43:11.399Z INFO naraz: 8
-2027-01-01T06:43:11.814Z INFO start 1.1.4, proces 8848
-2027-01-01T06:43:12.172Z INFO naraz: 8
-2027-01-01T06:43:12.506Z INFO naraz: 32
-2027-01-01T06:43:12.711Z INFO naraz: 32
-2027-01-01T06:43:13.035Z INFO start 1.1.4, proces 2296
-2027-01-01T06:43:13.113Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 8cb253a1e42442328b28dcd2f4f9fc75
-2027-01-01T06:43:13.368Z INFO naraz: 32
-2027-01-01T06:43:13.502Z INFO naraz: 8
-2027-01-01T06:43:13.969Z INFO start 1.1.4, proces 8232
-2027-01-01T06:43:14.327Z INFO naraz: 8
-2027-01-01T06:43:14.659Z INFO naraz: 32
-2027-01-01T06:43:14.887Z INFO naraz: 32
-2027-01-01T06:43:15.241Z INFO start 1.1.4, proces 8708
-2027-01-01T06:43:15.577Z INFO naraz: 8
-2027-01-01T06:43:15.989Z INFO start 1.1.4, proces 3136
-2027-01-01T06:43:16.344Z INFO naraz: 8
-2027-01-01T06:43:16.686Z INFO naraz: 32
-2027-01-01T06:43:16.899Z INFO naraz: 32
-2027-01-01T06:43:17.252Z INFO start 1.1.4, proces 208
-2027-01-01T06:43:17.601Z INFO naraz: 8
-2027-01-01T06:43:18.084Z INFO start 1.1.4, proces 7848
-2027-01-01T06:43:18.432Z INFO naraz: 8
-2027-01-01T06:43:18.772Z INFO naraz: 32
-2027-01-01T06:43:18.997Z INFO naraz: 32
-2027-01-01T06:43:19.330Z INFO start 1.1.4, proces 900
-2027-01-01T06:43:19.410Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 4542a3a28e5a4c1386070892ba137c7f
-2027-01-01T06:43:19.410Z INFO dziennik uzupełniony po przerwaniu: przywrocenie d8343edbeb7e45e6b011fc41bb336877
-2027-01-01T06:43:19.410Z INFO dziennik uzupełniony po przerwaniu: przywrocenie ce4475ddd60148cdbad8f9057c9c134c
-2027-01-01T06:43:19.410Z INFO dziennik uzupełniony po przerwaniu: przywrocenie f221cb1144604ac6a4f1d67669b77452
-2027-01-01T06:43:19.656Z INFO naraz: 32
-2027-01-01T06:43:20.987Z INFO naraz: 8
-2027-01-01T06:43:21.295Z INFO naraz: 32
-2027-01-01T06:43:21.784Z INFO naraz: 8
-2027-01-01T06:43:22.045Z INFO naraz: 32
-2027-01-01T06:43:22.455Z INFO naraz: 8
-2027-01-01T06:43:22.507Z INFO naraz: 32
-2027-01-01T06:43:22.840Z INFO naraz: 32
-2027-01-01T06:43:22.931Z INFO naraz: 8
-2027-01-01T06:43:22.979Z INFO naraz: 32
-2027-01-01T06:43:23.550Z INFO naraz: 8
-2027-01-01T06:43:23.598Z INFO naraz: 32
-2027-01-01T06:43:23.872Z INFO naraz: 32
-2027-01-01T06:43:24.004Z INFO naraz: 8
-2027-01-01T06:43:24.050Z INFO naraz: 32
-2027-01-01T06:43:24.598Z INFO naraz: 8
-2027-01-01T06:43:24.647Z INFO naraz: 32
-2027-01-01T06:43:25.002Z INFO naraz: 32
-2027-01-01T06:43:25.149Z INFO naraz: 8
-2027-01-01T06:43:25.197Z INFO naraz: 32
-2027-01-01T06:43:25.679Z INFO naraz: 8
-2027-01-01T06:43:25.730Z INFO naraz: 32
-2027-01-01T06:43:25.949Z INFO naraz: 32
-2027-01-01T06:43:26.080Z INFO naraz: 8
-2027-01-01T06:43:26.127Z INFO naraz: 32
-2027-01-01T06:43:26.688Z INFO naraz: 8
-2027-01-01T06:43:26.737Z INFO naraz: 32
-2027-01-01T06:43:27.014Z INFO naraz: 32
-2027-01-01T06:43:27.178Z INFO naraz: 8
-2027-01-01T06:43:27.225Z INFO naraz: 32
-2027-01-01T06:43:27.665Z INFO naraz: 8
-2027-01-01T06:43:27.729Z INFO naraz: 32
-2027-01-01T06:43:28.142Z INFO naraz: 8
-2027-01-01T06:43:28.189Z INFO naraz: 32
-2027-01-01T06:43:28.787Z INFO naraz: 8
-2027-01-01T06:43:28.835Z INFO naraz: 32
-2027-01-01T06:43:29.107Z INFO naraz: 32
-2027-01-01T06:43:29.241Z INFO naraz: 8
-2027-01-01T06:43:29.292Z INFO naraz: 32
-2027-01-01T06:43:29.723Z INFO naraz: 8
-2027-01-01T06:43:29.773Z INFO naraz: 32
-2027-01-01T06:43:30.134Z INFO naraz: 32
-2027-01-01T06:43:30.233Z INFO naraz: 8
-2027-01-01T06:43:30.281Z INFO naraz: 32
-2027-01-01T06:43:30.911Z INFO naraz: 8
-2027-01-01T06:43:30.962Z INFO naraz: 32
-2027-01-01T06:43:31.371Z INFO naraz: 8
-2027-01-01T06:43:31.434Z INFO naraz: 32
-2027-01-01T06:43:32.052Z INFO naraz: 8
-2027-01-01T06:43:32.098Z INFO naraz: 32
-2027-01-01T06:43:32.357Z INFO naraz: 32
-2027-01-01T06:43:32.508Z INFO naraz: 8
-2027-01-01T06:43:32.556Z INFO naraz: 32
-2027-01-01T06:43:33.172Z INFO naraz: 8
-2027-01-01T06:43:33.220Z INFO naraz: 32
-2027-01-01T06:43:33.486Z INFO naraz: 32
-2027-01-01T06:43:33.622Z INFO naraz: 8
-2027-01-01T06:43:33.669Z INFO naraz: 32
-2027-01-01T06:43:34.112Z INFO naraz: 8
-2027-01-01T06:43:34.160Z INFO naraz: 32
-2027-01-01T06:43:34.430Z INFO naraz: 32
-2027-01-01T06:43:34.580Z INFO naraz: 8
-2027-01-01T06:43:34.630Z INFO naraz: 32
-2027-01-01T06:43:35.200Z INFO naraz: 8
-2027-01-01T06:43:35.246Z INFO naraz: 32
-2027-01-01T06:43:35.676Z INFO naraz: 8
-2027-01-01T06:43:35.727Z INFO naraz: 32
-2027-01-01T06:43:36.304Z INFO naraz: 8
-2027-01-01T06:43:36.354Z INFO naraz: 32
-2027-01-01T06:43:36.647Z INFO dziennik uzupełniony po przerwaniu: usuniecie 7e8ba99e49144451bc7299e3213561f3
-2027-01-01T06:43:36.710Z INFO naraz: 32
-2027-01-01T06:43:36.844Z INFO naraz: 8
-2027-01-01T06:43:36.899Z INFO naraz: 32
-2027-01-01T06:43:37.394Z INFO naraz: 8
-2027-01-01T06:43:37.440Z INFO naraz: 32
-2027-01-01T06:43:37.787Z INFO naraz: 32
-2027-01-01T06:43:37.918Z INFO naraz: 8
-2027-01-01T06:43:37.964Z INFO naraz: 32
-2027-01-01T06:43:38.406Z INFO naraz: 8
-2027-01-01T06:43:38.456Z INFO naraz: 32
-2027-01-01T06:43:38.881Z INFO naraz: 8
-2027-01-01T06:43:38.955Z INFO naraz: 32
-2027-01-01T06:43:39.486Z INFO naraz: 8
-2027-01-01T06:43:39.536Z INFO naraz: 32
-2027-01-01T06:43:39.895Z INFO naraz: 32
-2027-01-01T06:43:40.028Z INFO naraz: 8
-2027-01-01T06:43:40.081Z INFO naraz: 32
-2027-01-01T06:43:40.638Z INFO naraz: 8
-2027-01-01T06:43:40.686Z INFO naraz: 32
-2027-01-01T06:43:41.117Z INFO naraz: 8
-2027-01-01T06:43:41.170Z INFO naraz: 32
-2027-01-01T06:43:41.691Z INFO naraz: 8
-2027-01-01T06:43:41.746Z INFO naraz: 32
-2027-01-01T06:43:42.036Z INFO dziennik uzupełniony po przerwaniu: usuniecie 035af72082b945c59af76195049610fa
-2027-01-01T06:43:42.038Z INFO dziennik uzupełniony po przerwaniu: usuniecie 6060e929a2414eaa9da32450d93bca56
-2027-01-01T06:43:42.114Z INFO naraz: 32
-2027-01-01T06:43:42.243Z INFO naraz: 8
-2027-01-01T06:43:42.295Z INFO naraz: 32
-2027-01-01T06:43:42.897Z INFO naraz: 8
-2027-01-01T06:43:42.947Z INFO naraz: 32
-2027-01-01T06:43:43.387Z INFO naraz: 8
-2027-01-01T06:43:43.437Z INFO naraz: 32
-2027-01-01T06:43:43.999Z INFO naraz: 8
-2027-01-01T06:43:44.052Z INFO naraz: 32
-2027-01-01T06:43:44.507Z INFO naraz: 8
-2027-01-01T06:43:44.555Z INFO naraz: 32
-2027-01-01T06:43:45.067Z INFO naraz: 8
-2027-01-01T06:43:45.122Z INFO naraz: 32
-2027-01-01T06:43:45.542Z INFO naraz: 8
-2027-01-01T06:43:45.594Z INFO naraz: 32
-2027-01-01T06:43:46.039Z INFO naraz: 8
-2027-01-01T06:43:46.087Z INFO naraz: 32
-2027-01-01T06:43:46.336Z INFO naraz: 32
-2027-01-01T06:43:46.479Z INFO naraz: 8
-2027-01-01T06:43:46.524Z INFO naraz: 32
-2027-01-01T06:43:46.962Z INFO naraz: 8
-2027-01-01T06:43:47.014Z INFO naraz: 32
-2027-01-01T06:43:47.338Z INFO naraz: 32
-2027-01-01T06:43:47.474Z INFO naraz: 8
-2027-01-01T06:43:47.522Z INFO naraz: 32
-2027-01-01T06:43:48.037Z INFO naraz: 8
-2027-01-01T06:43:48.085Z INFO naraz: 32
-2027-01-01T06:43:48.312Z INFO naraz: 32
-2027-01-01T06:43:48.448Z INFO naraz: 8
-2027-01-01T06:43:48.498Z INFO naraz: 32
-2027-01-01T06:43:49.052Z INFO naraz: 8
-2027-01-01T06:43:49.106Z INFO naraz: 32
-2027-01-01T06:43:49.422Z INFO naraz: 32
-2027-01-01T06:43:52.343Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:43:52.789Z INFO start 1.1.4, proces 6228
-2027-01-01T06:43:58.315Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:43:58.855Z INFO start 1.1.4, proces 5744
-2027-01-01T06:44:06.515Z INFO zatrzymanie na polecenie Windowsa
-2027-01-01T06:44:07.592Z INFO start 1.1.4, proces 1236
+2027-01-01T06:57:57.988Z INFO start 1.1.4, proces 7908
+2027-01-01T06:57:59.168Z INFO naraz: 8
+2027-01-01T06:57:59.224Z INFO naraz: 8
+2027-01-01T06:57:59.457Z INFO naraz: 32
+2027-01-01T06:57:59.579Z INFO naraz: 32
+2027-01-01T06:57:59.710Z INFO naraz: 32
+2027-01-01T06:57:59.777Z INFO naraz: 32
+2027-01-01T06:58:00.239Z INFO naraz: 8
+2027-01-01T06:58:00.279Z INFO naraz: 32
+2027-01-01T06:58:00.388Z INFO naraz: 32
+2027-01-01T06:58:00.425Z INFO naraz: 32
+2027-01-01T06:58:01.622Z INFO naraz: 8
+2027-01-01T06:58:03.156Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T06:58:03.193Z INFO naraz: 32
+2027-01-01T06:58:03.197Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T06:58:03.199Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-721f71b4
+2027-01-01T06:58:03.316Z INFO naraz: 32
+2027-01-01T06:58:06.044Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass24.<>c__DisplayClass26.<>c__DisplayClass28.<Put>b__22()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)
+2027-01-01T06:58:06.054Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 41a211b2020e44cfabdb29b82c4161dc
+2027-01-01T06:58:06.054Z WARN wpis kwarantanny 41a211b2020e44cfabdb29b82c4161dc: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T06:58:29.312Z WARN dysk dziennika: odpowiedź zmieniona przez test
+2027-01-01T06:58:32.871Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:58:33.247Z INFO start 1.1.4, proces 5056
+2027-01-01T06:58:35.280Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:58:37.069Z INFO start 1.1.4, proces 7384
+2027-01-01T06:58:40.583Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:58:40.988Z INFO start 1.1.4, proces 2996
+2027-01-01T06:58:43.016Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:58:44.766Z INFO start 1.1.4, proces 2080
+2027-01-01T06:58:48.319Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:58:48.697Z INFO start 1.1.4, proces 4340
+2027-01-01T06:58:50.499Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:58:52.261Z INFO start 1.1.4, proces 2816
+2027-01-01T06:58:56.100Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:58:56.474Z INFO start 1.1.4, proces 9352
+2027-01-01T06:59:10.006Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:59:11.815Z INFO start 1.1.4, proces 3924
+2027-01-01T06:59:15.582Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:59:15.942Z INFO start 1.1.4, proces 8452
+2027-01-01T06:59:25.820Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:59:27.564Z INFO start 1.1.4, proces 10212
+2027-01-01T06:59:32.979Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:59:33.361Z INFO start 1.1.4, proces 8136
+2027-01-01T06:59:54.561Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T06:59:59.162Z INFO start 1.1.4, proces 4892
+2027-01-01T07:00:04.435Z INFO naraz: 8
+2027-01-01T07:00:04.485Z INFO naraz: 8
+2027-01-01T07:00:04.706Z INFO naraz: 32
+2027-01-01T07:00:04.811Z INFO naraz: 32
+2027-01-01T07:00:06.003Z INFO naraz: 8
+2027-01-01T07:00:06.056Z INFO naraz: 32
+2027-01-01T07:00:06.270Z INFO start 1.1.4, proces 5784
+2027-01-01T07:00:06.326Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 021f0b420c7648dea26ea233239860ce
+2027-01-01T07:00:06.326Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 7c986fbc01764cdbbdd59aec7f19cca4
+2027-01-01T07:00:06.328Z INFO dziennik uzupełniony po przerwaniu: przeniesienie a147d10f3fbd4ac78b4217a23beb03af
+2027-01-01T07:00:06.328Z INFO dziennik uzupełniony po przerwaniu: przeniesienie b53bb15eeaed457db78bff6cf42f9a99
+2027-01-01T07:00:06.328Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 4588ad9ae75b421bb6e012959a45932f
+2027-01-01T07:00:06.328Z INFO dziennik uzupełniony po przerwaniu: przeniesienie c68b715d2f6b4a0a990f14af4a1459cc
+2027-01-01T07:00:06.328Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 93829e3d8d464e3996823491ad120c75
+2027-01-01T07:00:06.332Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 97c0b210ccda4442998dd54d8438c0c1
+2027-01-01T07:00:06.557Z INFO naraz: 32
+2027-01-01T07:00:06.692Z INFO naraz: 8
+2027-01-01T07:00:06.933Z INFO naraz: 32
+2027-01-01T07:00:07.161Z INFO start 1.1.4, proces 1236
+2027-01-01T07:00:07.213Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 27b35e161e16416092441369f09ae110
+2027-01-01T07:00:07.214Z INFO dziennik uzupełniony po przerwaniu: przeniesienie ad55382ccbee49e3bd49f78212cc248e
+2027-01-01T07:00:07.216Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 88e1065009054a52b617206827383c53
+2027-01-01T07:00:07.216Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 985f77fc10e44b118a622e538459326f
+2027-01-01T07:00:07.217Z INFO dziennik uzupełniony po przerwaniu: przeniesienie e23934b51a45486da5222abe83d667df
+2027-01-01T07:00:07.217Z INFO dziennik uzupełniony po przerwaniu: przeniesienie f1a4759b84cb493d980cebc9eca9b9d8
+2027-01-01T07:00:07.219Z INFO dziennik uzupełniony po przerwaniu: przeniesienie f927aa12eddb4953801d0e8d3d4dc5e6
+2027-01-01T07:00:07.219Z INFO dziennik uzupełniony po przerwaniu: przeniesienie be41381453fa484aab79199439406a23
+2027-01-01T07:00:07.220Z WARN wpis kwarantanny 88e1065009054a52b617206827383c53: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T07:00:07.220Z WARN wpis kwarantanny f1a4759b84cb493d980cebc9eca9b9d8: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T07:00:07.220Z WARN wpis kwarantanny be41381453fa484aab79199439406a23: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T07:00:07.220Z WARN wpis kwarantanny e23934b51a45486da5222abe83d667df: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T07:00:07.471Z INFO naraz: 32
+2027-01-01T07:00:07.684Z INFO naraz: 8
+2027-01-01T07:00:07.920Z INFO naraz: 32
+2027-01-01T07:00:08.130Z INFO naraz: 32
+2027-01-01T07:00:08.290Z INFO start 1.1.4, proces 10188
+2027-01-01T07:00:08.344Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 98e913572ac641b68da48005818f90fa
+2027-01-01T07:00:08.346Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 8890652a0e5a4ad2a521770f6a1b2e6a
+2027-01-01T07:00:08.346Z INFO dziennik uzupełniony po przerwaniu: przywrocenie aa711c79edc04d1db4b5be688fcc9c66
+2027-01-01T07:00:08.346Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 8bd1d5b9d9cc4e139e66c48396cd761a
+2027-01-01T07:00:08.348Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 7032cbff178b40f7a8a28ad7664f06ee
+2027-01-01T07:00:08.348Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 431c04e8047f4c5095b543e779a67357
+2027-01-01T07:00:08.594Z INFO naraz: 32
+2027-01-01T07:00:08.906Z INFO naraz: 8
+2027-01-01T07:00:09.144Z INFO naraz: 32
+2027-01-01T07:00:09.377Z INFO naraz: 32
+2027-01-01T07:00:09.639Z INFO start 1.1.4, proces 1328
+2027-01-01T07:00:09.755Z INFO dziennik uzupełniony po przerwaniu: przywrocenie d4834926e09d48eabc0d8ee417c14dd3
+2027-01-01T07:00:09.755Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 5eaa97b9ca2649a2b9bedf5b5f2195f2
+2027-01-01T07:00:09.755Z INFO dziennik uzupełniony po przerwaniu: przywrocenie fce74f78aa8345fb93d0d7db141d781a
+2027-01-01T07:00:09.940Z INFO naraz: 32
+2027-01-01T07:00:11.583Z INFO start 1.1.4, proces 3324
+2027-01-01T07:00:12.263Z INFO start 1.1.4, proces 8244
+2027-01-01T07:00:12.948Z INFO start 1.1.4, proces 5784
+2027-01-01T07:00:13.627Z INFO start 1.1.4, proces 2380
+2027-01-01T07:00:14.395Z INFO start 1.1.4, proces 2556
+2027-01-01T07:00:15.062Z INFO start 1.1.4, proces 4584
+2027-01-01T07:00:15.107Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 543b6b7eba1d42478afcb09600326b8d
+2027-01-01T07:00:15.113Z WARN wpis kwarantanny 543b6b7eba1d42478afcb09600326b8d: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T07:00:15.748Z INFO start 1.1.4, proces 2620
+2027-01-01T07:00:15.794Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 44464222598a490888a41c1b08df6273
+2027-01-01T07:00:15.799Z WARN wpis kwarantanny 44464222598a490888a41c1b08df6273: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T07:00:16.449Z INFO start 1.1.4, proces 8544
+2027-01-01T07:00:16.497Z INFO dziennik uzupełniony po przerwaniu: przeniesienie a595c1ac48a4495ebd15ba0ef53e81e6
+2027-01-01T07:00:16.503Z WARN wpis kwarantanny a595c1ac48a4495ebd15ba0ef53e81e6: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T07:00:17.147Z INFO start 1.1.4, proces 1972
+2027-01-01T07:00:19.275Z INFO start 1.1.4, proces 5836
+2027-01-01T07:00:19.999Z INFO start 1.1.4, proces 9612
+2027-01-01T07:00:20.807Z INFO start 1.1.4, proces 3120
+2027-01-01T07:00:21.550Z INFO start 1.1.4, proces 5704
+2027-01-01T07:00:21.604Z INFO dziennik uzupełniony po przerwaniu: przywrocenie dc5071f4ad724bb1b8429d2e09519378
+2027-01-01T07:00:22.313Z INFO start 1.1.4, proces 3128
+2027-01-01T07:00:23.083Z INFO start 1.1.4, proces 5212
+2027-01-01T07:00:23.826Z INFO start 1.1.4, proces 8584
+2027-01-01T07:00:24.703Z INFO start 1.1.4, proces 860
+2027-01-01T07:00:25.631Z INFO start 1.1.4, proces 6184
+2027-01-01T07:00:33.284Z INFO dziennik uzupełniony po przerwaniu: usuniecie 1d20a5566fed4406870e991612fc5113
+2027-01-01T07:00:36.798Z INFO dziennik uzupełniony po przerwaniu: usuniecie 776fe29ece7d4717aa285be7fd4e5a04
+2027-01-01T07:00:40.888Z INFO naraz: 8
+2027-01-01T07:00:40.936Z INFO naraz: 32
+2027-01-01T07:00:42.268Z INFO naraz: 32
+2027-01-01T07:00:42.360Z INFO naraz: 8
+2027-01-01T07:00:42.612Z INFO naraz: 32
+2027-01-01T07:00:42.737Z INFO naraz: 32
+2027-01-01T07:00:44.097Z INFO naraz: 8
+2027-01-01T07:00:44.497Z INFO start 1.1.4, proces 9636
+2027-01-01T07:00:44.824Z INFO naraz: 8
+2027-01-01T07:00:45.117Z INFO naraz: 32
+2027-01-01T07:00:45.288Z INFO naraz: 32
+2027-01-01T07:00:45.668Z INFO start 1.1.4, proces 8104
+2027-01-01T07:00:45.986Z INFO naraz: 8
+2027-01-01T07:00:46.558Z INFO start 1.1.4, proces 6560
+2027-01-01T07:00:46.713Z INFO naraz: 8
+2027-01-01T07:00:46.970Z INFO naraz: 32
+2027-01-01T07:00:47.152Z INFO naraz: 32
+2027-01-01T07:00:47.481Z INFO start 1.1.4, proces 8860
+2027-01-01T07:00:47.805Z INFO naraz: 8
+2027-01-01T07:00:48.173Z INFO start 1.1.4, proces 5852
+2027-01-01T07:00:48.494Z INFO naraz: 8
+2027-01-01T07:00:48.743Z INFO naraz: 32
+2027-01-01T07:00:48.940Z INFO naraz: 32
+2027-01-01T07:00:49.278Z INFO start 1.1.4, proces 5992
+2027-01-01T07:00:49.340Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 589e34e796c341b48794a48efea8e56d
+2027-01-01T07:00:49.645Z INFO naraz: 8
+2027-01-01T07:00:50.019Z INFO start 1.1.4, proces 2448
+2027-01-01T07:00:50.339Z INFO naraz: 8
+2027-01-01T07:00:50.593Z INFO naraz: 32
+2027-01-01T07:00:50.788Z INFO naraz: 32
+2027-01-01T07:00:51.113Z INFO start 1.1.4, proces 6440
+2027-01-01T07:00:51.438Z INFO naraz: 8
+2027-01-01T07:00:51.838Z INFO start 1.1.4, proces 7788
+2027-01-01T07:00:52.158Z INFO naraz: 8
+2027-01-01T07:00:52.407Z INFO naraz: 32
+2027-01-01T07:00:52.582Z INFO naraz: 32
+2027-01-01T07:00:52.909Z INFO start 1.1.4, proces 2496
+2027-01-01T07:00:53.234Z INFO naraz: 8
+2027-01-01T07:00:53.589Z INFO start 1.1.4, proces 9608
+2027-01-01T07:00:53.911Z INFO naraz: 8
+2027-01-01T07:00:54.169Z INFO naraz: 32
+2027-01-01T07:00:54.339Z INFO naraz: 32
+2027-01-01T07:00:54.652Z INFO start 1.1.4, proces 7768
+2027-01-01T07:00:54.712Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 06ab51d8795f4db188d973c937711b08
+2027-01-01T07:00:54.712Z INFO dziennik uzupełniony po przerwaniu: przywrocenie b0e2b2e8b4184020a56d63b341fcf430
+2027-01-01T07:00:54.712Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 31c59b9cef994417b85cd3e9bf1b63a1
+2027-01-01T07:00:54.712Z INFO dziennik uzupełniony po przerwaniu: przywrocenie cf512d1d59c549f7806f5af2823e059e
+2027-01-01T07:00:54.715Z INFO dziennik uzupełniony po przerwaniu: przywrocenie ee7cb3feabfe412190361b8e5f79c334
+2027-01-01T07:00:54.953Z INFO naraz: 32
+2027-01-01T07:00:55.064Z INFO naraz: 8
+2027-01-01T07:00:55.442Z INFO start 1.1.4, proces 7764
+2027-01-01T07:00:55.768Z INFO naraz: 8
+2027-01-01T07:00:56.027Z INFO naraz: 32
+2027-01-01T07:00:56.213Z INFO naraz: 32
+2027-01-01T07:00:56.539Z INFO start 1.1.4, proces 8408
+2027-01-01T07:00:56.858Z INFO naraz: 8
+2027-01-01T07:00:57.235Z INFO start 1.1.4, proces 5028
+2027-01-01T07:00:57.566Z INFO naraz: 8
+2027-01-01T07:00:57.819Z INFO naraz: 32
+2027-01-01T07:00:57.996Z INFO naraz: 32
+2027-01-01T07:00:58.325Z INFO start 1.1.4, proces 7504
+2027-01-01T07:00:58.659Z INFO naraz: 8
+2027-01-01T07:00:59.003Z INFO start 1.1.4, proces 6944
+2027-01-01T07:00:59.327Z INFO naraz: 8
+2027-01-01T07:00:59.575Z INFO naraz: 32
+2027-01-01T07:00:59.753Z INFO naraz: 32
+2027-01-01T07:01:00.050Z INFO start 1.1.4, proces 5220
+2027-01-01T07:01:00.109Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 251ea0324b824db0a08ab19719cad3a2
+2027-01-01T07:01:00.109Z INFO dziennik uzupełniony po przerwaniu: przywrocenie a7682c08056642d0946fc2529647b71d
+2027-01-01T07:01:00.109Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 3bbd1b4d388547ec9968503fb45566f7
+2027-01-01T07:01:00.109Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 225393aa25cd4e51b534abfa5cfc71b5
+2027-01-01T07:01:00.356Z INFO naraz: 32
+2027-01-01T07:01:00.445Z INFO naraz: 8
+2027-01-01T07:01:00.771Z INFO start 1.1.4, proces 6188
+2027-01-01T07:01:01.093Z INFO naraz: 8
+2027-01-01T07:01:01.339Z INFO naraz: 32
+2027-01-01T07:01:01.517Z INFO naraz: 32
+2027-01-01T07:01:01.817Z INFO start 1.1.4, proces 6156
+2027-01-01T07:01:02.114Z INFO naraz: 32
+2027-01-01T07:01:02.201Z INFO naraz: 8
+2027-01-01T07:01:02.528Z INFO start 1.1.4, proces 9944
+2027-01-01T07:01:02.847Z INFO naraz: 8
+2027-01-01T07:01:03.091Z INFO naraz: 32
+2027-01-01T07:01:03.349Z INFO naraz: 32
+2027-01-01T07:01:03.673Z INFO start 1.1.4, proces 6556
+2027-01-01T07:01:03.729Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 66162ba24b63459b9919f5f375ac933d
+2027-01-01T07:01:03.731Z INFO dziennik uzupełniony po przerwaniu: przywrocenie b225a45d0e6f4b7581a0e9933ff2268b
+2027-01-01T07:01:04.039Z INFO naraz: 8
+2027-01-01T07:01:04.375Z INFO start 1.1.4, proces 4640
+2027-01-01T07:01:04.695Z INFO naraz: 8
+2027-01-01T07:01:04.939Z INFO naraz: 32
+2027-01-01T07:01:05.109Z INFO naraz: 32
+2027-01-01T07:01:05.403Z INFO start 1.1.4, proces 8408
+2027-01-01T07:01:05.461Z INFO dziennik uzupełniony po przerwaniu: przywrocenie d57e351a8f11474b9944e5bd4f4af256
+2027-01-01T07:01:05.709Z INFO naraz: 32
+2027-01-01T07:01:05.796Z INFO naraz: 8
+2027-01-01T07:01:06.151Z INFO start 1.1.4, proces 1800
+2027-01-01T07:01:06.472Z INFO naraz: 8
+2027-01-01T07:01:06.711Z INFO naraz: 32
+2027-01-01T07:01:06.903Z INFO naraz: 32
+2027-01-01T07:01:07.188Z INFO start 1.1.4, proces 2500
+2027-01-01T07:01:07.499Z INFO naraz: 32
+2027-01-01T07:01:07.587Z INFO naraz: 8
+2027-01-01T07:01:07.936Z INFO start 1.1.4, proces 5828
+2027-01-01T07:01:08.252Z INFO naraz: 8
+2027-01-01T07:01:08.496Z INFO naraz: 32
+2027-01-01T07:01:08.671Z INFO naraz: 32
+2027-01-01T07:01:09.182Z INFO start 1.1.4, proces 8476
+2027-01-01T07:01:09.570Z INFO naraz: 8
+2027-01-01T07:01:09.965Z INFO start 1.1.4, proces 6544
+2027-01-01T07:01:10.290Z INFO naraz: 8
+2027-01-01T07:01:10.578Z INFO naraz: 32
+2027-01-01T07:01:10.758Z INFO naraz: 32
+2027-01-01T07:01:11.108Z INFO start 1.1.4, proces 2936
+2027-01-01T07:01:11.437Z INFO naraz: 8
+2027-01-01T07:01:11.813Z INFO start 1.1.4, proces 9984
+2027-01-01T07:01:12.131Z INFO naraz: 8
+2027-01-01T07:01:12.386Z INFO naraz: 32
+2027-01-01T07:01:12.573Z INFO naraz: 32
+2027-01-01T07:01:12.862Z INFO start 1.1.4, proces 3508
+2027-01-01T07:01:12.932Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 61ec67e4434145d39f9b7727c75697d0
+2027-01-01T07:01:12.932Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 8e0d4413a44d4f62a001f3641b8523b0
+2027-01-01T07:01:12.932Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 691f359c10a74bc08f457352d2ee1115
+2027-01-01T07:01:12.932Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 4a019680325f4060877ab34c1aaeb55f
+2027-01-01T07:01:12.934Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 4a7b396166f74bd2ae9f57c42f43e8d3
+2027-01-01T07:01:13.172Z INFO naraz: 32
+2027-01-01T07:01:13.273Z INFO naraz: 8
+2027-01-01T07:01:13.644Z INFO start 1.1.4, proces 4248
+2027-01-01T07:01:13.967Z INFO naraz: 8
+2027-01-01T07:01:14.235Z INFO naraz: 32
+2027-01-01T07:01:14.420Z INFO naraz: 32
+2027-01-01T07:01:14.746Z INFO start 1.1.4, proces 6384
+2027-01-01T07:01:15.069Z INFO naraz: 8
+2027-01-01T07:01:15.471Z INFO start 1.1.4, proces 6184
+2027-01-01T07:01:15.812Z INFO naraz: 8
+2027-01-01T07:01:16.075Z INFO naraz: 32
+2027-01-01T07:01:16.248Z INFO naraz: 32
+2027-01-01T07:01:16.600Z INFO start 1.1.4, proces 5636
+2027-01-01T07:01:16.927Z INFO naraz: 8
+2027-01-01T07:01:17.314Z INFO start 1.1.4, proces 4076
+2027-01-01T07:01:17.644Z INFO naraz: 8
+2027-01-01T07:01:17.914Z INFO naraz: 32
+2027-01-01T07:01:18.142Z INFO naraz: 32
+2027-01-01T07:01:18.499Z INFO start 1.1.4, proces 7688
+2027-01-01T07:01:18.823Z INFO naraz: 8
+2027-01-01T07:01:19.252Z INFO start 1.1.4, proces 8472
+2027-01-01T07:01:19.588Z INFO naraz: 8
+2027-01-01T07:01:19.859Z INFO naraz: 32
+2027-01-01T07:01:20.049Z INFO naraz: 32
+2027-01-01T07:01:20.400Z INFO start 1.1.4, proces 1532
+2027-01-01T07:01:20.720Z INFO naraz: 32
+2027-01-01T07:01:20.816Z INFO naraz: 8
+2027-01-01T07:01:21.204Z INFO start 1.1.4, proces 5772
+2027-01-01T07:01:21.529Z INFO naraz: 8
+2027-01-01T07:01:21.814Z INFO naraz: 32
+2027-01-01T07:01:22.028Z INFO naraz: 32
+2027-01-01T07:01:22.361Z INFO start 1.1.4, proces 10160
+2027-01-01T07:01:22.668Z INFO naraz: 32
+2027-01-01T07:01:22.766Z INFO naraz: 8
+2027-01-01T07:01:23.136Z INFO start 1.1.4, proces 6672
+2027-01-01T07:01:23.460Z INFO naraz: 8
+2027-01-01T07:01:23.728Z INFO naraz: 32
+2027-01-01T07:01:23.917Z INFO naraz: 32
+2027-01-01T07:01:24.242Z INFO start 1.1.4, proces 9044
+2027-01-01T07:01:24.577Z INFO naraz: 8
+2027-01-01T07:01:25.025Z INFO start 1.1.4, proces 1316
+2027-01-01T07:01:25.347Z INFO naraz: 8
+2027-01-01T07:01:25.605Z INFO naraz: 32
+2027-01-01T07:01:25.949Z INFO naraz: 32
+2027-01-01T07:01:26.422Z INFO start 1.1.4, proces 840
+2027-01-01T07:01:26.828Z INFO naraz: 8
+2027-01-01T07:01:27.214Z INFO start 1.1.4, proces 5764
+2027-01-01T07:01:27.550Z INFO naraz: 8
+2027-01-01T07:01:27.822Z INFO naraz: 32
+2027-01-01T07:01:28.154Z INFO naraz: 32
+2027-01-01T07:01:28.480Z INFO start 1.1.4, proces 2560
+2027-01-01T07:01:28.558Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 10630424816f41d0977a23b262d02e72
+2027-01-01T07:01:28.795Z INFO naraz: 32
+2027-01-01T07:01:28.901Z INFO naraz: 8
+2027-01-01T07:01:29.305Z INFO start 1.1.4, proces 7688
+2027-01-01T07:01:29.627Z INFO naraz: 8
+2027-01-01T07:01:29.888Z INFO naraz: 32
+2027-01-01T07:01:30.148Z INFO naraz: 32
+2027-01-01T07:01:30.585Z INFO start 1.1.4, proces 7160
+2027-01-01T07:01:30.652Z INFO dziennik uzupełniony po przerwaniu: przywrocenie abdf91286a8d4717b6205305786c312a
+2027-01-01T07:01:30.654Z INFO dziennik uzupełniony po przerwaniu: przywrocenie ff0306f290b347a8a0db8ed60e5217b3
+2027-01-01T07:01:30.654Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 393ee3078a90401f80875b9f4a1cae7c
+2027-01-01T07:01:30.654Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 30679944924a4d7d8d099f44616201e5
+2027-01-01T07:01:30.654Z INFO dziennik uzupełniony po przerwaniu: przywrocenie c827ae0e1d424141a1ba54636ddf8ed3
+2027-01-01T07:01:30.656Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 2a4807d6841e4cda995597493070bacf
+2027-01-01T07:01:30.656Z INFO dziennik uzupełniony po przerwaniu: przywrocenie ed47f1bc1c3a43f48a8355c58068848f
+2027-01-01T07:01:30.908Z INFO naraz: 32
+2027-01-01T07:01:31.040Z INFO naraz: 8
+2027-01-01T07:01:31.438Z INFO start 1.1.4, proces 8836
+2027-01-01T07:01:31.761Z INFO naraz: 8
+2027-01-01T07:01:32.018Z INFO naraz: 32
+2027-01-01T07:01:32.298Z INFO naraz: 32
+2027-01-01T07:01:32.643Z INFO start 1.1.4, proces 3292
+2027-01-01T07:01:32.967Z INFO naraz: 8
+2027-01-01T07:01:33.394Z INFO start 1.1.4, proces 6664
+2027-01-01T07:01:33.722Z INFO naraz: 8
+2027-01-01T07:01:33.987Z INFO naraz: 32
+2027-01-01T07:01:34.189Z INFO naraz: 32
+2027-01-01T07:01:34.528Z INFO start 1.1.4, proces 2416
+2027-01-01T07:01:34.864Z INFO naraz: 8
+2027-01-01T07:01:35.244Z INFO start 1.1.4, proces 7964
+2027-01-01T07:01:35.573Z INFO naraz: 8
+2027-01-01T07:01:35.848Z INFO naraz: 32
+2027-01-01T07:01:36.027Z INFO naraz: 32
+2027-01-01T07:01:36.374Z INFO start 1.1.4, proces 9276
+2027-01-01T07:01:36.700Z INFO naraz: 8
+2027-01-01T07:01:37.583Z INFO start 1.1.4, proces 1316
+2027-01-01T07:01:37.906Z INFO naraz: 8
+2027-01-01T07:01:38.169Z INFO naraz: 32
+2027-01-01T07:01:38.512Z INFO naraz: 32
+2027-01-01T07:01:38.856Z INFO start 1.1.4, proces 6584
+2027-01-01T07:01:39.187Z INFO naraz: 8
+2027-01-01T07:01:39.607Z INFO start 1.1.4, proces 10000
+2027-01-01T07:01:39.925Z INFO naraz: 8
+2027-01-01T07:01:40.197Z INFO naraz: 32
+2027-01-01T07:01:40.388Z INFO naraz: 32
+2027-01-01T07:01:40.736Z INFO start 1.1.4, proces 9848
+2027-01-01T07:01:41.061Z INFO naraz: 8
+2027-01-01T07:01:41.418Z INFO start 1.1.4, proces 2972
+2027-01-01T07:01:41.744Z INFO naraz: 8
+2027-01-01T07:01:42.018Z INFO naraz: 32
+2027-01-01T07:01:42.201Z INFO naraz: 32
+2027-01-01T07:01:42.538Z INFO start 1.1.4, proces 8016
+2027-01-01T07:01:42.615Z INFO dziennik uzupełniony po przerwaniu: przywrocenie dfb8c92442c9422b8946de70d43dd816
+2027-01-01T07:01:42.855Z INFO naraz: 32
+2027-01-01T07:01:42.949Z INFO naraz: 8
+2027-01-01T07:01:43.346Z INFO start 1.1.4, proces 7596
+2027-01-01T07:01:43.671Z INFO naraz: 8
+2027-01-01T07:01:43.953Z INFO naraz: 32
+2027-01-01T07:01:44.158Z INFO naraz: 32
+2027-01-01T07:01:44.511Z INFO start 1.1.4, proces 9472
+2027-01-01T07:01:44.838Z INFO naraz: 8
+2027-01-01T07:01:45.245Z INFO start 1.1.4, proces 5764
+2027-01-01T07:01:45.560Z INFO naraz: 8
+2027-01-01T07:01:45.824Z INFO naraz: 32
+2027-01-01T07:01:46.013Z INFO naraz: 32
+2027-01-01T07:01:46.423Z INFO start 1.1.4, proces 5028
+2027-01-01T07:01:46.801Z INFO naraz: 8
+2027-01-01T07:01:47.180Z INFO start 1.1.4, proces 3380
+2027-01-01T07:01:47.526Z INFO naraz: 8
+2027-01-01T07:01:47.810Z INFO naraz: 32
+2027-01-01T07:01:48.000Z INFO naraz: 32
+2027-01-01T07:01:48.373Z INFO start 1.1.4, proces 9044
+2027-01-01T07:01:48.443Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 8cd9520cf65e473e9ace218cd4c52cf7
+2027-01-01T07:01:48.443Z INFO dziennik uzupełniony po przerwaniu: przywrocenie c99dc75832b84ee7a33d58ad4c34e24c
+2027-01-01T07:01:50.038Z INFO naraz: 8
+2027-01-01T07:01:50.319Z INFO naraz: 32
+2027-01-01T07:01:50.757Z INFO naraz: 8
+2027-01-01T07:01:50.969Z INFO naraz: 32
+2027-01-01T07:01:51.409Z INFO naraz: 8
+2027-01-01T07:01:51.451Z INFO naraz: 32
+2027-01-01T07:01:51.621Z INFO naraz: 32
+2027-01-01T07:01:51.718Z INFO naraz: 8
+2027-01-01T07:01:51.759Z INFO naraz: 32
+2027-01-01T07:01:52.196Z INFO naraz: 8
+2027-01-01T07:01:52.242Z INFO naraz: 32
+2027-01-01T07:01:52.539Z INFO naraz: 32
+2027-01-01T07:01:52.632Z INFO naraz: 8
+2027-01-01T07:01:52.674Z INFO naraz: 32
+2027-01-01T07:01:53.242Z INFO naraz: 8
+2027-01-01T07:01:53.284Z INFO naraz: 32
+2027-01-01T07:01:53.567Z INFO naraz: 32
+2027-01-01T07:01:53.767Z INFO naraz: 8
+2027-01-01T07:01:53.807Z INFO naraz: 32
+2027-01-01T07:01:54.287Z INFO naraz: 8
+2027-01-01T07:01:54.327Z INFO naraz: 32
+2027-01-01T07:01:54.521Z INFO naraz: 32
+2027-01-01T07:01:54.628Z INFO naraz: 8
+2027-01-01T07:01:54.670Z INFO naraz: 32
+2027-01-01T07:01:55.089Z INFO naraz: 8
+2027-01-01T07:01:55.132Z INFO naraz: 32
+2027-01-01T07:01:55.291Z INFO naraz: 32
+2027-01-01T07:01:55.500Z INFO naraz: 8
+2027-01-01T07:01:55.537Z INFO naraz: 32
+2027-01-01T07:01:55.978Z INFO naraz: 8
+2027-01-01T07:01:56.015Z INFO naraz: 32
+2027-01-01T07:01:56.366Z INFO naraz: 8
+2027-01-01T07:01:56.404Z INFO naraz: 32
+2027-01-01T07:01:56.789Z INFO naraz: 8
+2027-01-01T07:01:56.829Z INFO naraz: 32
+2027-01-01T07:01:57.067Z INFO naraz: 32
+2027-01-01T07:01:57.244Z INFO naraz: 8
+2027-01-01T07:01:57.279Z INFO naraz: 32
+2027-01-01T07:01:57.873Z INFO naraz: 8
+2027-01-01T07:01:57.911Z INFO naraz: 32
+2027-01-01T07:01:58.184Z INFO naraz: 32
+2027-01-01T07:01:58.347Z INFO naraz: 8
+2027-01-01T07:01:58.387Z INFO naraz: 32
+2027-01-01T07:01:58.730Z INFO naraz: 8
+2027-01-01T07:01:58.768Z INFO naraz: 32
+2027-01-01T07:01:59.089Z INFO naraz: 8
+2027-01-01T07:01:59.128Z INFO naraz: 32
+2027-01-01T07:01:59.741Z INFO naraz: 8
+2027-01-01T07:01:59.779Z INFO naraz: 32
+2027-01-01T07:02:00.004Z INFO naraz: 32
+2027-01-01T07:02:00.095Z INFO naraz: 8
+2027-01-01T07:02:00.133Z INFO naraz: 32
+2027-01-01T07:02:00.592Z INFO naraz: 8
+2027-01-01T07:02:00.631Z INFO naraz: 32
+2027-01-01T07:02:00.939Z INFO naraz: 32
+2027-01-01T07:02:01.035Z INFO naraz: 8
+2027-01-01T07:02:01.072Z INFO naraz: 32
+2027-01-01T07:02:01.463Z INFO naraz: 8
+2027-01-01T07:02:01.501Z INFO naraz: 32
+2027-01-01T07:02:01.773Z INFO naraz: 32
+2027-01-01T07:02:01.869Z INFO naraz: 8
+2027-01-01T07:02:01.908Z INFO naraz: 32
+2027-01-01T07:02:02.306Z INFO naraz: 8
+2027-01-01T07:02:02.345Z INFO naraz: 32
+2027-01-01T07:02:02.660Z INFO naraz: 8
+2027-01-01T07:02:02.699Z INFO naraz: 32
+2027-01-01T07:02:03.105Z INFO naraz: 8
+2027-01-01T07:02:03.141Z INFO naraz: 32
+2027-01-01T07:02:03.513Z INFO naraz: 8
+2027-01-01T07:02:03.553Z INFO naraz: 32
+2027-01-01T07:02:04.072Z INFO naraz: 8
+2027-01-01T07:02:04.111Z INFO naraz: 32
+2027-01-01T07:02:04.333Z INFO naraz: 32
+2027-01-01T07:02:04.423Z INFO naraz: 8
+2027-01-01T07:02:04.460Z INFO naraz: 32
+2027-01-01T07:02:04.922Z INFO naraz: 8
+2027-01-01T07:02:04.958Z INFO naraz: 32
+2027-01-01T07:02:05.186Z INFO naraz: 32
+2027-01-01T07:02:05.277Z INFO naraz: 8
+2027-01-01T07:02:05.315Z INFO naraz: 32
+2027-01-01T07:02:05.753Z INFO naraz: 8
+2027-01-01T07:02:05.793Z INFO naraz: 32
+2027-01-01T07:02:06.046Z INFO naraz: 32
+2027-01-01T07:02:06.153Z INFO naraz: 8
+2027-01-01T07:02:06.193Z INFO naraz: 32
+2027-01-01T07:02:06.778Z INFO naraz: 8
+2027-01-01T07:02:06.818Z INFO naraz: 32
+2027-01-01T07:02:07.022Z INFO naraz: 32
+2027-01-01T07:02:07.157Z INFO naraz: 8
+2027-01-01T07:02:07.202Z INFO naraz: 32
+2027-01-01T07:02:07.757Z INFO naraz: 8
+2027-01-01T07:02:07.795Z INFO naraz: 32
+2027-01-01T07:02:08.001Z INFO naraz: 32
+2027-01-01T07:02:08.090Z INFO naraz: 8
+2027-01-01T07:02:08.129Z INFO naraz: 32
+2027-01-01T07:02:08.571Z INFO naraz: 8
+2027-01-01T07:02:08.609Z INFO naraz: 32
+2027-01-01T07:02:08.872Z INFO naraz: 32
+2027-01-01T07:02:08.967Z INFO naraz: 8
+2027-01-01T07:02:09.005Z INFO naraz: 32
+2027-01-01T07:02:09.463Z INFO naraz: 8
+2027-01-01T07:02:09.504Z INFO naraz: 32
+2027-01-01T07:02:09.780Z INFO naraz: 32
+2027-01-01T07:02:09.876Z INFO naraz: 8
+2027-01-01T07:02:09.914Z INFO naraz: 32
+2027-01-01T07:02:10.378Z INFO naraz: 8
+2027-01-01T07:02:10.418Z INFO naraz: 32
+2027-01-01T07:02:10.777Z INFO naraz: 8
+2027-01-01T07:02:10.817Z INFO naraz: 32
+2027-01-01T07:02:11.155Z INFO naraz: 8
+2027-01-01T07:02:11.193Z INFO naraz: 32
+2027-01-01T07:02:11.549Z INFO naraz: 8
+2027-01-01T07:02:11.591Z INFO naraz: 32
+2027-01-01T07:02:12.039Z INFO naraz: 8
+2027-01-01T07:02:12.077Z INFO naraz: 32
+2027-01-01T07:02:12.437Z INFO naraz: 8
+2027-01-01T07:02:12.476Z INFO naraz: 32
+2027-01-01T07:02:13.198Z INFO naraz: 8
+2027-01-01T07:02:13.236Z INFO naraz: 32
+2027-01-01T07:02:13.456Z INFO naraz: 32
+2027-01-01T07:02:13.707Z INFO naraz: 8
+2027-01-01T07:02:13.746Z INFO naraz: 32
+2027-01-01T07:02:14.169Z INFO naraz: 8
+2027-01-01T07:02:14.206Z INFO naraz: 32
+2027-01-01T07:02:14.553Z INFO naraz: 8
+2027-01-01T07:02:14.593Z INFO naraz: 32
+2027-01-01T07:02:17.571Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T07:02:17.967Z INFO start 1.1.4, proces 6000
+2027-01-01T07:02:21.247Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T07:02:21.792Z INFO start 1.1.4, proces 9828
+2027-01-01T07:02:28.109Z INFO zatrzymanie na polecenie Windowsa
+2027-01-01T07:02:28.588Z INFO start 1.1.4, proces 8072

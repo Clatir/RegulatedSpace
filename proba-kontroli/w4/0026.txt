@@ -1,0 +1,8 @@
+> klik 392 484  [0.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pliki.ps1; gc C:\ProgramData\kier\zabij.txt; (Get-Service RegulatedSpaceHelper).Status  [0.5 s]
+na dysku w kwarantannie: rzeczy 601, plikow 608
+czekam: do 600, rs-service 6704
+zabite przy 601 o 11:30:40.836
+Stopped

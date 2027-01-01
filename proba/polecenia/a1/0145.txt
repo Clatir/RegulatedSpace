@@ -1,0 +1,10 @@
+kolko 700 220 3
+czekaj 1
+zrzut
+kolko 700 220 20
+czekaj 1
+zrzut
+kolko 700 520 30
+czekaj 1
+zrzut
+ps gci C:\Windows.old -Recurse -Force -ea 0 | select -First 10 FullName; (gci C:\Windows.old -Recurse -Force -ea 0).Count; gi C:\Windows.old -Force | fl FullName,Attributes,CreationTime,LastWriteTime

@@ -1,0 +1,10 @@
+bez-zrzutu
+ps <<XX
+Get-Volume | Format-Table -Auto | Out-String
+Get-PhysicalDisk | ft FriendlyName,MediaType,BusType,Size | Out-String
+gci C:\ | select Name | ft -hide | Out-String
+(Get-CimInstance Win32_Processor).Name; (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB
+Get-MpComputerStatus | select RealTimeProtectionEnabled | Out-String
+node -v; git --version; gci D:\ | select Name | ft -hide | Out-String
+pwd
+XX

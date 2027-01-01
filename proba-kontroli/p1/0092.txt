@@ -1,0 +1,16 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 14 | % { $_.Substring(0, [Math]::Min(500, $_.Length)) }  [1.3 s]
+04:48:50.462 === skan:N:1
+04:49:19.550 cisza po 28973 ms
+04:49:50.204 BŁĄD skan:N:1 Error: nie da się kliknąć: q('nav-disk')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async Rs.page (file:///C:/pomiar/rs.mjs:123:20)
+    at async Rs.scan (file:///C:/pomiar/rs.mjs:125:5)
+    at async Object.skan (file:///C:/pomiar/zad.mjs:65:67)
+    at async main (file:///C:/pomiar/zad.mjs:285:11)
+04:49:51.222 === przenies:pliczek:D:N:1
+04:49:55.493 cisza po 4073 ms
+04:50:05.504 cel: N:\Cel\pomiar-pliczek | 
+04:50:08.082 cisza po 2537 ms
+04:50:10.239 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"pliczek","dysk":"D→N","plikow":1,"bajtow":20000,"proba":1,"zimno":false,"ms":582,"koniec":"Serwer nie pozwala zmieniać nazw w tym folderze, a kopia dostaje swoją nazwę dopiero po sprawdzeniu. Wybierz inne miejsce docelowe.","etapy":[[2,"move-progress: Zaczynam… ¦ okno: Przenieść „pomiar-pliczek” na inny dysk?"],[582,"okno: Przenieść „pomiar-pliczek” na inny dysk?"]],"pts":[[120,"move-progress: Zaczynam… ¦ okno: Przenieść „pomiar-plicz
+04:50:10.818 UWAGA: kopia ma 0 z 1
+> spokoj 3  [1.3 s]

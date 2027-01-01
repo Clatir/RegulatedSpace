@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> limit 260  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 200 <<'XPS' …  [67.5 s]
+docx i pdf: 32
+UUID: 26de946f-181e-4c65-9a0b-9675a5e35a95
+Settings file: 'C:\Users\Test\VirtualBox VMs\Linux testowy\Linux testowy.vbox'
+Medium created. UUID: 9f08b7a6-da98-4755-b5fb-805de606f867

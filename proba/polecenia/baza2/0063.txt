@@ -1,0 +1,15 @@
+bez-zrzutu
+limit 180
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 120 <<'XPS'
+$s = 'C:\Program Files\LibreOffice\program\soffice.exe'
+$d = "$env:USERPROFILE\Documents"
+Start-Process $s -ArgumentList '--headless','--convert-to','docx','--outdir',"`"$d\Word`"",(Get-ChildItem $d\*.txt | select -First 20 | % { "`"$($_.FullName)`"" }) -Wait
+Start-Process $s -ArgumentList '--headless','--convert-to','pdf','--outdir',"`"$d\PDF`"",(Get-ChildItem $d\Word\*.docx | select -First 12 | % { "`"$($_.FullName)`"" }) -Wait
+Start-Process $s -ArgumentList '--writer',"`"$((Get-ChildItem $d\Word\*.docx)[0].FullName)`""
+Start-Process 'C:\Program Files\VideoLAN\VLC\vlc.exe' "`"$env:USERPROFILE\Videos\Nagranie-ekranu.mp4`""
+Start-Process 'C:\Program Files (x86)\Steam\steam.exe'
+(Get-ChildItem $d\Word, $d\PDF).Count
+
+XPS
+XHOST

@@ -1,0 +1,45 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 60 | % { $_.Substring(0, [Math]::Min(900, $_.Length)) }  [0.3 s]
+02:21:54.616 === pomocnik
+02:21:57.575 WYNIK {"op":"instalacja-pomocnika","ms":527}
+02:21:59.091 PomocnikPomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania spisu plików dysku, do kwarantanny i do zmian w „Co zamula”. Bez niego skan nie zobaczy wszystkiego, a usuwać ani zmieniać się nie da. Windows zapyta o zgodę przy instalacji, a potem przy usunięciu pomocnika, gdy nowa wersja programu zmieni jego samego, przy trwałym usuwaniu plików i przy zmianie usługi Windowsa albo chronionego programu. Uruchamia się, gdy program go potrzebuje, i kończy się minutę po jego zamknięciu.Skan pokazuje nazwy i rozmiary plików wszystkich kont tego komputera. Ich treści w wyniku nie ma.Pomocnik jest zainstalowany, wersja 1.1.3.Usuń pomocnika…
+02:21:59.093 === skan:C:1
+02:22:01.650 cisza po 2530 ms
+02:22:18.828 WYNIK {"op":"skan","dysk":"C","zimno":false,"ms":14595,"fail":null,"zapisany":14607,"stan":"✓ Skan pełny","liczby":"1 170 287 plików w 215 102 folderach","etapy":[[2,"scan-phase: Zaczynam skan ¦ dymek: Pomocnik został zainstalowany.×"],[671,"scan-phase: Czytam spis plików ¦ scan-amount: 0% ¦ dymek: Pomocnik został zainst"],[915,"scan-phase: Czytam spis plików ¦ scan-amount: 1,5%"],[12644,"scan-phase: Układam foldery ¦ scan-amount: 0%"],[12765,"scan-phase: Zapisuję wynik ¦ scan-amount: 0%"],[12982,"scan-phase: Zapisuję wynik"],[14595,""]],"zasoby":{"s":14.82,"cpu":8,"C":{"odczyty":1873,"MBodcz":1446.9,"zapisy":360,"MBzap":3,"zajety":82,"msOdcz":6.14,"msZap":9.06,"kolejka":1},"D":{"odczyty":0,"MBodc
+02:22:18.828 === KONIEC
+02:23:00.065 === folder:pliczek:D:1
+02:23:00.163 BŁĄD folder:pliczek:D:1 Error: narz gen pliczek D:\pomiar-pliczek 1 20000 400: 1 rodzaj?
+   at Narz.Gen(String kind, String d, Int32 n, Int64 size, Int32 dni)
+   at Narz.Main(String[] a)
+
+    at narz (file:///C:/pomiar/rs.mjs:14:29)
+    at gen (file:///C:/pomiar/zad.mjs:10:52)
+    at make (file:///C:/pomiar/zad.mjs:73:44)
+    at Object.folder (file:///C:/pomiar/zad.mjs:74:17)
+    at main (file:///C:/pomiar/zad.mjs:195:21)
+02:23:01.170 === folder:male:D:1:5000
+02:23:07.260 cisza po 5560 ms
+02:23:10.363 cisza po 2528 ms
+02:23:13.469 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":399,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 40,8 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[1,"bin-progress: Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[399,"dymek: Przeniesiono do kwarantanny: „pomiar-male”, 40,8 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×"]],"pts":[[88,"bin-progress: Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[579,"dymek: Przeniesiono do kwarantanny: „pomiar-male”, 40,8 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×"],[985,"dymek: Przeniesiono do kwarantanny: „pom
+02:23:17.132 cisza po 2530 ms
+02:23:18.766 WYNIK {"op":"przywroc","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":36,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[2,"bin-progress: Przywracam na miejsce…"],[33,""],[36,"dymek: Przywrócono: 1 pozycja.×"]],"pts":[[2,"bin-progress: Przywracam na miejsce…"],[483,"dymek: Przywrócono: 1 pozycja.×"]],"zasoby":{"s":0.5,"cpu":9,"C":{"odczyty":0,"MBodcz":0,"zapisy":3,"MBzap":0,"zajety":1,"msOdcz":0,"msZap":2.04,"kolejka":0},"D":{"odczyty":0,"MBodcz":0,"zapisy":3,"MBzap":0,"zajety":0,"msOdcz":0,"msZap":0.05,"kolejka":0},"p":{"RegulatedSpace":{"cpuS":0.03,"odcz":113,"zap":86,"inne":40,"MBo":0.1,"MBz":0.1}}}}
+02:23:18.795 UWAGA: wróciło 0 z 5000
+02:23:21.353 cisza po 2533 ms
+02:23:24.866 WYNIK {"op":"do-kwarantanny","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"drugi":true,"zimno":false,"ms":254,"koniec":"Przeniesiono do kwarantanny: „pomiar-male”, 40,8 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[1,"bin-progress: Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[254,"dymek: Przeniesiono do kwarantanny: „pomiar-male”, 40,8 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×"]],"pts":[[124,"bin-progress: Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[624,"dymek: Przeniesiono do kwarantanny: „pomiar-male”, 40,8 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×"]],"zasoby":{"s":0.5,"cpu":20,"C":
+02:23:28.644 cisza po 2525 ms
+02:23:30.706 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":422,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[59,"bin-progress: Czekam na odpowiedź w oknie zgody Windowsa… ¦ okno: Trwałe usuwanie"],[422,"dymek: Usunięto trwale: 5 000 plików, 40,8 MB.×"]],"pts":[[62,"bin-progress: Czekam na odpowiedź w oknie zgody Windowsa… ¦ okno: Trwałe usuwanie"],[562,"dymek: Usunięto trwale: 5 000 plików, 40,8 MB.×"]],"zasoby":{"s":0.76,"cpu":31,"C":{"odczyty":8,"MBodcz":0.1,"zapisy":12,"MBzap":0.2,"zajety":6,"msOdcz":2.92,"msZap":2.1,"kolejka":0.1},"D":{"odczyty":0,"M
+02:23:35.772 cisza po 4538 ms
+02:23:38.811 cisza po 2520 ms
+02:23:41.918 WYNIK {"op":"usun-trwale-z-dysku","dane":"male","dysk":"D","plikow":5000,"bajtow":33298844,"proba":1,"zimno":false,"ms":629,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy":[[1,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[252,"bin-progress: Krok 2 z 2. Liczę, co zniknie… ¦ okno: Usunąć „pomiar-male”?"],[293,"bin-progress: Krok 2 z 2. Czekam na odpowiedź w oknie zgody Windowsa… ¦ okno: Usunąć „pomiar-male”?"],[629,"dymek: Usunięto trwale: 5 000 plików, 40,8 MB.×"]],"pts":[[135,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć „pomiar-male”?"],[536,"bin-progress: Krok 2 z 2. Czekam na odpowiedź w oknie zgody Windowsa… ¦ okno: Usun
+02:23:41.919 === temp:2000:1
+02:23:47.411 cisza po 4538 ms
+02:23:55.685 Zaznaczone: 1 kategoria, 344 MB
+02:23:58.240 cisza po 2529 ms
+02:24:00.312 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":2000,"bajtow":13282584,"proba":1,"zimno":false,"ms":412,"koniec":"1","etapy":[[3,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[22,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz: 0 z 2 017. ¦ okno: Wyczyścić 1 kategorię?"],[411,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[412,"okno: Wyczyścić 1 kategorię?"]],"pts":[[3,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz… ¦ okno: Wyczyścić 1 kategorię?"],[407,"clean-measuring: Sprawdzam na dysku, ile tego jest teraz: 2 017 z 2 017. ¦ okno: Wyczyścić 1 kategorię?"],[873,"
+02:24:00.313 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.344 MBMiejsca, z których to zniknie:C:\Users\runneradmin\AppData\Local\Temp2 012 rzeczy w tym folderze344 MBC:\Windows\Temp5 rzeczy w tym folderze8,0 KBDo kwarantanny trafi 2 047 plików, 344 MB. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem. Jedno pytanie wymienia wszystkie swoje foldery i obejmuje najwyżej 2 000 rzecz
+02:24:02.850 cisza po 2511 ms
+02:24:39.950 WYNIK {"op":"czyszczenie-kwarantanna","dane":"osobne","dysk":"C","plikow":2000,"bajtow":13282584,"proba":1,"zimno":false,"ms":35776,"koniec":"Do kwarantanny trafiło 344 MBPliki tymczasoweDo kwarantanny: 2 047 plików, 344 MB.Miejsce wróci dopiero po opróżnieniu kwarantanny.CofnijZamknijPrzejdź do Kwarantanny","etapy":[[2,"clean-progress: Zaczynam… ¦ okno: Trwa czyszczenie"],[4,"clean-progress: Pliki tymczasowe: przenoszę do kwarantanny… ¦ okno: Trwa czyszczenie"],[6,"clean-progress: Pliki tymczasowe: przenoszę do kwarantanny, 0 z 2 017 ¦ okno: Trwa czyszczenie"],[35776,"okno: Do kwarantanny trafiło 344 MB"]],"pts":[[37,"clean-progress: Pliki tymczasowe: przenoszę do kwarantanny, 0 z 2 017 ¦ okno: T
+02:24:49.513 cisza po 9534 ms
+02:25:03.622 WYNIK {"op":"czyszczenie-cofnij","dane":"osobne","dysk":"C","plikow":2000,"bajtow":13282584,"proba":1,"zimno":false,"ms":12817,"koniec":"Przywrócono: 2 017 pozycji.×","etapy":[[3,""],[12817,"dymek: Przywrócono: 2 017 pozycji.×"]],"pts":[[12817,"dymek: Przywrócono: 2 017 pozycji.×"],[13257,"dymek: Przywrócono: 2 017 pozycji.×"]],"zasoby":{"s":13,"cpu":29,"C":{"odczyty":14,"MBodcz":0.1,"zapisy":11311,"MBzap":136.5,"zajety":90,"msOdcz":5.04,"msZap":2.41,"kolejka":2.1},"D":{"odczyty":0,"MBodcz":0,"zapisy":0,"MBzap":0,"zajety":0,"msOdcz":0,"msZap":0,"kolejka":0},"p":{"RegulatedSpace":{"cpuS":0.11,"odcz":217,"zap":139,"inne":76,"MBo":0.9,"MBz":0.2},"rs-service":{"cpuS":11.97,"odcz":14979,"zap":6067,"inn
+02:25:06.182 cisza po 2526 ms
+02:25:14.897 Zaznaczone: 1 kategoria, 344 MB
+> spokoj 5  [1.2 s]

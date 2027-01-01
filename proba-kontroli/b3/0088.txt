@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps schtasks /end /tn rs-testy-m9 | Out-Null …  [0.3 s]
+konczy 6812 cmd.exe
+konczy 8480 node.exe
+  ok 12 tests\windows\quarantine.spec.ts:657:1 › program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a dowiązanie do sieci nikogo nie zatrzymuje (4.8s)
+  ok 13 tests\windows\quarantine.spec.ts:695:1 › dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa (4.5s)
+  ok 14 tests\windows\quarantine.spec.ts:713:1 › inny plik pod tą samą nazwą i inna zawartość folderu: „zmienione”, nic się nie dzieje (1.4s)

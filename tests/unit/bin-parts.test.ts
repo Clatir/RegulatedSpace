@@ -611,6 +611,13 @@ describe('programs', () => {
   it('tells a lost agent from an uninstaller that failed', async () => {
     const lost = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? no('blad', 'Program pomocniczy rs-agent.exe przestał działać.', { lost: true }) : null) })
     expect(await lost.api.uninstall('hklm64:A')).toMatchObject({ ok: false, code: 'agent', error: 'Program pomocniczy rs-agent.exe przestał działać. RegulatedSpace przestał czekać na deinstalator programu „Edytor”, więc nie wie, czy skończył. Jeśli jego okno jest otwarte, dokończ w nim.' })
+    // Without the helper nothing was opened: neither when the command could not be sent, nor when already the list could not be read.
+    const untouched = { ok: false, code: 'nie-otwarty', error: 'Program pomocniczy rs-agent.exe nie działa. Deinstalator się nie otworzył, więc z tym programem nic się nie stało.' }
+    for (const dead of ['programs.uninstall', 'programs.list']) {
+      const t = programs({ agent: (cmd) => (cmd === dead ? no('blad', 'Program pomocniczy rs-agent.exe nie działa.', { lost: true, sent: false }) : null) })
+      expect(await t.api.uninstall('hklm64:A'), dead).toEqual(untouched)
+      expect(await t.api.leftovers('hklm64:A'), dead).toMatchObject({ ok: false, code: 'brak' })
+    }
     const failed = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? no('blad', 'Nie da się uruchomić pliku.') : null) })
     expect(await failed.api.uninstall('hklm64:A')).toEqual({ ok: false, code: 'blad', error: 'Nie da się uruchomić pliku.' })
   })

@@ -1,0 +1,8 @@
+klik 830 726
+czekaj 7
+zrzut
+klik 912 237
+czekaj 5
+klik 982 621
+czekaj 7
+zrzut

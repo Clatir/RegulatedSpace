@@ -1,0 +1,22 @@
+klik 912 285
+czekaj 4
+zrzut
+ps @(Get-Process mspaint -ea 0).Count
+klik 1330 197 3
+tekst winlogon
+czekaj 3
+klik 300 270
+czekaj 2
+zrzut
+klik 1330 197 3
+tekst explorer.exe
+czekaj 3
+klik 300 270
+czekaj 2
+zrzut
+klik 1330 197 3
+tekst rs-
+czekaj 3
+klik 300 270
+czekaj 2
+zrzut

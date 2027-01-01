@@ -1,0 +1,20 @@
+> klik 1253 279  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 170 289  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> host ls -A /proba/nas/Kopie /proba/nas /proba/nas/*siec  [0.0 s]
+/proba/nas:
+$RegulatedSpace.Quarantine.siec
+Dokumenty
+Filmy
+Kopie
+Zdjecia
+
+/proba/nas/$RegulatedSpace.Quarantine.siec:
+31819a776f1648cdad720df375a4448a
+adfe785431db4b739259258a9f8f8255
+
+/proba/nas/Kopie:
+Duży
+Projekt

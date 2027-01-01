@@ -1,0 +1,18 @@
+klik 290 336 3
+tekst VideoLAN
+czekaj 3
+klik 400 438
+czekaj 2
+zrzut
+klik 290 336 3
+tekst PaintApp
+czekaj 3
+klik 400 438
+czekaj 2
+zrzut
+klik 290 336 3
+tekst GIMP 3
+czekaj 3
+klik 400 438
+czekaj 2
+zrzut

@@ -1,0 +1,18 @@
+> klik 400 425  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 770 271  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> klik 618 611  [0.3 s]
+> czekaj 2  [2.0 s]
+> siec off  [0.0 s]
+kabel sieciowy: off
+> zrzut   [0.1 s]
+> host find $DYSKI/nas -name 'p*.bin' | wc -l  [0.0 s]
+10000
+> czekaj 20  [20.0 s]
+> zrzut   [0.1 s]
+> czekaj 50  [50.0 s]
+> zrzut   [0.1 s]

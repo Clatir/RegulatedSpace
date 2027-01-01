@@ -1,0 +1,101 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-ChildItem C:\rs | % Name; "---"; Get-ChildItem C:\ -Directory | % Name; "---"; Get-Command node,git,npm -ErrorAction SilentlyContinue | % Source;  …  [1.3 s]
+base
+proto
+awaria.ps1
+bench.mjs
+buduj.ps1
+fol2.err
+fol2.txt
+foldery.ps1
+Grupa.cs
+naprzemian.ps1
+pelna.mjs
+prog.ps1
+stara.mjs
+stara.ps1
+sys.ps1
+wyniki.jsonl
+---
+$RegulatedSpace.Proto
+actionarchivecache
+actions-runner
+Android
+azureCli
+azureDevOpsCli
+cobertura-2.1.1
+ghcup
+hostedtoolcache
+image
+inetpub
+Julia
+mingw32
+mingw64
+Miniconda
+Modules
+msys64
+npm
+Packages
+PerfLogs
+post-generation
+PostgreSQL
+Program Files
+Program Files (x86)
+PSModuleAnalysisCachePath
+rs
+rtools45
+selenium
+SeleniumWebDrivers
+shells
+Strawberry
+Temp
+tools
+Users
+vcpkg
+Windows
+WindowsAzure
+---
+C:\Program Files\nodejs\node.exe
+C:\Program Files\Git\bin\git.exe
+C:\Program Files\nodejs\npm.ps1
+False
+
+DriveLetter FileSystemLabel         Size SizeRemaining
+----------- ---------------         ---- -------------
+                                99614720      63617024
+C           Windows         160939618304   25999646720
+D           Temp            236205371392  236045160448
+
+
+
+.claude
+.githooks
+.github
+docs
+helper
+proba
+resources
+scripts
+src
+tests
+.gitattributes
+.gitignore
+.node-version
+build-windows.cmd
+CHANGELOG.md
+CLAUDE.md
+electron-builder.cjs
+electron.vite.config.mts
+package-lock.json
+package.json
+playwright.config.ts
+playwright.windows.config.ts
+README.md
+tsconfig.base.json
+tsconfig.e2e.json
+tsconfig.json
+tsconfig.node.json
+tsconfig.preload.json
+tsconfig.web.json
+vitest.config.mts
+D:\a\RegulatedSpace\RegulatedSpace

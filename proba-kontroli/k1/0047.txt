@@ -1,0 +1,11 @@
+> limit 420  [0.0 s]
+> ps $k=(Get-Date).AddMinutes(6); Start-Sleep 5; while((Get-Process Dism -ea 0) -and (Get-Date) -lt $k){ Start-Sleep 5 } …  [38.3 s]
+dism dziala: False  02:27:39
+2
+2027-01-01T01:25:03.136Z INFO bilet 758f8c97c4784ffe83584f85f56fae31, rodzaj recycle-bin
+2027-01-01T01:25:03.931Z INFO recycle-bin: kod 0, wolne przed 193690722304, po 194825584640
+2027-01-01T01:26:29.404Z INFO bilet ab251765aaae445088f85f5c1e300d17, rodzaj component-cleanup
+2027-01-01T01:27:39.185Z INFO Dism.exe: kod 0 po 69 s
+2027-01-01T01:27:39.186Z INFO component-cleanup: kod 0, wolne przed 113784270848, po 113719205888
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]

@@ -1,0 +1,21 @@
+limit 900
+ps <<X
+$ProgressPreference='SilentlyContinue'; New-Item C:\proba-pliki,C:\ProgramData\dowod -ItemType Directory -Force | Out-Null
+auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}","{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable | Out-Null
+Invoke-WebRequest https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.4/RegulatedSpace-Setup.exe -OutFile C:\proba-pliki\RS114.exe
+Invoke-WebRequest "https://archive.mozilla.org/pub/firefox/releases/162.0.2/win64/pl/Firefox%20Setup%20162.0.2.exe" -OutFile C:\proba-pliki\ff.exe
+Invoke-WebRequest https://nodejs.org/dist/v22.12.0/node-v22.12.0-x64.msi -OutFile C:\proba-pliki\node.msi
+gci C:\proba-pliki | select Name,Length | ft -auto
+@'
+Get-WinEvent -FilterHashtable @{LogName='Security';Id=4688,4689;StartTime=(Get-Date).AddMinutes(-4)} -ea 0 | sort TimeCreated | % {
+ $x=[xml]$_.ToXml(); $d=@{}; $x.Event.EventData.Data | % { $d[$_.Name]=$_.'#text' }
+ $n= if($_.Id -eq 4688){$d.NewProcessName}else{$d.ProcessName}
+ if($n -match 'helper\.exe|ninst|Un_|msiexec|Au_'){ "$($_.TimeCreated.ToString('HH:mm:ss.fff')) $(if($_.Id -eq 4688){'start'}else{'koniec'}) $(Split-Path $n -Leaf) pid=$(if($_.Id -eq 4688){$d.NewProcessId}else{$d.ProcessId}) rodzic=$(if($d.ParentProcessName){Split-Path $d.ParentProcessName -Leaf})" }
+}
+'@ | Set-Content C:\ProgramData\dowod\procff.ps1 -Encoding UTF8
+$p=Start-Process C:\proba-pliki\ff.exe /S -Wait -PassThru; "firefox $($p.ExitCode)"
+$p=Start-Process msiexec '/i C:\proba-pliki\node.msi /qn' -Wait -PassThru; "node $($p.ExitCode)"
+gci 'C:\Program Files\Mozilla Firefox\uninstall' | select Name,Length | ft -auto
+X
+psu Start-Process C:\proba-pliki\RS114.exe
+spokoj 60

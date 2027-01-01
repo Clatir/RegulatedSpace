@@ -1,0 +1,19 @@
+> limit 300  [0.0 s]
+> klik 1279 711  [0.3 s]
+> czekaj 4  [4.0 s]
+> psu $f='C:\Users\Test\Downloads\7z2409-x64.exe'; (Get-FileHash $f).Hash; fsutil file queryEA $f | sls 'Ea Name'; Test-Path 'C:\Users\Test\.vscode\extensio …  [4.0 s]
+Resolve-Path : Cannot find path 'C:\Users\Test\Downloads\7z2409-x64.exe' because it does not exist.
+At C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psm1:110 char:36
++                 $pathsToProcess += Resolve-Path $Path | Foreach-Objec ...
++                                    ~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\Test\Downloads\7z2409-x64.exe:String) [Resolve-Path], ItemNotF    oundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.ResolvePathCommand
+ 
+False
+> zrzut   [0.1 s]
+> klik 168 221  [0.3 s]
+> czekaj 25  [25.0 s]
+> zrzut   [0.1 s]
+> klik 162 153  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]

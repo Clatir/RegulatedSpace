@@ -1,0 +1,19 @@
+prawy 400 469
+czekaj 2
+klik 485 658
+czekaj 3
+zrzut
+klik 1021 157
+czekaj 4
+tekst D:\Filmy
+klawisz enter
+czekaj 3
+klik 526 465
+czekaj 3
+zrzut
+klik 1019 285
+czekaj 3
+klik 1415 10
+czekaj 2
+zrzut
+ps gci D:\Filmy -force | select Name,Length; gps RegulatedSpace,rs-agent,rs-service -ea 0 | select Name,Id

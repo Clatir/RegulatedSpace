@@ -1,0 +1,8 @@
+zrzut
+klik 915 451
+czekaj 3
+zrzut
+ps <<X
+gci D:\Filmy,G:\ -force | select FullName,Length; gps RegulatedSpace,rs-agent,rs-service -ea 0 | select Name
+gci 'C:\Users\Public\Desktop','C:\Users\runneradmin\Desktop' -filter *.lnk | select FullName
+X

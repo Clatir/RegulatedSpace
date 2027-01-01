@@ -1,0 +1,5 @@
+> klik 500 488  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1387 796  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

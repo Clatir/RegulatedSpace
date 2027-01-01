@@ -1,0 +1,7 @@
+wroc zegar0
+czekaj 12
+klik 72 289
+czekaj 3
+klik 933 628 20
+czekaj 2
+zrzut

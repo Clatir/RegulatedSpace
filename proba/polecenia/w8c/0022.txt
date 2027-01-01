@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Stop-Process -Name czesto -Force; Start-Sleep 1; (Get-Process czesto -EA 0 | measure).Count

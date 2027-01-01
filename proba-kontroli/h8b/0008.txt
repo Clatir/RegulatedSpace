@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> host cat > /tmp/drzewo.py <<'P' …  [2.5 s]
+4
+qdisc noqueue 0: root refcnt 2 
+Dokumenty
+Filmy
+Kopie
+Zdjecia
+male

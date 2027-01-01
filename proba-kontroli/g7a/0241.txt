@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b170927.txt -Encoding utf8  [1.6 s]
+{"rodzaj":"male","plikow":5000,"bajtow":33298844,"ms":15138}
+{"scen":"male-5000@SD","build":"base","round":0,"ms":184217,"f.start":289,"f.check":50128,"f.copy":55651,"f.compare":78148,"cpu":35,"D":{"odcz":5003,"zap":5805,"MBo":35,"MBz":81},"p.rs-agent":39297,"pliki":5000}
+{"scen":"male-5000@SD","build":"n1","round":0,"ms":80038,"f.start":148,"f.check":14615,"f.copy":30719,"f.compare":34556,"cpu":87,"D":{"odcz":5000,"zap":5460,"MBo":35,"MBz":73},"p.rs-agent":46250,"pliki":5000}
+{"scen":"male-5000@SD","build":"n1","round":1,"ms":79243,"f.start":147,"f.check":15236,"f.copy":29174,"f.compare":34686,"cpu":89,"D":{"odcz":5000,"zap":5427,"MBo":35,"MBz":71},"p.rs-agent":48094,"pliki":5000}

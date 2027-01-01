@@ -1,0 +1,4 @@
+> klik 300 623  [0.3 s]
+> czekaj 1  [1.0 s]
+> prawy 300 623  [0.3 s]
+> czekaj 2  [2.0 s]

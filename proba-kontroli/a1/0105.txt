@@ -1,0 +1,14 @@
+> klawisz esc  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 1000 150  [0.3 s]
+> czekaj 3  [3.0 s]
+> host ls -la --time-style=full-iso $DYSKI/nas/Kopie  [0.0 s]
+total 8
+drwxr-xr-x 2 nas root 4096 2027-01-01 02:24:07.001043540 +0000 .
+drwxr-xr-x 6 nas root 4096 2027-01-01 02:12:37.729579305 +0000 ..
+> prawy 300 361  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> klik 485 520  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

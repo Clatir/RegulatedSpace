@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps gc C:\rs\nap1.txt,C:\rs\nap1.err -Encoding UTF8  [3.5 s]
+== runda 0 dysk C 1.1.4
+{"round":0,"scen":"small","build":"base","n":10000,"measure":4990,"put":154410,"putM":{"zapisy":65697,"defender":323609,"cpu":85391},"putParts":[[40,1545],[52,1660],[63,1885],[67,1551],[86,1173],[147,1788],[164,2096],[156,2271],[137,1745],[157,1881],[167,1875],[178,2275]],"list":4241,"listFirst":3772,"restore":84928,"restoreM":{"zapisy":52632,"defender":139140,"cpu":52688},"restoreParts":[[40,522],[80,705],[160,1933],[166,1245],[200,1487],[200,1543],[200,1342],[200,1324],[200,1357],[200,1524],[200,1327],[200,1421]],"ticket":52784,"purge":90780,"purgeM":{"zapisy":97001,"defender":180828,"cpu":24203}}
+== runda 0 dysk C grupa

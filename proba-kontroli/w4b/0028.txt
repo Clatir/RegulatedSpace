@@ -1,0 +1,36 @@
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:26:13
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:26:19
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:26:26
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:26:32
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:26:39
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:26:45
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:26:51
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:26:58
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]
+> ps (Get-Date).ToString("HH:mm:ss")  [0.2 s]
+16:27:04
+> zrzut   [0.2 s]
+> czekaj 6  [6.0 s]

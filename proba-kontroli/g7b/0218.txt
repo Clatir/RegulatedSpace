@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 280  [0.0 s]
+> ps foreach($r in 1..5){ …  [85.0 s]
+kopia 4485, zrzut 437, odczyt obu 12974, razem 17896
+kopia 4328, zrzut 527, odczyt obu 6577, razem 11432
+kopia 4740, zrzut 158, odczyt obu 9650, razem 14548
+kopia 4650, zrzut 158, odczyt obu 7443, razem 12251
+kopia 4726, zrzut 166, odczyt obu 7698, razem 12590

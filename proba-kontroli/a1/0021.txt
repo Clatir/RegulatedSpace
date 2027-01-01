@@ -1,0 +1,67 @@
+> ps & C:\ProgramData\dowod\odcisk.ps1 'D:\Kopia zdjęć' C:\ProgramData\dowod\kopia1.txt; & C:\ProgramData\dowod\odcisk.ps1 'D:\Archiwum' C:\ProgramData\dow …  [8.5 s]
+D:\Kopia zdjęć : rzeczy 142, bajtow 823883408, odcisk 3B40942020DE117C
+D:\Archiwum : rzeczy 100, bajtow 1282034979, odcisk 341907501CD68ED4
+
+FullName                                Length    
+--------                                ------    
+D:\Archiwum                                       
+D:\Filmy                                          
+D:\Kopia zdjęć                                    
+D:\Archiwum\DSC_0001.jpg                12949581  
+D:\Archiwum\DSC_0002.jpg                12948374  
+D:\Archiwum\DSC_0003.jpg                12953226  
+D:\Archiwum\DSC_0004.jpg                12950421  
+D:\Archiwum\DSC_0005.jpg                12950730  
+D:\Archiwum\DSC_0006.jpg                12950313  
+D:\Archiwum\DSC_0007.jpg                12948859  
+D:\Archiwum\DSC_0008.jpg                12950395  
+D:\Archiwum\DSC_0009.jpg                12946754  
+D:\Archiwum\DSC_0010.jpg                12951553  
+D:\Archiwum\DSC_0011.jpg                12947037  
+D:\Archiwum\DSC_0012.jpg                12951695  
+D:\Archiwum\DSC_0013.jpg                12950339  
+D:\Archiwum\DSC_0014.jpg                12950822  
+D:\Archiwum\DSC_0015.jpg                12945925  
+D:\Archiwum\DSC_0016.jpg                12949803  
+D:\Archiwum\DSC_0017.jpg                12947507  
+D:\Archiwum\DSC_0018.jpg                12949066  
+D:\Archiwum\DSC_0019.jpg                12946492  
+D:\Archiwum\DSC_0020.jpg                12950378  
+D:\Archiwum\DSC_0021.jpg                12949855  
+D:\Archiwum\DSC_0022.jpg                12945408  
+D:\Archiwum\DSC_0023.jpg                12950182  
+D:\Archiwum\DSC_0024.jpg                12947228  
+D:\Archiwum\DSC_0025.jpg                12950164  
+D:\Archiwum\DSC_0026.jpg                12950104  
+D:\Archiwum\DSC_0027.jpg                12953213  
+D:\Archiwum\DSC_0028.jpg                12951675  
+D:\Archiwum\DSC_0029.jpg                12946555  
+D:\Archiwum\DSC_0030.jpg                12950218  
+D:\Archiwum\DSC_0031.jpg                12946026  
+D:\Archiwum\DSC_0032.jpg                12950546  
+D:\Archiwum\DSC_0033.jpg                12948153  
+D:\Archiwum\DSC_0034.jpg                12948675  
+D:\Archiwum\DSC_0035.jpg                12950998  
+D:\Archiwum\DSC_0036.jpg                12948714  
+D:\Archiwum\DSC_0037.jpg                12949299  
+D:\Archiwum\DSC_0038.jpg                12951432  
+D:\Archiwum\DSC_0039.jpg                12949283  
+D:\Archiwum\DSC_0040.jpg                12950286  
+D:\Archiwum\DSC_0041.jpg                12951483  
+D:\Archiwum\DSC_0042.jpg                12951331  
+D:\Archiwum\DSC_0043.jpg                12952600  
+D:\Archiwum\DSC_0044.jpg                12949813  
+D:\Archiwum\DSC_0045.jpg                12949477  
+D:\Archiwum\DSC_0046.jpg                12950686  
+D:\Archiwum\DSC_0047.jpg                12951989  
+D:\Archiwum\DSC_0048.jpg                12952543  
+D:\Archiwum\DSC_0049.jpg                12950860  
+D:\Archiwum\DSC_0050.jpg                12953263  
+D:\Archiwum\DSC_0051.jpg                12952373  
+D:\Archiwum\DSC_0052.jpg                12949854  
+D:\Archiwum\DSC_0053.jpg
+> klik 960 150  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> klik 650 150  [0.3 s]
+> czekaj 2  [2.0 s]

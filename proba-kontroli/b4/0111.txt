@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.9 s]
+06:05:51.432 cisza po 2527 ms
+06:06:05.385 Zaznaczone: 1 kategoria, nie wiadomo ile
+> bez-zrzutu   [0.0 s]

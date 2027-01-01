@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+Test-Path 'C:\Program Files (x86)\Windows Kits\10\Windows Performance Toolkit\xperf.exe'
+(Get-Command wpr.exe -EA 0).Source
+(Get-CimInstance Win32_OperatingSystem).Caption
+XX

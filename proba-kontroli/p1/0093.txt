@@ -1,0 +1,52 @@
+> ps gcim Win32_Process -Filter "name='node.exe'" | ? { $_.CommandLine -like '*zad.mjs*' } | % { taskkill /PID $_.ProcessId /T /F }  [1.9 s]
+> psu cmd /c "mkdir N:\Proba & echo x> N:\Proba\a.txt & ren N:\Proba\a.txt b.txt & dir /b N:\Proba & ren N:\Proba Proba2 & dir /b N:\ & rmdir /s /q N:\Proba …  [4.3 s]
+b.txt
+Cel
+Dokumenty
+Filmy
+Kopie
+Proba2
+Zdjecia
+ Volume in drive N is dane
+ Volume Serial Number is E138-8223
+
+ Directory of N:\Cel
+
+01.01.2027  05:50    <DIR>          .
+01.01.2027  06:00    <DIR>          ..
+               0 File(s)              0 bytes
+               2 Dir(s)  61 515 194 368 bytes free
+N:\Cel S-1-5-21-4201011683-4210178212-24105326-1000:(I)(F)
+       TWÓRCA-WŁAŚCICIEL:(I)(OI)(CI)(IO)(F)
+       S-1-5-21-4201011683-4210178212-24105326-513:(I)(RX)
+       GRUPA TWÓRCÓW:(I)(OI)(CI)(IO)(RX)
+       Wszyscy:(I)(OI)(CI)(RX)
+
+Successfully processed 1 files; Failed processing 0 files
+> host cat /etc/samba/smb.conf | grep -v '^#' | head -40; ls -la $DYSKI/nas | head  [0.0 s]
+[global]
+  server string = NAS
+  netbios name = NAS
+  security = user
+  map to guest = Never
+  server signing = mandatory
+  vfs objects = acl_xattr streams_xattr
+  ea support = yes
+  store dos attributes = yes
+  map archive = no
+  map hidden = no
+  map system = no
+  map readonly = no
+[dane]
+  path = /proba/nas
+  read only = no
+  valid users = nas
+total 32
+drwxr-xr-x  7 nas    root 4096 Jan  1 05:00 .
+drwxr-xr-x  3 runner root 4096 Jan  1 02:54 ..
+drwxrwxr-x+ 2 nas    nas  4096 Jan  1 04:50 Cel
+drwxr-xr-x  2 nas    root 4096 Dec 31 23:22 Dokumenty
+drwxr-xr-x  2 nas    root 4096 Dec 31 23:26 Filmy
+drwxr-xr-x  2 nas    root 4096 Dec 31 23:22 Kopie
+drwxr-xr-x  4 nas    root 4096 Dec 31 23:22 Zdjecia
+> bez-zrzutu   [0.0 s]

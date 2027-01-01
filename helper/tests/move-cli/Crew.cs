@@ -94,6 +94,59 @@ namespace RegulatedSpace.MoveCli
             return 0;
         }
 
+        /// <summary>What a move between two such places begins with.</summary>
+        public static int Between(bool server, bool arm)
+        {
+            Mover mover = new Mover(null, new MadeTarget(new World()), new PlainMemory(), new Listed(), "~temp", "Cel");
+            mover.Between(server, arm);
+            Console.WriteLine("wątków " + mover.Pace().Threads + ", dużych naraz " + (mover.AtOnce == long.MaxValue ? "ile się da" : (mover.AtOnce >> 20) + " MB"));
+            return 0;
+        }
+
+        /// <summary>
+        /// Files of very different lengths where only 300 KB may be on their way at once: as many of them as fit in it, and a longer one
+        /// alone. `what` happens in the middle of a long one, while the others wait for it.
+        /// </summary>
+        public static int Together(string what, int threads)
+        {
+            World w = new World();
+            Made top = Folder(w);
+            List<Made> large = new List<Made>();
+            for (int i = 0; i < 6; i++)
+            {
+                Made folder = top.Inside["f" + i] = Folder(w);
+                for (int k = 0; k < 20; k++) folder.Inside["p" + k.ToString("00")] = File(w, i * 20 + k, 1000 + k);
+                for (int k = 0; k < 4; k++) folder.Inside["p" + (3 + k * 5).ToString("00") + "s"] = File(w, 120 + i, 90000 + k);
+                // One that fits by itself, one that does not, and one that is read ahead.
+                foreach (int size in new[] { 250 << 10, 700 << 10, (9 << 20) + i }) { Made m = File(w, 130 + i, size); large.Add(m); folder.Inside["p" + (4 + large.Count % 3 * 6).ToString("00") + "d"] = m; }
+            }
+            Made second = top.Inside["f5"].Inside["zz"] = top.Inside["f0"].Inside["p10d"];
+            second.Links = 2;
+            w.Takes = delegate { return 1; };
+            w.Together = 300 << 10;
+            MadeTarget target = new MadeTarget(w);
+            Mover mover = new Mover(new MadeSource(top, w), target, new PlainMemory(), new Listed { Name = "Cel", Folder = true, Attributes = top.Attributes }, "~temp", "Cel");
+            mover.Pace = delegate { return new MovePace(threads, threads); };
+            mover.AtOnce = w.Together;
+            bool cancel = false;
+            mover.Cancelled = delegate { return cancel; };
+            w.Each = delegate
+            {
+                if (w.Reading != large[7]) return;
+                if (what == "przerwane") cancel = true;
+                if (what == "błąd odczytu") throw new DiskProblem(false, 1, "Awaria.");
+            };
+            string code = "przeniesione";
+            try { mover.Run(); }
+            catch (Refusal e) { code = e.Message; }
+            catch (MoveCancelled) { code = "anulowane"; }
+            Made moved;
+            target.Root.Inside.TryGetValue("Cel", out moved);
+            Console.WriteLine(code + (moved == null ? "" : Trial.Picture(moved, false) == Trial.Picture(top, false) ? ", taka sama" : ", inna") + (mover.Left != null || target.Root.Inside.ContainsKey("~temp") ? ", resztka" : "")
+                + ", " + (w.Crowded ? "za dużo: " + (w.MostBytes >> 10) + " KB naraz" : "mieści się") + ", plików naraz " + w.MostFiles);
+            return 0;
+        }
+
         /// <summary>
         /// How many things a disk does in a second with so many at once. Files of all sizes come one after another, so no moment is
         /// quite like another one.

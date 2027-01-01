@@ -70,6 +70,21 @@ describe('moving to another disk', () => {
     expect(crew('zabity', 8)).toBe('zabite, została ~temp, naraz więcej')
   })
 
+  it('sends large files one at a time where the line or the disk is slow, and small ones still several at once', () => {
+    // A wait nobody ends would be a deadlock, so it has its time.
+    const together = (what: string, threads: number): string => execFileSync('dotnet', [program, 'together', what, String(threads)], { encoding: 'utf8', timeout: 60_000 }).trim()
+    for (const threads of [2, 8, 16]) {
+      expect(together('nic', threads), String(threads)).toMatch(/^przeniesione, taka sama, mieści się, plików naraz ([2-9]|1\d)$/)
+      expect(together('przerwane', threads), String(threads)).toMatch(/^anulowane, mieści się, plików naraz ([2-9]|1\d)$/)
+      expect(together('błąd odczytu', threads), String(threads)).toMatch(/^Dysk z oryginałem zwrócił błąd\. Awaria\. \(Cel\\f2\\p16d\), mieści się/)
+    }
+    expect(together('nic', 1)).toBe('przeniesione, taka sama, mieści się, plików naraz 1')
+    const between = (sides: string): string => execFileSync('dotnet', [program, 'between', sides], { encoding: 'utf8' }).trim()
+    expect(between('serwer')).toBe('wątków 8, dużych naraz 32 MB')
+    for (const sides of ['ramię', 'serwer i ramię']) expect(between(sides), sides).toBe('wątków 1, dużych naraz 32 MB')
+    expect(between('dwa szybkie dyski')).toBe('wątków 4, dużych naraz ile się da')
+  }, 120_000)
+
   it('copies a file again that somebody wrote to while it was one of many on their way', () => {
     expect(crew('zmieniony', 8)).toMatch(/^przeniesione, taka sama, czytane 2 2\.67\d*\/1, naraz więcej$/)
   })

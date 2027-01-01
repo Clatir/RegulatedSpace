@@ -473,16 +473,6 @@ namespace RegulatedSpace.Files
             return v.NetFrom == null ? length() : v.AskFrom.Ask(length);
         }
 
-        /// <summary>How many files at once a move begins with, and the most it may come to (MovePace.cs).</summary>
-        const int Threads = 4, ThreadsOfServer = 8, MostThreads = 16;
-
-        /// <summary>A disk with an arm, or one Windows knows nothing of, has to show first that more at once is worth it.</summary>
-        static int Beginning(Move v)
-        {
-            if ((v.NetFrom == null && !FileApi.Armless(v.From.Volume.Letter)) || (v.NetTo == null && !FileApi.Armless(v.Folder.Volume.Letter))) return 1;
-            return v.NetFrom != null || v.NetTo != null ? ThreadsOfServer : Threads;
-        }
-
         static Move Prepare(string moveId, string path, string to, Limits limits)
         {
             string account = Account();
@@ -508,8 +498,7 @@ namespace RegulatedSpace.Files
                 if (v.Tried != null) v.Mover.Itself = v.Tried.In;
                 foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = limits.Patience;
                 v.Mover.Starting = CloudFiles.Expose;
-                int beginning = Beginning(v);
-                v.Mover.Pace = delegate { return new MovePace(beginning, MostThreads); };
+                v.Mover.Between(v.NetFrom != null || v.NetTo != null, (v.NetFrom == null && !FileApi.Armless(v.From.Volume.Letter)) || (v.NetTo == null && !FileApi.Armless(v.Folder.Volume.Letter)));
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };
                 v.Mover.Report = Reporter(moveId);

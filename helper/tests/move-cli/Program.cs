@@ -20,6 +20,8 @@ namespace RegulatedSpace.MoveCli
                 case "rules": return Rules();
                 case "journal": return Journal(args[1]);
                 case "crew": return Crew.Run(args[1], int.Parse(args[2]));
+                case "together": return Crew.Together(args[1], int.Parse(args[2]));
+                case "between": return Crew.Between(args[1].Contains("serwer"), args[1].Contains("ramię"));
                 case "pace": return Crew.Pace(args[1], int.Parse(args[2]), int.Parse(args[3]));
                 case "again": return Again(args[1], int.Parse(args[2]));
                 default: return 2;
@@ -185,6 +187,7 @@ namespace RegulatedSpace.MoveCli
         Random random;
         /// <summary>So many ask the disks at once.</summary>
         public int Threads = 1;
+        int trial;
 
         Mover Crew(World w, Mover m)
         {
@@ -193,6 +196,8 @@ namespace RegulatedSpace.MoveCli
             w.Begin();
             m.Starting = w.Begin;
             m.Pace = delegate { return new MovePace(Threads, Threads); };
+            // In every second trial only so much of files at once, which some of them are longer than.
+            m.AtOnce = w.Together = trial % 2 == 0 ? long.MaxValue : 500;
             return m;
         }
 
@@ -205,6 +210,7 @@ namespace RegulatedSpace.MoveCli
             for (int i = 0; i < count; i++)
             {
                 random = new Random(unchecked(seed * 1000003 + i));
+                trial = i;
                 string wrong;
                 try { wrong = !server ? One() : i % 8 == 7 ? Shortcuts() : i % 80 == 4 ? Holes() : Distant(); }
                 catch (Exception e) { wrong = "wyjątek: " + e; }
@@ -399,6 +405,9 @@ namespace RegulatedSpace.MoveCli
             if (code == "przeniesione")
             {
                 if (moved == null || left != null) return fault + ": nie ma kopii pod nową nazwą";
+                if (w.Unsaved) return fault + ": kopia nie jest cała na dysku";
+                // One that grew meanwhile could not be reckoned with.
+                if (w.Crowded && !changed) return fault + ": za dużo naraz";
                 if (Picture(top, true) != before)
                 {
                     // Whatever comes before the last look is in the copy; in the middle of it, or in neither, and after it nobody can see it.
@@ -589,6 +598,8 @@ namespace RegulatedSpace.MoveCli
             }
             if (code == "przeniesione")
             {
+                if (w.Unsaved) return bad("kopia nie jest cała na dysku");
+                if (w.Crowded && !changed) return bad("za dużo naraz");
                 if (moved == null || left != null || mover.Left != null) return bad("nie ma kopii pod nową nazwą");
                 if (remote && result.Reference != 0) return bad("numer z serwera podany jako dowód");
                 // The space comes back when every name of a file goes with it, whatever the copy could keep of them.

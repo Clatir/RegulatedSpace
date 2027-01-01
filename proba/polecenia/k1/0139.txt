@@ -1,0 +1,4 @@
+klik 1020 345
+czekaj 12
+zrzut
+psu Get-ChildItem D:\Archiwum\Probny | select Name,Length | ft -auto | out-string; Get-ChildItem P:\ -Force | select Name | ft -auto | out-string

@@ -1,0 +1,14 @@
+klik 1048 198
+czekaj 2
+klik 500 488
+czekaj 1
+klik 1387 796
+czekaj 2
+klik 960 271
+czekaj 6
+zrzut
+ps gc C:\ProgramData\RegulatedSpace\log\service.log | select -last 8; fsutil volume diskfree D: | select -first 1
+ps <<X
+Remove-Item 'D:\Archiwum\DSC_0050.jpg' -Force; "usuniety przez Windowsa: $(-not (Test-Path 'D:\Archiwum\DSC_0050.jpg'))"; fsutil volume diskfree D: | select -first 1
+$f=(gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace; fsutil file createnew D:\zapas1.bin ($f-8192) | Out-Null; fsutil volume diskfree D: | select -first 1
+X

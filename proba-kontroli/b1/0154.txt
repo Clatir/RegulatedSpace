@@ -1,0 +1,11 @@
+> klik 327 93  [0.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps diskpart /s C:\ProgramData\dowod\odlacz.txt | select -last 1  [1.5 s]
+DiskPart successfully detached the virtual disk file.
+> klik 72 85  [0.2 s]
+> czekaj 2  [2.0 s]
+> klik 72 255  [0.2 s]
+> czekaj 3  [3.0 s]
+> klik 327 93  [0.2 s]
+> czekaj 3  [3.0 s]

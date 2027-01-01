@@ -1,0 +1,15 @@
+host systemctl restart smbd; systemctl is-active smbd
+psu 'N: widoczny: ' + (Test-Path N:\)
+klik 660 130
+czekaj 4
+klik 748 293
+czekaj 3
+klik 347 335
+czekaj 1
+zrzut
+klik 510 335
+czekaj 45
+zrzut
+klik 1365 335
+czekaj 3
+zrzut

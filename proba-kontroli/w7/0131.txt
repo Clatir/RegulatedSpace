@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b113141.txt -Encoding utf8  [2.8 s]
+{"scen":"male-30000@CD zimno","build":"base","round":0,"ms":40303,"f.start":414,"f.check":4987,"f.copy":16573,"f.compare":18329,"cpu":21,"C":{"odcz":74362,"zap":499,"MBo":510,"MBz":7},"D":{"odcz":31308,"zap":34439,"MBo":213,"MBz":547},"p.rs-agent":17313,"p.System":2046,"pliki":30000}
+{"scen":"male-30000@CD zimno","build":"r4","round":0,"ms":20803,"f.start":375,"f.check":2897,"f.copy":9091,"f.compare":8440,"cpu":36,"C":{"odcz":75769,"zap":221,"MBo":514,"MBz":3},"D":{"odcz":37630,"zap":34806,"MBo":239,"MBz":509},"p.rs-agent":18766,"p.System":2062,"pliki":30000}

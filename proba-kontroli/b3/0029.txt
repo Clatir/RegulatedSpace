@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+11493
+> ps $env:N='1000'
+$env:PLACE='D:\rs-b'
+node C:\rs\bench.mjs 2 'small' base=C:\rs\base\build\helper m3=C:\rs\m3\build\helper 2>&1 | Out-String -Width 2000  [77.9 s]
+{"round":0,"scen":"small","build":"base","n":1000,"measure":178,"put":6659,"putParts":[[40,454],[80,620],[160,1055],[200,1250],[200,1206],[200,1278],[120,796]],"list":229,"listFirst":229,"restore":1831,"restoreParts":[[40,115],[80,163],[160,281],[200,365],[200,350],[200,331],[120,226]],"ticket":110,"purge":418}
+{"round":0,"scen":"small","build":"m3","n":1000,"measure":166,"put":3824,"putParts":[[40,331],[80,379],[160,563],[200,687],[200,695],[200,694],[120,473]],"list":232,"listFirst":232,"restore":1872,"restoreParts":[[40,84],[80,172],[160,305],[200,384],[200,309],[200,434],[120,185]],"ticket":115,"purge":597}
+{"round":1,"scen":"small","build":"m3","n":1000,"measure":165,"put":4029,"putParts":[[40,353],[80,436],[160,631],[200,733],[200,676],[200,682],[120,518]],"list":264,"listFirst":264,"restore":1814,"restoreParts":[[40,62],[80,106],[160,309],[200,320],[200,380],[200,391],[120,245]],"ticket":115,"purge":669}
+{"round":1,"scen":"small","build":"base","n":1000,"measure":169,"put":6802,"putParts":[[40,454],[80,624],[160,1070],[200,1252],[200,1316],[200,1269],[120,817]],"list":173,"listFirst":173,"restore":2022,"restoreParts":[[40,109],[80,148],[160,492],[200,341],[200,342],[200,361],[120,229]],"ticket":107,"purge":429}

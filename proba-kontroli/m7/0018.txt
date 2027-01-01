@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> limit 170  [0.0 s]
+> ps mkdir C:\g -Force | Out-Null …  [3.5 s]
+b101649.txt 861
+b101804.txt 436
+Krzywa.cs 3311
+Krzywa.exe 7680
+Narz.cs 26261
+narz.exe 27136
+prof.txt 3869
+przen.mjs 6042
+sonda.txt 86633
+wyniki.jsonl 255

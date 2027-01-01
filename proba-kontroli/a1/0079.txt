@@ -1,0 +1,54 @@
+> klik 893 273  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> klik 957 656  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> klik 928 123  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\stan.ps1 pozm1; & C:\ProgramData\dowod\porownaj.ps1 przed1 pozm1; test-path C:\hiberfil.sys  [7.6 s]
+stan pozm1 zapisany
+== uslugi
+=> AdobeARMservice|Disabled|False|"C:\Program Files (x86)\Common Files\Adobe\ARM\1.0\armsvc.exe"
+=> DiagTrack|Manual|False|C:\WINDOWS\System32\svchost.exe -k utcsvc -p
+=> TrustedInstaller|Manual|False|C:\WINDOWS\servicing\TrustedInstaller.exe
+<= AdobeARMservice|Auto|False|"C:\Program Files (x86)\Common Files\Adobe\ARM\1.0\armsvc.exe"
+<= DiagTrack|Auto|False|C:\WINDOWS\System32\svchost.exe -k utcsvc -p
+<= TrustedInstaller|Auto|False|C:\WINDOWS\servicing\TrustedInstaller.exe
+== zadania
+=> \Mozilla\Firefox Default Browser Agent 308046B0AF4A39CB|False
+=> \RegulatedSpace\Pomiar startu (1c51d28c)|True
+=> \RegulatedSpace\Steam (343b89a9)|True
+<= \Mozilla\Firefox Default Browser Agent 308046B0AF4A39CB|True
+== autostart
+=> Registry::HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run|Mozilla-Firefox-308046B0AF4A39CB|0300000035521a829299dd01
+=> Registry::HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run|Steam|030000001914db8f9299dd01
+== autostart-sklep
+== ustawienia
+=> HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power|SystemPowerPolicy|010000000600000000000000000000000300000000000000000000000300000000000000000000000100000000000000030000000000000000000000000000005a00000004000000040000000400000001000000000000000000000001000000000000000500000000000000000000000100000004000000000000000a000000000000000000000001000000040000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000040000008403000000000000000000000000000000000000b004000000000000000000000000000000000000
+<= HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power|SystemPowerPolicy|010000000600000000000000000000000300000000000000000000000300000000000000000000000100000000000000030000000000000000000000000000005a00000004000000040000000400000001000000000000000000000001000000000000000500000000000000000000000100000004000000000000000a000000000000000000000001000000040000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000b004000000000000000000000000000000000000
+== zasilanie
+=> Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Wysoka wydajność)
+=> Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Wysoka wydajność)
+=>   GUID Alias: SCHEME_MIN
+=>     Current DC Power Setting Index: 0x000004b0
+=>     Current DC Power Setting Index: 0x00000000
+=>     Current DC Power Setting Index: 0x00000000
+=>     Current AC Power Setting Index: 0x00000064
+=>     Current AC Power Setting Index: 0x00000384
+=>     Current AC Power Setting Index: 0x00000064
+=>     Current DC Power Setting Index: 0x00000064
+=>     Current DC Power Setting Index: 0x00000000
+<= Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Zrównoważony)
+<= Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Zrównoważony)
+<=   GUID Alias: SCHEME_BALANCED
+<=     Current DC Power Setting Index: 0x00000002
+<=     Current DC Power Setting Index: 0x00000258
+<=     Current AC Power Setting Index: 0x00000001
+<=     Current DC Power Setting Index: 0x00000002
+<=     Current AC Power Setting Index: 0x00000000
+<=     Current DC Power Setting Index: 0x000000b4
+<=     Current AC Power Setting Index: 0x0000004b
+<=     Current DC Power Setting Index: 0x0000004b
+False

@@ -469,6 +469,15 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T712 | Listę zaplanowanych zadań usługa czyta ponownie po zgłoszeniu zmiany przez Windows i najpóźniej po 30 s; przez 2 s po zmianie za każdym razem. Gdy zgłoszenia nie działają albo któregoś zadania nie dało się odczytać, za każdym razem. Programy, usługi i procesy jak dotąd przed każdą partią. W 1000 prób harmonogram podawał nową treść najpóźniej po 30 ms. |
 | T713 | Opis i pieczęć dostają miejsce poza spisem plików, a na pełnym dysku zapisują się bez niego. Znak przywracania dostaje je tylko wtedy, gdy w chwili zapisu wolne jest więcej niż 64 MB i więcej niż 256 klastrów dysku, żeby nie zabrał ostatniego folderowi, do którego rzecz wraca. |
 | T714 | Wątki kwarantanny, które czekają na swoją kolej przy dysku, od razu śpią (`SleepingLock`): zwykły `lock` w .NET zajmuje wtedy procesor i zabierał ponad połowę czasu procesora przy przywracaniu. Ten sam wątek nie może wziąć takiej blokady drugi raz. |
+| T720 | Przerwane trwałe usunięcie zapisuje, ile zniknęło i ile zostało; od nowa liczone są tylko rzeczy po przerwanym usuwaniu. |
+| T721 | Gdy liczb nie da się ustalić, wpis ma `stayed: null`, a nie zero. Wpisy sprzed 1.1.5 o usunięciu części też, bo prawdziwych liczb nikt nie zapisał. |
+| T722 | Wpis o czyszczeniu nigdy nie psuje czyszczenia: przy blokadzie zajętej dłużej niż 2 s czeka w `tickets\<id>.cleaned` i dopisuje się później. |
+| T723 | O tym, czy rzecz jest na odłączonym dysku, decyduje dziennik: przyszła, nie wróciła, nie zniknęła. Kod `blad`, bo `brak` okno czyta jako „już jej nie ma”. |
+| T724 | „Nie ma tej rzeczy w kwarantannie” (`brak`) tylko wtedy, gdy dziennik zna jej koniec. |
+| T725 | Rzecz, o której dziennik milczy albo nie daje się odczytać, ma kod `nie-wiadomo`. |
+| T726 | Całkiem pełny dysk ma kod `pelny` i zdanie z radą; numer błędu idzie tylko do logu. Dysk systemowy też, z literą C:. |
+| T727 | Przy przenoszeniu do kwarantanny usługa mówi zdanie bez nazwy programu, a nazwę podaje w `detail`; w `q.restore`, `q.allow` i `q.allowBack` nazwa zostaje w zdaniu. |
+| T728 | `item` nie jest podawany przy rzeczy innego konta. |
 | T740 | Po partii bez odpowiedzi okno czeka na pomocnika do 2 minut, czyta listę i dziennik i dopasowuje rzeczy po ścieżce i czasie od początku partii. „Przerwij” kończy czekanie od razu. |
 | T741 | Przed tą listą idzie polecenie z nieistniejącym numerem, które czeka na koniec cudzej pracy i nic nie zmienia: inaczej lista pokazałaby pracę w połowie. |
 | T742 | Rzecz znana tylko z listy wraca przez „Cofnij”, ale nie trafia do trwałego usunięcia w tej samej operacji. |

@@ -161,6 +161,13 @@ namespace RegulatedSpace
             return new Win32Exception(RtlNtStatusToDosError(status), what + ": 0x" + status.ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
         }
 
+        /// <summary>The same for whoever expects what the files of .NET throw; the number of the error stays in it (DiskFull).</summary>
+        public static IOException IoError(int status, string what)
+        {
+            Win32Exception e = Error(status, what);
+            return new IOException(e.Message, unchecked((int)0x80070000) | e.NativeErrorCode);
+        }
+
         /// <summary>Renames by the handle (opened with DELETE): within the same folder, or to a full NT path on the same volume.</summary>
         public static int Rename(SafeFileHandle file, string newName)
         {

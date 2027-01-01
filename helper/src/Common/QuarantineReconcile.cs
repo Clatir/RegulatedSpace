@@ -9,27 +9,38 @@ namespace RegulatedSpace
 {
     public static class QuarantineReconcile
     {
-        /// <summary>The caller holds the lock. Every entry is opened, so with many of them this takes seconds.</summary>
-        public static void Run(List<QuarantineStore> stores)
+        /// <summary>
+        /// Things whose removal was broken off and about which the journal is right as long as nobody else works in the quarantine: rs-admin
+        /// alone removes. To know it, all of a thing is counted, and that is not to be done again every minute.
+        /// </summary>
+        static readonly HashSet<string> Right = new HashSet<string>();
+
+        /// <summary>
+        /// The caller holds the lock. Every entry is opened, so with many of them this takes seconds. `others` = another program may
+        /// have held it since the last time.
+        /// </summary>
+        public static void Run(List<QuarantineStore> stores, bool others)
         {
             QuarantineJournal.Owed = false;
+            if (others) lock (Right) Right.Clear();
             List<KeyValuePair<QuarantineStore, string>> all = new List<KeyValuePair<QuarantineStore, string>>();
             foreach (QuarantineStore s in stores) foreach (string id in s.Ids(null)) all.Add(new KeyValuePair<QuarantineStore, string>(s, id));
             if (all.Count == 0) return;
-            HashSet<string> journal = null;
-            try { journal = QuarantineJournal.Done(QuarantineJournal.Read()); }
+            QuarantineTold journal = null;
+            try { journal = new QuarantineTold(QuarantineJournal.Read()); }
             // What is there stays as it is until a later time; only the rights come back.
             catch (IOException e) { Log.Warn("dziennik: " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("dziennik: " + e.Message); }
             // Most of it is waiting for the disk, and nothing of one entry depends on another.
             using (QuarantineJournal.Many())
+            using (QuarantineTables tables = new QuarantineTables())
                 AtOnce.Some(all.Count, delegate(int i)
                 {
                     string id = all[i].Value;
                     try
                     {
                         all[i].Key.Mend(id);
-                        if (journal != null) One(all[i].Key, id, journal);
+                        if (journal != null) One(all[i].Key, id, journal, tables);
                     }
                     catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
                     catch (IOException e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
@@ -69,7 +80,7 @@ namespace RegulatedSpace
                     List<QuarantineStore> stores = QuarantineStore.All(testRoot, null);
                     try
                     {
-                        if (journal) Run(stores);
+                        if (journal) Run(stores, true);
                         QuarantineStore.Tidy(stores);
                     }
                     finally { foreach (QuarantineStore s in stores) s.Dispose(); }
@@ -78,32 +89,72 @@ namespace RegulatedSpace
             catch (Exception e) { Log.Error("porządek po kwarantannie: " + e.Message); }
         }
 
-        static void One(QuarantineStore s, string id, HashSet<string> journal)
+        static void One(QuarantineStore s, string id, QuarantineTold journal, QuarantineTables tables)
         {
             using (QuarantineEntry e = s.Open(id))
             {
                 if (e == null || e.State == QuarantineState.Unknown) return;
-                string what = e.State == QuarantineState.Restored ? QuarantineJournal.Restored : e.State == QuarantineState.Purged ? QuarantineJournal.Purged : QuarantineJournal.Moved;
-                if (e.State != QuarantineState.NotMoved && e.Meta != null && !journal.Contains(QuarantineJournal.Mark(what, id)))
+                if (e.State != QuarantineState.NotMoved && e.Meta != null)
                 {
-                    if (!QuarantineJournal.TryAdd(what, id, s.Volume.Letter + ":" + (e.State == QuarantineState.Restored ? WentTo(e) : e.Meta.Path), e.Meta.Files, e.Meta.Bytes, true, what == QuarantineJournal.Moved ? e.Meta.MovedAtMs : Tickets.NowMs(), what == QuarantineJournal.Purged ? e.Meta.MovedAtMs : 0)) return;
-                    Log.Info("dziennik uzupełniony po przerwaniu: " + what + " " + id);
-                    if (e.Kept && QuarantineSeal.Unfinished(id)) Log.Warn("wpis kwarantanny " + id + ": przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora");
+                    if (!Whole(s, e, journal)) return;
+                    if (e.State == QuarantineState.PartlyPurged) Partly(s, e, journal, tables);
                 }
                 if (!e.Kept) s.Clear(e);
             }
         }
 
-        static string WentTo(QuarantineEntry e)
+        /// <summary>The line about all of the thing: that it came, went back or is gone. false = there should be one and it could not be written.</summary>
+        static bool Whole(QuarantineStore s, QuarantineEntry e, QuarantineTold journal)
         {
+            string what = e.State == QuarantineState.Restored ? QuarantineJournal.Restored : e.State == QuarantineState.Purged ? QuarantineJournal.Purged : QuarantineJournal.Moved;
+            if (journal.Says(what, e.Id)) return true;
+            string path = e.Meta.Path;
+            QuarantineSum sum = QuarantineSum.Came(e.Meta);
+            if (what == QuarantineJournal.Purged) sum = journal.Rest(e.Id, Before(e));
+            else if (what == QuarantineJournal.Restored)
+            {
+                Dictionary<string, object> mark = MarkOf(e, QuarantineMeta.Restoring);
+                string to = Json.Str(mark, "path");
+                if (to != null && to.StartsWith("\\", StringComparison.Ordinal)) path = to;
+                // Only a thing that lay there in part has numbers of its own in the mark.
+                if (Json.Has(mark, "files")) sum = QuarantineSum.From(mark);
+            }
+            if (!QuarantineJournal.TryAdd(what, e.Id, s.Volume.Letter + ":" + path, sum, what == QuarantineJournal.Moved ? e.Meta.MovedAtMs : Tickets.NowMs(), what == QuarantineJournal.Purged ? e.Meta.MovedAtMs : 0)) return false;
+            Log.Info("dziennik uzupełniony po przerwaniu: " + what + " " + e.Id);
+            if (e.Kept && QuarantineSeal.Unfinished(e.Id)) Log.Warn("wpis kwarantanny " + e.Id + ": przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora");
+            return true;
+        }
+
+        /// <summary>A removal that was cut off before it could say how much is gone.</summary>
+        static void Partly(QuarantineStore s, QuarantineEntry e, QuarantineTold journal, QuarantineTables tables)
+        {
+            lock (Right) if (Right.Contains(e.Id)) return;
+            QuarantineSum now = tables.Sum(s, e), gone;
+            if (journal.Owes(e.Id, Before(e), now, out gone))
+            {
+                if (!QuarantineJournal.TryAddPartly(e.Id, s.Volume.Letter + ":" + e.Meta.Path, gone, now)) return;
+                Log.Info("dziennik uzupełniony po przerwanym usuwaniu: " + e.Id);
+            }
+            lock (Right) Right.Add(e.Id);
+        }
+
+        /// <summary>What there was when its first removal began. The mark of an older version, or of a file after a loss of power, does not say.</summary>
+        static QuarantineSum Before(QuarantineEntry e) { return QuarantineSum.From(MarkOf(e, QuarantineMeta.Purging)) ?? QuarantineSum.Came(e.Meta); }
+
+        /// <summary>
+        /// What a mark says; empty = nothing. The one of a removal is from rs-admin, so Windows does not own it, and it gives only
+        /// numbers for the journal. The one of a restoring says where the thing is.
+        /// </summary>
+        static Dictionary<string, object> MarkOf(QuarantineEntry e, string name)
+        {
+            const int most = 1024 * 1024;
             try
             {
-                byte[] b = QuarantineFile.Read(e.Folder, QuarantineMeta.Restoring, 1024 * 1024);
-                string path = b == null ? null : Json.Str(Json.ParseObject(new System.Text.UTF8Encoding(false).GetString(b).TrimEnd('\n')), "path");
-                if (path != null && path.StartsWith("\\", StringComparison.Ordinal)) return path;
+                byte[] b = name == QuarantineMeta.Purging ? QuarantineFile.ReadAny(e.Folder, name, most) : QuarantineFile.Read(e.Folder, name, most);
+                if (b != null) return Json.ParseObject(new System.Text.UTF8Encoding(false).GetString(b).TrimEnd('\n'));
             }
             catch (FormatException) { }
-            return e.Meta.Path;
+            return new Dictionary<string, object>();
         }
     }
 }

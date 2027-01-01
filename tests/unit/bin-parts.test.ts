@@ -83,7 +83,8 @@ function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?:
       return ok({ ticketId: 't1', left: [], files: mine.reduce((a, q) => a + q.files, 0), bytes: mine.reduce((a, q) => a + q.bytes, 0), paths: mine.map((q) => q.path), summary: 'Usuń trwale' })
     }
     if (cmd === 'q.allowBack') {
-      if (!lying.some((q) => (args.ids as string[]).includes(q.id))) return no('brak', 'Nie ma tej rzeczy w kwarantannie.')
+      // Of a number that no journal knows the service cannot say that the thing is gone.
+      if (!lying.some((q) => (args.ids as string[]).includes(q.id))) return no('nie-wiadomo', 'Nie wiadomo, gdzie jest ta rzecz: nie ma jej na podłączonych dyskach, a dziennik nic o niej nie mówi.')
       asked = lying.filter((q) => (args.ids as string[]).includes(q.id))
       const bad = asked.find((i) => i.path === o.cannot)
       if (bad) return no('zmienione', `${bad.path}: Ktoś zmienił tę rzecz w kwarantannie.`)
@@ -1313,6 +1314,9 @@ describe('a part without an answer', () => {
       const back = bin({ dies: (cmd) => (cmd === 'q.restore' ? ((list = false), 1) : undefined), list: () => (list ? null : no('blad', BROKE)), consent: () => no('zgoda', 'Nie.') })
       const { r } = await timed(back.b.eraseMeasured(things(2), 'Próba'))
       expect(r).toMatchObject({ ok: false, code: 'zgoda', nowhere: ['C:\\Temp\\f0.tmp', 'C:\\Temp\\f1.tmp'] })
+      // The service itself says so of one thing.
+      const one = bin({ consent: () => no('zgoda', 'Nie.'), service: (cmd, args) => (cmd === 'q.restore' ? ok({ results: (args.ids as string[]).map((id, k) => (k ? { id, code: 'nie-wiadomo', error: 'Nie wiadomo, gdzie jest ta rzecz.' } : { id, path: 'C:\\Temp\\f0.tmp' })) }) : null) })
+      expect((await timed(one.b.eraseMeasured(things(2), 'Próba'))).r).toMatchObject({ ok: false, code: 'zgoda', nowhere: ['C:\\Temp\\f1.tmp'], error: 'Nie. Nie wiadomo, czy wszystkie pliki wróciły. Sprawdź to na ekranie „Kwarantanna”.' })
       // A part on the way there, whatever came of the rest.
       for (const end of ['zgoda', 'zajete'] as const) {
         let silent = false

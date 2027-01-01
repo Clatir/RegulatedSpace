@@ -1,0 +1,15 @@
+> wroc zainstalowany  [18.2 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> ps auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable …  [2.2 s]
+The command was successfully executed.
+The command was successfully executed.
+7-Zip 26.07 (x64) | "C:\Program Files\7-Zip\Uninstall.exe"
+Git | "C:\Program Files\Git\unins000.exe"
+Mozilla Firefox (x64 en-US) | "C:\Program Files\Mozilla Firefox\uninstall\helper.exe"
+Notepad++ (64-bit x64) | "C:\Program Files\Notepad++\uninstall.exe"
+VLC media player | "C:\Program Files\VideoLAN\VLC\uninstall.exe"
+Node.js | MsiExec.exe /I{ECB60BEB-D396-40B7-932D-1C3A23CF6F7D}
+> klik 75 153  [0.3 s]
+> czekaj 6  [6.0 s]
+> spokoj 20  [1.3 s]

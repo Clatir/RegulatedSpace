@@ -1,0 +1,21 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b112559.txt -Encoding utf8  [1.6 s]
+{"scen":"male-1000@SD","build":"base","round":0,"ms":338,"f.start":257,"f.check":82,"f.copy":82,"f.compare":0,"cpu":19,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":297,"pliki":0}
+{"scen":"male-1000@SD","build":"n1","round":0,"ms":350,"f.start":237,"f.check":113,"f.copy":113,"f.compare":0,"cpu":27,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":313,"pliki":0}
+{"scen":"male-1000@SD","build":"n4","round":0,"ms":300,"f.start":207,"f.check":93,"f.copy":93,"f.compare":0,"cpu":14,"D":{"odcz":0,"zap":3,"MBo":0,"MBz":0},"p.rs-agent":219,"pliki":0}
+{"scen":"male-1000@SD","build":"n8","round":0,"ms":294,"f.start":207,"f.check":87,"f.copy":87,"f.compare":0,"cpu":13,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":203,"pliki":0}
+{"scen":"male-1000@SD","build":"n16","round":0,"ms":428,"f.start":312,"f.check":116,"f.copy":116,"f.compare":0,"cpu":67,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":297,"pliki":0}
+{"scen":"male-1000@SD","build":"auto","round":0,"ms":300,"f.start":212,"f.check":88,"f.copy":88,"f.compare":0,"cpu":14,"D":{"odcz":0,"zap":2,"MBo":0,"MBz":0},"p.rs-agent":203,"pliki":0}
+{"scen":"male-1000@SD","build":"n1","round":1,"ms":296,"f.start":210,"f.check":86,"f.copy":86,"f.compare":0,"cpu":16,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":218,"pliki":0}
+{"scen":"male-1000@SD","build":"n4","round":1,"ms":297,"f.start":214,"f.check":84,"f.copy":84,"f.compare":0,"cpu":13,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":188,"pliki":0}
+{"scen":"male-1000@SD","build":"n8","round":1,"ms":308,"f.start":219,"f.check":90,"f.copy":90,"f.compare":0,"cpu":13,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":219,"pliki":0}
+{"scen":"male-1000@SD","build":"n16","round":1,"ms":447,"f.start":308,"f.check":139,"f.copy":139,"f.compare":0,"cpu":40,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":359,"pliki":0}
+{"scen":"male-1000@SD","build":"auto","round":1,"ms":310,"f.start":226,"f.check":84,"f.copy":84,"f.compare":0,"cpu":13,"D":{"odcz":0,"zap":0,"MBo":0,"MBz":0},"p.rs-agent":187,"pliki":0}
+{"scen":"male-1000@SD","build":"base","round":1,"ms":288,"f.start":206,"f.check":81,"f.copy":81,"f.compare":0,"cpu":12,"D":{"odcz":0,"zap":3,"MBo":0,"MBz":0},"p.rs-agent":219,"pliki":0}
+== male-1000@SD base: 338 (288–338) ms, n=2; check 82 (81–82), copy 82 (81–82), compare 0 (0–0), start 257 (206–257), cpu 19 (12–19)%
+== male-1000@SD n1: 350 (296–350) ms, n=2; check 113 (86–113), copy 113 (86–113), compare 0 (0–0), start 237 (210–237), cpu 27 (16–27)%
+== male-1000@SD n4: 300 (297–300) ms, n=2; check 93 (84–93), copy 93 (84–93), compare 0 (0–0), start 214 (207–214), cpu 14 (13–14)%
+== male-1000@SD n8: 308 (294–308) ms, n=2; check 90 (87–90), copy 90 (87–90), compare 0 (0–0), start 219 (207–219), cpu 13 (13–13)%
+== male-1000@SD n16: 447 (428–447) ms, n=2; check 139 (116–139), copy 139 (116–139), compare 0 (0–0), start 312 (308–312), cpu 67 (40–67)%
+== male-1000@SD auto: 310 (300–310) ms, n=2; check 88 (84–88), copy 88 (84–88), compare 0 (0–0), start 226 (212–226), cpu 14 (13–14)%
+KONIEC

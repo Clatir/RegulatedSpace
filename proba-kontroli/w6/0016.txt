@@ -1,0 +1,37 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+61586
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [0.2 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+13258
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [0.2 s]
+1770
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.mjs') | Out-Null …  [0.2 s]
+10686
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.ps1') | Out-Null …  [0.2 s]
+624
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [0.2 s]
+11346
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 11:51:49
+> ps $env:INDEKS='1'; $env:N=10000; $env:OUT='C:\rs\wyniki.jsonl'; foreach($p in 'D:\rs-b','C:\rs-b'){ $env:PLACE=$p; cmd /c "node C:\rs\pelna.mjs C:\rs\ba …  [174.9 s]
+pusta {"put":193,"lista":219,"strona1":219,"dziennik":77,"powrot":11,"lista_po":2,"ile":1,"KB":0,"kopia_ms":0}
+pelna 10000 {"put":37,"lista":1358,"strona1":1305,"dziennik":45,"powrot":12,"lista_po":1382,"ile":10001,"KB":1654,"kopia_ms":15}
+BLAD System.IndexOutOfRangeException: Index was outside the bounds of the array.
+   at RegulatedSpace.Grupa.Main(String[] a)
+
+
+oproznienie 1462 + 4020
+pusta {"put":206,"lista":175,"strona1":175,"dziennik":50,"powrot":13,"lista_po":2,"ile":1,"KB":0,"kopia_ms":0}
+pelna 10000 {"put":203,"lista":2156,"strona1":2082,"dziennik":78,"powrot":14,"lista_po":2146,"ile":10001,"KB":1655,"kopia_ms":13}
+BLAD System.IndexOutOfRangeException: Index was outside the bounds of the array.
+   at RegulatedSpace.Grupa.Main(String[] a)
+
+
+oproznienie 2289 + 15124

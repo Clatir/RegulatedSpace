@@ -1,0 +1,9 @@
+> klik 864 562  [0.2 s]
+> czekaj 15  [15.0 s]
+> spokoj 50  [1.2 s]
+> ps gc C:\ProgramData\kier\zabij.txt  [0.2 s]
+czekam na rs-admin, 200
+rs-admin zabity przy 200 z 1517 o 17:17:49.353
+
+DiskPart successfully detached the virtual disk file.
+V: jest: False o 17:17:50.749

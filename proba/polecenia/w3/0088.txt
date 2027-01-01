@@ -1,0 +1,5 @@
+limit 300
+klik 831 595
+czekaj 8
+zrzut
+ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' -and $_ -notmatch 'powershell' } | select -Last 9

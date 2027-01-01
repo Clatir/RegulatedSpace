@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+git config --system --add safe.directory '*'; git config --system core.autocrlf false; git config --system core.longpaths true; Remove-Item C:\rs\p0 -Recurse -Force -ea 0; icacls C:\rs /grant '*S-1-5-32-545:(OI)(CI)F' /T /Q | Out-Null; 'ok'
+XX

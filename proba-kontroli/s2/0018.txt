@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 20 | Out-String -Width 1500  [0.3 s]
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+  x   3 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział zwykly: a folder and a file go there and back, and nothing else stays (2.5s)
+
+rs-samba-stara: Version 4.15.13, 3061 ms
+rs-samba-nowa: Version 4.23.15, 5830 ms
+sprawdzenie: 302 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.","Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.","Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie."]
+sprawdzenie: 147 ms ["O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą."]
+C:\rs-test\samba\dysk\Album → T:\Album: 1691 ms
+  x   4 tests\windows\samba.spec.ts:244:5 › samba: rs-samba-nowa, udział pelny: a folder and a file go there and back, and nothing else stays (2.7s)
+
+rs-samba-stara: Version 4.15.13, 3674 ms
+rs-samba-nowa: Version 4.23.15, 3278 ms
+cisza w próbie: 12332 ms {"re":2,"ok":false,"code":"blad","error":"Dysk T: nie odpowiada. This operation returned because the timeout period expired."}
+zniknął po 12669 ms
+C:\rs-test\samba\dysk\do próby.txt → T:\do próby.txt: 373 ms
+sieć: czeka 3489 ms, wątek 7188: <First>b__0, limit 10000 ms, uchwyt 1240
+sieć: trwało 12294 ms, wątek 7188: <First>b__0, limit 10000 ms, uchwyt 1240
+  ok  5 tests\windows\samba.spec.ts:283:3 › samba: rs-samba-stara: a server that goes silent during the trial keeps no folder of it once it answers (15.4s)
+cisza: 17221 ms {"type":"move.failed","moveId":"b0515ad85fe44c05a8c1e02931ebd354","code":"blad","error":"Dysk T: przestał odpowiadać. This operation returned because the timeout period expired. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „T:\\~RegulatedSpace b0515ad85fe44c05a8c1e02931ebd354.tmp”."}
+wyłączony: 6064 ms {"type":"move.failed","moveId":"0189d948207d4c2e82fe06d6b7a26f1d","code":"blad","error":"Dysk T: przestał odpowiadać. The network path was not found. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „T:\\~RegulatedSpace 0189d948207d4c2e82fe06d6b7a26f1d.tmp”."}

@@ -1,0 +1,5 @@
+kolko 800 600 -12
+czekaj 2
+zrzut
+kolko 800 600 4
+czekaj 2

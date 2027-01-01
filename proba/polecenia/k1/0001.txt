@@ -1,0 +1,2 @@
+czekaj-na-windows 60
+host rm -f ${DYSKI:?}/nas.tar; df -h / | tail -1

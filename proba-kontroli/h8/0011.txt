@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps 2548,7316,1776 | % { $p=Get-Process -Id $_ -ErrorAction Ignore; if($p){ "$($p.Id) $($p.Name)"; if($p.Name -in 'powershell','node','rs-agent'){ Stop-Pr …  [16.5 s]
+2548 powershell
+7316 node
+1776 rs-agent

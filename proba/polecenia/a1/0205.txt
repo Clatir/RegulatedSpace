@@ -1,0 +1,3 @@
+klik 1346 830
+czekaj 3
+zrzut

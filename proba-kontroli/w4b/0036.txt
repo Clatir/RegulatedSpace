@@ -1,0 +1,12 @@
+> ps Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\ProgramData\kier\zabij.ps1','do','600','rs-service' …  [2.3 s]
+czekam: do 600, rs-service 528
+> klik 864 572  [0.2 s]
+> czekaj 25  [25.0 s]
+> spokoj 20  [1.2 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan2.ps1 3000  [20.6 s]
+kwarantanna: razem 0 (stary: 0, inne: 0), numery ..
+nie ma w Temp: 587; nie ma nigdzie: 587
+czekam: do 600, rs-service 528
+zabite przy 611 o 16:32:51.525
+usluga: Running 3184

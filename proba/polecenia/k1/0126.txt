@@ -1,0 +1,4 @@
+bez-zrzutu
+host <<X
+smbstatus -p | tail -12; echo ---; smbstatus -L | tail -40; ss -tnp state established '( sport = :445 )' | head -20
+X

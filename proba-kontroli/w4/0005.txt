@@ -1,0 +1,6 @@
+> klik 808 337  [0.2 s]
+> czekaj 45  [45.0 s]
+> spokoj 40  [1.2 s]
+> zrzut   [0.1 s]
+> klik 170 221  [0.2 s]
+> czekaj 4  [4.0 s]

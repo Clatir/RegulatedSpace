@@ -1,0 +1,11 @@
+ps Select-String -Path C:\Windows\Logs\DISM\dism.log -Pattern 'Error|0x800' | select -Last 6 | % {$_.Line.Substring(0,[Math]::Min(230,$_.Line.Length))}; "pending: $(Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')"
+klik 1047 198
+czekaj 2
+klik 72 255
+czekaj 3
+klik 327 93
+czekaj 3
+zrzut
+klik 1323 10
+czekaj 2
+zrzut

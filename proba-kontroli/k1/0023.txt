@@ -1,0 +1,36 @@
+> psu $b=New-Object byte[] 3145728; (New-Object Random 5).NextBytes($b) …  [11.3 s]
+0
+A                    C:\Users\Test\Desktop\plik bez EA.zip
+A                    C:\Users\Test\Desktop\plik z EA.zip
+
+Extended Attributes (EA) information for file C:\Users\Test\Desktop\plik z EA.zip:
+
+Total Ea Size: 0x18      
+
+The file C:\Users\Test\Desktop\plik bez EA.zip does not have extended attributes (EA).
+
+Extended Attributes (EA) information for file C:\Users\Test\Downloads\RegulatedSpace-Setup.exe:
+
+Total Ea Size: 0xa3      
+
+Ea Buffer Offset: 0       
+Ea Name: $KERNEL.PURGE.ESBCACHE
+Ea Value Length: 84      
+0000:  84 00 00 00 03 00 02 02  ff 7a e1 82 7e 99 dd 01  .........z..~...
+0010:  00 50 37 42 0a 7c db 01  02 80 00 00 66 00 0e 06  .P7B.|......f...
+0020:  11 8b e4 ef 9e 99 dd 01  ff ff ff ff 04 07 04 00  ................
+0030:  06 08 02 00 e9 c0 27 09  0c 80 00 00 20 5f a8 e4  ......'..... _..
+0040:  e1 20 b2 f4 9f 57 ab 9a  ea f7 7f 8b c5 e4 e7 2a  . ...W........*
+0050:  24 10 a5 87 02 ff fc 0d  63 06 17 56 11 27 04 0c  $.......c..V.'..
+0060:  80 00 00 20 5f 95 3d 0e  33 f8 36 e7 1e 03 54 48  ... _.=.3.6...TH
+0070:  ef 8c 95 8b cd 69 63 55  ab ea cb e6 44 b2 33 5d  .....icU....D.3]
+0080:  61 68 5e 95                                       ah^.
+> klik 58 85  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 300 140  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 450 105  [0.3 s]
+> czekaj 25  [25.0 s]
+> spokoj 120  [1.3 s]
+> klik 723 293  [0.3 s]
+> czekaj 2  [2.0 s]

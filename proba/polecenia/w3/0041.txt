@@ -1,0 +1,3 @@
+bez-zrzutu
+czekaj 45
+psu Get-Content D:\bud\log.txt -Tail 3; gci D:\bud\RegulatedSpace-claude-w-spis\release\*.exe | select Name,Length

@@ -1,0 +1,2 @@
+bez-zrzutu
+ps node C:\rs\agg.mjs C:\rs\restore-prof.txt 2>&1 | Out-String -Width 150

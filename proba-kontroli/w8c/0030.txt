@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\dwa.mjs') | Out-Null …  [0.6 s]
+1683
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.3 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-cztery.ps1') | Out-Null …  [0.3 s]
+200
+> ps Remove-Item C:\rs\out-cztery.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy B …  [0.8 s]
+ruszylo

@@ -1,0 +1,35 @@
+> klik 962 271  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> host ls -la $DYSKI/nas; find $DYSKI/nas -maxdepth 4 | grep -v -e 2024-M -e 2025-T | head -20  [0.0 s]
+total 28
+drwxrwxr-x+ 3 nas    nas  4096 Jan  1 02:10 $RegulatedSpace.Quarantine.siec
+drwxr-xr-x  6 nas    root 4096 Jan  1 02:10 .
+drwxr-xr-x  3 runner root 4096 Jan  1 01:00 ..
+drwxr-xr-x  2 nas    root 4096 Dec 31 23:22 Dokumenty
+drwxr-xr-x  2 nas    root 4096 Dec 31 23:26 Filmy
+drwxr-xr-x  2 nas    root 4096 Dec 31 23:22 Kopie
+/proba/nas
+/proba/nas/Dokumenty
+/proba/nas/Kopie
+/proba/nas/$RegulatedSpace.Quarantine.siec
+/proba/nas/$RegulatedSpace.Quarantine.siec/fe5263441ed94c979943ad9da3eeae5d
+/proba/nas/$RegulatedSpace.Quarantine.siec/fe5263441ed94c979943ad9da3eeae5d/meta.json
+/proba/nas/$RegulatedSpace.Quarantine.siec/fe5263441ed94c979943ad9da3eeae5d/item
+/proba/nas/Filmy
+/proba/nas/Filmy/Wakacje-2022.mkv
+/proba/nas/Filmy/Nagranie-ekranu.mp4
+/proba/nas/Filmy/Wesele-2023.mp4
+> klik 72 255  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> siec off  [0.0 s]
+kabel sieciowy: off
+> czekaj 2  [2.0 s]
+> klik 72 85  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 72 255  [0.3 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> czekaj 30  [30.0 s]
+> zrzut   [0.1 s]

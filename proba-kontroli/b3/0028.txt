@@ -1,0 +1,6 @@
+> limit 300  [0.0 s]
+> ps fsutil usn createjournal m=33554432 a=4194304 D:
+fsutil usn queryjournal D: | Select-Object -First 3  [0.2 s]
+Usn Journal ID   : 0x01dd999bd5457006
+First Usn        : 0x0000000000000000
+Next Usn         : 0x0000000000000000

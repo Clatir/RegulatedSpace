@@ -1,0 +1,20 @@
+klawisz enter
+czekaj 12
+zrzut
+psu Get-ChildItem $env:APPDATA\vlc -Force | select Name,Length | ft -auto | out-string
+klik 391 202
+czekaj 2
+klik 75 153
+czekaj 5
+klik 295 93 3
+klawisz ctrl-a
+tekst Visual Studio Code
+czekaj 2
+klik 400 246
+czekaj 2
+zrzut
+klik 242 832
+czekaj 3
+klik 920 267
+czekaj 12
+zrzut

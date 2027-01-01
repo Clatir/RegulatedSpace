@@ -1,0 +1,27 @@
+> klik 956 128  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 825 611  [0.4 s]
+> czekaj 3  [3.0 s]
+> klik 72 255  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> ps gci D:\Filmy,N:\ -ea 0 | fl FullName,Length,CreationTime,LastWriteTime,LastAccessTime; fsutil behavior query disablelastaccess; Get-WinEvent -FilterHa …  [1.6 s]
+
+
+FullName       : D:\Filmy\Wakacje-2022.mkv
+Length         : 1051813076
+CreationTime   : 20.08.2022 14:00:00
+LastWriteTime  : 20.08.2022 14:00:00
+LastAccessTime : 23.08.2022 14:00:00
+
+FullName       : D:\Filmy\Wesele-2023.mp4
+Length         : 1577831607
+CreationTime   : 17.09.2023 01:10:00
+LastWriteTime  : 17.09.2023 01:10:00
+LastAccessTime : 20.09.2023 01:10:00
+
+
+
+DisableLastAccess = 2  (System Managed, Last Access Time Updates ENABLED)
+01/01/2027 02:01:11 BootTime=80411 MainPathBootTime=22711 BootPostBootTime=57700
+01/01/2027 00:32:22 BootTime=116681 MainPathBootTime=22018 BootPostBootTime=94663

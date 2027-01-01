@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b165850.txt -Encoding utf8  [1.6 s]
+{"rodzaj":"duzy","plikow":1,"bajtow":3221225472,"ms":17319}

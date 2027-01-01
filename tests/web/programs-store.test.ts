@@ -336,6 +336,37 @@ describe('program, który znika dopiero po chwili', () => {
     expect(now().stayed).toEqual([])
   })
 
+  it('druga kopia, która była na liście od początku, nie czyni z niego zainstalowanego od nowa', async () => {
+    const copy = row('a2', { name: 'Program a' })
+    store.loadPrograms()
+    await show()
+    await answer(listed([row('a'), copy]))
+    calls.uninstall.mockResolvedValue(result({ gone: false }))
+    await act(async () => void store.uninstall(row('a')))
+    await answer(listed([row('a'), copy]))
+    await act(async () => store.closeResult())
+    await settle()
+    calls.leftovers.mockResolvedValue(result({ leftovers: [left('C:\\Dane\\a')] }))
+    await focus()
+    await answer(listed([copy]))
+    expect(at('finished-dialog')!.textContent).toContain('Odinstalowano „Program a”')
+  })
+
+  it('a którego brakuje tylko na niepełnej liście, zostaje w wyniku kolejki zainstalowany i jest dalej sprawdzany', async () => {
+    store.loadPrograms()
+    await show()
+    await answer(listed([row('a'), row('b')]))
+    const [a, b] = [{ id: 'a', name: 'Program a', source: 'windows' }, { id: 'b', name: 'Program b', source: 'windows' }] as const
+    await act(async () => tellQueue([{ ...a, state: 'trwa' }, { ...b, state: 'czeka' }]))
+    calls.leftovers.mockResolvedValue(result({ gone: false }))
+    await act(async () => tellQueue([{ ...a, state: 'zostal' }, { ...b, state: 'odinstalowany', result: { gone: true, launcher: false, leftovers: [], gaps: [] } }]))
+    await answer(listed([]))
+    expect(calls.leftovers).toHaveBeenCalledExactlyOnceWith('a')
+    expect(now().queueResult!.map((r) => r.state)).toEqual(['zostal', 'odinstalowany'])
+    expect(now().stayed.map((x) => x.id)).toEqual(['a'])
+    expect(useToasts.getState().toasts).toEqual([])
+  })
+
   it('odinstalowany za drugim razem do końca nie jest już sprawdzany i nie zgłasza błędu', async () => {
     await cancelled()
     calls.leftovers.mockReset()

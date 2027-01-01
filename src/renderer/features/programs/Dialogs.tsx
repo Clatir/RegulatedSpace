@@ -1,5 +1,5 @@
 /** The windows of „Programy”: the question before an uninstall or a queue of them, what they left behind, and „Zostaw” with its reason. */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { builtInNote } from '@shared/builtin'
 import { counted, formatSize, shownName, UNKNOWN } from '@shared/format'
 import { isGame, KEEP_REASONS, queueOrder, type KeepReason, type Leftover, type ProgramRow, type QueueRow, type UninstallStep, type Unmeasured } from '@shared/programs'
@@ -301,14 +301,14 @@ interface Recheck {
   found: boolean
 }
 
-/** Another list of folders is another window: what was ticked in the last one was of other sizes. */
-const listKey = (rows: readonly { result?: { leftovers: readonly Leftover[] } }[]): string => rows.flatMap((r) => r.result?.leftovers.map((l) => `${l.path} ${l.bytes} ${l.files} ${l.stamp ?? ''}`) ?? []).join('\n')
+/** Measured again it is another folder: what was ticked before was of another size. */
+const leftKey = (l: Leftover): string => `${l.path} ${l.bytes} ${l.files} ${l.stamp ?? ''}`
 
 export function FinishedDialog() {
   const finished = usePrograms((s) => s.finished)
   const queue = usePrograms((s) => s.queueResult)
-  if (queue) return <QueueFinished key={listKey(queue)} rows={queue} />
-  return finished ? <Finished key={`${finished.program.id} ${finished.result.gone} ${listKey([finished])}`} {...finished} /> : null
+  if (queue) return <QueueFinished rows={queue} />
+  return finished ? <Finished key={`${finished.program.id} ${finished.result.gone}`} {...finished} /> : null
 }
 
 function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
@@ -371,27 +371,41 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
   )
 }
 
-/** What became of one program or of a queue of them, and the folders that stayed, to be moved, removed or left. */
+/**
+ * What became of one program or of a queue of them, and the folders that stayed, to be moved, removed or left. Folders of a program
+ * that goes a moment later come while the window is open, also in the middle of moving others: what is ticked and under way stays.
+ */
 function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, onClose, children }: { title: string; leftovers: LeftOf[]; unmeasured: UnmeasuredOf[]; recheck: Recheck[]; gaps: readonly string[]; several?: boolean; note?: string; onClose: () => void; children: ReactNode }) {
   const kept = useApp((s) => s.settings?.keep ?? [])
   const checking = usePrograms((s) => s.checking)
   /** The sizes on view are being read again; those of another program are not in the way. */
   const measuring = checking !== null && recheck.some((p) => p.id === checking.id)
-  // Nothing is ticked: what stays behind is only a proposal to look at.
+  // Nothing is ticked: what stays behind is only a proposal to look at. Both by `leftKey`.
   const [ticked, setTicked] = useState<string[]>([])
-  const [left, setLeft] = useState<LeftOf[]>(leftovers)
+  const [dealtWith, setDealtWith] = useState<string[]>([])
+  const left = leftovers.filter((l) => !dealtWith.includes(leftKey(l)))
+  const now = useRef(leftovers)
+  useEffect(() => {
+    now.current = leftovers
+  }, [leftovers])
   const [refused, setRefused] = useState<PutResult[]>([])
   const [busy, setBusy] = useState(false)
   const [erasing, setErasing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
-  const chosen = left.filter((l) => ticked.includes(l.path))
+  const chosen = left.filter((l) => ticked.includes(leftKey(l)))
   const sum = chosen.reduce((a, l) => a + l.bytes, 0)
+  const blockedNow = busy || !chosen.length || chosen.some((l) => l.program === checking?.name)
   const close = () => {
     if (!busy) onClose()
   }
 
-  const forget = (stayed: readonly string[]) => forgetLeftovers(chosen.map((l) => l.path).filter((p) => !stayed.includes(p)))
+  const forget = (stayed: readonly string[]) => {
+    const gone = chosen.filter((l) => !stayed.includes(l.path))
+    forgetLeftovers(gone.map((l) => l.path))
+    setDealtWith((all) => [...all, ...gone.map(leftKey)])
+    setTicked([])
+  }
   const profiles = chosen.filter((l) => l.personal)
   const remove = async (forGood: boolean) => {
     setBusy(true)
@@ -404,12 +418,10 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
       const done = (stayed: PutResult[]) => {
         const failed = apartFromStopped(stayed)
         // What nobody knows the place of is no longer offered with the size it had.
-        const still = new Set(apartFromLost(stayed)[0].filter((x) => !x.id).map((x) => x.path))
-        forget([...still])
-        if (!failed.length) return onClose()
+        forget(apartFromLost(stayed)[0].filter((x) => !x.id).map((x) => x.path))
+        // Folders that came meanwhile nobody has seen yet.
+        if (!failed.length && now.current.every((l) => leftovers.some((was) => leftKey(was) === leftKey(l)))) return onClose()
         setRefused(failed)
-        setLeft(left.filter((l) => still.has(l.path) || !chosen.includes(l)))
-        setTicked([])
       }
       if (forGood) {
         const r = await window.rs.bin.eraseMeasured(items, reason)
@@ -417,11 +429,7 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           if (r.waiting) askAgain(r.waiting, r.error)
           else setError(r.error)
           // What is not gone lies in the quarantine, apart from what never moved.
-          if (r.code === 'czesciowo' || r.waiting) {
-            forget(r.stayed ?? [])
-            setLeft(left.filter((l) => !chosen.includes(l) || r.stayed?.includes(l.path)))
-            setTicked([])
-          }
+          if (r.code === 'czesciowo' || r.waiting) forget(r.stayed ?? [])
         } else done(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed) : null))
       } else {
         const r = await window.rs.bin.putMeasured(items, reason)
@@ -451,10 +459,10 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
           </button>
           {left.length > 0 && (
             <>
-              <button type="button" className="btn" onClick={() => (profiles.length ? setAsking(true) : void remove(true))} disabled={busy || measuring || !chosen.length} data-testid="leftovers-erase">
+              <button type="button" className="btn" onClick={() => (profiles.length ? setAsking(true) : void remove(true))} disabled={blockedNow} data-testid="leftovers-erase">
                 {chosen.length ? `Usuń trwale: ${formatSize(sum)}` : 'Usuń trwale'}
               </button>
-              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || measuring || !chosen.length} data-testid="leftovers-move">
+              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={blockedNow} data-testid="leftovers-move">
                 {chosen.length ? `Przenieś do kwarantanny: ${formatSize(sum)}` : 'Przenieś do kwarantanny'}
               </button>
             </>
@@ -479,8 +487,8 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
                       type="checkbox"
                       className="mt-0.5 accent-accent"
                       disabled={blocked || busy}
-                      checked={ticked.includes(l.path)}
-                      onChange={(e) => setTicked(e.target.checked ? [...ticked, l.path] : ticked.filter((p) => p !== l.path))}
+                      checked={ticked.includes(leftKey(l))}
+                      onChange={(e) => setTicked(e.target.checked ? [...ticked, leftKey(l)] : ticked.filter((k) => k !== leftKey(l)))}
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block leading-snug break-all">{shownName(l.path)}</span>

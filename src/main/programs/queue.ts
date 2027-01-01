@@ -127,27 +127,23 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
     Object.assign(row, { state: 'odinstalowany', result })
   }
 
-  /** What left the list while the rest of the queue went on: a game whose removal was finished in its library, a program whose uninstaller took it away a moment after its end. */
-  const lookAgain = async (): Promise<void> => {
-    for (const row of rows.filter((r) => r.state === 'biblioteka' || r.state === 'zostal')) {
-      const r = await d.leftovers(row.id).catch(() => null)
-      if (r?.ok && r.value.gone && !(row.state === 'zostal' && (await renewed(row)))) isGone(row, r.value)
-    }
-  }
-
-  /** Under a new entry of its own it was updated or installed again, not removed. */
+  /** Under an entry that was not there when the queue began it was updated or installed again, not removed. */
   const renewed = async (row: QueueRow): Promise<boolean> => {
-    const was = entries.get(row.id)!
+    const then = entries
+    const was = then.get(row.id)!
     const now = await d.names()
-    return !now.ok || now.value.some((p) => p.name === was.name && p.publisher === was.publisher)
+    return !now.ok || now.value.some((p) => !then.has(p.id) && p.name === was.name && p.publisher === was.publisher)
   }
 
   return {
-    /** Also for the page: a game it finds gone later is written into the result kept here. */
+    /**
+     * Also for the page, which asks for every program that leaves the list after the end: what it learns is written into the result
+     * kept here. The queue itself does not wait for that, because the folders of one program may take minutes to measure.
+     */
     leftovers: async (id) => {
       const r = await d.leftovers(id)
       const row = taken === 'kolejka' ? undefined : rows.find((x) => x.id === id)
-      if (row && r.ok && r.value.gone) isGone(row, r.value.stopped && row.result?.gone ? row.result : r.value)
+      if (row && r.ok && r.value.gone && !(row.state === 'zostal' && (await renewed(row)))) isGone(row, r.value.stopped && row.result?.gone ? row.result : r.value)
       return r
     },
     uninstall: async (id) => {
@@ -183,8 +179,6 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
           const { halt, ...end } = await outcome(row)
           if (halt) skip(halt)
           delete row.inLibrary
-          // While the last one still counts as working: the end is told once, with everything known.
-          if (!waits().length) await lookAgain()
           Object.assign(row, end)
         }
       } finally {

@@ -1,0 +1,3 @@
+bez-zrzutu
+ps gc "C:\ProgramData\RegulatedSpace Test\log\service.log" -Encoding UTF8 | select -last 40
+ps gc C:\rs\kg-test.txt -Encoding UTF8 | select -last 4; gci T:\ -Force | 

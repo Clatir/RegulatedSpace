@@ -1,0 +1,3 @@
+> ps Get-Process node, narz -ea 0 | Stop-Process -Force; sleep 1; Get-Process RegulatedSpace -ea 0 | Stop-Process -Force …  [2.6 s]
+usuniete: 1
+> bez-zrzutu   [0.0 s]

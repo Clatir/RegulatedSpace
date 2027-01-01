@@ -1,0 +1,43 @@
+> klik 618 698  [0.4 s]
+> czekaj 12  [12.0 s]
+> spokoj 60  [1.2 s]
+> zrzut   [0.1 s]
+> kolko 800 600 7  [0.8 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\przegl.ps1 pr3; "kosz C: $((gci 'C:\$Recycle.Bin' -Recurse -Force -File -ea 0|measure Length -sum).Sum) D: $((gci 'D:\$RECYCLE. …  [2.2 s]
+\Local\Google\Chrome\User Data\Local State 10568 88f7892f84
+\Local\Google\Chrome\User Data\Default\Bookmarks BRAK
+\Local\Google\Chrome\User Data\Default\Login Data 40960 7febca9b08
+\Local\Google\Chrome\User Data\Default\Web Data 161792 cd5e1dee41
+\Local\Google\Chrome\User Data\Default\History BRAK
+\Local\Google\Chrome\User Data\Default\Network\Cookies BRAK
+\Local\Google\Chrome\User Data\Default\Preferences 23859 9246432d7a
+\Local\Google\Chrome\User Data\Default\Secure Preferences 26701 a214e9df45
+\Local\Microsoft\Edge\User Data\Local State 26002 d36d69b37c
+\Local\Microsoft\Edge\User Data\Default\Bookmarks BRAK
+\Local\Microsoft\Edge\User Data\Default\Login Data 51200 2d6ae06327
+\Local\Microsoft\Edge\User Data\Default\Web Data 233472 25bdaee13d
+\Local\Microsoft\Edge\User Data\Default\History BRAK
+\Local\Microsoft\Edge\User Data\Default\Network\Cookies BRAK
+\Local\Microsoft\Edge\User Data\Default\Preferences 27398 121fb94754
+\Local\Microsoft\Edge\User Data\Default\Secure Preferences 128827 e5e172ac11
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\places.sqlite 5242880 47d505526a
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\cookies.sqlite BRAK
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\logins.json BRAK
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\key4.db 294912 72f4bba681
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\prefs.js 17901 f160e9575b
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\sessionstore.jsonlz4 1479 11da52c8e7
+kosz C: 129 D: 129
+C wolne 103807156224
+D wolne 78625992704
+Windows.old: True
+WER: 6
+Local\Temp 629 184146455
+Local\Google\Chrome\User Data\Default\Cache 0 
+Local\Microsoft\Edge\User Data\Default\Cache 0 
+Local\Mozilla\Firefox\Profiles 69 27453140
+Local\D3DSCache 0 
+Roaming\discord\Cache 0 
+Roaming\discord\Code Cache 0 
+Local\Steam\htmlcache\Default\Cache\Cache_Data 0

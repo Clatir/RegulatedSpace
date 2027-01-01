@@ -1,0 +1,6 @@
+ps & C:\ProgramData\dowod\dodcisk.ps1 | sc C:\ProgramData\dowod\dz2.txt; "roznice: $((compare (gc C:\ProgramData\dowod\dz1.txt) (gc C:\ProgramData\dowod\dz2.txt)|measure).Count)"; "plikow: $((gc C:\ProgramData\dowod\dz2.txt|sls '^F').Count)"; (Get-MpThreatDetection -ea 0 | select -Last 2 | % {"$($_.InitialDetectionTime) $($_.Resources) akcja $($_.CleaningActionID)"})
+klik 195 586
+czekaj 2
+kolko 800 600 3
+czekaj 2
+zrzut

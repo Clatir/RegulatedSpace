@@ -1,0 +1,44 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [0.3 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\FileDigest.cs') | Out-Null …  [0.3 s]
+11712
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skroty.mjs') | Out-Null …  [0.3 s]
+2699
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.3 s]
+2432
+> ps powershell -ExecutionPolicy Bypass -File C:\rs\zb.ps1 s7 origin/claude/w-szybko-skan …  [384.4 s]
+0a8484aa Start programu: skan dysku Windowsa otwiera się, gdy okno jeszcze się wczytuje
+programow 4
+
+rs-service.exe 1.1.4: zbudowany, 148 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 170 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+cale 400x8MB   ms             s6     mediana      657  (653..5962, 5)
+cale 400x8MB   ms             s6_4   mediana      664  (656..761, 5)
+cale 400x8MB   ms             s7     mediana      723  (716..790, 5)
+cale 400x8MB   ms             s7_4   mediana      747  (723..808, 5)
+cale 4x1GB     ms             s6     mediana     2938  (2887..6441, 5)
+cale 4x1GB     ms             s6_4   mediana      847  (796..853, 5)
+cale 4x1GB     ms             s7     mediana     2411  (2406..2505, 5)
+cale 4x1GB     ms             s7_4   mediana      841  (828..862, 5)
+konce 20000    ms             s6     mediana     1621  (1582..6155, 5)
+konce 20000    ms             s6_4   mediana     1598  (1540..1617, 5)
+konce 20000    ms             s7     mediana     1624  (1585..1741, 5)
+konce 20000    ms             s7_4   mediana     1650  (1576..1678, 5)
+plikow z bledem 0 0 0
+cale 400x8MB   ms             s6     mediana     5974  (5970..5976, 3)
+cale 400x8MB   ms             s6_4   mediana     5986  (5976..6034, 3)
+cale 400x8MB   ms             s7     mediana     6076  (5972..6266, 3)
+cale 400x8MB   ms             s7_4   mediana     6260  (6138..6500, 3)
+cale 4x1GB     ms             s6     mediana     7658  (7647..7664, 3)
+cale 4x1GB     ms             s6_4   mediana     7640  (7639..7641, 3)
+cale 4x1GB     ms             s7     mediana     7642  (7641..7646, 3)
+cale 4x1GB     ms             s7_4   mediana     7641  (7635..7680, 3)
+konce 20000    ms             s6     mediana     6794  (6528..8047, 3)
+konce 20000    ms             s6_4   mediana     7153  (6310..7319, 3)
+konce 20000    ms             s7     mediana     6528  (6202..6613, 3)
+konce 20000    ms             s7_4   mediana     6542  (6276..6899, 3)
+plikow z bledem 0 0 0

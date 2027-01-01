@@ -16,7 +16,7 @@ let access = ''
 test.beforeAll(() => {
   rmSync(ROOT, { recursive: true, force: true })
   for (const d of [DIR, PROGRAMS]) mkdirSync(d, { recursive: true })
-  cpSync(resolve('build/helper'), join(PROGRAMS, 'helper'), { recursive: true })
+  for (const build of ['helper', 'helper-test']) cpSync(resolve('build', build), join(PROGRAMS, build), { recursive: true })
   access = /= (\d)/.exec(run('fsutil.exe', ['behavior', 'query', 'disablelastaccess']).out)![1]!
   // Windows writes down every opening: only so can the test see one.
   expect(run('fsutil.exe', ['behavior', 'set', 'disablelastaccess', '0']).code).toBe(0)
@@ -141,10 +141,10 @@ test('the date of the last opening stays', async () => {
 test('with fewer processors than threads that count, whoever works on the computer goes first', async () => {
   const many = Array.from({ length: 8 }, (_, i) => file(`liczenie${i}.bin`, randomBytes(32 * MB)))
   const other = Agent.open('helper-test')
-  /** The priorities the threads of the agent have had while it counted: 8 = usual, 7 = one below. */
-  const seen = async (processors: number): Promise<string[]> => {
+  /** What the priorities of the agent's threads were while it counted, against the usual one of its process: 0 = the same, -1 = one below. */
+  const seen = async (processors: number): Promise<number[]> => {
     await other.ask('helper.status')
-    const look = spawn('powershell.exe', ['-NoProfile', '-Command', `$p = Get-Process -Id ${other.child.pid}; $seen = @{}; 'patrzę'; $end = [DateTime]::Now.AddSeconds(5); while ([DateTime]::Now -lt $end) { $p.Refresh(); foreach ($t in $p.Threads) { try { $seen[$t.BasePriority] = 1 } catch {} } }; ($seen.Keys | Sort-Object) -join ' '`], { stdio: ['ignore', 'pipe', 'inherit'] })
+    const look = spawn('powershell.exe', ['-NoProfile', '-Command', `$p = Get-Process -Id ${other.child.pid}; $seen = @{}; $end = [DateTime]::Now.AddSeconds(5); while ([DateTime]::Now -lt $end) { $p.Refresh(); foreach ($t in $p.Threads) { try { $seen[$t.BasePriority] = 1 } catch {} } }; ($seen.Keys | ForEach-Object { $_ - $p.BasePriority } | Sort-Object) -join ' '`], { stdio: ['ignore', 'pipe', 'inherit'] })
     let said = ''
     look.stdout.on('data', (b: Buffer) => (said += b.toString()))
     const over = new Promise((done) => look.on('close', done))
@@ -153,15 +153,15 @@ test('with fewer processors than threads that count, whoever works on the comput
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
     }
     await over
-    return said.trim().split(/\s+/).slice(1)
+    return said.trim().split(/\s+/).map(Number)
   }
   try {
     const few = await seen(2)
     const enough = await seen(4)
     console.log(`liczenie, ważność wątków: 2 procesory ${few.join(' ')}, 4 procesory ${enough.join(' ')}`)
-    expect(few).toContain('7')
-    expect(enough).toContain('8')
-    expect(enough).not.toContain('7')
+    expect(few).toContain(-1)
+    expect(enough).toContain(0)
+    expect(enough).not.toContain(-1)
   } finally {
     await other.close()
   }

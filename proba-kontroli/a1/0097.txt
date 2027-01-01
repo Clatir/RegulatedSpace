@@ -1,0 +1,43 @@
+> host rm -rf "$DYSKI/nas/Kopie/"~Reg*; ls -la $DYSKI/nas/Kopie  [0.0 s]
+total 8
+drwxr-xr-x 2 nas root 4096 Jan  1 02:16 .
+drwxr-xr-x 6 nas root 4096 Jan  1 02:12 ..
+> klik 1021 157  [0.3 s]
+> czekaj 3  [3.0 s]
+> tekst N:\Kopie  [0.4 s]
+> klawisz enter  [0.1 s]
+> czekaj 2  [2.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -la --time-style=full-iso $DYSKI/nas/Kopie; smbstatus -L 2>/dev/null | tail -12  [0.0 s]
+02:16:52
+total 16
+drwxr-xr-x  3 nas root 4096 2027-01-01 02:16:47.335804879 +0000 .
+drwxr-xr-x  6 nas root 4096 2027-01-01 02:12:37.729579305 +0000 ..
+drwxrwxr-x+ 3 nas nas  4096 2027-01-01 02:16:47.374803581 +0000 ~RegulatedSpace proba ecb08e83af6e4398bba84a95022bd7ea.tmp
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+14962        1002       DENY_NONE  0x11019b    RDWR       LEASE(RWH)       /proba/nas   Kopie/~RegulatedSpace proba ecb08e83af6e4398bba84a95022bd7ea.tmp/a   Fri Jan  1 02:16:47 2027
+14962        1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba ecb08e83af6e4398bba84a95022bd7ea.tmp/b   Fri Jan  1 02:16:47 2027
+14962        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba ecb08e83af6e4398bba84a95022bd7ea.tmp   Fri Jan  1 02:16:47 2027
+14962        1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba ecb08e83af6e4398bba84a95022bd7ea.tmp   Fri Jan  1 02:16:47 2027
+14962        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   .   Fri Jan  1 02:16:47 2027
+14962        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:16:44 2027
+14962        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   Kopie   Fri Jan  1 02:16:47 2027
+14962        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:16:19 2027
+> czekaj 35  [35.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -la --time-style=full-iso $DYSKI/nas/Kopie; smbstatus -L 2>/dev/null | tail -12  [0.0 s]
+02:17:27
+total 16
+drwxr-xr-x  3 nas root 4096 2027-01-01 02:16:47.335804879 +0000 .
+drwxr-xr-x  6 nas root 4096 2027-01-01 02:12:37.729579305 +0000 ..
+drwxrwxr-x+ 2 nas nas  4096 2027-01-01 02:16:57.518634340 +0000 ~RegulatedSpace proba ecb08e83af6e4398bba84a95022bd7ea.tmp
+
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+14962        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   .   Fri Jan  1 02:16:44 2027
+14962        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:16:19 2027

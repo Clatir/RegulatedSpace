@@ -1,0 +1,11 @@
+bez-zrzutu
+limit 560
+ps <<X
+$w=[Diagnostics.Stopwatch]::StartNew()
+mkdir C:\rs -Force | Out-Null
+git clone -q --depth 1 https://github.com/Clatir/RegulatedSpace C:\rs\base 2>&1 | Out-String
+cd C:\rs\base; git log -1 --format=%H
+npm ci 2>&1 | select -Last 5
+"npm $($w.ElapsedMilliseconds)"
+tzutil /s "Central European Standard Time"; Set-Culture pl-PL
+X

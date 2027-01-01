@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b113141.txt -Encoding utf8  [0.2 s]
+{"scen":"male-30000@CD zimno","build":"base","round":0,"ms":40303,"f.start":414,"f.check":4987,"f.copy":16573,"f.compare":18329,"cpu":21,"C":{"odcz":74362,"zap":499,"MBo":510,"MBz":7},"D":{"odcz":31308,"zap":34439,"MBo":213,"MBz":547},"p.rs-agent":17313,"p.System":2046,"pliki":30000}
+{"scen":"male-30000@CD zimno","build":"r4","round":0,"ms":20803,"f.start":375,"f.check":2897,"f.copy":9091,"f.compare":8440,"cpu":36,"C":{"odcz":75769,"zap":221,"MBo":514,"MBz":3},"D":{"odcz":37630,"zap":34806,"MBo":239,"MBz":509},"p.rs-agent":18766,"p.System":2062,"pliki":30000}
+{"scen":"male-30000@CD zimno","build":"r4n8","round":0,"ms":20677,"f.start":378,"f.check":2902,"f.copy":9138,"f.compare":8259,"cpu":37,"C":{"odcz":76793,"zap":313,"MBo":516,"MBz":4},"D":{"odcz":37605,"zap":34826,"MBo":238,"MBz":509},"p.rs-agent":18859,"p.System":1875,"pliki":30000}
+== male-30000@CD zimno base: 40303 (40303–40303) ms, n=1; check 4987 (4987–4987), copy 16573 (16573–16573), compare 18329 (18329–18329), start 414 (414–414), cpu 21 (21–21)%
+== male-30000@CD zimno r4: 20803 (20803–20803) ms, n=1; check 2897 (2897–2897), copy 9091 (9091–9091), compare 8440 (8440–8440), start 375 (375–375), cpu 36 (36–36)%
+== male-30000@CD zimno r4n8: 20677 (20677–20677) ms, n=1; check 2902 (2902–2902), copy 9138 (9138–9138), compare 8259 (8259–8259), start 378 (378–378), cpu 37 (37–37)%
+KONIEC

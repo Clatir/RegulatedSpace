@@ -1,0 +1,29 @@
+> host date +%T; for p in $(ss -Htn 'sport = :445' | awk '{n=split($5,a,":"); print a[n]}'); do iptables -I INPUT -p tcp --sport $p --dport 445 -j DROP; ipta …  [0.0 s]
+10:36:25
+11
+> siec off  [0.0 s]
+kabel sieciowy: off
+> zrzut   [0.1 s]
+> czekaj 40  [40.0 s]
+> zrzut   [0.1 s]
+> czekaj 15  [15.0 s]
+> siec on  [0.0 s]
+kabel sieciowy: on
+> czekaj 20  [20.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie;  ss -tno 'sport = :445'  [0.0 s]
+10:37:40
+Projekt
+~RegulatedSpace 6f3bf33db4cd49b49d33177f8ef43024.tmp
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+State      Recv-Q Send-Q Local Address:Port Peer Address:Port                            
+ESTAB      0      196        10.1.0.51:445     10.1.0.51:54290 timer:(on,44sec,8)        
+FIN-WAIT-1 0      113        127.0.0.1:445     127.0.0.1:43030 timer:(on,12sec,6)        
+ESTAB      0      0          10.1.0.51:445     10.1.0.51:57828 timer:(keepalive,119min,0)
+ESTAB      0      0          10.1.0.51:445     10.1.0.51:57812 timer:(keepalive,119min,0)
+FIN-WAIT-1 0      197        10.1.0.51:445     10.1.0.51:54286 timer:(on,44sec,8)        
+ESTAB      0      0          127.0.0.1:445     127.0.0.1:56982 timer:(keepalive,119min,0)
+ESTAB      0      0          10.1.0.51:445     10.1.0.51:57840 timer:(keepalive,119min,0)
+FIN-WAIT-1 0      113        10.1.0.51:445     10.1.0.51:54284 timer:(on,1.276sec,5)     
+ESTAB      0      0          10.1.0.51:445     10.1.0.51:57818 timer:(keepalive,119min,0)
+ESTAB      0      0          10.1.0.51:445     10.1.0.51:54304 timer:(keepalive,118min,0)

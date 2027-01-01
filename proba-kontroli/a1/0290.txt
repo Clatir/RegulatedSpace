@@ -1,0 +1,12 @@
+> limit 590  [0.0 s]
+> wroc zegar0  [15.2 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> restart-windows   [90.1 s]
+pulpit jest
+> czekaj 45  [45.0 s]
+> klawisz win-d  [0.1 s]
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [8.1 s]
+> czekaj 25  [25.0 s]
+> klik 1053 876  [0.4 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

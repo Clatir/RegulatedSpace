@@ -1,0 +1,14 @@
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 10
+klik 72 119
+czekaj 4
+klik 607 123
+czekaj 7
+spokoj 60
+kolko 800 600 8
+czekaj 2
+zrzut
+klik 928 123
+czekaj 4
+zrzut

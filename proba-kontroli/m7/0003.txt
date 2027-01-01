@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> limit 170  [0.0 s]
+> ps mkdir C:\g -Force | Out-Null …  [4.3 s]
+
+Narz.cs 26261
+narz.exe 27136
+przen.mjs 5917

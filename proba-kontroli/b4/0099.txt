@@ -1,0 +1,42 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 40 | % { $_.Substring(0, [Math]::Min(260, $_.Length)) }  [0.2 s]
+05:17:15.298 WYNIK {"op":"start-programu","zimno":false,"ms":1975}
+05:17:21.424 cisza po 3518 ms
+05:17:23.398 WYNIK {"op":"start-programu","zimno":false,"ms":1938}
+05:17:28.522 cisza po 2516 ms
+05:17:30.519 WYNIK {"op":"start-programu","zimno":false,"ms":1961}
+05:17:30.519 === zrzuty:C
+05:17:34.582 cisza po 4025 ms
+05:17:36.668 WYNIK {"op":"odniesienie","dysk":"C","co":"zrzut-na-dysk-1-watkow-mediana-6.11ms-p95-9.31ms","ms":2002.6,"plikow":300,"bajtow":0}
+05:17:39.221 cisza po 2526 ms
+05:17:41.319 WYNIK {"op":"odniesienie","dysk":"C","co":"zrzut-na-dysk-8-watkow-mediana-31.09ms-p95-51.51ms","ms":2014.2,"plikow":300,"bajtow":0}
+05:17:41.319 === zrzuty:D
+05:17:43.862 cisza po 2513 ms
+05:17:43.998 WYNIK {"op":"odniesienie","dysk":"D","co":"zrzut-na-dysk-1-watkow-mediana-0.30ms-p95-0.37ms","ms":97.4,"plikow":300,"bajtow":0}
+05:17:46.535 cisza po 2509 ms
+05:17:46.830 WYNIK {"op":"odniesienie","dysk":"D","co":"zrzut-na-dysk-8-watkow-mediana-1.52ms-p95-15.33ms","ms":256.7,"plikow":300,"bajtow":0}
+05:17:46.830 === tempOdniesienie:5000:2:D:zwykla-1,zwykla-2,zwykla-4,zwykla-8,grupa-1,pewna-1,pewna-8
+05:17:52.161 cisza po 2513 ms
+05:17:56.453 cisza po 2512 ms
+05:18:29.080 cisza po 2506 ms
+05:19:02.514 cisza po 2520 ms
+05:19:35.182 cisza po 2515 ms
+05:19:39.473 cisza po 2522 ms
+05:19:48.176 cisza po 2517 ms
+05:20:06.683 cisza po 2512 ms
+05:20:11.094 cisza po 2522 ms
+05:20:15.227 cisza po 2515 ms
+05:20:15.598 WYNIK {"op":"odniesienie","dane":"osobne","dysk":"D","zimno":false,"plikow":5000,"bajtow":33298844,"proba":1,"zmiana-zwykla-1":265,"zmiana-zwykla-2":28651,"zmiana-zwykla-4":29423,"zmiana-zwykla-8":28547,"zmiana-grupa-1":268,"zmiana-pewna-1":3621,"
+05:20:20.793 cisza po 2507 ms
+05:20:25.067 cisza po 2513 ms
+05:20:57.503 cisza po 2508 ms
+05:21:32.378 cisza po 4023 ms
+05:22:05.144 cisza po 2508 ms
+05:22:09.470 cisza po 2527 ms
+05:22:18.408 cisza po 2525 ms
+05:22:37.484 cisza po 2524 ms
+05:22:41.811 cisza po 2518 ms
+05:22:45.999 cisza po 2507 ms
+05:22:46.357 WYNIK {"op":"odniesienie","dane":"osobne","dysk":"D","zimno":false,"plikow":5000,"bajtow":33298844,"proba":2,"zmiana-zwykla-1":254,"zmiana-zwykla-2":28423,"zmiana-zwykla-4":29348,"zmiana-zwykla-8":28747,"zmiana-grupa-1":269,"zmiana-pewna-1":3718,"
+05:22:46.358 === przenies:srednie:D:C:3
+05:22:56.720 cisza po 2509 ms
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 400
+psu <<XKX
+$f=(Get-ChildItem D:\g-dane\duzy-1 -Recurse -File | select -First 1).FullName
+& C:\g\zapis.exe $f C:\g-dane\zapis.bin c1,c3,u3,w1,c3,u3 2>&1
+XKX

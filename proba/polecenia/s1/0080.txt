@@ -1,0 +1,8 @@
+klik 1017 379
+czekaj 10
+zrzut
+ps gci 'D:\Z serwera\Album' -Force -Recurse -Exclude 'plik*' | select Name,Length,CreationTime,LastWriteTime,Attributes | ft -Auto | Out-String -Width 200; Get-Item 'D:\Z serwera\Album\pobrany.pdf' -Stream * | select Stream | Out-String
+host ls -A /proba/s48/zwykly; cd /proba/s48/zwykly/*/*/item && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum
+klik 875 271
+czekaj 3
+zrzut

@@ -27,6 +27,12 @@ describe('choosing among duplicates', () => {
   it('a copy on another disk may be a backup: neither it nor the only one here is chosen by itself', () => {
     const g = group(file('C:\\a'), file('D:\\kopia\\a'))
     expect(chooseCopies([g], 'starszy', 'C:\\')).toEqual([])
+    expect(passedOver([g], 'starszy', 'C:\\')).toEqual({ wlasne: 0, 'obok-programu': 0, 'inny-dysk': 1 })
+    // Of a group with nothing here one stays anyway, and one „nie ruszać” is the one that does.
+    expect(passedOver([group(file('D:\\a'), file('E:\\a'))], 'starszy', 'C:\\')['inny-dysk']).toBe(1)
+    expect(passedOver([group(file('D:\\a'), file('E:\\a'), file('E:\\b', { keep: true }))], 'starszy', 'C:\\')['inny-dysk']).toBe(2)
+    const both = group(file('C:\\a', { byHand: 'wlasne' }), file('C:\\b', { byHand: 'wlasne' }), file('D:\\a', { byHand: 'wlasne' }))
+    expect(passedOver([both], 'starszy', 'C:\\')).toEqual({ wlasne: 1, 'obok-programu': 0, 'inny-dysk': 1 })
   })
 
   it('documents, pictures and files next to a program are never chosen in bulk, only by hand', () => {
@@ -39,7 +45,7 @@ describe('choosing among duplicates', () => {
     const own = { byHand: 'wlasne' as const }
     const groups = Array.from({ length: 100 }, (_, i) => group(file(`C:\\Zdjecia\\${i}.jpg`, own), file(`C:\\Kopia\\${i}.jpg`, own)))
     expect(chooseCopies(groups, 'starszy', 'C:\\')).toEqual([])
-    expect(passedOver(groups, 'starszy', 'C:\\')).toEqual({ wlasne: 100, 'obok-programu': 0 })
+    expect(passedOver(groups, 'starszy', 'C:\\')).toEqual({ wlasne: 100, 'obok-programu': 0, 'inny-dysk': 0 })
     const ids = copiesIn(groups, 'c:\\kopia', new Set(), 'starszy')
     expect(ids).toEqual(groups.map((g) => g.files[1]!.id))
     // The other folder after that has nothing left to give.

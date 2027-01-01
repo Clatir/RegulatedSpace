@@ -1,0 +1,27 @@
+> limit 300  [0.0 s]
+> klik 1048 198  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 72 51  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> klik 72 255  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 327 93  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> ps "CBS: " + ((gc C:\Windows\Logs\DISM\dism.log -Tail 400 | Select-String 'StartComponentCleanup|exit code|Error' | select -Last 4) -join "`n") …  [19.3 s]
+CBS: 2027-01-01 00:43:42, Error                 DISM   API: PID=6276 TID=5888 Time_InternalToPublic failed - Time_InternalToPublic(hr:0x80070057)
+2027-01-01 00:43:42, Error                 DISM   API: PID=6276 TID=5888 Time_InternalToPublic failed - Time_InternalToPublic(hr:0x80070057)
+2027-01-01 00:43:42, Error                 DISM   API: PID=6276 TID=5888 Time_InternalToPublic failed - Time_InternalToPublic(hr:0x80070057)
+2027-01-01 06:17:47, Info                  DISM   DISM.EXE: Executing command line: "C:\WINDOWS\System32\Dism.exe" /Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet
+Version: 10.0.26100.1150
+Image Version: 10.0.26100.4349
+Component Store (WinSxS) information:
+Windows Explorer Reported Size of Component Store : 9.85 GB
+Actual Size of Component Store : 9.64 GB
+    Shared with Windows : 7.07 GB
+    Backups and Disabled Features : 2.56 GB
+    Cache and Temporary Data :  0 bytes
+Date of Last Cleanup : 2027-01-01 06:19:45
+Number of Reclaimable Packages : 2
+Component Store Cleanup Recommended : Yes

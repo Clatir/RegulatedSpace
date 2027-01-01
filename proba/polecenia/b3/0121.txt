@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\baza4-test.txt -Tail 1

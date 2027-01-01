@@ -1,0 +1,5 @@
+ps mkdir 'G:\pusty folder' | Out-Null; gci G:\ | % Name
+klik 1067 105
+czekaj 7
+spokoj 30
+zrzut

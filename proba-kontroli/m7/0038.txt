@@ -1,0 +1,32 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> psu Get-Process TiWorker,TrustedInstaller,MpSigStub,MoUsoCoreWorker,msiexec,CompatTelRunner,OneDrive* -ea 0 | ft Name,Id,CPU | Out-String …  [7.9 s]
+
+Name                Id     CPU
+----                --     ---
+OneDrive          3160 2,46875
+TiWorker          4260        
+TrustedInstaller 11052        
+
+
+
+Get-Counter : The specified object was not found on the computer.
+At C:\ProgramData\proba\u9298.ps1:4 char:1
++ Get-Counter '\Processor(_Total)\% Processor Time','\PhysicalDisk(_Tot ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidResult: (:) [Get-Counter], Exception
+    + FullyQualifiedErrorId : CounterApiError,Microsoft.PowerShell.Commands.GetCounterCommand
+ 
+Get-Counter : Internal performance counter API call failed. Error: c0000bb8.
+At C:\ProgramData\proba\u9298.ps1:4 char:1
++ Get-Counter '\Processor(_Total)\% Processor Time','\PhysicalDisk(_Tot ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidResult: (:) [Get-Counter], Exception
+    + FullyQualifiedErrorId : CounterApiError,Microsoft.PowerShell.Commands.GetCounterCommand
+ 
+Get-Counter : Internal performance counter API call failed. Error: c0000bb8.
+At C:\ProgramData\proba\u9298.ps1:4 char:1
++ Get-Counter '\Processor(_Total)\% Processor Time','\PhysicalDisk(_Tot ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidResult: (:) [Get-Counter], Exception
+    + FullyQualifiedErrorId : CounterApiError,Microsoft.PowerShell.Commands.GetCounterCommand

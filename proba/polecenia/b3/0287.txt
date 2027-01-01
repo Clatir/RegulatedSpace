@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+$s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))) }
+'zainstalowana = skan: ' + ((Suma 'C:\Program Files\RegulatedSpace\rs-service.exe') -eq (Suma 'C:\rs\skan\build\helper\rs-service.exe'))
+Get-Content C:\rs\skan-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expected|Received|^ +>' | Out-String -Width 200
+XX

@@ -1,0 +1,9 @@
+bez-zrzutu
+limit 300
+ps <<XX
+'' | Set-Content C:\rs\prof.txt
+icacls C:\rs\prof.txt /grant '*S-1-1-0:F' | Out-Null
+$env:N='1000'; $env:PLACE='D:\rs-b'
+node C:\rs\bench.mjs 1 small p=C:\rs\p8\build\helper 2>&1 | Out-String -Width 2000
+Get-Content C:\rs\prof.txt | Out-String -Width 200
+XX

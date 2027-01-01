@@ -1,0 +1,29 @@
+> klik 279 296  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> klawisz down  [0.1 s]
+> klawisz enter  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 384 296  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> klik 298 205  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.2 s]
+> klawisz down  [0.1 s]
+> klawisz enter  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 421 205  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> ps powercfg /getactivescheme; powercfg /list; gp 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' | fl Active*  [3.2 s]
+Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Wysoka wydajność)
+Existing Power Schemes (* Active)
+-----------------------------------
+Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Zrównoważony)
+Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Wysoka wydajność) *
+Power Scheme GUID: a1841308-3541-4fab-bc81-f71556f20b4a  (Oszczędzanie energii)
+
+
+ActivePowerScheme          : 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
+ActiveOverlayAcPowerScheme : ded574b5-45a0-4f42-8737-46345c09c238

@@ -1,0 +1,4 @@
+klik 254 446
+czekaj 25
+spokoj 60
+czekaj 5

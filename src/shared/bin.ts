@@ -50,8 +50,9 @@ export type Waiting = Pick<QuarantineItem, 'id' | 'path' | 'files' | 'bytes' | '
  * `stayed`: when only a part was removed (`czesciowo`), the paths that never left their place. `waiting`: nothing was removed, and
  * these lie in the quarantine: the person says whether to ask Windows once more or to put them back. `unsure`: a part may be gone, and
  * the quarantine itself says what is left.
+ * `nowhere`: what nobody knows the place of (`UNKNOWN`), whatever the code; no screen offers it again with the size it had.
  */
-export type Erasure = { ok: true; value: Erased } | { ok: false; error: string; code?: string; stayed?: string[]; waiting?: Waiting[]; unsure?: true }
+export type Erasure = { ok: true; value: Erased } | { ok: false; error: string; code?: string; stayed?: string[]; nowhere?: string[]; waiting?: Waiting[]; unsure?: true }
 
 export interface BinContent {
   items: QuarantineItem[]
@@ -89,6 +90,8 @@ export const STOPPED = 'przerwane'
 export const UNANSWERED = 'bez-odpowiedzi'
 /** The code of a thing whose part got no answer while the quarantine cannot be read: it has neither moved nor stayed, nobody knows (`error`). */
 export const UNKNOWN = 'nie-wiadomo'
+/** Each of `nowhere` as the answer about one thing, so that every screen lists them alike. */
+export const nowhereOf = (paths: readonly string[] = []): PutResult[] => paths.map((path) => ({ path, code: UNKNOWN, error: 'Sprawdź na ekranie „Kwarantanna”, czy to tam leży.' }))
 /** The code of a thing that a removal for good left in the quarantine, with the reason. */
 export const LEFT = 'zostalo'
 /** The code of a removal that has something to say before Windows asks (`error`): asked for again with it as the `note`, the removal goes on. */

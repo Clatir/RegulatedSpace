@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG } from '@shared/catalog'
 import type { CleanAsk, CleanDone, CleanReady, CleanRow, CleanStep, RunningApp } from '@shared/clean'
 import type { HelperReply } from '@shared/protocol'
+import type { Erasure } from '@shared/bin'
 import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import { F } from '@shared/scanFormat'
 import { createClean, type CleanDeps } from '../../src/main/clean'
@@ -49,6 +50,8 @@ const fox = profile({ 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1), 
 interface Now { record?: number; seq?: number; dir?: boolean; bytes?: number; files?: number; newest?: number; error?: string }
 interface Options {
   disks?: Disk[]
+  /** What the removal for good answers, instead of the quarantine itself. */
+  erases?: Erasure
   /** What is in the computer now; by default the scanned disks. */
   volumes?: { letter: string; serial?: string; fs?: string; kind?: string }[] | null
   silent?: { path: string; detail: string }[]
@@ -196,7 +199,7 @@ function setup(o: Options = {}) {
   const settings = o.settings ?? (() => ({ keep: [] }))
   const bin = createBin({ link: { service, consent, agent: async () => ok({ items: [], total: 0, version: 1, gaps: [] }) }, books: createNetBooks({ journal: join(dir, 'net-journal.json'), bins: join(dir, 'net-bins.json'), purges: join(dir, 'net-purges.json'), moves: join(dir, 'net-moves.json'), log: () => undefined }), engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
   const removed: string[] = []
-  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: bin.together, noErase: o.noErase ?? bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
+  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: o.erases ? (work) => bin.together((steps) => work({ ...steps, eraseMoved: async () => o.erases! })) : bin.together, noErase: o.noErase ?? bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {
     const r = await clean.list(days)
     if (!r.ok) throw new Error(r.error)
@@ -1084,6 +1087,17 @@ describe('„Usuń trwale” instead of the quarantine', () => {
     expect(t.calls).not.toContain('ZGODA')
   })
 
+  it('what nobody knows the place of after a „Nie” has the code of its own, and only in its category', async () => {
+    const t = setup()
+    await t.measure('temp', 'chrome-cache')
+    const path = t.measures.at(-1)!.paths[0]!
+    for (const code of ['zgoda', 'przerwane']) {
+      const u = setup({ erases: { ok: false, code, error: 'Nic nie zostało usunięte.', nowhere: [path] } })
+      const done = await u.forGood('temp', 'chrome-cache')
+      expect(done.flatMap((d) => d.refused.map((r) => [r.path, r.id, r.code])), code).toEqual([[path, undefined, 'nie-wiadomo']])
+      for (const d of done) expect(d, code).toMatchObject({ why: code, ids: [] })
+    }
+  })
   it('a refusal says „wróciły” only where something did come back', async () => {
     const both: Disk[] = [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': { 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1) } } } } }, Local: { Temp: { a: file(3) } } } } } } }]
     const t = setup({ disks: both, consent: () => no('zgoda', 'Nie wyrażono zgody.'), put: (path) => (path.endsWith('-wal') ? { code: 'zmienione', error: 'Zmieniło się w ostatniej chwili.' } : undefined) })

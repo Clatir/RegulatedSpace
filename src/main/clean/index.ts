@@ -3,7 +3,7 @@
  * the disk before the question, and the cleaning held to exactly those numbers.
  */
 import type { Outcome, Settings } from '@shared/api'
-import { LEFT, STOPPED, UNKNOWN } from '@shared/bin'
+import { LEFT, nowhereOf, STOPPED, UNKNOWN } from '@shared/bin'
 import { CATALOG, categoryOf, ownersOf, programName } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import { whereOf, type CleanApi, type CleanDone, type CleanReady, type CleanRow, type CleanStep, type Closed, type LeftWhy, type RunningApp } from '@shared/clean'
@@ -474,8 +474,11 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const stuck = new Map(r.ok ? r.value.refused.flatMap((p) => (p.id && (p.code === LEFT || p.code === STOPPED) ? [[p.id, p] as const] : [])) : [])
     const lying = new Set([...went.filter((p) => p.id && p.error).map((p) => p.id!), ...stuck.keys()])
     const sizes = new Map(all.flatMap((m) => m.items.flatMap((i) => (m.went.get(i.path)?.id ? [[m.went.get(i.path)!.id!, i] as const] : []))))
+    const nowhere = r.ok ? [] : nowhereOf(r.nowhere)
     for (const o of those) {
       const ids = o.ids.filter((id) => lying.has(id))
+      // Those without an id have said it already.
+      o.refused.push(...nowhere.filter((p) => o.ids.some((id) => !lying.has(id) && sizes.get(id)?.path === p.path)))
       const kept = ids.filter((id) => stuck.has(id))
       o.refused.push(...kept.map((id) => stuck.get(id)!))
       const left = kept.reduce((s, id) => ({ files: s.files + sizes.get(id)!.files, bytes: s.bytes + sizes.get(id)!.bytes }), { files: 0, bytes: 0 })

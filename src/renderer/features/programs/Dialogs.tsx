@@ -1,5 +1,6 @@
 /** The windows of „Programy”: the question before an uninstall or a queue of them, what they left behind, and „Zostaw” with its reason. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { nowhereOf } from '@shared/bin'
 import { builtInNote } from '@shared/builtin'
 import { counted, formatSize, shownName, UNKNOWN } from '@shared/format'
 import { isGame, KEEP_REASONS, queueOrder, type KeepReason, type Leftover, type ProgramRow, type QueueRow, type UninstallStep, type Unmeasured } from '@shared/programs'
@@ -400,10 +401,14 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
     if (!busy) onClose()
   }
 
-  const forget = (stayed: readonly string[]) => {
-    const gone = chosen.filter((l) => !stayed.includes(l.path))
+  const drop = (gone: readonly LeftOf[]) => {
+    const keys = gone.map(leftKey)
     forgetLeftovers(gone.map((l) => l.path))
-    setDealtWith((all) => [...all, ...gone.map(leftKey)])
+    setDealtWith((all) => [...all, ...keys])
+    setTicked((all) => all.filter((k) => !keys.includes(k)))
+  }
+  const forget = (stayed: readonly string[]) => {
+    drop(chosen.filter((l) => !stayed.includes(l.path)))
     setTicked([])
   }
   const profiles = chosen.filter((l) => l.personal)
@@ -428,8 +433,12 @@ function Result({ title, leftovers, unmeasured, recheck, gaps, several, note, on
         if (!r.ok) {
           if (r.waiting) askAgain(r.waiting, r.error)
           else setError(r.error)
+          const lost = new Set(r.nowhere)
+          setRefused(nowhereOf(r.nowhere))
           // What is not gone lies in the quarantine, apart from what never moved.
           if (r.code === 'czesciowo' || r.waiting) forget(r.stayed ?? [])
+          // The others lie where they lay, still chosen.
+          else if (lost.size) drop(chosen.filter((l) => lost.has(l.path)))
         } else done(apartFromLeft(r.value.refused, r.value.removed.places ? removedWords(r.value.removed) : null))
       } else {
         const r = await window.rs.bin.putMeasured(items, reason)

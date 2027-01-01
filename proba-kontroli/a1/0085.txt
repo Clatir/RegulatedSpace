@@ -1,0 +1,22 @@
+> psu Start-Process explorer.exe -ArgumentList 'C:\Users\Test\Downloads'  [4.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> klawisz ctrl-a  [0.1 s]
+> czekaj 1  [1.0 s]
+> klawisz shift-f10  [0.1 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> ps $sid='S-1-5-21-1157679980-3468891741-4040961370-1000' …  [1.9 s]
+5372 7-zip.dll: False
+6208 7-zip.dll: False
+
+HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked
+    {23170F69-40C1-278A-1000-000100020000}    REG_SZ    
+
+
+[błędy] reg : ERROR: The system was unable to find the specified registry key or value.
+ At line:5 char:1
+ + reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Exten ...
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+     + FullyQualifiedErrorId : NativeCommandError

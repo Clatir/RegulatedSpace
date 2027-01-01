@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> limit 260  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Pierwszy.cs') | Out-Null …  [0.2 s]
+1442
+> ps cd C:\rs; C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:C:\rs\pierwszy.exe C:\rs\Pierwszy.cs …  [10.4 s]
+D od 0: 0,5 0,1 1207,3 ms
+D od 3221225472: 1202,8 0,1 0,1 ms
+D od 3321225216: 1205,0 0,1 0,1 ms
+D od 100003872768: 1203,5 0,1 0,0 ms
+D od 0: 0,1 0,1 1203,1 ms
+D od 3221225472: 1209,3 0,1 0,1 ms
+D od 3321225216: 1210,8 0,1 0,1 ms
+D od 100003872768: 1210,4 0,1 0,0 ms
+C od 0: 0,6 0,3 32,4 ms
+C od 3221225472: 22,1 0,3 0,3 ms
+C od 3321225216: 26,0 0,2 0,2 ms
+C od 100003872768: 27,3 0,2 0,2 ms
+C od 0: 0,3 0,3 22,7 ms
+C od 3221225472: 22,0 0,3 0,3 ms
+C od 3321225216: 22,2 0,2 0,2 ms
+C od 100003872768: 21,9 0,2 0,2 ms
+
+Mft Valid Data Length :            794,50 MB
+Mft Start Lcn  :                   0x00000000000c0000
+Mft2 Start Lcn :                   0x0000000000000002
+Mft Zone Start :                   0x00000000000c0000
+Mft Zone End   :                   0x00000000000cc820
+MFT Zone Size  :                   200,13 MB

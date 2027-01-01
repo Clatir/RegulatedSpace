@@ -1,0 +1,17 @@
+klik 675 474
+czekaj 9
+zrzut
+klik 618 608
+czekaj 14
+zrzut
+ps 'lista Windowsa, Firefox: ' + [bool](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | ? DisplayName -match Firefox) + ', Node: ' + [bool](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | ? DisplayName -match 'Node.js')
+klik 832 596
+czekaj 3
+zrzut
+klik 832 596
+czekaj 12
+zrzut
+klik 832 596
+czekaj 6
+zrzut
+ps 'lista Windowsa, Firefox: ' + [bool](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | ? DisplayName -match Firefox)

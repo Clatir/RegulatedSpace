@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> limit 340  [0.0 s]
+> ps '@echo off …  [69.5 s]
+stare ustawienia: False, stara kopia: False
+
+  ok  1 tests\windows\system-czyszczenie.spec.ts:49:1 › a program is seen once, with the title of its window, and closes when asked (2.1s)
+  ok  2 tests\windows\system-czyszczenie.spec.ts:74:1 › ending a program ends the ones below it (1.4s)
+  ok  3 tests\windows\system-czyszczenie.spec.ts:82:1 › only the owners of the catalog can be asked about, and only what was shown can be closed (1.9s)
+recycle-bin: 0 s, {"re":38,"ok":false,"code":"odmowa","error":"Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz."}, zwolnione undefined
+  ok  4 tests\windows\system-czyszczenie.spec.ts:119:1 › the bin is emptied only when nothing was thrown away after the scan (6.1s)
+  ok  5 tests\windows\system-czyszczenie.spec.ts:182:1 › the previous Windows is refused when it is not the one from the screen (108ms)
+windows-old: 10 s, {"re":82,"ok":false,"code":"trwa","error":"Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie."}, zwolnione undefined
+windows-old: 10 s, {"re":88,"ok":false,"code":"zajete","error":"Oczyszczanie dysku już działa, a Windows nie uruchomi drugiego. Poczekaj, aż skończy, albo zamknij jego okno i spróbuj jeszcze raz."}, zwolnione undefined
+  ok  6 tests\windows\system-czyszczenie.spec.ts:224:1 › a Disk Cleanup that needs too long is left to work, and it is said so; the next try waits for it and is not blocked (39.1s)
+  ok  7 tests\windows\system-czyszczenie.spec.ts:261:1 › the previous Windows goes through the tool of Windows, which closes by itself (7.8s)
+windows-old: 0 s, {"re":106,"ok":false,"code":"blad","error":"Program pomocnika zakończył się błędem (kod 1)."}, zwolnione undefined
+  ok  8 tests\windows\system-czyszczenie.spec.ts:282:1 › a tool that Windows could not even start has done nothing, so the journal says nothing (1.5s)
+  ok  9 tests\windows\system-czyszczenie.spec.ts:300:1 › things from the places of the catalog in the Windows folder go to the quarantine and come back (559ms)
+  ok 10 tests\windows\system-czyszczenie.spec.ts:325:1 › a database is measured with the files beside it, and what is not there is missing, not refused (35ms)
+  ok 11 tests\windows\system-czyszczenie.spec.ts:343:1 › the store of components is cleaned by DISM (812ms)
+  ok 12 tests\windows\system-czyszczenie.spec.ts:349:1 › a result nobody asked about does not stay (466ms)
+  12 passed (1.1m)
+KONIEC 0

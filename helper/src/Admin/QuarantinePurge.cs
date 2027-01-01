@@ -24,12 +24,17 @@ namespace RegulatedSpace
             public string Id, Letter, Serial, Path;
             /// <summary>Why something of it is still there; null = nothing is, or nobody has tried yet.</summary>
             public string Stayed;
-            public long Files, Bytes;
+            /// <summary>As the ticket says; the names of its files from the count after the consent.</summary>
+            public long Files, Bytes, Names;
             public HashSet<long> Allowed;
             /// <summary>Open from the count until the end: nobody but Windows and administrators can change it, and they wait for the lock.</summary>
             public QuarantineEntry Entry;
+            /// <summary>It has its mark, so something of it may be gone.</summary>
+            public bool Begun;
             /// <summary>All of it is gone and the journal has its line.</summary>
             public bool Told;
+
+            public QuarantineSum Was { get { return new QuarantineSum(Files, Bytes, Names); } }
         }
 
         /// <summary>rs-admin purge --ticket … --files … --bytes …</summary>
@@ -116,19 +121,34 @@ namespace RegulatedSpace
 
         /// <summary>
         /// Several at a time: a folder waits for the disk before its first file goes. The entries go last, when the journal is on the
-        /// disk, and one wait is enough for that: after a cut-off QuarantineReconcile does with them what was left to do.
+        /// disk, and one wait is enough for that: after a cut-off QuarantineReconcile does with them what was left to do. The log of NTFS
+        /// keeps the order of what is done on one disk; the line about a thing on another one than the journal could outlive the
+        /// removal it tells of, so these lines come last, after one wait for each such disk.
         /// </summary>
         static void Remove(List<Thing> good, Dictionary<string, QuarantineStore> stores, PurgeSteps steps)
         {
             using (QuarantineJournal.Many())
             using (QuarantineTables tables = new QuarantineTables())
             {
+                List<QuarantineStore> apart = new List<QuarantineStore>();
+                foreach (QuarantineStore s in stores.Values) if (s != null && !QuarantineJournal.On(s.Volume.Device)) apart.Add(s);
+                Action<Thing, int> remove = delegate(Thing x, int threads)
+                {
+                    QuarantineStore s = stores[x.Letter];
+                    Remove(x, s, steps, threads);
+                    if (x.Begun && !apart.Contains(s)) Tell(x, s, tables);
+                };
                 List<Thing> small = new List<Thing>();
                 foreach (Thing x in good)
                     if (x.Files < Big) small.Add(x);
-                    else Remove(x, stores[x.Letter], tables, steps, Threads);
+                    else remove(x, Threads);
                 bool alone = small.Count < Few;
-                Every(small, delegate(Thing x) { Remove(x, stores[x.Letter], tables, steps, alone && x.Files > Some ? Threads : 1); });
+                Every(small, delegate(Thing x) { remove(x, alone && x.Files > Some ? Threads : 1); });
+                foreach (QuarantineStore s in apart)
+                {
+                    List<Thing> begun = good.FindAll(delegate(Thing x) { return x.Begun && stores[x.Letter] == s; });
+                    if (begun.Count > 0 && QuarantineJournal.Settled(begun[0].Entry, QuarantineMeta.Purging)) Every(begun, delegate(Thing x) { Tell(x, s, tables); });
+                }
                 if (QuarantineJournal.Save()) Every(good.FindAll(delegate(Thing x) { return x.Told; }), delegate(Thing x) { Clear(stores[x.Letter], x); });
             }
         }
@@ -178,6 +198,7 @@ namespace RegulatedSpace
                     else if (now.Files != x.Files || now.Bytes != x.Bytes) x.Stayed = "zawartość zmieniła się od pytania o zgodę";
                     // Nothing that comes after this moment may go either, not even one that was here once.
                     x.Allowed = now.References;
+                    x.Names = now.Names;
                 }
             }
             // Whatever goes wrong with one thing, nothing of it has gone yet, and it is no reason to keep the others.
@@ -186,42 +207,45 @@ namespace RegulatedSpace
         }
 
         /// <summary>`x.Stayed` says afterwards why something is still there; null = nothing is.</summary>
-        static void Remove(Thing x, QuarantineStore s, QuarantineTables tables, PurgeSteps steps, int threads)
+        static void Remove(Thing x, QuarantineStore s, PurgeSteps steps, int threads)
         {
             // One that nobody has begun stays whole and without a mark.
             if (steps.Stopped) { x.Stayed = PurgeSteps.StoppedWhy; return; }
-            bool begun = false;
             QuarantineEntry e = x.Entry;
             try
             {
                 QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
                 if (e.State != QuarantineState.PartlyPurged) Mark(e, x);
-                begun = true;
+                x.Begun = true;
                 QuarantinePoints.At("purge.marked");
                 x.Stayed = QuarantineContent.Remove(e.Folder, QuarantineMeta.Item, e.Item, e.Meta.Directory, x.Allowed, steps, threads);
-                if (x.Stayed == null)
-                {
-                    x.Told = QuarantineJournal.TryAddPurged(x.Id, x.Path, new QuarantineSum(x.Files, x.Bytes), e.Meta.MovedAtMs);
-                    QuarantinePoints.At("purge.journal");
-                }
+                QuarantinePoints.At("purge.gone");
             }
             // A mark that could not be written (a full disk), for one: this one stays, and the others still go.
             catch (Exception why) { x.Stayed = Why(why, s.Volume.Letter); }
-            if (begun && x.Stayed != null) Partly(x, s, tables);
             steps.Thing();
             if (x.Stayed != null) Log.Warn("zostało w kwarantannie: " + x.Id + ": " + x.Stayed);
         }
 
         /// <summary>
-        /// Counted once more, because what stopped the removal says nothing of how far it got. Nobody could tell later what was
-        /// tried, so this line waits for the disk at once; after a cut-off QuarantineReconcile writes it.
+        /// The line about a thing whose removal has begun. One of which something stayed is counted once more, because what stopped
+        /// the removal says nothing of how far it got.
         /// </summary>
-        static void Partly(Thing x, QuarantineStore s, QuarantineTables tables)
+        static void Tell(Thing x, QuarantineStore s, QuarantineTables tables)
         {
-            QuarantinePoints.At("purge.partly");
-            QuarantineSum left = tables.Sum(s, x.Entry);
-            QuarantineJournal.TryAddPartly(x.Id, x.Path, left == null ? null : new QuarantineSum(x.Files, x.Bytes).Without(left), left);
-            QuarantinePoints.At("purge.journal");
+            try
+            {
+                if (x.Stayed == null) x.Told = QuarantineJournal.TryAddPurged(x.Id, x.Path, x.Was, x.Entry.Meta.MovedAtMs);
+                else
+                {
+                    QuarantinePoints.At("purge.partly");
+                    QuarantineSum left = tables.Sum(s, x.Entry);
+                    QuarantineJournal.TryAddPartly(x.Id, x.Path, left == null ? null : x.Was.Without(left), left);
+                }
+                QuarantinePoints.At("purge.journal");
+            }
+            // The disk is as it is by now, and QuarantineReconcile writes the line from it: no reason to leave the other things undone.
+            catch (Exception e) { Log.Error("dziennik po usuwaniu " + x.Id + ": " + e); }
         }
 
         /// <summary>`disk` = the letter of the one that is written to meanwhile; null = none is.</summary>
@@ -240,7 +264,7 @@ namespace RegulatedSpace
         /// </summary>
         static void Mark(QuarantineEntry e, Thing x)
         {
-            JObj mark = new QuarantineSum(x.Files, x.Bytes).Into(new JObj().Set("at", Tickets.NowMs()));
+            JObj mark = x.Was.Whole(new JObj().Set("at", Tickets.NowMs()));
             QuarantinePoints.Asked("purge.mark");
             if (e.Meta.Directory) QuarantineFile.Write(e.Folder, QuarantineMeta.Purging, mark, false);
             else QuarantineFile.Mark(e.Folder, QuarantineMeta.Purging, Lines.Bytes(Json.Write(mark)));

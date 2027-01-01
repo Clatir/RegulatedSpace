@@ -1,0 +1,7 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\skan-d.jsonl -TotalCount 4 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }
+Get-Content C:\rs\skan.jsonl -TotalCount 4 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }
+Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory | Out-String
+Get-PhysicalDisk | Select-Object FriendlyName, MediaType, BusType, Size | Out-String -Width 160
+XX

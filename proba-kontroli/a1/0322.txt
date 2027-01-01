@@ -1,0 +1,8 @@
+> wroc zainst  [15.6 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 10  [10.0 s]
+> ps mkdir C:\ProgramData\kier -Force | Out-Null; [IO.File]::WriteAllBytes('C:\ProgramData\kier\stan2.ps1',[Convert]::FromBase64String('JG09R2V0LU1wQ29tcHV …  [9.1 s]
+plat 4.18.23110.3 sig 1.403.7.0 RT True
+uptime 00:12:02.0475599  build 10.0.26100.0.4349
+cpu razem 1 %: powershell 0,3, svchost 0,2, MsMpEng 0,2, System 0,2, svchost 0,1
+kopia+uruchomienie whoami.exe [ms]: 13+35, 1+23, 1+22, 1+21, 0+23, 1+20

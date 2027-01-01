@@ -1,0 +1,11 @@
+> klik 767 872  [0.3 s]
+> czekaj 3  [3.0 s]
+> klawisz ctrl-a  [0.1 s]
+> czekaj 1  [1.0 s]
+> klawisz shift-f10  [0.1 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> ps Get-Process explorer | % { "$($_.Id) 7-zip.dll: " + [bool]($_.Modules | ? ModuleName -like '7-zip*') }  [1.6 s]
+5372 7-zip.dll: False
+6208 7-zip.dll: False
+> klawisz esc  [0.1 s]

@@ -1,0 +1,32 @@
+> limit 300  [0.0 s]
+> psu fsutil file layout 'C:\Users\Test\Documents\Chmura\tylko w chmurze.bin' | sls 'File attributes|Allocated|Stream Vdl' | % Line; '{0:x}' -f [int][IO.Fil …  [4.0 s]
+401620
+
+Extended Attributes (EA) information for file C:\Users\Test\Downloads\7z2409-x64.exe:
+
+Total Ea Size: 0x1fc     
+
+Ea Buffer Offset: 0       
+Ea Name: $KERNEL.PURGE.ESBCACHE
+Ea Value Length: 57      
+0000:  57 00 00 00 03 00 02 02  ff 7a e1 82 7e 99 dd 01  W........z..~...
+0010:  00 50 37 42 0a 7c db 01  02 80 00 00 39 00 0e 06  .P7B.|......9...
+0020:  76 24 de 91 58 9f dd 01  01 00 00 00 04 07 04 00  v$..X...........
+0030:  27 04 0c 80 00 00 20 5f  95 3d 0e 33 f8 36 e7 1e  '..... _.=.3.6..
+0040:  03 54 48 ef 8c 95 8b cd  69 63 55 ab ea cb e6 44  .TH.....icU....D
+0050:  b2 33 5d 61 68 5e 95                              .3]ah^.
+> klik 495 139  [0.3 s]
+> czekaj 20  [20.0 s]
+> klik 885 348  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 390 390  [0.3 s]
+> tekst 7z2409  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 600 470  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> klik 732 348  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> psu '{0:x}' -f [int][IO.File]::GetAttributes('C:\Users\Test\Documents\Chmura\tylko w chmurze.bin')  [3.7 s]
+401620

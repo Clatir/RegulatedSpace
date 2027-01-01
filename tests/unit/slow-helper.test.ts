@@ -46,14 +46,16 @@ it.skipIf(!able)('polecenie do usługi, która właśnie skończyła, idzie do n
   // .NET has two names for the end of a connection; the second one used to end the whole agent.
   expect(link('odwołane')).toEqual({ lines: [{ re: 7, ok: true }], links: 2, heard: ['changes.list'] })
   // The window has stopped waiting, so nothing may be done any more.
-  const late = { lines: [{ re: 7, ok: false, code: 'blad', error: expect.stringContaining('nie była gotowa na czas') as unknown }], links: 1, heard: [] }
-  expect(slowly({ slow: 600, patience: 200 })).toEqual(late)
-  expect(slowly({ slow: 600, patience: 1000 }, 'przed')).toEqual({ ...late, links: 2 })
+  const late = { re: 7, ok: false, code: 'blad', error: expect.stringContaining('nie była gotowa na czas') as unknown }
+  // `sent: false` only where not one letter of it was written.
+  expect(slowly({ slow: 600, patience: 200 })).toEqual({ lines: [{ ...late, sent: false }], links: 1, heard: [] })
+  expect(slowly({ slow: 600, patience: 1000 }, 'przed')).toEqual({ lines: [late], links: 2, heard: [] })
 })
 
 describe.skipIf(!able)('the processes of an uninstaller', () => {
-  /** Each look: [number, parent, when it was created]; the uninstallation began at 100 with the process 10. */
-  const looks = (list: number[][][], foreign: number[] = []): unknown => one({ of: 'tree', first: 10, started: 100, foreign, looks: list }).looks
+  /** Each look: [number, parent, when it was created]; the uninstallation began at 100 with the process 10. `ours`: those that show themselves whose they are, when nobody knows who has opened them. */
+  const tree = (list: number[][][], o: { foreign?: number[]; ours?: number[]; before?: number[][] } = {}): Answer => one({ of: 'tree', first: 10, started: 100, foreign: o.foreign ?? [], ours: o.ours ?? [], before: o.before ?? [[4, 0, 1]], looks: list })
+  const looks = (list: number[][][], foreign: number[] = []): unknown => tree(list, { foreign }).looks
 
   it('are all that it has opened, also after the first of them has ended', () => {
     expect(looks([[[4, 0, 1], [10, 4, 100]], [[4, 0, 1], [11, 10, 110], [12, 11, 111]], [[4, 0, 1], [12, 11, 111]], [[4, 0, 1]]])).toEqual(['own', 'own', 'own', 'none'])
@@ -69,6 +71,20 @@ describe.skipIf(!able)('the processes of an uninstaller', () => {
     expect(looks([[[4, 0, 1]], [[4, 0, 1], [10, 4, 300], [20, 10, 310]]])).toEqual(['none', 'none'])
   })
 
+  it('nor what such a program has opened, once it has ended and its number belongs to nobody', () => {
+    const s = [4, 0, 1]
+    expect(looks([[s, [10, 4, 100]], [s, [10, 4, 200], [20, 10, 210]], [s, [20, 10, 210]], [s, [20, 10, 210], [21, 20, 400]]])).toEqual(['own', 'none', 'none', 'none'])
+    // The same while the uninstaller itself works on, under another number.
+    expect(looks([[s, [10, 4, 100], [11, 10, 105]], [s, [10, 4, 200], [11, 10, 105], [20, 10, 210]], [s, [11, 10, 105], [20, 10, 210]], [s, [20, 10, 210]]])).toEqual(['own', 'own', 'own', 'none'])
+  })
+
+  it('one that showed nothing of its own when it was first seen is not taken in later, nor is what it opens', () => {
+    const s = [4, 0, 1]
+    expect(tree([[s, [10, 4, 100]], [s, [13, 12, 120]], [s, [13, 12, 120], [14, 13, 130]]], { ours: [14] })).toMatchObject({ looks: ['own', 'none', 'none'], asked: [13] })
+    // The number of its parent used again by a younger process says nothing of who opened it.
+    expect(tree([[s, [10, 4, 100]], [s, [12, 4, 130], [13, 12, 120]], [s, [13, 12, 120]]], { ours: [13] })).toMatchObject({ looks: ['own', 'own', 'own'] })
+  })
+
   it('a child that is older than the new owner of the number is still of the uninstaller', () => {
     expect(looks([[[4, 0, 1], [10, 4, 100]], [[4, 0, 1], [10, 4, 300], [12, 10, 200]]])).toEqual(['own', 'own'])
   })
@@ -76,6 +92,40 @@ describe.skipIf(!able)('the processes of an uninstaller', () => {
   it('a number of a stranger used again by the uninstaller is the uninstaller', () => {
     expect(looks([[[10, 4, 100], [11, 10, 110]], [[10, 4, 100], [11, 10, 120]]], [])).toEqual(['own', 'own'])
     expect(looks([[[10, 4, 100], [11, 10, 110]], [[11, 10, 110]]], [11])).toEqual(['own', 'foreign'])
+  })
+
+  it('one whose parent came and went between two looks is of the uninstaller when it shows that itself', () => {
+    // Firefox: helper.exe (10) → helper.exe (11) → uninstaller.exe (12, 160 ms) → Un_A.exe (13), which then opens 14.
+    const firefox = [[[4, 0, 1], [10, 4, 100], [11, 10, 105]], [[4, 0, 1], [13, 12, 120]], [[4, 0, 1], [13, 12, 120], [14, 13, 200]], [[4, 0, 1], [14, 13, 200]], [[4, 0, 1]]]
+    expect(tree(firefox, { ours: [13] })).toMatchObject({ looks: ['own', 'own', 'own', 'own', 'none'], asked: [13] })
+    // All between the start and the first look.
+    expect(tree([[[4, 0, 1], [13, 12, 120]], [[4, 0, 1]]], { ours: [13] })).toMatchObject({ looks: ['own', 'none'], asked: [13] })
+    // An installer somebody has started meanwhile is asked about too, once, and is not of it.
+    expect(tree([firefox[0]!, [[4, 0, 1], [13, 12, 120]], [[4, 0, 1], [13, 12, 120]]])).toMatchObject({ looks: ['own', 'none', 'none'], asked: [13] })
+  })
+
+  it('a process is not even asked about when its parent is known or nothing of the uninstaller was left to open it', () => {
+    const all = { ours: [20, 21, 22] }
+    // Opened by the desktop (4), by a program that was there before (5, which has ended since) and there before the uninstallation itself.
+    expect(tree([[[4, 0, 1], [10, 4, 100], [20, 4, 110]], [[4, 0, 1]]], all)).toMatchObject({ looks: ['own', 'none'], asked: [] })
+    expect(tree([[[4, 0, 1], [10, 4, 100], [20, 5, 110]], [[4, 0, 1], [20, 5, 110]]], { ...all, before: [[4, 0, 1], [5, 4, 50]] })).toMatchObject({ looks: ['own', 'none'], asked: [] })
+    expect(tree([[[10, 4, 100], [20, 9, 99]], [[20, 9, 99]]], all)).toMatchObject({ looks: ['own', 'none'], asked: [] })
+    // The whole tree had ended by the look before.
+    expect(tree([[[10, 4, 100]], [[4, 0, 1]], [[4, 0, 1], [20, 19, 300]]], all)).toMatchObject({ looks: ['own', 'none', 'none'], asked: [] })
+    // The number of its parent was of a program that had ended by then, so that one has not opened it.
+    expect(tree([[[10, 4, 100], [19, 4, 90]], [[10, 4, 100]], [[20, 19, 300]]], all)).toMatchObject({ looks: ['own', 'own', 'own'], asked: [20] })
+  })
+
+  it('a command line names a folder only as a whole', () => {
+    const names = (command: string, folder = 'C:\\Program Files\\Mozilla Firefox\\uninstall'): unknown => one({ of: 'names folder', command, folder }).names
+    expect(names('"C:\\Users\\Test\\AppData\\Local\\Temp\\~nsuA.tmp\\Un_A.exe"  _?=C:\\Program Files\\Mozilla Firefox\\uninstall')).toBe(true)
+    expect(names('"_iu14D2N.tmp" /SECONDPHASE="c:\\program files\\mozilla firefox\\UNINSTALL\\unins000.exe" /FIRSTPHASEWND=$1')).toBe(true)
+    expect(names('"x.exe" "C:\\Program Files\\Mozilla Firefox\\uninstall" /S')).toBe(true)
+    expect(names('"x.exe" _?=C:\\Program Files\\Mozilla Firefox\\uninstall 2')).toBe(false)
+    expect(names('"Un_A.exe" _?=C:\\Program Files\\Mozilla Firefox')).toBe(false)
+    expect(names('"Un_A.exe" _?=C:\\Program Files\\Mozilla Firefox ESR', 'C:\\Program Files\\Mozilla Firefox')).toBe(false)
+    expect(names('"Un_A.exe" _?=C:\\Program Files\\Mozilla Firefox2;C:\\Program Files\\Mozilla Firefox', 'C:\\Program Files\\Mozilla Firefox')).toBe(true)
+    expect(names('')).toBe(false)
   })
 })
 

@@ -35,13 +35,13 @@ export function installEscape(): () => void {
   return () => window.removeEventListener('keydown', listener)
 }
 
-const modals: { id: number; layer: number }[] = []
+const modals: { id: number; layer: number; box: HTMLElement | null }[] = []
 let nextModal = 1
 const FIRST_LAYER = 50
 
 /** `layer`: its z-index. The one that opened last has the keys, so it also lies over the others, wherever it stands in the page. The messages (Toasts) lie at 60. */
-export function onModal(): { id: number; layer: number; off: () => void } {
-  const mine = { id: nextModal++, layer: Math.max(FIRST_LAYER - 1, ...modals.map((m) => m.layer)) + 1 }
+export function onModal(box: HTMLElement | null = null): { id: number; layer: number; off: () => void } {
+  const mine = { id: nextModal++, layer: Math.max(FIRST_LAYER - 1, ...modals.map((m) => m.layer)) + 1, box }
   modals.push(mine)
   return {
     ...mine,
@@ -54,6 +54,7 @@ export function onModal(): { id: number; layer: number; off: () => void } {
 
 export const modalOpen = (): boolean => modals.length > 0
 export const topModal = (): number | null => modals.at(-1)?.id ?? null
+export const topModalBox = (): HTMLElement | null => modals.at(-1)?.box ?? null
 
 /**
  * Tab inside a dialog: from its last element to its first, Shift+Tab from its first (or the box) to its last; null – the

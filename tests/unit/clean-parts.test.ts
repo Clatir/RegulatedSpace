@@ -162,7 +162,7 @@ function setup(o: Options = {}) {
     const results = items.map((i): PutResult => {
       const r = { path: i.path, id: `q${++moves}`, ...o.put?.(i.path, allowed) }
       if (r.code && r.code !== 'zmienione') return { path: r.path, code: r.code, error: r.error }
-      lying.push({ id: r.id, path: i.path, dir: false, bytes: i.bytes, files: i.files, movedAt: NOW, expired: false, reason: '' })
+      lying.push({ id: r.id, path: i.path, dir: false, bytes: i.bytes, files: i.files, movedAt: Date.now(), expired: false, reason: '' })
       return r
     })
     return ok({ results })
@@ -698,6 +698,25 @@ describe('a part without an answer', () => {
     expect(done!.refused.map((r) => r.code).sort()).toEqual([...Array.from({ length: 7 }, () => 'blad'), 'zostalo', 'zostalo', 'zostalo'])
   })
 
+  it('all the categories together wait two minutes, and not each of them', async () => {
+    let gone = false
+    const t = setup({ dies: () => (gone ? 0 : undefined), unread: () => gone })
+    const ready = await t.measure('temp', 'chrome-cache', 'edge-cache')
+    expect(ready.every((r) => !r.skipped)).toBe(true)
+    gone = true
+    vi.useFakeTimers()
+    const since = Date.now()
+    const work = t.clean.run(t.seenOf(ready), false).then((r) => ({ r, took: Date.now() - since }))
+    await vi.advanceTimersByTimeAsync(20 * 60_000)
+    vi.useRealTimers()
+    const { r, took } = await work
+    expect(took).toBeGreaterThanOrEqual(119_000)
+    expect(took).toBeLessThanOrEqual(125_000)
+    // Nothing of a category that was never sent could have moved.
+    expect(t.puts).toHaveLength(1)
+    expect(r.ok && r.value.map((d) => [unknown(d).length, d.skipped])).toEqual([[2, null], [0, 'Pomocnik nie odpowiada. Spróbuj ponownie za chwilę.'], [0, 'Pomocnik nie odpowiada. Spróbuj ponownie za chwilę.']])
+  })
+
   describe('with a database in it', () => {
     const first = (after: number) => (cmd: string, call: number) => (cmd === 'q.put' && call === 1 ? after : undefined)
     it('the part that had gone comes back to the one that had not', async () => {
@@ -743,6 +762,31 @@ describe('a part without an answer', () => {
       expect(half.lying.map((q) => q.path.split('\\').at(-1)).sort()).toEqual(['b.db', 'b.db-wal'])
       expect(some).toMatchObject({ removed: { files: 39, places: 39 }, moved: { files: 0 } })
       expect(some!.refused.map((x) => x.error).sort()).toEqual([expect.stringMatching(/^Leży w kwarantannie, bo plik „b\.db(-wal)?” z tej samej bazy danych też w niej został\.$/), expect.stringMatching(/^Pomocnik przerwał pracę/)])
+    })
+    it('comes back whole after a „Nie”, and waits whole where nobody has said „Nie”', async () => {
+      const many = Object.fromEntries(Array.from({ length: 39 }, (_, i) => [`a${i}`, file(1)]))
+      const disks: Disk[] = [{ letter: 'C', tree: local({ Temp: { ...many, 'b.db': file(1), 'b.db-wal': file(1) } }) }]
+      const lies = (t: ReturnType<typeof setup>): string[] => t.lying.map((q) => q.path.split('\\').at(-1)!).filter((n) => n.startsWith('b')).sort()
+      const back = setup({ disks, dies: second(1), consent: () => no('zgoda', 'Nie wyrażono zgody.') })
+      const [all] = await back.forGood('temp')
+      expect(back.lying).toEqual([])
+      expect(all).toMatchObject({ skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.', why: 'zgoda', ids: [], refused: [] })
+
+      const waits = setup({ disks, dies: second(1), consent: () => no('zajete', 'Trwa już inna operacja.') })
+      const [some] = await waits.forGood('temp')
+      expect(waits.lying).toHaveLength(41)
+      // What is offered for a second question is what the first one was about.
+      expect(some!.waiting!.map((w) => w.path.split('\\').at(-1)).filter((n) => !n!.startsWith('a'))).toEqual([])
+      expect(some!.waiting).toHaveLength(39)
+      expect(some!.refused.map((x) => [x.path.split('\\').at(-1), x.code, !!x.id]).sort()).toEqual([['b.db', 'zostalo', true], ['b.db-wal', 'zostalo', true]])
+
+      // One that changed on its way never goes back by itself, so neither does the rest of its database, and it is said.
+      const changed = setup({ disks, put: (p) => (p.endsWith('b.db-wal') ? { code: 'zmienione', error: 'Zmieniło się po drodze.' } : undefined), consent: () => no('zgoda', 'Nie wyrażono zgody.') })
+      const [rest] = await changed.forGood('temp')
+      expect(lies(changed)).toEqual(['b.db', 'b.db-wal'])
+      expect(changed.lying).toHaveLength(2)
+      expect(rest).toMatchObject({ skipped: expect.stringMatching(/^Nie wyrażono zgody\. Pliki wróciły na swoje miejsce\. W kwarantannie zostało: b\.db(-wal)?, b\.db(-wal)?\.$/), why: 'zgoda' })
+      expect(rest!.ids).toHaveLength(2)
     })
   })
 })

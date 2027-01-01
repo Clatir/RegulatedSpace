@@ -18,7 +18,7 @@ beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-move-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; network?: boolean; tree?: TestDir; serverLinks?: 'unknown'; exfat?: boolean; netGaps?: string[]; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; volumes?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
+function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null | Promise<Omit<PutResult, 'path'>>; stopPut?: () => void; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; network?: boolean; tree?: TestDir; serverLinks?: 'unknown'; exfat?: boolean; netGaps?: string[]; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; volumes?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: o.tree ?? { filmy: { 'film.mp4': 5 * MB }, 'inny.iso': 3 * MB }, ...(o.network && { header: { ...(o.serverLinks && { serverLinks: o.serverLinks }), volume: { kind: 'network', letter: 'Z', path: 'Z:\\', fs: 'ext4' } } }) }))
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -72,10 +72,11 @@ function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?
     put: async (items, reason) => {
       put.push({ items, reason })
       if (o.results) return { ok: true, value: o.results }
-      const r = o.put?.()
+      const r = await o.put?.()
       if (r && 'ok' in r) return r
       return { ok: true, value: items.map((i) => ({ path: i.path, ...(r ?? { id: 'q1' }) })) }
     },
+    stopPut: async () => o.stopPut?.(),
     bin: async () => (o.bin === null ? { ok: false, error: 'Usługa nie odpowiada.' } : { ok: true, value: { items: (o.bin ?? []) as QuarantineItem[], gaps: [...(o.gaps ?? []), ...(o.netGaps ?? [])], ...(o.netGaps && { netGaps: o.netGaps }) } }),
     programs: async () => ({ folders: o.programs ?? [], whole: !o.blind }),
     pick: async () => 'D:\\Archiwum',
@@ -187,7 +188,7 @@ describe('przenoszenie na inny dysk', () => {
   it('o rzeczy bez numerów z dysku tego komputera (exFAT) mówią braki tego komputera, nie sieci', async () => {
     const zero: HelperReply = { re: 1, ok: true, items: [{ path: 'C:\\filmy', record: 0, seq: 0, bytes: 5 * MB, files: 1, stamp: 's1' }] }
     const original = async (o: Parameters<typeof setup>[0]) => {
-      const t = setup({ exfat: true, measured: zero, put: () => ({ ok: false as const, error: 'Brak odpowiedzi.' }), ...o })
+      const t = setup({ exfat: true, measured: zero, results: [], ...o })
       t.relocate.trust('D:\\Archiwum')
       const r = await t.relocate.move(S, t.node(FILMY), 'D:\\Archiwum')
       return r.ok ? r.value.original : r.error
@@ -196,7 +197,7 @@ describe('przenoszenie na inny dysk', () => {
     expect(await original({ netGaps: ['Dysk Z: nie odpowiada.'] })).toBe('place')
   })
   it('cichy dysk sieciowy nie odbiera pewności co do rzeczy z dysku tego komputera, i odwrotnie', async () => {
-    const failed = { put: () => ({ ok: false as const, error: 'Brak odpowiedzi.' }) }
+    const failed = { results: [] }
     const original = async (o: Parameters<typeof setup>[0], path: string) => {
       const t = setup({ ...failed, ...o })
       t.relocate.trust('D:\\Archiwum')
@@ -267,15 +268,41 @@ describe('przenoszenie na inny dysk', () => {
   it('oryginał zmieniony w ostatniej chwili leży w kwarantannie, a nie na swoim miejscu', async () => {
     expect(await moved({ put: () => ({ id: 'q1', code: 'zmienione', error: 'Rzecz leży w kwarantannie.' }) })).toMatchObject({ ok: true, value: { original: 'changed', why: 'Rzecz leży w kwarantannie.' } })
   })
-  it('bez odpowiedzi kwarantanny pyta ją, co w niej leży, a gdy i tego nie wie, mówi „nie wiadomo”', async () => {
-    const lost = { ok: false as const, code: 'blad', error: 'Pomocnik programu przestał działać.' }
+  it('bez wyniku kwarantanny pyta ją, co w niej leży, a gdy i tego nie wie, mówi „nie wiadomo”', async () => {
+    const lost = { results: [] }
     const there = { path: 'c:\\FILMY', movedAt: Date.now() + 1000 }
-    expect(await moved({ put: () => lost, bin: [there] })).toMatchObject({ value: { original: 'bin', why: null } })
-    expect(await moved({ put: () => lost, bin: [{ path: 'C:\\inne', movedAt: there.movedAt }] })).toMatchObject({ value: { original: 'place', why: lost.error } })
+    expect(await moved({ ...lost, bin: [there] })).toMatchObject({ value: { original: 'bin', why: null } })
+    expect(await moved({ ...lost, bin: [{ path: 'C:\\inne', movedAt: there.movedAt }] })).toMatchObject({ value: { original: 'place' } })
     // The same name went there long ago; that one is not this one.
-    expect(await moved({ put: () => lost, bin: [{ ...there, movedAt: 1 }] })).toMatchObject({ value: { original: 'place' } })
-    expect(await moved({ put: () => lost, bin: null })).toMatchObject({ value: { original: 'unknown', why: lost.error } })
-    expect(await moved({ put: () => lost, gaps: ['Dysk C: nie dał się odczytać.'] })).toMatchObject({ value: { original: 'unknown' } })
+    expect(await moved({ ...lost, bin: [{ ...there, movedAt: 1 }] })).toMatchObject({ value: { original: 'place' } })
+    expect(await moved({ ...lost, bin: null })).toMatchObject({ value: { original: 'unknown' } })
+    expect(await moved({ ...lost, gaps: ['Dysk C: nie dał się odczytać.'] })).toMatchObject({ value: { original: 'unknown' } })
+  })
+  it('gdy kwarantanna nic nie wzięła, nikt nie pyta jej drugi raz: sama już to sprawdziła', async () => {
+    const error = 'Usługa pomocnika nie była gotowa na czas.'
+    expect(await moved({ put: () => ({ ok: false, code: 'blad', error }), bin: null })).toMatchObject({ value: { original: 'place', why: error } })
+  })
+  it('„Przerwij” w czasie oddawania oryginału kończy czekanie na kwarantannę, a nie cudzą pracę', async () => {
+    const stops: string[] = []
+    let asked = (): void => undefined
+    let answer = (): void => undefined
+    const at = new Promise<void>((r) => (asked = r))
+    const why = 'Nie wiadomo, czy ta rzecz jest już w kwarantannie, czy nadal na swoim miejscu.'
+    const t = setup({ put: () => (asked(), new Promise((r) => (answer = () => r({ code: 'nie-wiadomo', error: why })))), stopPut: () => (stops.push('kwarantanna'), answer()) })
+    t.relocate.trust('D:\\')
+    const move = t.relocate.move(S, t.node(FILMY), 'D:\\')
+    await at
+    await t.relocate.stop()
+    expect(await move).toMatchObject({ ok: true, value: { original: 'unknown', why } })
+    expect([stops, t.calls.filter((c) => c[0] === 'move.cancel')]).toEqual([['kwarantanna'], []])
+    // While the files are on their way, the quarantine may be at something else.
+    const copying = setup({ silent: true, stopPut: () => stops.push('cudza') })
+    copying.relocate.trust('D:\\')
+    const first = copying.relocate.move(S, copying.node(FILMY), 'D:\\')
+    await new Promise((r) => setTimeout(r, 5))
+    await copying.relocate.stop()
+    expect(await first).toMatchObject({ code: 'przerwane' })
+    expect(stops).toEqual(['kwarantanna'])
   })
   it('inna rzecz pod tą samą nazwą niż w skanie zostaje: użytkownik jej nie widział', async () => {
     for (const other of [{ record: 4242 }, { seq: 9 }]) {

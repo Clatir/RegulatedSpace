@@ -30,6 +30,7 @@ namespace RegulatedSpace
         public long Number;
         public int Sequence;
         public bool Directory;
+        /// <summary>As a list of its folder would give them.</summary>
         public uint Attributes;
         /// <summary>FILETIME; `Changed` moves with every change of content, rights, names and attributes.</summary>
         public long Created, Written, Changed;
@@ -171,8 +172,9 @@ namespace RegulatedSpace
                     facts.Created = I64(b, valueAt);
                     facts.Written = I64(b, valueAt + 8);
                     facts.Changed = I64(b, valueAt + 16);
-                    // The highest bits are a note of NTFS about its index, gone with the next write of this record.
-                    facts.Attributes = U32(b, valueAt + 0x20) & 0x0FFFFFFF;
+                    // The highest bits are a note of NTFS about its index, gone with the next write of this record. 0x40000 says here
+                    // „has extended attributes”; in a list it would be RECALL_ON_OPEN, so a program Windows has checked looked like a file of a cloud.
+                    facts.Attributes = U32(b, valueAt + 0x20) & 0x0FFBFFFF;
                     if (valueLength < 0x48) break;
                     facts.Security = U32(b, valueAt + 0x34);
                     facts.Usn = I64(b, valueAt + 0x40);

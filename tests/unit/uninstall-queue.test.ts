@@ -239,7 +239,9 @@ describe('kolejka odinstalowania', () => {
     await t.end('b', stays(true))
     t.listed.delete('a')
     await t.q.skipInQueue()
-    expect(await all).toMatchObject({ ok: true, value: [{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }, { id: 'b', state: 'biblioteka' }] })
+    expect(await all).toMatchObject({ ok: true, value: [{ id: 'a', state: 'biblioteka' }, { id: 'b', state: 'biblioteka' }] })
+    await t.q.leftovers('a')
+    expect({ ok: true, value: await t.q.queue() }).toMatchObject({ ok: true, value: [{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }, { id: 'b', state: 'biblioteka' }] })
   })
 
   it('„Zatrzymaj” przy otwartej bibliotece kończy od razu', async () => {
@@ -276,7 +278,7 @@ describe('kolejka odinstalowania', () => {
     await t.end('a', { ok: true, value: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } })
     const r = await all
     expect(t.started).toEqual(['a'])
-    expect(r).toMatchObject({ ok: true, value: [{ state: 'zostal', error: expect.stringContaining('Nie wiadomo, czy jego deinstalator skończył'), result: { waited: false } }, { state: 'pominiety', error: expect.stringMatching(/„Program A” może nadal działać/) }, { state: 'pominiety', error: expect.stringMatching(/„Program A” może nadal działać/) }] })
+    expect(r).toMatchObject({ ok: true, value: [{ state: 'zostal', error: expect.stringContaining('Nie wiadomo, czy jego deinstalator skończył'), result: { waited: false } }, { state: 'pominiety', error: expect.stringMatching(/przestał czekać na deinstalator programu „Program A”/) }, { state: 'pominiety', error: expect.stringMatching(/przestał czekać na deinstalator programu „Program A”/) }] })
     // Off the list already, but its window is still open: the next one would open next to it all the same.
     const more = t.q.uninstallMany(['b', 'c'])
     await settled()
@@ -341,6 +343,45 @@ describe('kolejka odinstalowania', () => {
     t.listed.delete('a')
     await t.q.leftovers('a')
     expect(await t.q.queue()).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }])
+  })
+
+  it('kończy się z ostatnim deinstalatorem, choć foldery wcześniejszego programu trzeba długo mierzyć', async () => {
+    const t = computer(['a', 'b', 'c'])
+    const all = t.q.uninstallMany(['a', 'b', 'c'])
+    await settled()
+    // Its uninstaller says it has ended, and takes the program away while the next one works.
+    await t.end('a', stays())
+    await t.end('b', stays())
+    t.listed.delete('a')
+    let measured!: (r: Outcome<UninstallResult>) => void
+    t.leftovers.mockImplementation(() => new Promise((r) => (measured = r)))
+    await t.end('c', gone())
+    expect(await all).toMatchObject({ ok: true, value: [{ id: 'a', state: 'zostal' }, { id: 'b', state: 'zostal' }, { id: 'c', state: 'odinstalowany' }] })
+    expect(t.q.busy()).toBeNull()
+    // The page asks for it once it has read the list, and what it learns is written into the result.
+    const asked = t.q.leftovers('a')
+    measured(gone('C:\\Dane\\a'))
+    await asked
+    expect(await t.q.queue()).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }, { id: 'b', state: 'zostal' }, { id: 'c', state: 'odinstalowany' }])
+  })
+
+  it.each([
+    ['zainstalowany od nowa pod innym wpisem nie jest w wyniku odinstalowany', ['a', 'b'], 'zostal'],
+    ['którego druga kopia była od początku, jest w wyniku odinstalowany', ['a', 'b', 'a-druga'], 'odinstalowany']
+  ])('program, %s', async (_what, before, state) => {
+    const t = computer(before)
+    const copy = { ...program('a'), id: 'a-druga' }
+    const list = (ids: string[]) => t.names.mockResolvedValue({ ok: true, value: ids.map((id) => (id === 'a-druga' ? copy : program(id))) })
+    list(before)
+    const all = t.q.uninstallMany(['a', 'b'])
+    await settled()
+    await t.end('a', stays())
+    t.listed.delete('a')
+    list(['b', 'a-druga'])
+    await t.end('b', gone())
+    await all
+    await t.q.leftovers('a')
+    expect(await t.q.queue()).toMatchObject([{ id: 'a', state }, { id: 'b', state: 'odinstalowany' }])
   })
 
   it('wynik zostaje do następnej kolejki', async () => {

@@ -7,9 +7,11 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { F } from '@shared/scanFormat'
 import { Tool, type Answer } from '../unit/quarantine-tool'
+import { zrobObraz } from './obrazy'
 import { ATTR, buildCli, Disk, Image, linkData, makeHoles, makeWof, setCompressed, setXattr, TAG } from './parser-obrazy'
 
 interface Facts {
+  attributes: number
   record: number
   seq: number
   dir: boolean
@@ -27,13 +29,13 @@ beforeAll(() => {
 })
 afterAll(() => tool?.remove())
 
-function ask(image: Image, numbers: number[]): Answer {
+function ask(image: Pick<Image, 'file'>, numbers: number[]): Answer {
   const disk = new Disk(image.file)
   const table = disk.mft.map((run) => `${run.lcn}|${run.length}`)
   disk.close()
   return tool.ask({ of: 'records', image: image.file, table, numbers: numbers.map(String) })[0]!
 }
-const read = (image: Image, numbers: number[]): (Facts | null)[] => ask(image, numbers).records as (Facts | null)[]
+const read = (image: Pick<Image, 'file'>, numbers: number[]): (Facts | null)[] => ask(image, numbers).records as (Facts | null)[]
 
 /** Every file and folder of the disk: record, sequence, size on disk and names as in the scan. */
 function same(image: Image): number {
@@ -50,6 +52,27 @@ function same(image: Image): number {
   expect(wrong).toEqual([])
   return nodes.length
 }
+
+describe('what the record says of a cloud', () => {
+  it('a file with an extended attribute may go, one kept only in the cloud may not', () => {
+    const reader = new Image()
+    try {
+      for (const [name, top, cloud] of [['atrybuty', '\\Atrybuty', false], ['chmura', '\\Users\\Test\\OneDrive', true]] as const) {
+        const file = zrobObraz(name)
+        const scan = reader.scanFile(file)
+        const nodes = scan.paths.map((_, i) => i).filter((i) => scan.paths[i]!.startsWith(top) && !scan.names[i]!.startsWith('reparse'))
+        const facts = read({ file }, nodes.map((i) => scan.record[i]!))
+        const why = tool.ask(...facts.map((f, k) => ({ of: 'inside', name: scan.names[nodes[k]!], dir: f!.dir, attributes: f!.attributes, tag: f!.tag }))).map((a) => a.why as string | null)
+        expect(nodes.length).toBeGreaterThan(20)
+        nodes.forEach((i, k) => (cloud ? expect(why[k], scan.paths[i]).toMatch(/chmur/) : expect(why[k], scan.paths[i]).toBeNull()))
+      }
+      // OneDrive, „Zwolnij miejsce”: also without its tag the marks alone are enough, and an extended attribute changes nothing.
+      for (const attributes of [0x401620, 0x501620, 0x541620]) expect(tool.ask({ of: 'inside', name: 'x.docx', attributes })[0]!.why, attributes.toString(16)).toMatch(/chmur/)
+    } finally {
+      reader.remove()
+    }
+  })
+})
 
 describe('record of one file', () => {
   it('has the size the scan gives: streams, holes, compression, WOF, links and many names', () => {

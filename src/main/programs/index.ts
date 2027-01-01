@@ -291,11 +291,11 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
   }
   const leftoversAfter = (gone: ProgramEntry): Promise<Left> => watched(gone.id, (mine) => lookAfter(gone, mine))
 
-  /** None of the folders is offered until somebody asks. */
+  /** None of the folders is offered until somebody asks. On view until long after the uninstaller ended, so it says only what stays true. */
   const unendedOf = (program: ProgramEntry): Pick<UninstallResult, 'waited' | 'leftovers' | 'gaps' | 'recheck'> => ({
     waited: false,
     leftovers: [],
-    gaps: [`Nie wiadomo, czy deinstalator programu „${program.name}” skończył. Może nadal działać, więc foldery, które po nim zostały, nie były jeszcze sprawdzane.`],
+    gaps: [`RegulatedSpace przestał czekać na deinstalator programu „${program.name}”, więc nie sprawdził jeszcze folderów, które po nim zostały. Jeśli okno deinstalatora jest otwarte, najpierw w nim dokończ.`],
     recheck: true
   })
 
@@ -317,7 +317,8 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
         if (no.code !== 'agent') return no
         open.set(id, program)
         unended.add(id)
-        return { ...no, error: `${no.error} Nie wiadomo, czy deinstalator programu „${program.name}” się skończył. Jego okno może być nadal otwarte.` }
+        // It stays in the row of the queue, so only what will be true later as well.
+        return { ...no, error: `${no.error} RegulatedSpace przestał czekać na deinstalator programu „${program.name}”, więc nie wie, czy skończył. Jeśli jego okno jest otwarte, dokończ w nim.` }
       }
       const gone = r.gone === true
       const unsure = r.waited === false

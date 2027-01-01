@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { otherVolumes, sampleScan } from '../helpers/sampleScan'
 import { launch, test } from './app'
+import { toastsBesideWindow, TWO_LOST, twoErrors } from './toasts'
 
 /** A picture for a look by eye, only when asked for: RS_SHOTS=<folder>. */
 const shot = async (page: Page, name: string): Promise<void> => {
@@ -184,13 +185,15 @@ test('folder, którego los jest nieznany, schodzi z listy do usunięcia', async 
 })
 
 test('przeglądarka: jej profil jest na liście niezaznaczony, z ostrzeżeniem o hasłach, a pytanie jest tylko przed „Usuń trwale”', async () => {
-  const env = computer({ RS_FAKE_BROWSER: '1' })
+  const env = computer({ RS_FAKE_BROWSER: '1', ...TWO_LOST })
   // Paths are joined with a backslash, which on Linux is a letter of the name like any other.
   const local = `${env.LOCALAPPDATA}\\AppData\\Local`
   mkdirSync(join(local, 'Google'), { recursive: true })
   mkdirSync(join(`${local}\\Google`, 'Chrome'), { recursive: true })
   const { app, page, errors } = await openPrograms({ ...env, LOCALAPPDATA: local })
   await small(app)
+  await twoErrors(page)
+  await page.getByTestId('nav-programs').click()
   await row(page, 'Google Chrome').click()
   await page.getByTestId('program-uninstall').click()
   await page.getByTestId('uninstall-confirm').click()
@@ -208,10 +211,12 @@ test('przeglądarka: jej profil jest na liście niezaznaczony, z ostrzeżeniem o
   await expect(ask.getByRole('button', { name: 'Anuluj' })).toBeFocused()
   await shot(page, 'programy-przegladarka-pytanie')
   await shotBig(app, page, 'programy-przegladarka-pytanie')
+  // A window over a window: the messages lie beside both.
+  await toastsBesideWindow(app, page, 'dymek-okno-w-oknie')
   await ask.getByRole('button', { name: 'Anuluj' }).click()
   await done.getByTestId('leftovers-move').click()
   await expect(ask).toHaveCount(0)
-  await expect(toasts(page)).toContainText('Przeniesiono do kwarantanny: „Chrome”')
+  await expect(toasts(page).last()).toContainText('Przeniesiono do kwarantanny: „Chrome”')
   expect(errors).toEqual([])
   await app.close()
 })
@@ -250,8 +255,7 @@ test('„Nie czekaj dalej” kończy samo czekanie, a folderów bez pomiaru nie 
   await shot(page, 'programy-nie-czekaj')
   await page.getByTestId('stop-waiting').click()
   const done = page.getByTestId('finished-dialog')
-  await expect(done).toContainText('Deinstalator programu „Stary Odtwarzacz” może nadal działać')
-  await expect(done).toContainText('Nie wiadomo, czy deinstalator skończył')
+  await expect(done).toContainText('Nie wiadomo, czy deinstalator programu „Stary Odtwarzacz” skończył')
   await expect(strip).toHaveCount(0)
   await shot(page, 'programy-nie-wiadomo')
   await done.getByRole('button', { name: 'Zamknij' }).click()

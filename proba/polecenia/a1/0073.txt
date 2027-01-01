@@ -1,0 +1,11 @@
+klik 1330 225
+tekst DiagTrack
+czekaj 2
+klik 400 298
+czekaj 2
+klik 230 828
+czekaj 5
+zrzut
+klik 825 611
+czekaj 4
+zrzut

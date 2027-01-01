@@ -1,0 +1,8 @@
+> limit 150  [0.0 s]
+> ps "node: $((Get-Process node -ea 0).Count)"; gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0,[Math]::Min(200,$_.Length)) } …  [17.2 s]
+node: 0
+    at async main (file:///C:/pomiar/zad.mjs:292:11)
+06:36:06.855 === KONIEC
+{"rodzaj":"osobne","plikow":10000,"bajtow":66552696,"ms":7581}
+"C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe"
+> spokoj 10  [1.2 s]

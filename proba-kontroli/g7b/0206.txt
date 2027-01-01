@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\t1-test.txt -Tail 1  [0.1 s]
+KONIEC 0

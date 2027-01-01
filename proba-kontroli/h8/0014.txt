@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps Get-Process chodz* | % { "$($_.Id) $($_.Name) cpu $($_.CPU)"; Stop-Process $_ -Force } …  [4.1 s]
+2028 chodz-s3 cpu 369.640625
+chodz-s3.exe
+narz.exe
+zadania-s2.exe
+zadaniar.exe
+MsMpEng 941
+System 701
+svchost 655
+TiWorker 517
+wuaucltcore 253

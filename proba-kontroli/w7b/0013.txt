@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> ps gc "C:\ProgramData\RegulatedSpace Test\log\service.log" -Encoding UTF8 | select -last 40  [0.3 s]
+[błędy] gc : Cannot find path 'C:\ProgramData\RegulatedSpace Test\log\service.log' because it does not exist.
+At C:\ProgramData\proba-s.ps1:2 char:1
++ gc "C:\ProgramData\RegulatedSpace Test\log\service.log" -Encoding UTF ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\ProgramData\...log\service.log:String) [Get-Content], ItemNotFoundEx 
+   ception
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+> ps gc C:\rs\kg-test.txt -Encoding UTF8 | select -last 4; gci T:\ -Force |  [0.2 s]
+[błędy] At C:\ProgramData\proba-s.ps1:2 char:71
++ ... c C:\rs\kg-test.txt -Encoding UTF8 | select -last 4; gci T:\ -Force |
++                                                                          ~
+An empty pipe element is not allowed.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : EmptyPipeElement

@@ -1,0 +1,26 @@
+> klik 894 241  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 72 255  [0.4 s]
+> czekaj 4  [4.0 s]
+> klik 327 93  [0.4 s]
+> czekaj 3  [3.0 s]
+> klik 600 166  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> klik 240 93  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 400 256  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1098 822  [0.3 s]
+> czekaj 6  [6.0 s]
+> spokoj 60  [1.7 s]
+> klik 327 93  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 600 166  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> ps "w D:\Duzo2: " + @([IO.Directory]::EnumerateFiles('D:\Duzo2','*','AllDirectories')).Count; & C:\ProgramData\dowod\ile.ps1; gc C:\ProgramData\Regulated …  [2.4 s]
+w D:\Duzo2: 24610
+brak folderu kwarantanny na D:
+{"id":"b25cb2c138a34f9ba9f527146bb06755","at":1798768079615,"what":"usuniecie","summary":"UsuniÄ™to tylko czÄ™Ĺ›Ä‡, reszta zostaĹ‚a w kwarantannie: Duzo2","path":"D:\\Duzo2","files":30000,"bytes":245760000,"ok":false,"item":"052b9ea3da064353ab7b117f189d03fb"}
+{"id":"fb9fc8d038e94fd9a043d1a1d025eb51","at":1798768117567,"what":"przywrocenie","summary":"PrzywrĂłcono z kwarantanny: Duzo2","path":"D:\\Duzo2","files":30000,"bytes":245760000,"ok":true,"item":"052b9ea3da064353ab7b117f189d03fb"}

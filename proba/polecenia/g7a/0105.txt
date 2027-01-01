@@ -1,0 +1,2 @@
+bez-zrzutu
+ps $n="TiWorker","TrustedInstaller","MsMpEng","MpCmdRun","CompatTelRunner","SearchIndexer","defrag","ngen","mscorsvw","DismHost"; $a=(Get-Process $n -ea 0|measure CPU -sum).Sum; Start-Sleep 20; $b=(Get-Process $n -ea 0|measure CPU -sum).Sum; "RUCH $([math]::Round($b-$a,1))"

@@ -1221,15 +1221,13 @@ test('lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek 
   broken[was.length >> 1]! ^= 1
   const users = (path: string): string => ps(`icacls '${path}' /grant '*S-1-5-32-545:(OI)(CI)M'`)
   const strange = `${HOLD}\\${'a'.repeat(32)}`
-  let more: string[] = []
+  let more: string[] = [], lone = ''
   // What is done, and how many places have to be opened after it: the file with two names is counted every time.
   const steps: [string, () => unknown, number, number][] = [
     ['nic', () => undefined, 0, 1],
     ['atrybuty opisu', () => ps(`(Get-Item -Force '${meta}').Attributes = 'Hidden'; (Get-Item -Force '${meta}').Attributes = 'Normal'`), 1, 1],
     ['podmieniony bajt opisu', () => writeFileSync(meta, broken), 1, 2],
     ['opis jak był', () => writeFileSync(meta, was), 1, 1],
-    ['rzecz zabrana z wpisu', () => renameSync(`${entry}\\item`, `${aside}\\item`), 1, 2],
-    ['rzecz z powrotem we wpisie', () => renameSync(`${aside}\\item`, `${entry}\\item`), 1, 1],
     ['rzecz zabrana z grupy', () => renameSync(itemOf(v.group[7]!), `${aside}\\siódma`), 1, 30],
     ['rzecz z powrotem w grupie', () => renameSync(`${aside}\\siódma`, itemOf(v.group[7]!)), 1, 1],
     ['coś obcego w grupie', () => writeFileSync(`${group}\\item\\obcy.txt`, 'obcy'), 1, 32],
@@ -1243,6 +1241,9 @@ test('lista z pamięci jest taka jak z pełnego odczytu, cokolwiek i ktokolwiek 
     ['obcy folder znika', () => rmSync(strange, { recursive: true }), 0, 1],
     ['dużo obcych zmian obok', () => files(aside, 500).forEach((p) => rmSync(p)), 0, 1],
     ['nowa rzecz', async () => (more = await put(files(`${aside}`, 1, 'nowa'))), 1, 1],
+    ['druga nowa rzecz', async () => (lone = (await put(files(aside, 1, 'zabierana')))[0]!), 1, 1],
+    // An entry without its thing says nothing any more, and goes.
+    ['rzecz zabrana z wpisu', () => renameSync(`${HOLD}\\${lone}\\item`, `${aside}\\zabrana`), 1, 1],
     ['nowa grupa', async () => more.push(...(await put(files(aside, 12, 'nowe')))), 1, 1],
     ['powrót jednej z grupy', () => back([v.group[0]!]), 1, 1],
     ['powrót osobnych', () => back([v.file, more.shift()!]), 0, 1],
@@ -1389,7 +1390,9 @@ test('nieznana wersja listy i różnica, która się nie mieści, dają zwykłą
   expect(unknown).not.toHaveProperty('since')
   for (const args of [{ since: 'x' }, { since: 5 }, { since: `${'f'.repeat(31)}F` }, { since: first.version, offset: 1 }]) expect(await pipe.ask('q.list', { offset: 0, ...args }, LONG), JSON.stringify(args)).toMatchObject({ ok: false, code: 'argument' })
 
-  const ids = await put(files(dir, 1000, 'n'.repeat(60)))
+  const paths = files(dir, 1000, 'n'.repeat(60))
+  // More letters than one order may have, and than one answer.
+  const ids = [...(await put(paths.slice(0, 500))), ...(await put(paths.slice(500)))]
   const all = (await good('q.list', { offset: 0, since: first.version })) as unknown as Page & Difference
   expect(all).not.toHaveProperty('since')
   expect(all).not.toHaveProperty('changed')
@@ -1400,7 +1403,8 @@ test('nieznana wersja listy i różnica, która się nie mieści, dają zwykłą
   expect(next.version).toBe(all.version)
   await back([ids[0]!])
   for (let i = 0; i < 2; i++) expect(await good('q.list', { offset: 0, since: all.version })).toMatchObject({ since: all.version, changed: [], gone: [ids[0]], total: 999 })
-  await back(ids.slice(1))
+  await back(ids.slice(1, 500))
+  await back(ids.slice(500))
   await nothing()
 })
 

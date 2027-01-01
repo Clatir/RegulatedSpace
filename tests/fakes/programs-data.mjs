@@ -138,7 +138,7 @@ export function createProgramsData(env, tell = () => undefined) {
     note('usuniecie', 'Usuwanie przerwano w połowie.', { at: ago(7), path: 'C:\\Gry\\Stara gra', files: 9721, bytes: 76 * MB, ok: false, stayed: { files: 20_279, bytes: 158 * MB } })
     note('usuniecie', 'Usuwanie przerwano w połowie.', { at: ago(8), path: 'C:\\Gry\\Druga gra', ok: false, stayed: null })
     note('czyszczenie', 'Opróżniono Kosz na dyskach C: i D:.', { at: ago(9), bytes: gb(1.1) })
-    note('czyszczenie', 'Posprzątano składniki Windowsa na dysku C:. Windows jeszcze pracował.', { at: ago(10) })
+    note('czyszczenie', 'Posprzątano składniki Windowsa na dysku C:. Windows jeszcze pracował.', { at: ago(10), unsized: true })
     note('przeniesienie', 'Plik jest otwarty w innym programie.', { at: ago(4), path: 'C:\\Users\\Test\\Documents\\arkusz.xlsx', files: 1, bytes: 2 * MB, ok: false })
     journal.sort((a, b) => b.at - a.at)
   }

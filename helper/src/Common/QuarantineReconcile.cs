@@ -16,6 +16,25 @@ namespace RegulatedSpace
         static readonly HashSet<string> Right = new HashSet<string>();
 
         /// <summary>
+        /// A program that was ended, and no loss of power, leaves what it did in the memory of Windows: a line on another disk could
+        /// outlive it. So that disk is waited for, once, and only when there is a line to write.
+        /// </summary>
+        sealed class Disks
+        {
+            readonly Dictionary<QuarantineStore, bool> settled = new Dictionary<QuarantineStore, bool>();
+
+            public bool Settled(QuarantineStore s, QuarantineEntry e, string mark)
+            {
+                lock (settled)
+                {
+                    bool done;
+                    if (!settled.TryGetValue(s, out done)) settled[s] = done = QuarantineJournal.On(s.Volume.Device) || QuarantineJournal.Settled(e, mark);
+                    return done;
+                }
+            }
+        }
+
+        /// <summary>
         /// The caller holds the lock. Every entry is opened, so with many of them this takes seconds. `others` = another program may
         /// have held it since the last time.
         /// </summary>
@@ -31,6 +50,7 @@ namespace RegulatedSpace
             // What is there stays as it is until a later time; only the rights come back.
             catch (IOException e) { Log.Warn("dziennik: " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("dziennik: " + e.Message); }
+            Disks disks = new Disks();
             // Most of it is waiting for the disk, and nothing of one entry depends on another.
             using (QuarantineJournal.Many())
             using (QuarantineTables tables = new QuarantineTables())
@@ -40,7 +60,7 @@ namespace RegulatedSpace
                     try
                     {
                         all[i].Key.Mend(id);
-                        if (journal != null) One(all[i].Key, id, journal, tables);
+                        if (journal != null) One(all[i].Key, id, journal, tables, disks);
                     }
                     catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
                     catch (IOException e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
@@ -89,22 +109,22 @@ namespace RegulatedSpace
             catch (Exception e) { Log.Error("porządek po kwarantannie: " + e.Message); }
         }
 
-        static void One(QuarantineStore s, string id, QuarantineTold journal, QuarantineTables tables)
+        static void One(QuarantineStore s, string id, QuarantineTold journal, QuarantineTables tables, Disks disks)
         {
             using (QuarantineEntry e = s.Open(id))
             {
                 if (e == null || e.State == QuarantineState.Unknown) return;
                 if (e.State != QuarantineState.NotMoved && e.Meta != null)
                 {
-                    if (!Whole(s, e, journal)) return;
-                    if (e.State == QuarantineState.PartlyPurged) Partly(s, e, journal, tables);
+                    if (!Whole(s, e, journal, disks)) return;
+                    if (e.State == QuarantineState.PartlyPurged) Partly(s, e, journal, tables, disks);
                 }
                 if (!e.Kept) s.Clear(e);
             }
         }
 
         /// <summary>The line about all of the thing: that it came, went back or is gone. false = there should be one and it could not be written.</summary>
-        static bool Whole(QuarantineStore s, QuarantineEntry e, QuarantineTold journal)
+        static bool Whole(QuarantineStore s, QuarantineEntry e, QuarantineTold journal, Disks disks)
         {
             string what = e.State == QuarantineState.Restored ? QuarantineJournal.Restored : e.State == QuarantineState.Purged ? QuarantineJournal.Purged : QuarantineJournal.Moved;
             if (journal.Says(what, e.Id)) return true;
@@ -119,22 +139,28 @@ namespace RegulatedSpace
                 // Only a thing that lay there in part has numbers of its own in the mark.
                 if (Json.Has(mark, "files")) sum = QuarantineSum.From(mark);
             }
+            if (!disks.Settled(s, e, what == QuarantineJournal.Restored ? QuarantineMeta.Restoring : what == QuarantineJournal.Purged ? QuarantineMeta.Purging : QuarantineMeta.File)) return false;
             if (!QuarantineJournal.TryAdd(what, e.Id, s.Volume.Letter + ":" + path, sum, what == QuarantineJournal.Moved ? e.Meta.MovedAtMs : Tickets.NowMs(), what == QuarantineJournal.Purged ? e.Meta.MovedAtMs : 0)) return false;
+            QuarantinePoints.At("reconcile.journal");
             Log.Info("dziennik uzupełniony po przerwaniu: " + what + " " + e.Id);
             if (e.Kept && QuarantineSeal.Unfinished(e.Id)) Log.Warn("wpis kwarantanny " + e.Id + ": przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora");
             return true;
         }
 
         /// <summary>A removal that was cut off before it could say how much is gone.</summary>
-        static void Partly(QuarantineStore s, QuarantineEntry e, QuarantineTold journal, QuarantineTables tables)
+        static void Partly(QuarantineStore s, QuarantineEntry e, QuarantineTold journal, QuarantineTables tables, Disks disks)
         {
             lock (Right) if (Right.Contains(e.Id)) return;
             QuarantineSum now = tables.Sum(s, e), gone;
             if (journal.Owes(e.Id, Before(e), now, out gone))
             {
+                if (!disks.Settled(s, e, QuarantineMeta.Purging)) return;
                 if (!QuarantineJournal.TryAddPartly(e.Id, s.Volume.Letter + ":" + e.Meta.Path, gone, now)) return;
+                QuarantinePoints.At("reconcile.journal");
                 Log.Info("dziennik uzupełniony po przerwanym usuwaniu: " + e.Id);
             }
+            // Not counted this time: what went since the last line is still to be told.
+            else if (now == null) return;
             lock (Right) Right.Add(e.Id);
         }
 

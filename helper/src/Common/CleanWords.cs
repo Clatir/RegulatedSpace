@@ -34,8 +34,5 @@ namespace RegulatedSpace
 
         /// <summary>What Windows has not finished has not failed: only the summary says that it still works.</summary>
         public static bool Well(int code) { return code == ExitCode.Ok || code == ExitCode.StillWorking; }
-
-        /// <summary>false = it ended before any tool of Windows was started, so there is nothing to put into the journal.</summary>
-        public static bool Worked(int code) { return code != ExitCode.NoTool && code != ExitCode.ToolBusy && code != ExitCode.SelectionLeft; }
     }
 }

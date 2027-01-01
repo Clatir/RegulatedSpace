@@ -95,7 +95,7 @@ namespace RegulatedSpace.QuarantineCli
                     Refusal why = QuarantineTold.Absent(q["lines"] == null ? null : new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), delegate(string path) { return Json.Bool(q, "others", false); });
                     a.Set("code", why.Code).Set("text", why.Message);
                     break;
-                case "cleaned": a.Set("asked", CleanWords.Asked(Json.Str(q, "kind"), Texts(q, "letters"))).Set("text", CleanWords.Done(Json.Str(q, "kind"), Texts(q, "letters"), (int)Json.Long(q, "exit", 0))).Set("worked", CleanWords.Worked((int)Json.Long(q, "exit", 0))).Set("ok", CleanWords.Well((int)Json.Long(q, "exit", 0))); break;
+                case "cleaned": a.Set("asked", CleanWords.Asked(Json.Str(q, "kind"), Texts(q, "letters"))).Set("text", CleanWords.Done(Json.Str(q, "kind"), Texts(q, "letters"), (int)Json.Long(q, "exit", 0))).Set("ok", CleanWords.Well((int)Json.Long(q, "exit", 0))); break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }
@@ -118,7 +118,7 @@ namespace RegulatedSpace.QuarantineCli
             a.Set("why", Json.Bool(q, "back", false) ? rules.SystemReason(p.Rest) : rules.Reason(p.Rest, Json.Bool(q, "dir", false)));
         }
 
-        static object Sum(QuarantineSum s) { return s == null ? null : s.Into(new JObj()); }
+        static object Sum(QuarantineSum s) { return s == null ? null : s.Whole(new JObj()).Set("nothing", s.Nothing).Set("onlyNames", s.OnlyNames); }
 
         static void Told(QuarantineTold told, string item, Dictionary<string, object> q, JObj a)
         {

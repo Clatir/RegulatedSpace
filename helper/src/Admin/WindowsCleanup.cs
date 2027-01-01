@@ -43,21 +43,24 @@ namespace RegulatedSpace
             else letters.Add(Places.SystemDrive.Substring(0, 1));
             long before = Free(letters);
             int code = ExitCode.Unexpected, most = CleanTickets.WaitSeconds(t.Body);
+            bool worked = false;
+            Action begun = delegate() { worked = true; };
             try
             {
-                if (t.Kind == CleanTickets.Bin) code = EmptyBins(bins, sid);
-                else if (t.Kind == CleanTickets.OldWindows) code = RemoveOldWindows(letters[0], most);
-                else code = CleanComponents(most);
+                if (t.Kind == CleanTickets.Bin) code = EmptyBins(bins, sid, begun);
+                else if (t.Kind == CleanTickets.OldWindows) code = RemoveOldWindows(letters[0], most, begun);
+                else code = CleanComponents(most, begun);
             }
             finally
             {
                 long after = Free(letters);
                 // Something else may have been writing meanwhile: less space than before says nothing about the cleaning.
                 // And while Windows is still at it, the number is not yet the one that was won.
-                long? freed = code != ExitCode.StillWorking && before >= 0 && after >= before ? after - before : (long?)null;
+                long? freed = worked && code != ExitCode.StillWorking && before >= 0 && after >= before ? after - before : (long?)null;
                 if (freed != null) CleanTickets.SaveFreed(t.Id, freed.Value);
                 Log.Info(t.Kind + ": kod " + code + ", wolne przed " + before + ", po " + after);
-                if (CleanWords.Worked(code)) CleanJournal.Add(t.Id, t.Kind, letters, freed, code);
+                // The exit code does not tell it: a tool that Windows could not start ends as one that failed half way.
+                if (worked) CleanJournal.Add(t.Id, t.Kind, letters, freed, code);
             }
             return code;
 #endif
@@ -76,20 +79,21 @@ namespace RegulatedSpace
             return sum;
         }
 
-        static int CleanComponents(int most)
+        static int CleanComponents(int most, Action begun)
         {
-            int code = Programs.CleanComponents(most);
+            int code = Programs.CleanComponents(most, begun);
             if (code == Programs.StillWorking) return ExitCode.StillWorking;
             if (code == 0 || code == RestartNeeded) return ExitCode.Ok;
             Log.Error("dism: " + code);
             return ExitCode.ToolFailed;
         }
 
-        static int EmptyBins(List<BinOfDisk> bins, string sid)
+        static int EmptyBins(List<BinOfDisk> bins, string sid, Action begun)
         {
             int left = 0;
             foreach (BinOfDisk b in bins)
             {
+                begun();
                 try { RecycleBin.Empty(b.Letter); }
                 catch (IOException e) { Log.Error(e.Message); }
                 left += RecycleBin.Things(b.Letter, sid);
@@ -119,7 +123,7 @@ namespace RegulatedSpace
             return true;
         }
 
-        static int RemoveOldWindows(string letter, int most)
+        static int RemoveOldWindows(string letter, int most, Action begun)
         {
             using (RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
             using (RegistryKey k = root.OpenSubKey(Handler, true))
@@ -129,7 +133,7 @@ namespace RegulatedSpace
                 if (!DropSelection(root)) return ExitCode.SelectionLeft;
                 k.SetValue(Value, 2, RegistryValueKind.DWord);
                 int code;
-                try { code = Programs.DiskCleanup(Selection, most, delegate() { return !CleanTickets.HasOldWindows(letter); }); }
+                try { code = Programs.DiskCleanup(Selection, most, delegate() { return !CleanTickets.HasOldWindows(letter); }, begun); }
                 finally { k.DeleteValue(Value, false); }
                 if (code == Programs.StillWorking) return ExitCode.StillWorking;
                 if (code != 0) Log.Warn("cleanmgr: " + code);

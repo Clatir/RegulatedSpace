@@ -1,0 +1,16 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 14 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [0.2 s]
+03:47:42.716 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"dll","ms":463,"suma":"138 667 pozycji i 13 554 dalsze nazwy, razem na dysku 33,8 GB. Miejsce dalszych nazw liczy się przy głównej nazwie pliku. Lista pokazuje 5 000 największych."}
+03:47:44.187 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"RegulatedSpace","ms":382,"suma":"8 pozycji, razem na dysku 544 MB."}
+03:47:45.813 WYNIK {"op":"szukanie-w-skanie","dysk":"C","tekst":"*.png","ms":558,"suma":"140 516 pozycji i 4 188 dalszych nazw, razem na dysku 647 MB. Miejsce dalszych nazw liczy się przy głównej nazwie pliku. Lista pokazuje 5 000 największych."}
+03:47:45.813 === widoki:C:1
+03:47:49.983 WYNIK {"op":"widoki-skanu","dysk":"C","Foldery":13,"Mapa":12,"Największe pliki":6,"Małe pliki":126,"Rodzaje":8}
+03:47:49.995 === listy:1
+03:47:56.495 cisza po 2528 ms
+03:48:28.185 WYNIK {"op":"listy-pierwszy-raz","zimno":false,"programy":60,"co-zamula":9,"startup":1,"tasks":2127,"services":5377,"addons":242,"live":2276,"diagnosis":655,"sensors":29}
+03:48:28.185 === start:1
+03:48:33.297 cisza po 2515 ms
+03:48:35.271 WYNIK {"op":"start-programu","zimno":false,"ms":1965}
+03:48:35.271 === KONIEC
+03:49:49.307 === przenies:pliczek:D:C:1
+03:49:52.454 cisza po 2512 ms
+> bez-zrzutu   [0.0 s]

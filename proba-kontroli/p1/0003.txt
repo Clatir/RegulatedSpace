@@ -1,0 +1,6 @@
+> limit 180  [0.0 s]
+> ps $ProgressPreference='SilentlyContinue' …  [4.7 s]
+suma zgodna: True
+> psu $t=[Diagnostics.Stopwatch]::StartNew(); $p=Start-Process C:\pomiar\RegulatedSpace-Setup.exe -ArgumentList '/S' -PassThru -Wait; "instalacja kod $($p.E …  [24.0 s]
+instalacja kod 0 16 s
+v26.15.1

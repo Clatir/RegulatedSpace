@@ -1,0 +1,32 @@
+> bez-zrzutu   [0.0 s]
+> limit 90  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\baza.ps1') | Out-Null …  [3.9 s]
+360
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [2.8 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb2.ps1') | Out-Null …  [2.5 s]
+1066
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Przod.cs') | Out-Null …  [2.2 s]
+2054
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Narz.cs') | Out-Null …  [2.2 s]
+26261
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [2.2 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skan.mjs') | Out-Null …  [2.2 s]
+3852
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\skroty.mjs') | Out-Null …  [2.5 s]
+2699
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\dwa.mjs') | Out-Null …  [2.5 s]
+1662
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zad2.mjs') | Out-Null …  [2.5 s]
+975
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\la-bez.patch') | Out-Null …  [2.5 s]
+126250
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\la-raz.patch') | Out-Null …  [2.5 s]
+126493
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\la-nizej.patch') | Out-Null …  [2.5 s]
+126954
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bieg-start.ps1') | Out-Null …  [2.2 s]
+967
+> psu! Remove-Item C:\rs\out-start.txt -ErrorAction Ignore; Start-Process cmd -WindowStyle Hidden -ArgumentList '/c powershell -NoProfile -ExecutionPolicy By …  [8.2 s]
+ruszylo

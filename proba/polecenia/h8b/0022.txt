@@ -1,0 +1,2 @@
+bez-zrzutu
+psu! Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'bieg-sumy2|dwa.mjs|skan.mjs|przod.exe' -and $_.ProcessId -ne $PID } | % { "$($_.ProcessId) $($_.Name)"; Stop-Process -Id $_.ProcessId -Force -EA 0 }; Get-Process rs-agent -EA 0 | Stop-Process -Force

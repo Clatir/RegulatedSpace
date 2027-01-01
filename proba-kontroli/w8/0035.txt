@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.3 s]
+2432
+> ps $d=(Get-ChildItem C:\rs\ud-s6\scans\*.rss.zst | sort Length -Descending)[0].FullName; $d …  [9.7 s]
+C:\rs\ud-s6\scans\9d470bc0-a967-431e-82e5-0e1f8de846e3.rss.zst
+132 149314624 149314624
+4 MB pierwszy 147 mediana 143
+dokladnie pierwszy 137 mediana 137
+
+132 149314624 149314624
+4 MB pierwszy 141 mediana 141
+dokladnie pierwszy 138 mediana 137
+
+132 149314624 149314624
+4 MB pierwszy 142 mediana 142
+dokladnie pierwszy 137 mediana 137

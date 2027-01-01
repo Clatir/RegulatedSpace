@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\m6-test.txt -Encoding utf8 | Select-String "ok|x  |passed|failed|KONIEC|czekanie|punkt" | Select-Object -Last 30 | Out-String -Width 220  [0.2 s]
+
+  ok  1 tests\windows\quarantine.spec.ts:339:1 › folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy (2.1s)
+  ok  2 tests\windows\quarantine.spec.ts:383:1 › pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z drugą nazwą gdzie indziej (2.0s)
+  ok  3 tests\windows\quarantine.spec.ts:481:1 › wiele plików otwartych naraz nie zatrzymuje przenoszenia na minuty, a wolne idą (2.7s)
+  ok  4 tests\windows\quarantine.spec.ts:1978:1 › plik, którego druga nazwa została poza kwarantanną: pytanie mówi o tym od razu, a odmowa powrotu nie zwala na kwarantannę (14.3s)
+  ok  5 tests\windows\quarantine.spec.ts:2771:1 › przerwany w środku folder leży dalej w części, której nie zdążył usunąć (5.2s)
+  ok  6 tests\windows\quarantine.spec.ts:3027:1 › wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zależy, w swojej kolejności (2.4s)
+  ok  7 tests\windows\quarantine.spec.ts:3069:1 › wiele rzeczy naraz przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz (2.9s)
+  ok  8 tests\windows\quarantine.spec.ts:3085:1 › po przerwanym rs-admin następne przenoszenie najpierw sprząta, choć przed chwilą wszystko było przejrzane (1.6s)
+q.put, punkt 200: w kwarantannie 14, na miejscu 66, w połowie 1
+q.put, punkt 330: w kwarantannie 29, na miejscu 51, w połowie 3
+q.restore, punkt 150: w kwarantannie 52, na miejscu 28, w połowie 1
+q.restore, punkt 260: w kwarantannie 39, na miejscu 41, w połowie 1
+  ok  9 tests\windows\quarantine.spec.ts:3173:1 › usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała (4.8s)

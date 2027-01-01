@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps schtasks /end /tn rs-testy-m5 | Out-Null …  [0.3 s]
+konczy 3968 cmd.exe
+konczy 7188 node.exe
+  ok 10 tests\windows\quarantine.spec.ts:587:1 › straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury (10.6s)
+dowiązania: 6 odmów w 1136 ms
+  ok 11 tests\windows\quarantine.spec.ts:642:1 › program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a dowiązanie do sieci nikogo nie zatrzymuje (13.1s)

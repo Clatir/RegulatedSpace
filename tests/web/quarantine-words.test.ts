@@ -51,7 +51,8 @@ describe('the journal', () => {
   })
   it('an empty folder takes 0 B, and „nie wiadomo” is only for what nobody counted (K1)', () => {
     for (const what of ['przeniesienie', 'przywrocenie', 'usuniecie'] as const) expect(journalRoom(entry({ what, files: 0, bytes: 0 })), what).toBe('0\u00a0B')
-    for (const what of ['odinstalowanie', 'czyszczenie'] as const) expect(journalRoom(entry({ what, files: 0, bytes: 0 })), what).toBe('nie wiadomo')
+    // Windows is asked how much a cleaning won: 0 is what it said, and no answer has a word of its own.
+    for (const unsized of [true, undefined]) expect(journalRoom(entry({ what: 'czyszczenie', files: 0, bytes: 0, ...(unsized && { unsized }) }))).toBe(unsized ? 'nie wiadomo' : '0\u00a0B')
     for (const unsized of [true, false]) expect(journalRoom(entry({ what: 'przywrocenie', files: 0, bytes: 0, unsized }))).toBe(unsized ? 'nie wiadomo' : '0\u00a0B')
     expect(journalRoom(entry({ what: 'czyszczenie', files: 0, bytes: 1.1 * 1024 ** 3 }))).toBe('1,1\u00a0GB')
   })

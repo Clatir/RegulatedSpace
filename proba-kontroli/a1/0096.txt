@@ -1,0 +1,59 @@
+> host date; ls -la --time-style=full-iso $DYSKI/nas/Kopie $DYSKI/nas/Kopie/*; smbstatus 2>/dev/null | head -40; tail -20 /var/log/samba/log.smbd  [0.0 s]
+Fri Jan  1 02:15:56 UTC 2027
+/proba/nas/Kopie:
+total 16
+drwxr-xr-x  3 nas root 4096 2027-01-01 02:14:02.000280983 +0000 .
+drwxr-xr-x  6 nas root 4096 2027-01-01 02:12:37.729579305 +0000 ..
+drwxrwxr-x+ 3 nas nas  4096 2027-01-01 02:14:02.036246072 +0000 ~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp
+
+/proba/nas/Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp:
+total 28
+drwxrwxr-x+ 3 nas nas  4096 2027-01-01 02:14:02.036246072 +0000 .
+drwxr-xr-x  3 nas root 4096 2027-01-01 02:14:02.000280983 +0000 ..
+-rwxrwxr-x+ 2 nas nas     1 2009-12-15 23:06:41.987654300 +0000 a
+drwxrwxr-x+ 2 nas nas  4096 2027-01-01 02:14:02.004238458 +0000 b
+-rwxrwxr-x+ 2 nas nas     1 2009-12-15 23:06:41.987654300 +0000 c
+
+Samba version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8
+PID     Username     Group        Machine                                   Protocol Version  Encryption           Signing              
+----------------------------------------------------------------------------------------------------------------------------------------
+13959   nas          nas          127.0.0.1 (ipv4:127.0.0.1:40484)          SMB3_11           -                    AES-128-CMAC         
+14962   nas          nas          127.0.0.1 (ipv4:127.0.0.1:53724)          SMB3_11           -                    partial(AES-128-CMAC)
+
+Service      pid     Machine       Connected at                     Encryption   Signing     
+---------------------------------------------------------------------------------------------
+dane         13959   127.0.0.1     Fri Jan  1 01:57:13 2027 UTC     -            AES-128-CMAC
+dane         14962   127.0.0.1     Fri Jan  1 02:12:18 2027 UTC     -            AES-128-CMAC
+
+
+Locked files:
+Pid          User(ID)   DenyMode   Access      R/W        Oplock           SharePath   Name   Time
+--------------------------------------------------------------------------------------------------
+14962        1002       DENY_NONE  0x110080    RDONLY     LEASE()          /proba/nas   Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp/a   Fri Jan  1 02:14:37 2027
+14962        1002       DENY_NONE  0x11019b    RDWR       LEASE()          /proba/nas   Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp/a   Fri Jan  1 02:14:02 2027
+14962        1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp/b   Fri Jan  1 02:14:02 2027
+14962        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp   Fri Jan  1 02:14:02 2027
+14962        1002       DENY_NONE  0x110183    RDWR       LEASE(RH)        /proba/nas   Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp   Fri Jan  1 02:14:01 2027
+14962        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   .   Fri Jan  1 02:14:01 2027
+14962        1002       DENY_NONE  0x100081    RDONLY     LEASE()          /proba/nas   .   Fri Jan  1 02:12:17 2027
+14962        1002       DENY_NONE  0x100080    RDONLY     NONE             /proba/nas   Kopie   Fri Jan  1 02:14:01 2027
+14962        1002       DENY_NONE  0x100081    RDONLY     LEASE(RH)        /proba/nas   Kopie   Fri Jan  1 02:13:42 2027
+
+[2027/01/01 00:23:19.593558,  0] source3/smbd/server.c:2119(main)
+  smbd version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+[2027/01/01 00:59:21.534641,  0] source3/smbd/server.c:2119(main)
+  smbd version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+> siec on  [0.0 s]
+kabel sieciowy: on
+> czekaj 20  [20.0 s]
+> psu Get-Date …  [4.3 s]
+
+piątek, 1 stycznia 2027 03:16:17
+--- zapis na N: 
+0,0851242
+0,1198435
+
+Name : ~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp
+> zrzut   [0.1 s]

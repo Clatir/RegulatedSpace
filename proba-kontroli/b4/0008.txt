@@ -1,0 +1,2 @@
+> ps taskkill /IM RegulatedSpace.exe /F | Out-Null; del C:\pomiar\bieg.log  [0.3 s]
+> bez-zrzutu   [0.0 s]

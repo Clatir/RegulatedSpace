@@ -1,0 +1,2 @@
+bez-zrzutu
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc.ps1 60

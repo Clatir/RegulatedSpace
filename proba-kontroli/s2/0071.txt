@@ -1,0 +1,62 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe3-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500  [0.3 s]
+odmowa: Na dysku T: jest za mało miejsca: potrzeba 250 MB razem z zapasem, a wolne jest 200 MB.
+move.failed: Na dysku T: skończyło się miejsce. Oryginał leży tam, gdzie leżał.
+blad: Na dysku T: skończyło się miejsce.
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+sieć: czeka 3367 ms, wątek 5572: <Do>b__0, limit 600000 ms
+sieć: trwało 3806 ms, wątek 5572: <Do>b__0, limit 600000 ms
+przenoszenie: cel, etap copy, błąd 112: There is not enough space on the disk.    at RegulatedSpace.Files.DiskAsk.Ask[T](Func`1 what)
+   at RegulatedSpace.Files.MoveAsk.Slowly(Action what)
+   at RegulatedSpace.Files.Mover.CopyData(IMoveItem from, IMoveItem to, DataFacts d)
+   at RegulatedSpace.Files.Mover.Fill(Entry e, IMoveItem from, IMoveItem to)
+   at RegulatedSpace.Files.Mover.CopyOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+  ok  7 tests\windows\samba.spec.ts:352:3 › samba: rs-samba-stara: a full server says that it is full (7.9s)
+cisza w próbie: 12307 ms {"re":2,"ok":false,"code":"blad","error":"Dysk T: nie odpowiada. This operation returned because the timeout period expired."}
+zniknął po 12642 ms
+C:\rs-test\samba\dysk\do próby.txt → T:\do próby.txt: 332 ms
+sieć: czeka 3495 ms, wątek 2688: <First>b__0, limit 10000 ms, uchwyt 1236
+sieć: trwało 12328 ms, wątek 2688: <First>b__0, limit 10000 ms, uchwyt 1236
+  ok  8 tests\windows\samba.spec.ts:288:3 › samba: rs-samba-nowa: a server that goes silent during the trial keeps no folder of it once it answers (15.3s)
+cisza: 17170 ms {"type":"move.failed","moveId":"03e3423917a94e9083867bf9e52d8742","code":"blad","error":"Dysk T: przestał odpowiadać. This operation returned because the timeout period expired. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „T:\\~RegulatedSpace 03e3423917a94e9083867bf9e52d8742.tmp”."}
+wyłączony: 9171 ms {"type":"move.failed","moveId":"5e2b0a54d17b445d9778e43a86281193","code":"blad","error":"Dysk T: przestał odpowiadać. The network path was not found. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „T:\\~RegulatedSpace 5e2b0a54d17b445d9778e43a86281193.tmp”."}
+C:\rs-test\samba\dysk\Album → T:\Album: 1425 ms
+sieć: czeka 3093 ms, wątek 4240: <Open>b__3, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 1460: This operation returned because the timeout period expired.    at RegulatedSpace.Files.MoveAsk.Call[T](Func`1 what)
+   at RegulatedSpace.Files.DiskAsk.Open(SafeFileHandle& h, Opening open, Int32[] passing)
+   at RegulatedSpace.Files.NetTarget.Open(IMoveItem folder, Listed name, Use use, Int64 reference)
+   at RegulatedSpace.Files.Mover.Copied(IMoveItem folder, Listed listed, Int64 reference)
+   at RegulatedSpace.Files.Mover.Compared(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.
+sieć: trwało 17235 ms, wątek 4240: <Open>b__3, limit 15000 ms
+sieć: czeka 3110 ms, wątek 6436: <Open>b__3, limit 15000 ms
+sieć: trwało 9168 ms, wątek 6436: <Open>b__3, limit 15000 ms
+przenoszenie: cel, etap compare, błąd 53: The network path was not found.    at RegulatedSpace.Files.NetTarget.Open(IMoveItem folder, Listed name, Use use, Int64 reference)
+   at RegulatedSpace.Files.Mover.Copied(IMoveItem folder, Listed listed, Int64 reference)
+   at RegulatedSpace.Files.Mover.Compared(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.CompareOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+  ok  9 tests\windows\samba.spec.ts:310:3 › samba: rs-samba-nowa: a move that was called off, or whose server went away, leaves the original and nothing half done (1.1m)
+odmowa: Na dysku T: jest za mało miejsca: potrzeba 250 MB razem z zapasem, a wolne jest 200 MB.
+move.failed: Na dysku T: skończyło się miejsce. Oryginał leży tam, gdzie leżał.
+blad: Na dysku T: skończyło się miejsce.
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+przenoszenie: serwer odmówił przy próbie (numer błędu Windowsa): strumienie 123
+sieć: czeka 3301 ms, wątek 1984: <Do>b__0, limit 600000 ms
+sieć: trwało 3698 ms, wątek 1984: <Do>b__0, limit 600000 ms
+przenoszenie: cel, etap copy, błąd 112: There is not enough space on the disk.    at RegulatedSpace.Files.DiskAsk.Ask[T](Func`1 what)
+   at RegulatedSpace.Files.MoveAsk.Slowly(Action what)
+   at RegulatedSpace.Files.Mover.CopyData(IMoveItem from, IMoveItem to, DataFacts d)
+   at RegulatedSpace.Files.Mover.Fill(Entry e, IMoveItem from, IMoveItem to)
+   at RegulatedSpace.Files.Mover.CopyOne(Int32 i, Step up)
+   at RegulatedSpace.Files.Mover.Walk(Func`3 visit, Action`1 leave, Boolean[] only)
+   at RegulatedSpace.Files.Mover.Run()
+  ok 10 tests\windows\samba.spec.ts:352:3 › samba: rs-samba-nowa: a full server says that it is full (8.3s)
+
+  10 passed (3.5m)
+KONIEC 0

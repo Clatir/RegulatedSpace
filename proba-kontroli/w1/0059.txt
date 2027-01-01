@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> limit 620  [0.0 s]
+> ps '@echo off …  [138.6 s]
+stare ustawienia: False, stara kopia: False
+
+  ok 1 tests\windows\system-czyszczenie-czas.spec.ts:61:1 › how long it takes: many small files are counted, moved, listed and brought back (24.1s)
+  ok 2 tests\windows\system-czyszczenie-czas.spec.ts:146:1 › how long it takes: one folder with many files (16.4s)
+  ok 3 tests\windows\system-czyszczenie-czas.spec.ts:187:1 › how long it takes: removing for good many things and one big folder (54.7s)
+  ok 4 tests\windows\system-czyszczenie-czas.spec.ts:209:1 › how long it takes: a bin with thousands of things is checked by one listing of its folder (20.5s)
+  ok 5 tests\windows\system-czyszczenie-czas.spec.ts:232:1 › how long it takes: the digest of whole files, next to the one of Node (13.4s)
+  ok 6 tests\windows\system-czyszczenie-czas.spec.ts:257:1 › how long it takes: what the screens ask the agent for (3.4s)
+  6 passed (2.2m)
+KONIEC 0

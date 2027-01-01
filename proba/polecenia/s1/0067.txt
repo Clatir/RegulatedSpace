@@ -1,0 +1,4 @@
+klik 1018 463
+czekaj 12
+zrzut
+host cd /proba/s420/pelny/Projekt && ls -la . .. && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum

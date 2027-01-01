@@ -1,0 +1,6 @@
+ps <<X
+function P { $h=@{}; gcim Win32_Process | % { $h["$($_.Name) $($_.ProcessId)"]=@([double]$_.WriteTransferCount,[double]$_.ReadTransferCount,[double]($_.KernelModeTime+$_.UserModeTime)) }; $h }
+$a=P; sleep 15; $b=P; $b.Keys | ? { $a[$_] } | % { [pscustomobject]@{n=$_;zapMB=[math]::Round(($b[$_][0]-$a[$_][0])/1MB,2);odcMB=[math]::Round(($b[$_][1]-$a[$_][1])/1MB,2);cpu=[math]::Round(($b[$_][2]-$a[$_][2])/1e7,2)} } | sort {$_.zapMB+$_.odcMB+$_.cpu*5} -desc | select -First 9 | ft -h -auto | Out-String
+X
+ps C:\pomiar\narz.exe cisza CD 20
+bez-zrzutu

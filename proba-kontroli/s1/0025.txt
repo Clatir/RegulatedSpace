@@ -1,0 +1,14 @@
+> host stat -c '%n | otw %x | zm %y' /proba/nas/Kopie/Projekt /proba/nas/Kopie/Projekt/* /proba/nas/Kopie/Projekt/2019/*/* /proba/nas/Kopie/Projekt/drobne/'p …  [0.0 s]
+/proba/nas/Kopie/Projekt | otw 2027-01-01 10:22:46.542231318 +0000 | zm 2017-01-13 23:00:00.+0000
+/proba/nas/Kopie/Projekt/2019 | otw 2027-01-01 10:22:46.542231318 +0000 | zm 2017-01-13 21:00:00.+0000
+/proba/nas/Kopie/Projekt/drobne | otw 2027-01-01 10:22:46.542231318 +0000 | zm 2017-01-13 15:00:00.+0000
+/proba/nas/Kopie/Projekt/pobrany.pdf | otw 2027-01-01 10:22:46.546231390 +0000 | zm 2017-01-01 02:00:00.+0000
+/proba/nas/Kopie/Projekt/pusty.txt | otw 2027-01-01 10:22:46.550231461 +0000 | zm 2017-01-01 01:00:00.+0000
+/proba/nas/Kopie/Projekt/zdjęcie ąęśżźćńół.jpg | otw 2027-01-01 10:22:46.550231461 +0000 | zm 2017-01-01 00:00:00.+0000
+/proba/nas/Kopie/Projekt/2019/PUSTY i nie/x.bin | otw 2027-01-01 10:22:46.550231461 +0000 | zm 2017-01-13 18:00:00.+0000
+/proba/nas/Kopie/Projekt/2019/Wakacje nad morzem/raport [kopia] & reszta (1).docx | otw 2027-01-01 10:22:46.550231461 +0000 | zm 2017-01-13 16:00:00.+0000
+/proba/nas/Kopie/Projekt/drobne/plik 1.txt | otw 2027-01-01 10:22:46.550231461 +0000 | zm 2017-01-13 14:00:00.+0000
+/dev/nvme0n1p1 on / type ext4 (rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback)
+> klik 875 271  [0.4 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

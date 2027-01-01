@@ -542,7 +542,9 @@ namespace RegulatedSpace.Ntfs
             if ((attributes & 0x400) != 0) flags |= NodeFlags.Reparse;
             if ((attributes & 0x800) != 0) flags |= NodeFlags.Compressed;
             if ((attributes & 0x4000) != 0) flags |= NodeFlags.Encrypted;
-            if ((attributes & 0x441000) != 0) flags |= NodeFlags.Recall;
+            // Not 0x40000: RECALL_ON_OPEN is only in lists of folders. Here that bit says „has extended attributes”, and Windows 11
+            // gives those to every program it has checked.
+            if ((attributes & 0x401000) != 0) flags |= NodeFlags.Recall;
             if ((attributes & 0x80000) != 0) flags |= NodeFlags.Pinned;
             if ((attributes & 0x100000) != 0) flags |= NodeFlags.Unpinned;
             return flags;

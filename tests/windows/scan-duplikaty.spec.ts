@@ -157,6 +157,14 @@ test('a file only in the cloud is not fetched', async () => {
   }
 })
 
+test('a program Windows has given an extended attribute is read as any other', async () => {
+  const content = randomBytes(MB)
+  const path = file('uruchomiony.exe', content)
+  const r = run('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/windows/atrybut-rozszerzony.ps1'), '-Sciezka', path])
+  if (r.code !== 0) throw new Error(r.out)
+  expect((await digest(true, path))[0]).toMatchObject({ path, size: MB, digest: sha(content) })
+})
+
 test('what cannot be read says why, and the rest is read', async () => {
   const good = file('dobry.bin', randomBytes(MB))
   const busy = file('zajety.bin', randomBytes(MB))

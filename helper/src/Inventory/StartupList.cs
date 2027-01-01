@@ -162,9 +162,10 @@ namespace RegulatedSpace
                         if (part.Length != 5) continue;
                         using (RegistryKey k = packages.OpenSubKey(full))
                         {
-                            string shown = k == null ? null : ProgramFile.Text(k.GetValue("DisplayName") as string);
-                            // Without a name of its own it still starts with Windows: then the name of its package stands for it.
-                            names[part[0] + "_" + part[4]] = shown ?? part[0];
+                            string family = part[0] + "_" + part[4], shown = k == null ? null : ProgramList.StoreText(k.GetValue("DisplayName") as string, full, part[0]);
+                            // Without a name of its own it still starts with Windows: then the name of its package stands for it. An older
+                            // version and a part with the pictures or a language have no name, and say nothing of the one that has.
+                            if (shown != null || !names.ContainsKey(family)) names[family] = shown ?? part[0];
                         }
                     }
                 }

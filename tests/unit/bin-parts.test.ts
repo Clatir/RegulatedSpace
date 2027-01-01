@@ -574,7 +574,7 @@ describe('programs', () => {
     const blind = programs({ agent: (cmd) => (cmd === 'files.measure' ? no('blad', 'Dysk nie odpowiada.') : null) })
     expect(await blind.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, leftovers: [] } })
   })
-  it('says that the uninstaller still works when the waiting for it is over', async () => {
+  it('says that nobody waits for the uninstaller any more when the waiting for it is over', async () => {
     let there = true
     const t = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: false, waited: false }) : cmd === 'programs.list' ? ok({ entries: there ? [entry({})] : [], gaps: [] }) : null) })
     expect(await t.api.uninstall('hklm64:A')).toEqual({ ok: true, value: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } })
@@ -582,7 +582,7 @@ describe('programs', () => {
     there = false
     expect(await t.api.leftovers('hklm64:A')).toMatchObject({ ok: true, value: { gone: true } })
     const last: ReturnType<typeof programs> = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: true, launcher: false, waited: false }) : null) })
-    expect(await last.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, waited: false, gaps: [expect.stringContaining('nadal działa')] } })
+    expect(await last.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, waited: false, gaps: [expect.stringContaining('przestał czekać na deinstalator')] } })
   })
   it('leaves out of the kept result the folders that are gone since', async () => {
     const data = join(dir, 'dane')

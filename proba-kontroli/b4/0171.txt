@@ -1,0 +1,10 @@
+> limit 180  [0.0 s]
+> psu powershell -NoProfile -ExecutionPolicy Bypass -File C:\pomiar\instaluj.ps1 1.1.4  [5.3 s]
+[błędy] Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\pomiar\instaluj.ps1:6 char:7
++ $h = (Get-FileHash "$d\RegulatedSpace-Setup.exe").Hash; "suma zgodna: ...
++       ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : CommandNotFoundException
+> bez-zrzutu   [0.0 s]

@@ -408,8 +408,8 @@ for (const s of SERVERS) {
     const [file, shut] = [`${HERE}\\do próby.txt`, `${LETTER}\\Tylko dodawanie`]
     writeFileSync(file, 'x')
     mkdirSync(shut)
-    // For everybody, the owner too: reading, writing and adding.
-    expect(run('icacls.exe', [shut, '/inheritance:r', '/grant', '*S-1-1-0:(OI)(CI)(RX,W)'])).toMatchObject({ code: 0 })
+    // Reading, writing and adding for everybody, and nothing else: icacls would leave the owner the full right Samba gave.
+    ps(`$s = New-Object Security.AccessControl.DirectorySecurity; $s.SetSecurityDescriptorSddlForm('D:P(A;OICI;0x1201bf;;;WD)', 'Access'); [IO.Directory]::SetAccessControl('${shut}', $s)`)
     mkdirSync(`${shut}\\nie zniknie`)
     expect(() => rmdirSync(`${shut}\\nie zniknie`), 'prawa nie działają').toThrow()
     const r = await check(file, `${shut}\\do próby.txt`)

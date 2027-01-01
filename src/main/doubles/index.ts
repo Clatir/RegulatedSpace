@@ -38,6 +38,10 @@ const END = 64 * 1024
 const PART = 200
 /** So much is read in one command: „Przerwij” and the progress come between. */
 const PART_BYTES = 1024 ** 3
+/** The helper reads several files at once, so large ones come sooner together. Only where a part is quickly read: „Przerwij” throws away the one it breaks off. */
+const MOST_BYTES = 4 * PART_BYTES
+const QUICK_MS = 8000
+const SLOW_MS = 20_000
 /** A line to the helper ends at 1 MiB; a letter may take six bytes of it. */
 const PART_LETTERS = 150_000
 const UNREAD_SHOWN = 200
@@ -156,21 +160,25 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     }
   }
 
-  const parts = (list: DoubleCandidate[], bytesOf: (c: DoubleCandidate) => number): DoubleCandidate[][] => {
-    const out: DoubleCandidate[][] = []
+  /** `most`: of a part with this file in it, asked anew for every part. Files of several disks go by the one that may have least. */
+  function* parts(list: DoubleCandidate[], bytesOf: (c: DoubleCandidate) => number, most: (c: DoubleCandidate) => number = () => PART_BYTES): Generator<DoubleCandidate[]> {
+    let part: DoubleCandidate[] = []
     let bytes = 0
     let letters = 0
+    let room = Infinity
     for (const c of list) {
-      let last = out.at(-1)
-      if (!last || last.length >= PART || bytes + bytesOf(c) > PART_BYTES || letters + c.row.path.length > PART_LETTERS) {
-        out.push((last = []))
+      if (part.length && (part.length >= PART || bytes + bytesOf(c) > Math.min(room, most(c)) || letters + c.row.path.length > PART_LETTERS)) {
+        yield part
+        part = []
         bytes = letters = 0
+        room = Infinity
       }
-      last.push(c)
+      part.push(c)
+      room = Math.min(room, most(c))
       bytes += bytesOf(c)
       letters += c.row.path.length
     }
-    return out
+    if (part.length) yield part
   }
 
   /**
@@ -244,7 +252,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     let why = ''
 
     /** Asks part after part. A part that failed takes only its own files; after some in a row nobody is asked any more. */
-    const each = async <T>(list: DoubleCandidate[][], ask: (part: DoubleCandidate[]) => Promise<T[] | string>, use: (part: DoubleCandidate[], items: T[]) => void): Promise<void> => {
+    const each = async <T>(list: Iterable<DoubleCandidate[]>, ask: (part: DoubleCandidate[]) => Promise<T[] | string>, use: (part: DoubleCandidate[], items: T[]) => void): Promise<void> => {
       let failed = 0
       for (const part of list) {
         if (stopping) return
@@ -278,6 +286,9 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       const total = asked.reduce((s, c) => s + bytesOf(c), 0)
       let done = 0
       let inPart = 0
+      /** Of every disk, by its letter: what a quick one reads in a moment would keep a slow one busy for minutes. */
+      const most = new Map<string, number>()
+      const mostOf = (letter: string): number => most.get(letter) ?? PART_BYTES
       const off = d.link.onEvent((e) => {
         if (e.type !== 'digest.progress' || e.runId !== reading) return
         inPart = Math.max(inPart, Number(e.bytes) || 0)
@@ -287,7 +298,17 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
         inPart = 0
         tell({ phase, done, total })
         const bytes = part.reduce((s, c) => s + bytesOf(c), 0)
+        const since = performance.now()
         const r = await d.link.agent('files.digest', { runId: reading!, paths: part.map((c) => c.row.path), whole }, waitFor(bytes))
+        const took = performance.now() - since
+        const its = new Map<string, number>()
+        for (const c of part) its.set(letterOf(c.row.path), (its.get(letterOf(c.row.path)) ?? 0) + bytesOf(c))
+        for (const [letter, own] of its) {
+          const had = mostOf(letter)
+          if (!r.ok || took > SLOW_MS) most.set(letter, Math.max(PART_BYTES, had / 2))
+          // A part with little of this disk in it says nothing about a larger one.
+          else if (took < QUICK_MS && own > had / 2) most.set(letter, Math.min(MOST_BYTES, had * 2))
+        }
         done += bytes
         if (r.ok && Array.isArray(r.items)) return r.items as Digest[]
         if (!stopping) {
@@ -298,7 +319,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
         return r.error ?? 'Program pomocniczy nie odczytał plików.'
       }
       try {
-        await each(parts(asked, bytesOf), ask, (part, answer) => {
+        await each(parts(asked, bytesOf, (c) => mostOf(letterOf(c.row.path))), ask, (part, answer) => {
           const items = new Map(answer.map((i) => [i.path, i]))
           for (const c of part) {
             const i = items.get(c.row.path)

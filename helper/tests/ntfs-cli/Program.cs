@@ -10,8 +10,9 @@ namespace RegulatedSpace.NtfsCli
     {
         private const string Usage =
             "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N] [--before N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@|CZASms@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--live OBRAZ [--then OBRAZ] [--answers N]] [--room BAJTY]\n" +
-            "ntfs-cli bench [<obraz>] [--records N] [--chain 1]\n" +
-            "ntfs-cli fuzz <obraz> [--seed N] [--rounds N] [--only RUNDA]";
+            "ntfs-cli bench [<obraz>] [--records N] [--chain 1] [--out <wynik.rss>]\n" +
+            "ntfs-cli fuzz <obraz> [--seed N] [--rounds N] [--only RUNDA]\n" +
+            "ntfs-cli hand";
 
         private static int Main(string[] args)
         {
@@ -23,6 +24,7 @@ namespace RegulatedSpace.NtfsCli
                     bool image = args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal);
                     return Bench.Run(image ? args[1] : null, Options(args, image ? 2 : 1));
                 }
+                if (args.Length == 1 && args[0] == "hand") return Hand();
                 if (args.Length >= 2 && args[0] == "fuzz") return Fuzz.Run(args[1], Options(args, 2));
             }
             catch (IOException e)
@@ -38,6 +40,15 @@ namespace RegulatedSpace.NtfsCli
             }
             Console.Error.WriteLine(Usage);
             return 2;
+        }
+
+        /// <summary>The priority one of the threads that put the result together has while it works.</summary>
+        private static int Hand()
+        {
+            System.Threading.Thread t = ScanWriter.Hand(delegate { Console.WriteLine(System.Threading.Thread.CurrentThread.Priority); });
+            t.Start();
+            t.Join();
+            return 0;
         }
 
         private static Dictionary<string, string> Options(string[] args, int from)
@@ -109,6 +120,7 @@ namespace RegulatedSpace.NtfsCli
                     if (watch.Promised != output.Length) throw new InvalidOperationException("Wynik ma " + output.Length + " B, a miał mieć " + watch.Promised);
                     LiveSource asked = source as LiveSource;
                     Console.WriteLine(watch.Bar());
+                    Console.WriteLine("z wyprzedzeniem: " + source.Used + ", na darmo: " + source.Wasted);
                     Console.WriteLine(watch.Summary() + (asked == null ? "" : ", odczyty " + asked.Reads + ", pytania " + asked.Questions));
                 }
             }

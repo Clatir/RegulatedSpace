@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LeftBehind } from '@shared/bin'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { gainOf } from '@shared/doubles'
@@ -327,8 +327,72 @@ describe('„Przerwij” while the files are being checked', () => {
   })
 })
 
+/** Every part takes so long from now on. */
+function eachPartTakes(ms: number): void {
+  let now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => (now += ms))
+}
+afterEach(() => void vi.restoreAllMocks())
+
+describe('how much is read in one command', () => {
+  const large = (n: number): Disk => Object.fromEntries(Array.from({ length: n }, (_, i) => [`C:\\${String(i).padStart(2, '0')}`, { text: `t${i >> 1}`, size: 1000 * MB }]))
+  const sizes = async (ms: number, o: Parameters<typeof world>[1] = {}): Promise<number[]> => {
+    eachPartTakes(ms)
+    const w = world(large(24), o)
+    expect((await find(w)).compared).toBeGreaterThan(0)
+    return w.calls.filter((c) => c.cmd === 'files.digest' && c.args.whole).map((c) => (c.args.paths as string[]).length)
+  }
+
+  it('large files go several at once to a quick disk, up to 4 GB', async () => {
+    expect(await sizes(1000)).toEqual([1, 2, 4, 4, 4, 4, 4, 1])
+  })
+
+  it('a slower disk gets 1 GB at a time, so „Przerwij” loses little', async () => {
+    expect(await sizes(12_000)).toEqual(Array(24).fill(1))
+  })
+
+  it('after a part that failed they are smaller again', async () => {
+    let n = 0
+    expect((await sizes(1000, { fails: (c, a) => (c === 'files.digest' && a.whole && ++n === 3 ? 'Nie odpowiada.' : null) })).slice(0, 4)).toEqual([1, 2, 4, 2])
+  })
+
+  /** C: reads 1 GB in a second, D: `slowMs` of every megabyte. */
+  const two = async (disk: Disk, slowMs: number): Promise<string[][]> => {
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const w = world(disk, {
+      volumes: ['C', 'D'].map((letter) => ({ letter, serial: letter, kind: 'internal' as const })),
+      during: (cmd, a) => {
+        if (cmd === 'files.digest') for (const p of a.paths as string[]) now += a.whole ? ((disk[p]!.size ?? 0) / MB) * (p.startsWith('C') ? 1 : slowMs) : 0
+      }
+    })
+    expect(await w.doubles.find({ scanIds: ['C', 'D'], minBytes: MB })).toMatchObject({ ok: true })
+    return w.calls.filter((c) => c.cmd === 'files.digest' && c.args.whole).map((c) => c.args.paths as string[])
+  }
+  const some = (letter: string, n: number, size: number, text: string): Disk => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${letter}:\\${text}${i}`, { text, size: size * MB }]))
+
+  it('a slow disk does not get the parts a quick one has earned', async () => {
+    const asked = await two({ ...some('C', 12, 1000, 'a'), ...some('D', 4, 900, 'b') }, 100)
+    expect(asked.map((p) => `${p[0]![0]}${p.length}`)).toEqual(['C1', 'C2', 'C4', 'C4', 'C1', 'D1', 'D1', 'D1', 'D1'])
+  })
+
+  it('a part with files of both reads no more than the slow one may', async () => {
+    const both = { ...some('C', 4, 400, 'b'), ...some('D', 4, 400, 'b') }
+    const asked = await two({ ...some('C', 12, 1000, 'a'), ...Object.fromEntries(Object.keys(both).sort((x, y) => (x.slice(1) < y.slice(1) ? -1 : 1)).map((k) => [k, both[k]!])) }, 100)
+    const mixed = asked.filter((p) => p.some((x) => x.startsWith('D')))
+    expect(mixed.some((p) => p.some((x) => x.startsWith('C')))).toBe(true)
+    expect(Math.max(...mixed.map((p) => p.length))).toBe(2)
+  })
+
+  it('a little of a slow disk in a quick part says nothing about more of it', async () => {
+    const asked = await two({ ...some('C', 2, 700, 'a'), ...some('D', 4, 200, 'b'), ...some('D', 6, 90, 'c'), ...some('D', 2, 400, 'd'), ...some('D', 2, 390, 'e'), ...some('D', 2, 380, 'f') }, 20)
+    for (const p of asked) expect(p.reduce((sum, x) => sum + { a: 700, b: 200, c: 90, d: 400, e: 390, f: 380 }[x[3] as 'a']!, 0)).toBeLessThanOrEqual(1024)
+  })
+})
+
 describe('what has been read is not lost', () => {
   const BIG = 600 * MB
+  beforeEach(() => eachPartTakes(12_000))
   /** Two groups; every file is a part of its own. The larger one gives back more. */
   const two = (): Disk => ({ 'C:\\m1': { text: 'mala', size: BIG }, 'C:\\m2': { text: 'mala', size: BIG }, 'C:\\d1': { text: 'duza', size: 2 * BIG }, 'C:\\d2': { text: 'duza', size: 2 * BIG } })
   const whole = (w: ReturnType<typeof world>): string[] => w.calls.filter((c) => c.cmd === 'files.digest' && c.args.whole).flatMap((c) => c.args.paths as string[])

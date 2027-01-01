@@ -13,7 +13,8 @@ namespace RegulatedSpace.NtfsCli
     {
         internal static int Run(string image, Dictionary<string, string> options)
         {
-            string result = Path.GetTempFileName();
+            string kept;
+            string result = options.TryGetValue("--out", out kept) ? kept : Path.GetTempFileName();
             try
             {
                 using (FileStream output = new FileStream(result, FileMode.Create, FileAccess.Write))
@@ -37,7 +38,7 @@ namespace RegulatedSpace.NtfsCli
             }
             finally
             {
-                File.Delete(result);
+                if (kept == null) File.Delete(result);
             }
             return 0;
         }

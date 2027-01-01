@@ -177,8 +177,13 @@ namespace RegulatedSpace.Ntfs
             Records = records;
         }
 
+        /// <summary>The part of the columns the last record lay in: the next one nearly always lies there too.</summary>
+        private int touched = -1;
+
         private void Touch(int record)
         {
+            if (record >> Column<int>.Shift == touched) return;
+            touched = record >> Column<int>.Shift;
             State.Touch(record);
             Sequence.Touch(record);
             Flags.Touch(record);
@@ -472,20 +477,24 @@ namespace RegulatedSpace.Ntfs
         {
             int i = Names;
             if (i == int.MaxValue - Column<int>.Size) throw new NtfsException("Na dysku jest więcej nazw plików, niż program potrafi zapamiętać.");
-            NameOwner.Reach(i + 1);
-            NameOwner.Touch(i);
-            NameParent.Reach(i + 1);
-            NameParent.Touch(i);
-            NameParentSequence.Reach(i + 1);
-            NameParentSequence.Touch(i);
-            NameAt.Reach(i + 1);
-            NameAt.Touch(i);
-            NameLength.Reach(i + 1);
-            NameLength.Touch(i);
-            NameDosOnly.Reach(i + 1);
-            NameDosOnly.Touch(i);
-            NameNext.Reach(i + 1);
-            NameNext.Touch(i);
+            // Names come one after another, so a new part begins only with the first of its names.
+            if ((i & (Column<int>.Size - 1)) == 0)
+            {
+                NameOwner.Reach(i + 1);
+                NameOwner.Touch(i);
+                NameParent.Reach(i + 1);
+                NameParent.Touch(i);
+                NameParentSequence.Reach(i + 1);
+                NameParentSequence.Touch(i);
+                NameAt.Reach(i + 1);
+                NameAt.Touch(i);
+                NameLength.Reach(i + 1);
+                NameLength.Touch(i);
+                NameDosOnly.Reach(i + 1);
+                NameDosOnly.Touch(i);
+                NameNext.Reach(i + 1);
+                NameNext.Touch(i);
+            }
             NameOwner[i] = owner;
             NameParent[i] = parent;
             NameParentSequence[i] = parentSequence;

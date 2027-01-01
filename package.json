@@ -8,7 +8,7 @@
   "license": "UNLICENSED",
   "main": "./out/main/start.js",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.15"
   },
   "scripts": {
     "preinstall": "node scripts/check-node.mjs",

@@ -96,6 +96,12 @@ namespace RegulatedSpace.Ntfs
             return true;
         }
 
+        /// <summary>A hint: these records are read next.</summary>
+        internal void Ahead(long first, int count)
+        {
+            volume.Ahead(Map.Parts(first * boot.RecordBytes, count * boot.RecordBytes));
+        }
+
         /// <summary>What the table's own bitmap says about a record: a hint for records that cannot be read. Null: not known.</summary>
         internal bool? MarkedUsed(long record)
         {

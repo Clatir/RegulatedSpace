@@ -3,6 +3,7 @@
 // same RSSCAN01 as the full scan's (docs/kontrakty.md 2), with source „walk”. No Win32 calls here: tests run on Linux.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -76,6 +77,25 @@ namespace RegulatedSpace.Walk
 
     public sealed class WalkCancelled : Exception { }
 
+    /// <summary>
+    /// How many folders are asked for at once. Windows gives up a question after a minute, and a server that answers one after
+    /// another lets the last of many wait as long as all those before it take together: asked for too many it would seem gone.
+    /// So there are more of them only while answers come quickly, and few after the first that never came.
+    /// </summary>
+    public sealed class WalkPace
+    {
+        public int First, Most, Few;
+        /// <summary>A folder read within this time leaves room for more at once.</summary>
+        public int QuickMs;
+        public int RetryMs;
+
+        /// <summary>Always the same number.</summary>
+        public static WalkPace Steady(int threads, int retryMs) { return new WalkPace { First = threads, Most = threads, Few = threads, QuickMs = int.MaxValue, RetryMs = retryMs }; }
+
+        /// <summary>`second` = how many milliseconds a second has; a test has shorter ones. Few are as many as it takes to say that the server is gone.</summary>
+        public static WalkPace Network(int second) { return new WalkPace { First = 8, Most = 32, Few = 3, QuickMs = second, RetryMs = 2 * second }; }
+    }
+
     public sealed class WalkScan
     {
         const uint Dir = 1, Reparse = 2, Sparse = 4, Compressed = 8, Wof = 16, Encrypted = 32, SystemFlag = 64, Hidden = 128, Cloud = 256, Recall = 512, Link = 1024, Multi = 2048, Denied = 32768, Pinned = 65536, Unpinned = 131072, Surrogate = 262144, ReadOnly = 524288;
@@ -84,6 +104,10 @@ namespace RegulatedSpace.Walk
         const int MaxSkipped = 5000;
         /// <summary>A network drive that went away answers nothing: after this many failures in a row the rest is given up.</summary>
         const int OfflineInARow = 3;
+        /// <summary>A folder is asked for so many times at most, however much the server has to say to the others.</summary>
+        const int Tries = 10;
+        /// <summary>So many times longer than quick is slow.</summary>
+        const int Slow = 5;
 
         struct Place
         {
@@ -105,8 +129,7 @@ namespace RegulatedSpace.Walk
         readonly WalkFacts facts;
         readonly Action<string, long, long> report;
         readonly Func<bool> cancelled;
-        readonly int threads;
-        readonly int retryMs;
+        readonly WalkPace pace;
 
         readonly object gate = new object();
         readonly Stack<Place> waiting = new Stack<Place>();
@@ -115,7 +138,13 @@ namespace RegulatedSpace.Walk
         bool trusted;
         /// <summary>A folder was entered although the server does not tell where it lies, or makes that up: it may be a link.</summary>
         bool unsure;
-        int working;
+        /// <summary>Threads that have a folder in hand, and those of them the server owes an answer now; at most `limit` of these.</summary>
+        int working, asking;
+        int limit, most;
+        /// <summary>Quick answers in a row.</summary>
+        int quick;
+        readonly Stopwatch clock = Stopwatch.StartNew();
+        long lastAnswer;
         int offlineInARow;
         bool gone;
         /// <summary>Folders left unread by a disk that went away, besides those named one by one.</summary>
@@ -133,19 +162,20 @@ namespace RegulatedSpace.Walk
         readonly List<string[]> skipped = new List<string[]>();
         int moreSkipped;
 
-        WalkScan(IFolderReader reader, WalkFacts facts, Action<string, long, long> report, Func<bool> cancelled, int threads, int retryMs)
+        WalkScan(IFolderReader reader, WalkFacts facts, Action<string, long, long> report, Func<bool> cancelled, WalkPace pace)
         {
             this.reader = reader;
             this.facts = facts;
             this.report = report;
             this.cancelled = cancelled;
-            this.threads = threads;
-            this.retryMs = retryMs;
+            this.pace = pace;
+            limit = pace.First;
+            most = pace.Most;
         }
 
-        public static void Run(IFolderReader reader, WalkFacts facts, Func<WalkAfter> readAfter, Stream output, Action<string, long, long> report, Func<bool> cancelled, int threads, int retryMs, Action ready = null)
+        public static void Run(IFolderReader reader, WalkFacts facts, Func<WalkAfter> readAfter, Stream output, Action<string, long, long> report, Func<bool> cancelled, WalkPace pace, Action ready = null)
         {
-            WalkScan w = new WalkScan(reader, facts, report, cancelled, threads, retryMs);
+            WalkScan w = new WalkScan(reader, facts, report, cancelled, pace);
             w.Walk();
             w.FindLinks();
             WalkAfter after = readAfter();
@@ -159,8 +189,8 @@ namespace RegulatedSpace.Walk
         {
             Add(new FolderEntry { Name = "", Attributes = 0x10 }, -1);
             waiting.Push(new Place { Node = 0, Path = facts.Path });
-            Thread[] all = new Thread[threads];
-            for (int i = 0; i < threads; i++)
+            Thread[] all = new Thread[pace.Most];
+            for (int i = 0; i < all.Length; i++)
             {
                 all[i] = new Thread(Work);
                 all[i].IsBackground = true;
@@ -198,7 +228,7 @@ namespace RegulatedSpace.Walk
                 Place at;
                 lock (gate)
                 {
-                    while (waiting.Count == 0 && working > 0 && !Over()) Monitor.Wait(gate, 200);
+                    while ((waiting.Count == 0 ? working > 0 : asking >= limit) && !Over()) Monitor.Wait(gate, 200);
                     if (waiting.Count == 0 && doubts.Count > 0 && !Over())
                     {
                         // Everything else has been read, so nobody will say more about this server.
@@ -215,6 +245,7 @@ namespace RegulatedSpace.Walk
                     }
                     at = waiting.Pop();
                     working++;
+                    asking++;
                 }
                 try { ReadOne(at, entries); }
                 catch (Exception e)
@@ -226,6 +257,7 @@ namespace RegulatedSpace.Walk
                     lock (gate)
                     {
                         working--;
+                        asking--;
                         Monitor.PulseAll(gate);
                     }
                 }
@@ -237,21 +269,22 @@ namespace RegulatedSpace.Walk
         void ReadOne(Place at, List<FolderEntry> entries)
         {
             FolderPlace own;
-            for (int attempt = 1; ; attempt++)
+            Stopwatch took = new Stopwatch();
+            for (int tries = 1, silent = 0; ; tries++)
             {
                 entries.Clear();
+                took.Restart();
                 try
                 {
                     own = reader.Read(at.Path, entries);
+                    Answered(took.ElapsedMilliseconds);
                     break;
                 }
                 catch (FolderException e)
                 {
-                    if (e.Reason == "offline" && attempt < OfflineInARow && !cancelled())
-                    {
-                        Thread.Sleep(retryMs);
-                        continue;
-                    }
+                    if (e.Reason != "offline") Answered(took.ElapsedMilliseconds);
+                    else if (!Queued(took.ElapsedMilliseconds)) silent++;
+                    if (e.Reason == "offline" && silent < OfflineInARow && tries < Tries && Again()) continue;
                     Failed(at, e);
                     return;
                 }
@@ -273,6 +306,55 @@ namespace RegulatedSpace.Walk
                 else Enter(at, entries, own, inside == true);
                 Monitor.PulseAll(gate);
             }
+        }
+
+        void Answered(long ms)
+        {
+            lock (gate)
+            {
+                lastAnswer = clock.ElapsedMilliseconds;
+                if (ms <= pace.QuickMs)
+                {
+                    if (++quick < limit || limit >= most) return;
+                    limit = Math.Min(most, 2 * limit);
+                }
+                else if (ms > (long)Slow * pace.QuickMs) limit = Math.Min(limit, pace.First);
+                quick = 0;
+                Monitor.PulseAll(gate);
+            }
+        }
+
+        /// <summary>
+        /// The answer never came. True = the server was answering others until now, so this one only stood in a queue, and that says
+        /// nothing about the server being gone. Either way few are asked from now on, and never again more than at first.
+        /// </summary>
+        bool Queued(long ms)
+        {
+            lock (gate)
+            {
+                most = pace.First;
+                limit = pace.Few;
+                quick = 0;
+                return ms > pace.QuickMs && clock.ElapsedMilliseconds - lastAnswer < ms / 2;
+            }
+        }
+
+        /// <summary>Waits until this folder may be asked for once more. False = it does not matter any more.</summary>
+        bool Again()
+        {
+            lock (gate)
+            {
+                // The few keep their turn, so that a server that is gone is asked about the same folders and soon given up.
+                if (asking > limit)
+                {
+                    asking--;
+                    while (asking >= limit && !Over()) Monitor.Wait(gate, 200);
+                    asking++;
+                }
+                if (Over()) return false;
+            }
+            Thread.Sleep(pace.RetryMs);
+            return !cancelled();
         }
 
         bool Marked(int node) { lock (gate) return (flags[node] & Reparse) != 0; }

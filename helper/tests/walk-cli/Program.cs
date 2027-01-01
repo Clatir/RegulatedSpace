@@ -12,6 +12,10 @@
 //   P|path             the numbers the list of a folder tells of itself and of the one it lies in, on stdout: id|up|how many names
 //   V|path             the first folder on this way that is a link the server follows, on stdout; „-” = there is none
 //   N|path[|check]   what the quarantine of network disks counts there, on stdout: files|bytes|stamp|content|link|unsure, or code|sentence
+//   Q|ms|n|second|last   the server answers `n` questions at once, the others wait, and each answer takes it so long; after `last` of
+//                    them (0 = never) it is gone. A second of the walk has so many milliseconds: who has waited for 60 of them gives
+//                    up, and the server works on for nobody. After the scan, on stdout: how many were asked for at once at most |
+//                    how many gave up | how many of these were asked for again at once
 //   K              „yes” to the removal of a link, and nothing happens, as Samba does with `wide links`
 //   Y|path|names       the other name of the same thing in its folder, „-” = none; `names` = how many names the file says it has
 //   H|path             gives back the names a removal has left changed, then the files left on the disk
@@ -21,8 +25,10 @@
 //                    opened (`O`), the first folder in it becomes a link to the target
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using RegulatedSpace.Files;
 using RegulatedSpace.Walk;
 
@@ -294,6 +300,58 @@ namespace RegulatedSpace.WalkCli
         public void Dispose() { made.Now.Remove(this); }
     }
 
+    /// <summary>The same folders behind a server with a queue, and a client that waits for a minute, as Windows does.</summary>
+    sealed class Queued : IFolderReader
+    {
+        public readonly int Second;
+        readonly IFolderReader of;
+        readonly int ms, last;
+        readonly long[] freeAt;
+        readonly object gate = new object();
+        readonly Stopwatch clock = Stopwatch.StartNew();
+        readonly HashSet<string> late = new HashSet<string>();
+        int now, again, answers;
+        public int Most, Late, Again;
+
+        public Queued(IFolderReader of, string[] line)
+        {
+            this.of = of;
+            ms = int.Parse(line[1], CultureInfo.InvariantCulture);
+            freeAt = new long[int.Parse(line[2], CultureInfo.InvariantCulture)];
+            Second = int.Parse(line[3], CultureInfo.InvariantCulture);
+            last = int.Parse(line[4], CultureInfo.InvariantCulture);
+        }
+
+        public FolderPlace Read(string path, List<FolderEntry> into)
+        {
+            long wait;
+            bool repeated;
+            lock (gate)
+            {
+                int first = 0;
+                for (int i = 1; i < freeAt.Length; i++) if (freeAt[i] < freeAt[first]) first = i;
+                freeAt[first] = Math.Max(freeAt[first], clock.ElapsedMilliseconds) + ms;
+                wait = last > 0 && ++answers > last ? long.MaxValue : freeAt[first] - clock.ElapsedMilliseconds;
+                Most = Math.Max(Most, ++now);
+                repeated = late.Contains(path);
+                if (repeated) Again = Math.Max(Again, ++again);
+            }
+            Thread.Sleep((int)Math.Max(0, Math.Min(wait, 60 * Second)));
+            lock (gate)
+            {
+                now--;
+                if (repeated) again--;
+                if (wait > 60 * Second)
+                {
+                    Late++;
+                    late.Add(path);
+                    throw new FolderException("offline", "nie odpowiada");
+                }
+                return of.Read(path, into);
+            }
+        }
+    }
+
     static class Program
     {
         static int Main(string[] args)
@@ -303,6 +361,7 @@ namespace RegulatedSpace.WalkCli
             made.Folders[root] = new List<FolderEntry>();
             made.Ids[root] = 1;
             List<string[]> asked = new List<string[]>();
+            Queued queued = null;
             string line;
             while ((line = Console.ReadLine()) != null)
             {
@@ -316,6 +375,7 @@ namespace RegulatedSpace.WalkCli
                 }
                 if (p[0] == "N" || p[0] == "P" || p[0] == "X" || p[0] == "V" || p[0] == "H" || p[0] == "Y") { asked.Add(p); continue; }
                 if (p[0] == "U") { made.Up = p[1]; continue; }
+                if (p[0] == "Q") { queued = new Queued(made, p); continue; }
                 if (p[0] == "K") { made.KeepsLinks = true; continue; }
                 if (p[0] == "T") { made.Kept.Add(root + p[1]); continue; }
                 if (p[0] == "S") { made.Marks = true; continue; }
@@ -354,7 +414,8 @@ namespace RegulatedSpace.WalkCli
             }
             WalkFacts f = new WalkFacts { Letter = "N", Path = root, Label = "Dane \"wspólne\"", Fs = args[1], Serial = "1-2", Kind = "network", ClusterBytes = 4096, TotalBytes = 1L << 40, UsedBefore = 5, StartedAtMs = 1000, LastAccess = -1, Marks = made.Marks };
             using (FileStream s = File.Create(args[0]))
-                WalkScan.Run(made, f, delegate { return new WalkAfter { UsedAfter = 7, FreeAfter = 8, FinishedAtMs = 2000 }; }, s, delegate { }, delegate { return false; }, 4, 1);
+                WalkScan.Run(queued == null ? (IFolderReader)made : queued, f, delegate { return new WalkAfter { UsedAfter = 7, FreeAfter = 8, FinishedAtMs = 2000 }; }, s, delegate { }, delegate { return false; }, queued == null ? WalkPace.Steady(4, 1) : WalkPace.Network(queued.Second));
+            if (queued != null) Console.WriteLine(queued.Most + "|" + queued.Late + "|" + queued.Again);
             foreach (string[] q in asked)
             {
                 if (q[0] == "X") Removed(made, args[1], q);

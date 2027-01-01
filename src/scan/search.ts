@@ -51,6 +51,12 @@ function wordsOf(text: string): Word[] {
 
 /** `at` … `end` of `text` against a pattern with * and ?. */
 function fits(text: Uint16Array, at: number, end: number, word: Uint16Array, p: Uint16Array): boolean {
+  // The end first: with „*.png” it says no to nearly every name at once.
+  const last = word[word.length - 1]!
+  if (last !== STAR && last !== ANY) {
+    while (end > at && p[text[end - 1]!] === 0) end--
+    if (end === at || p[text[end - 1]!] !== last) return false
+  }
   let k = 0
   let star = -1
   let back = 0
@@ -133,6 +139,7 @@ export function findIn(s: Scan, t: Tree, kinds: Kinds, q: Omit<SearchQuery, 'off
     return length
   }
 
+  /** All but the words with a folder in them. */
   const matches = (i: number): boolean => {
     const dir = isDir(s, i)
     if ((q.what === 'files' && dir) || (q.what === 'folders' && !dir)) return false
@@ -144,13 +151,17 @@ export function findIn(s: Scan, t: Tree, kinds: Kinds, q: Omit<SearchQuery, 'off
     const at = s.nameAt[i]!
     const end = at + s.nameLen[i]!
     for (const w of inName) if (!(w.whole ? fits(s.names, at, end, w.units, p) : holds(s.names, at, end, w.units, p))) return false
-    if (inPath.length) {
-      const length = wholePath(i, at, end)
-      for (const w of inPath) if (!(w.whole ? fits(path, 0, length, w.units, p) : holds(path, 0, length, w.units, p))) return false
-    }
+    return true
+  }
+  const liesIn = (i: number): boolean => {
+    const at = s.nameAt[i]!
+    const length = wholePath(i, at, at + s.nameLen[i]!)
+    for (const w of inPath) if (!(w.whole ? fits(path, 0, length, w.units, p) : holds(path, 0, length, w.units, p))) return false
     return true
   }
 
+  // Names lie in the order of the nodes: read so, and not folder by folder, they come several times faster.
+  for (let i = 1; i < s.n; i++) if (matches(i)) hit[i] = 1
   const covered = new Uint8Array(s.n)
   let count = 0
   let links = 0
@@ -159,8 +170,11 @@ export function findIn(s: Scan, t: Tree, kinds: Kinds, q: Omit<SearchQuery, 'off
     const i = t.order[k]!
     const up = s.parent[i]!
     covered[i] = covered[up]! | hit[up]!
-    if (!matches(i)) continue
-    hit[i] = 1
+    if (!hit[i]) continue
+    if (inPath.length && !liesIn(i)) {
+      hit[i] = 0
+      continue
+    }
     count++
     if (s.flags[i]! & F.LINK) links++
     else if (!covered[i]) bytes += t.alloc[i]!

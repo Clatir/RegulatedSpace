@@ -13,6 +13,15 @@ namespace RegulatedSpace.Ntfs
         void Read(long offset, byte[] buffer, int index, int count);
     }
 
+    /// <summary>A source that can fetch what will be read next while the caller still works on what it has.</summary>
+    public interface IReadAhead
+    {
+        /// <summary>The next reads will be these ranges, in this order. A read of anything else gets what is on the volume at that
+        /// moment, and whatever was fetched and not asked for is thrown away. Never throws: a range that cannot be fetched fails
+        /// when it is read.</summary>
+        void Ahead(List<KeyValuePair<long, int>> ranges);
+    }
+
     /// <summary>What Windows itself knows about the volume at this moment: the disk can be over half a minute behind it, because
     /// NTFS writes its changes down later. A source that can ask has this too. A refused question throws IOException.</summary>
     public interface ILiveVolume

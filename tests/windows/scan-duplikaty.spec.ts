@@ -1,4 +1,5 @@
 /** Reading files for the search of duplicates (files.digest): the right content, and not a trace left on the files. Windows CI only. */
+import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { copyFileSync, cpSync, linkSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -137,6 +138,35 @@ test('the date of the last opening stays', async () => {
   expect(accessed(path)).not.toBe(before)
 })
 
+test('with fewer processors than threads that count, whoever works on the computer goes first', async () => {
+  const many = Array.from({ length: 8 }, (_, i) => file(`liczenie${i}.bin`, randomBytes(32 * MB)))
+  const other = Agent.open('helper-test')
+  /** The priorities the threads of the agent have had while it counted: 8 = usual, 7 = one below. */
+  const seen = async (processors: number): Promise<string[]> => {
+    await other.ask('helper.status')
+    const look = spawn('powershell.exe', ['-NoProfile', '-Command', `$p = Get-Process -Id ${other.child.pid}; $seen = @{}; 'patrzę'; $end = [DateTime]::Now.AddSeconds(5); while ([DateTime]::Now -lt $end) { $p.Refresh(); foreach ($t in $p.Threads) { try { $seen[$t.BasePriority] = 1 } catch {} } }; ($seen.Keys | Sort-Object) -join ' '`], { stdio: ['ignore', 'pipe', 'inherit'] })
+    let said = ''
+    look.stdout.on('data', (b: Buffer) => (said += b.toString()))
+    const over = new Promise((done) => look.on('close', done))
+    while (look.exitCode === null) {
+      const r = await other.ask('files.digest', { runId: 'test', paths: many, whole: true, processors })
+      expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+    }
+    await over
+    return said.trim().split(/\s+/).slice(1)
+  }
+  try {
+    const few = await seen(2)
+    const enough = await seen(4)
+    console.log(`liczenie, ważność wątków: 2 procesory ${few.join(' ')}, 4 procesory ${enough.join(' ')}`)
+    expect(few).toContain('7')
+    expect(enough).toContain('8')
+    expect(enough).not.toContain('7')
+  } finally {
+    await other.close()
+  }
+})
+
 test('a file only in the cloud is not fetched', async () => {
   const cloud = (...args: string[]): void => {
     const r = run('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/windows/chmura.ps1'), ...args, '-Folder', CLOUD], {}, 900_000)
@@ -179,6 +209,24 @@ test('what cannot be read says why, and the rest is read', async () => {
   } finally {
     ps(`Stop-Process -Id ${hold} -Force`)
   }
+})
+
+test('many files read at once: every answer stands in the place of its file, and „Przerwij” ends all of them', async () => {
+  // The large ones are read in pieces of 4 MB, two in turn.
+  const large = [3 * MB, 4 * MB, 4 * MB + 1, 8 * MB - 1, 8 * MB, 9 * MB + 5, 12 * MB, 20 * MB + 3, 0]
+  const contents = Array.from({ length: 60 }, (_, k) => randomBytes(k % 7 === 0 ? large[k / 7]! : 1 + k * 1000))
+  const paths = contents.map((b, k) => file(`wiele ${k}.bin`, b))
+  const asked = paths.flatMap((p, k) => (k % 10 === 4 ? [`${DIR}\\nie ma ${k}.bin`, p] : [p]))
+  for (const whole of [true, false]) {
+    const ends = (b: Buffer): Buffer => (whole || b.length <= 131072 ? b : Buffer.concat([b.subarray(0, 65536), b.subarray(-65536)]))
+    const r = await digest(whole, ...asked)
+    expect(r.map((d) => [d.path, d.digest ?? d.code])).toEqual(asked.map((p) => [p, paths.includes(p) ? sha(ends(contents[paths.indexOf(p)]!)) : 'brak']))
+  }
+  const again = Array.from({ length: 200 }, (_, k) => paths[(k % 9) * 7]!)
+  const answer = agent.ask('files.digest', { runId: 'wiele', paths: again, whole: true })
+  await agent.until((l: Line) => l.type === 'digest.progress' && l.runId === 'wiele' && Number(l.bytes) > 0, 60_000)
+  await agent.ask('files.digest.stop', { runId: 'wiele' })
+  expect(await answer).toMatchObject({ ok: false, code: 'brak' })
 })
 
 test('„Przerwij” ends the reading of a long file; the progress is told', async () => {

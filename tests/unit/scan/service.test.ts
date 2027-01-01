@@ -254,7 +254,7 @@ describe('a scan and the time around it', () => {
     write()
     expect(await p).toMatchObject({ ok: true, value: { id: ready } })
     await written
-    expect(readdirSync(join(dir, 'scans')).sort()).toEqual([`${ready}.json`, `${ready}.rss.gz`])
+    expect(readdirSync(join(dir, 'scans')).sort()).toEqual([`${ready}.json`, `${ready}.rss.zst`])
   })
 
   it('a disk too full for both files gets the result once the helper has given its own back', async () => {

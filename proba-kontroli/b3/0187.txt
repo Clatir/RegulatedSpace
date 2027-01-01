@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Test-Path 'C:\Program Files (x86)\Windows Kits\10\Windows Performance Toolkit\xperf.exe' …  [0.3 s]
+True
+C:\Windows\system32\wpr.exe
+Microsoft Windows Server 2025 Datacenter

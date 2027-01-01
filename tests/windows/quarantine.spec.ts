@@ -2258,6 +2258,12 @@ test('zadanie dodane, wyłączone, włączone i usunięte między poleceniami: u
   }
 })
 
+test('lista zadań jest po pół minucie czytana na nowo, także gdy nic się nie zmieniło', () => {
+  test.setTimeout(5 * 60_000)
+  const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks'], {}, 4 * 60_000)
+  expect(r.code, r.out).toBe(0)
+})
+
 test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
   const dir = shared('Założył instalator')
   const folder = `${dir}\\Instalator\\dane`
@@ -3202,15 +3208,27 @@ test('wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, 
   }
 })
 
-test('wspólne czekanie na dysk: błąd jednego pliku jest tylko jego, a dwa dyski dynamiczne to nie jeden', () => {
+test('wspólne czekanie na dysk: błąd pliku jest tylko jego, błąd dysku wszystkich i bez drugiej próby, a dwa dyski dynamiczne to nie jeden', () => {
   const dir = fresh('Runda')
   const r = run(exe('helper-test', 'rs-service'), ['selftest-round', dir])
   expect(r.code, r.out).toBe(0)
-  const refused = 5
+  const refused = 5, broken = 1117
   expect(JSON.parse(r.out)).toEqual({
-    errors: [0, 0, refused],
+    file: { errors: [0, 0, refused], waits: 1 },
+    disk: { errors: [broken, broken], waits: 1 },
+    handle: { errors: [0, 0], waits: 2 },
     volumes: ['\\Device\\HarddiskVolume3', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1', '\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2', null, null, null, null, null]
   })
+})
+
+test('gdy po powrocie nie da się sprawdzić, na którym dysku jest dziennik, rzecz i tak jest przywrócona', async () => {
+  const path = file(`${fresh('Dysk dziennika')}\\a.txt`)
+  const id = (await put(path))[0]!.id!
+  writeFileSync(POINT, JSON.stringify({ fail: 'journal.disk', passes: 0 }))
+  try { expect(await restore(id)).toEqual([{ id, path }]) } finally { rmSync(POINT, { force: true }) }
+  expect(readFileSync(path)).toHaveLength(5000)
+  expect(journalLines().filter((l) => l.item === id).map((l) => l.what)).toContain('przywrocenie')
+  expect((await page()).items.map((i) => i.id)).not.toContain(id)
 })
 
 const journalLines = (): { what: string; item: string }[] => readFileSync(`${TEST.data}\\journal\\operations.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { what: string; item: string })

@@ -68,23 +68,36 @@ namespace RegulatedSpace
             return 0;
         }
 
-        /// <summary>One wait for three files of which the last cannot be waited for, and what volume each of these paths is said to be on.</summary>
+        /// <summary>
+        /// One wait for three files of which the last cannot be waited for; for two when the disk says that it failed, and when only
+        /// the handle is refused, each with the number of full waits; and what volume each of these paths is said to be on.
+        /// </summary>
         public static int Round(string folder)
         {
             const uint read = 0x80000000, write = 0x40000000, always = 2;
+            const int deviceError = 1117, invalidHandle = 6;
             string[] names = { folder + "\\a", folder + "\\b", folder + "\\c" };
             foreach (string name in names) File.WriteAllText(name, "a");
-            List<object> errors = new List<object>(), volumes = new List<object>();
+            List<object> volumes = new List<object>();
+            JObj say = new JObj();
             using (SafeFileHandle a = Native.CreateFile(names[0], write, Native.SHARE_ALL, IntPtr.Zero, always, 0, IntPtr.Zero))
             using (SafeFileHandle b = Native.CreateFile(names[1], write, Native.SHARE_ALL, IntPtr.Zero, always, 0, IntPtr.Zero))
             using (SafeFileHandle c = Native.CreateFile(names[2], read, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
-                foreach (int error in DiskFlush.Together(a, b, c)) errors.Add((long)error);
+                say.Set("file", Asked(0, a, b, c)).Set("disk", Asked(deviceError, a, b)).Set("handle", Asked(invalidHandle, a, b));
             foreach (string path in new[]
             {
                 "\\Device\\HarddiskVolume3\\Filmy\\a.txt", "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1\\a.txt", "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2\\a.txt",
                 "\\Device\\HarddiskDmVolumes\\PcDg0", "\\Device\\Mup\\serwer\\dane\\a.txt", "\\Device\\", "a.txt", ""
             }) volumes.Add(DiskFlush.VolumeOf(path));
-            return Say(new JObj().Set("errors", errors).Set("volumes", volumes));
+            return Say(say.Set("volumes", volumes));
+        }
+
+        static JObj Asked(int first, params SafeFileHandle[] files)
+        {
+            int begun = DiskFlush.Fulls;
+            List<object> errors = new List<object>();
+            foreach (int error in DiskFlush.Together(first, files)) errors.Add((long)error);
+            return new JObj().Set("errors", errors).Set("waits", DiskFlush.Fulls - begun);
         }
 
         static void Copy(string drive, string image)

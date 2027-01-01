@@ -18,6 +18,11 @@ namespace RegulatedSpace
         const string Kept = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache";
         /// <summary>The scheduler writes a task down and then goes by it: a list read in between would be the old one. Long enough for that.</summary>
         const int SettleMs = 2000;
+        /// <summary>
+        /// And should it ever say something old later than that, this is how long it can matter. Seldom enough for a large removal,
+        /// of which every part asks.
+        /// </summary>
+        const int KeptMs = 30000;
         /// <summary>Names and values, and the watch stays when the thread that asked for it ends.</summary>
         const uint What = 0x1 | 0x4 | 0x10000000;
 
@@ -26,10 +31,14 @@ namespace RegulatedSpace
 
         static readonly object Gate = new object();
         static readonly ManualResetEvent Changed = new ManualResetEvent(false);
-        static readonly Stopwatch Quiet = new Stopwatch();
+        static readonly Stopwatch Quiet = new Stopwatch(), Age = new Stopwatch();
         static RegistryKey key;
         static bool watched;
         static List<string[]> known;
+#if RS_TEST
+        /// <summary>How many times the scheduler was asked, and how many times the watch began anew.</summary>
+        static int reads, turns;
+#endif
 
         /// <summary>From now on. When the service starts, so that the first list asked for can already be kept.</summary>
         public static void Begin() { lock (Gate) Watch(); }
@@ -38,6 +47,9 @@ namespace RegulatedSpace
         {
             known = null;
             watched = false;
+#if RS_TEST
+            turns++;
+#endif
             try
             {
                 if (key == null)
@@ -59,12 +71,36 @@ namespace RegulatedSpace
             {
                 // Before the list is read: a change that comes meanwhile has to be seen the next time.
                 if (!watched || Changed.WaitOne(0)) Watch();
-                if (known != null) return known;
+                if (known != null && Age.ElapsedMilliseconds < KeptMs) return known;
                 bool whole, quiet = watched && Quiet.ElapsedMilliseconds > SettleMs;
+                Age.Restart();
+#if RS_TEST
+                reads++;
+#endif
                 List<string[]> all = Scheduler.Commands(out whole);
-                if (quiet && whole) known = all;
+                known = quiet && whole ? all : null;
                 return all;
             }
         }
+
+#if RS_TEST
+        /// <summary>A list that is kept gets read again after its time, although nothing has changed: 0 = so it was, 1 = it was not, 2 = something kept changing.</summary>
+        public static int SelfTest()
+        {
+            Begin();
+            for (int i = 0; i < 5; i++)
+            {
+                Thread.Sleep(SettleMs + 500);
+                Commands();
+                int before = reads, begun = turns;
+                Commands();
+                bool kept = reads == before;
+                Thread.Sleep(KeptMs + 500);
+                Commands();
+                if (kept && turns == begun) return reads == before + 1 ? 0 : 1;
+            }
+            return 2;
+        }
+#endif
     }
 }

@@ -2,6 +2,7 @@
 // to. A line cut off by a loss of power is skipped by the reader, and the entry of the quarantine still says what happened.
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -74,10 +75,20 @@ namespace RegulatedSpace
         /// <summary>Lines written by this program, under `Gate`, and how many of them are on the disk, under `Turn`.</summary>
         static long added, saved;
 
-        /// <summary>The journal lies on this disk (`device` as in VolumeFacts); false also when nobody can say.</summary>
+        /// <summary>
+        /// The journal lies on this disk (`device` as in VolumeFacts); false also when nobody can say. Asked when a thing is back in
+        /// its place already, so it is no reason to say that it is not: after „false” its disk is waited for, which is never too much.
+        /// </summary>
         public static bool On(string device)
         {
-            using (SafeFileHandle folder = Folders.Look(Places.Journal)) return folder != null && device != null && string.Equals(DiskFlush.VolumeOf(folder), device, StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                QuarantinePoints.Asked("journal.disk");
+                using (SafeFileHandle folder = Folders.Look(Places.Journal)) return folder != null && device != null && string.Equals(DiskFlush.VolumeOf(folder), device, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Win32Exception e) { Log.Warn("dysk dziennika: " + e.Message); }
+            catch (IOException e) { Log.Warn("dysk dziennika: " + e.Message); }
+            return false;
         }
 
         /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>

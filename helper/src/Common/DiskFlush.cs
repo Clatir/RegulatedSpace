@@ -55,7 +55,7 @@ namespace RegulatedSpace
             if (name == null)
             {
                 // Nobody knows with whom it could share the wait.
-                me.Error = Whole(files);
+                Round(new List<Waiter> { me });
                 Need(me);
                 return;
             }
@@ -100,28 +100,56 @@ namespace RegulatedSpace
             const int notDone = 31;
             // Until the end is reached nobody may go on as if it had been done.
             foreach (Waiter w in round) w.Error = notDone;
+            // What goes wrong here is the matter of that one file.
             int[] own = new int[round.Count];
-            SafeFileHandle last = round[round.Count - 1].Files[round[round.Count - 1].Files.Length - 1];
+            List<SafeFileHandle> sent = new List<SafeFileHandle>();
             for (int i = 0; i < own.Length; i++)
                 foreach (SafeFileHandle file in round[i].Files)
-                    if (own[i] == 0 && file != last) own[i] = Sent(file);
-            // The log up to here and the memory of the disk, with all of the above in both.
-            int common = FlushFileBuffers(last) ? 0 : Marshal.GetLastWin32Error();
-            // What went wrong may be the matter of that one file alone. The others ask for themselves, as if nobody had been with them.
-            for (int i = 0; i < own.Length; i++) round[i].Error = own[i] != 0 ? own[i] : common != 0 && i < own.Length - 1 ? Whole(round[i].Files) : common;
+                {
+                    if (own[i] == 0) own[i] = Sent(file);
+                    if (own[i] == 0) sent.Add(file);
+                }
+            // And what goes wrong here is that of the disk, so of all of them.
+            int common = Emptied(sent);
+            for (int i = 0; i < own.Length; i++) round[i].Error = own[i] != 0 ? own[i] : common;
         }
 
-        /// <summary>Each file by itself and all of it: its data, the log of NTFS and the memory of the disk.</summary>
-        static int Whole(SafeFileHandle[] files)
+        /// <summary>
+        /// The log of NTFS up to here and the memory of the disk, with all of these in both. After an error of the disk it is not
+        /// asked again: the second time it may well say yes, although what it got the first time is lost.
+        /// </summary>
+        static int Emptied(List<SafeFileHandle> files)
         {
-            foreach (SafeFileHandle file in files) if (!FlushFileBuffers(file)) return Marshal.GetLastWin32Error();
-            return 0;
+            const int denied = 5, invalid = 6;
+            int error = 0;
+            for (int i = files.Count - 1; i >= 0; i--)
+            {
+                error = Full(files[i]);
+                // Refused to this handle before the disk was asked; that of any other file here does as well.
+                if (error != denied && error != invalid) break;
+            }
+            return error;
+        }
+
+        static int Full(SafeFileHandle file)
+        {
+#if RS_TEST
+            Fulls++;
+            int refused = refuse;
+            refuse = 0;
+            if (refused != 0) return refused;
+#endif
+            return FlushFileBuffers(file) ? 0 : Marshal.GetLastWin32Error();
         }
 
 #if RS_TEST
-        /// <summary>One round for these, in this order; the error each of them gets.</summary>
-        public static int[] Together(params SafeFileHandle[] files)
+        public static int Fulls;
+        static int refuse;
+
+        /// <summary>One round for these, in this order; the error each of them gets. `first` = what the first full wait answers instead of the disk; 0 = the disk does.</summary>
+        public static int[] Together(int first, params SafeFileHandle[] files)
         {
+            refuse = first;
             List<Waiter> round = new List<Waiter>();
             foreach (SafeFileHandle f in files)
             {
@@ -136,10 +164,13 @@ namespace RegulatedSpace
 
         static int Sent(SafeFileHandle file)
         {
+            const int notImplemented = unchecked((int)0xC0000002), invalidParameter = unchecked((int)0xC000000D), invalidRequest = unchecked((int)0xC0000010), notSupported = unchecked((int)0xC00000BB);
             byte[] io = new byte[2 * IntPtr.Size];
-            if (NtFlushBuffersFileEx(file, FLUSH_FLAGS_FILE_DATA_ONLY, IntPtr.Zero, 0, io) >= 0) return 0;
-            // Another system of files, or whatever else does not know this question: then the whole of it for this file alone.
-            return FlushFileBuffers(file) ? 0 : Marshal.GetLastWin32Error();
+            int status = NtFlushBuffersFileEx(file, FLUSH_FLAGS_FILE_DATA_ONLY, IntPtr.Zero, 0, io);
+            if (status >= 0) return 0;
+            // A system of files that does not know this question has not begun anything: then the whole of it for this file alone.
+            if (status == notImplemented || status == invalidParameter || status == invalidRequest || status == notSupported) return FlushFileBuffers(file) ? 0 : Marshal.GetLastWin32Error();
+            return NtFile.Error(status, "zapis").NativeErrorCode;
         }
 
         /// <summary>The volume itself and not its letter or number: two that are copies of each other have the same number. null = not known.</summary>

@@ -1,0 +1,7 @@
+klik 1018 463
+czekaj 8
+host df -h /proba/nas/Pelny | tail -1; dd if=/dev/zero of=/proba/nas/Pelny/cudzy.bin bs=1M count=1700 2>&1 | tail -1;  df -h /proba/nas/Pelny | tail -1
+zrzut
+czekaj 30
+zrzut
+host ls -la /proba/nas/Pelny

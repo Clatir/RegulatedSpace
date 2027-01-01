@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 180  [0.0 s]
+> ps '@echo off …  [48.4 s]
+stare ustawienia: False, stara kopia: False
+
+  ok 1 tests\windows\quarantine.spec.ts:3760:1 › dysk, który nie potwierdza zapisu, zostawia wpis o usunięciu na później: raz na dysk, a nie na rzecz (2.1s)
+  1 passed (44.2s)
+KONIEC 0

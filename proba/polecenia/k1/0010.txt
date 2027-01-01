@@ -1,0 +1,6 @@
+klik 1247 526
+czekaj 1
+zrzut
+klawisz down
+klawisz enter
+czekaj 3

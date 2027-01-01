@@ -1,0 +1,5 @@
+dwuklik 425 344
+czekaj 12
+zrzut
+czekaj 20
+zrzut

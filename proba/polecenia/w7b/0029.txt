@@ -1,0 +1,15 @@
+bez-zrzutu
+limit 900
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\kg.tgz') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICLHUN2sCA3oudGd6AJPv5mAAA+a3Fw96sRjysD2YV9t1aXPPSZPM5fvOvvERE73ptXu3+Me7skcnd8SJufzc7/3An49z5+bj6tnm6dl/98m1tcfxv7uUMdnl3utnxarTnkQoZ4edk5EtnBI4Z3l3/qfWYPtzZ6uvZ9nWmX8P/t9f9e3h4+8Pr7HLVVwoeOu8fvm2iPrTJVGfU1b5pC5dOWXF79Brsac0bwZts3i292yqeb+TZ6b3zByVja2XlIJ5/j19tX09CwM6+FEfxxh0a/tBBg0GBgDzvADh0AAAAA==')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\kg.tgz'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\kg.tgz').Length
+XX
+ps <<XX
+$d='C:\rs\kg'; $ErrorActionPreference='Continue'
+if(!(Test-Path $d)){ git clone -q --depth 1 -b claude/w-szybko-kwarantanna https://github.com/Clatir/RegulatedSpace $d 2>&1 | Out-String }
+cd $d; git fetch -q --depth 1 origin claude/w-szybko-kwarantanna 2>&1 | Out-String; git checkout -q -f FETCH_HEAD; git clean -fdq -e node_modules -e build
+tar -xf C:\rs\kg.tgz -C $d
+
+Remove-Item -Recurse -Force build\helper,build\helper-test -EA 0
+node scripts/build-helper.mjs 2>&1 | select -Last 5; node scripts/build-helper.mjs --test 2>&1 | select -Last 5; git log --oneline -1; git status --short | select -First 12
+XX

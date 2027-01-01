@@ -556,6 +556,7 @@ namespace RegulatedSpace.Files
             try
             {
                 if (v.From.Directory) v.Mover.Look();
+                v.Mover.At("looked");
                 // What was tried there is known now, and the folder of the attempt would be in the way.
                 if (v.Tried != null) v.Tried.Dispose();
                 // Written before the copy exists: a copy nobody knows about would stay forever.

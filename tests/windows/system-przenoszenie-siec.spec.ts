@@ -411,35 +411,55 @@ test('network: of what an ended trial left on the server only a folder of exactl
   const [empty, full, open, link, plain] = ['1', '2', '3', '4', '5'].map((n) => name(hex(n))) as [string, string, string, string, string]
   // Ended just when the file of the trial had its second name: that one does not go by itself.
   const [second, long, more] = ['c', 'd', 'e'].map((n) => name(hex(n))) as [string, string, string]
+  // The server itself went off in the middle of it, and then nothing goes by itself; and the same with something of somebody's.
+  const [off, renaming, written, inner, other] = ['10', '11', '12', '13', '14'].map((n) => name(hex(n))) as [string, string, string, string, string]
   const alike = [name(hex('6', 31)), name(hex('7', 33)), name(hex('g')), name(hex('8'), '.tmp — kopia'), `x${name(hex('9'))}`, name(hex('a'), ''), `~RegulatedSpace ${hex('b')}.tmp`]
-  for (const n of [empty, full, open, second, long, more, ...alike]) mkdirSync(`${place}\\${n}`)
+  for (const n of [empty, full, open, second, long, more, off, renaming, written, inner, other, ...alike]) mkdirSync(`${place}\\${n}`)
   writeFileSync(`${place}\\${full}\\praca.docx`, 'praca')
   writeFileSync(`${place}\\${plain}`, 'plik')
   for (const [n, text] of [[second, '\0'], [long, 'praca'], [more, '\0']] as const) writeFileSync(`${place}\\${n}\\c`, text)
   writeFileSync(`${place}\\${more}\\d`, '')
+  for (const [n, folder] of [[off, 'b'], [renaming, 'd'], [written, 'b'], [inner, 'b'], [other, 'd']] as const) mkdirSync(`${place}\\${n}\\${folder}`)
+  for (const [path, text] of [[`${off}\\a`, '\0'], [`${off}\\c`, '\0'], [`${off}\\.a`, ''], [`${renaming}\\d\\c`, '\0'], [`${written}\\a`, 'praca'], [`${inner}\\a`, '\0'], [`${inner}\\b\\a`, ''], [`${other}\\a`, ''], [`${other}\\d\\praca.docx`, '']] as const) writeFileSync(`${place}\\${path}`, text)
+  for (const path of [`${off}\\a`, `${off}\\b`]) run('attrib.exe', ['+r', `${place}\\${path}`])
   symlinkSync(NEAR, `${place}\\${link}`, 'junction')
   const there = (): string[] => readdirSync(place).sort()
   const all = there()
-  expect(all).toHaveLength(15)
+  expect(all).toHaveLength(20)
+  const swept = [empty, second, off, renaming]
   await fresh()
   const held = openSync(`${place}\\${open}`, 'r')
   try {
     await notes(file, 'O:\\Po próbie\\x.txt')
     // The folder of the new trial goes with the answer, or a moment later when a program that watches new folders holds it.
-    await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty && n !== second))
+    await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => !swept.includes(n)))
   } finally {
     closeSync(held)
   }
   expect(readFileSync(`${place}\\${full}\\praca.docx`, 'utf8')).toBe('praca')
   expect(readFileSync(`${place}\\${plain}`, 'utf8')).toBe('plik')
   expect([readFileSync(`${place}\\${long}\\c`, 'utf8'), readdirSync(`${place}\\${more}`)]).toEqual(['praca', ['c', 'd']])
+  expect([written, inner, other].map((n) => readdirSync(`${place}\\${n}`, { recursive: true }).map(String).sort())).toEqual([['a', 'b'], ['a', 'b', 'b\\a'], ['a', 'd', 'd\\praca.docx']])
   expect(existsSync(`${place}\\${link}`) && existsSync(NEAR)).toBe(true)
   // Nobody has it open any more; the rest stays also then.
   await notes(file, 'O:\\Po próbie\\x.txt')
-  await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty && n !== second && n !== open))
+  await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => !swept.includes(n) && n !== open))
   // Only the link itself, or everything behind it would go with the folder.
   rmdirSync(`${place}\\${link}`)
   rmSync(place, { recursive: true })
+})
+
+test('network: the folder of the trial goes with the program that was trying', async () => {
+  const file = `${HERE}\\do próby.txt`
+  writeFileSync(file, 'x')
+  await fresh()
+  expect(await agent.ask('move.start', { path: file, to: 'O:\\próba.txt', test: limits(file, 'O:\\próba.txt', 'looked') })).toMatchObject({ ok: true })
+  await agent.until((l) => l.type === 'move.test')
+  expect(leftovers(FAR)).toEqual([expect.stringMatching(TRIAL)])
+  agent.child.kill('SIGKILL')
+  await agent.gone()
+  // By itself: nobody has asked that server since.
+  await expect.poll(() => readdirSync(FAR).filter((n) => TRIAL.test(n) || n === 'próba.txt'), { timeout: 10_000 }).toEqual([])
 })
 
 test('network: what must not move is refused before anything is written', async () => {
@@ -767,7 +787,7 @@ test('network: the program ended at any moment leaves the original whole and not
     // The server closes what the program had open a moment later.
     await sleep(500)
     const phase = String(killed.lines.filter((l) => l.type === 'move.progress').at(-1)?.phase ?? 'przed kopią')
-    // The folder of the trial on the server is empty then, and the next question sweeps it away.
+    // Of the trial only the moment of the other name leaves a folder; the next question sweeps it away.
     const stayed = leftovers(FAR).filter((n) => !TRIAL.test(n))
     if (stayed.length < leftovers(FAR).length) seen['folder próby'] = (seen['folder próby'] ?? 0) + 1
     const done = existsSync(`${FAR}\\Zabijany`)

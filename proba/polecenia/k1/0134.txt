@@ -1,0 +1,4 @@
+klik 1020 381
+czekaj 45
+zrzut
+psu Get-ChildItem W:\Kopie -Recurse | select FullName,Length | ft -auto | out-string -width 200; "D:\Filmy: $(Test-Path D:\Filmy)"; "N:\Kopie: $(@(Get-ChildItem N:\Kopie -Force).Count)"

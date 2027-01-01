@@ -1,0 +1,4 @@
+klik 1083 216
+czekaj 12
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan2.ps1 3000

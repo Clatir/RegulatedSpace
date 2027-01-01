@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0, [Math]::Min(160, $_.Length)) }  [0.2 s]
+07:01:22.229 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66550000,"proba":1,"zimno":false,"ms":49859,"koniec":"Usunięt
+07:01:22.229 === KONIEC
+> bez-zrzutu   [0.0 s]

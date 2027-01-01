@@ -1,0 +1,19 @@
+klik 279 296
+czekaj 1
+zrzut
+klawisz down
+klawisz enter
+czekaj 1
+klik 384 296
+czekaj 4
+zrzut
+klik 298 205
+czekaj 1
+zrzut
+klawisz down
+klawisz enter
+czekaj 1
+klik 421 205
+czekaj 4
+zrzut
+ps powercfg /getactivescheme; powercfg /list; gp 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' | fl Active*

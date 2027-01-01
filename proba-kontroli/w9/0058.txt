@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 44 tests using 1 worker
+
+  ok  1 tests\windows\quarantine-group.spec.ts:237:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (4.8s)
+  ok  2 tests\windows\quarantine-group.spec.ts:290:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem (1.5s)
+  ok  3 tests\windows\quarantine-group.spec.ts:311:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana (3.2s)
+uchwyty usługi: 510 przed, 2354 i 2359 w trakcie, 357 po
+  ok  4 tests\windows\quarantine-group.spec.ts:330:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (11.5s)
+  ok  5 tests\windows\quarantine-group.spec.ts:369:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (23.4s)
+  ok  6 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (25.8s)
+  ok  7 tests\windows\quarantine-group.spec.ts:447:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich (2.4s)
+  ok  8 tests\windows\quarantine-group.spec.ts:472:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam (11.8s)
+dowiązanie w trzymanym pustym folderze: 0
+  ok  9 tests\windows\quarantine-group.spec.ts:509:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie (8.5s)
+  ok 10 tests\windows\quarantine-group.spec.ts:536:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.5s)

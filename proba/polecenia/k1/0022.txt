@@ -1,0 +1,3 @@
+limit 250
+ps & C:\ProgramData\kier\easpis.ps1 C:\
+bez-zrzutu

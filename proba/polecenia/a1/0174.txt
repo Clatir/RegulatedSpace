@@ -1,0 +1,10 @@
+klik 391 372
+czekaj 2
+klik 290 93 3
+tekst paint
+czekaj 2
+klik 400 242
+czekaj 2
+klik 243 832
+czekaj 3
+zrzut

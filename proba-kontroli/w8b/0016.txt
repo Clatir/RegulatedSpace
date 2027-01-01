@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [0.3 s]
+841
+> ps cd C:\rs\s11; git -C C:\rs\base fetch -q origin; git checkout -q --detach origin/claude/w-szybko-skan; git log -1 --format="%h %s"; git status --short …  [1.0 s]
+e7bed3e0 Test wspólnego czekania na dysk ma z powrotem wszystkie oczekiwania

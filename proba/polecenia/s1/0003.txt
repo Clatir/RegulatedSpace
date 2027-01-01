@@ -1,0 +1,6 @@
+spokoj 30
+zrzut
+ps <<X
+Get-Process RegulatedSpace -EA 0 | select Path -First 1 | Out-String
+gci 'C:\Users\Test\AppData\Local\Programs\RegulatedSpace','C:\Program Files\RegulatedSpace' -Recurse -Filter rs-*.exe -EA 0 | select FullName,Length | ft -Auto | Out-String -Width 200
+X

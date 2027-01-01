@@ -1,0 +1,9 @@
+klik 600 167
+czekaj 2
+zrzut
+klik 240 93
+czekaj 2
+klik 1330 138 3
+klawisz delete
+czekaj 2
+zrzut

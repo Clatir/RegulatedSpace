@@ -1,0 +1,6 @@
+bez-zrzutu
+ps <<XX
+"select vdisk file=D:\rs-kwarantanna-exfat.vhdx`r`ndetach vdisk" | Out-File -Encoding ascii C:\rs\d.txt
+diskpart /s C:\rs\d.txt | Select-Object -Last 2
+Remove-Item D:\rs-kwarantanna-exfat.vhdx -Force; 'jest: ' + (Test-Path D:\rs-kwarantanna-exfat.vhdx)
+XX

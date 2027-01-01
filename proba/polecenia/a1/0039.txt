@@ -1,0 +1,16 @@
+klik 1019 285
+czekaj 4
+zrzut
+prad
+czekaj-na-windows
+czekaj 15
+ps <<X
+gci C:\Users\Test\Videos\Cel -recurse -force | % { "$($_.FullName) $($_.Length)" }
+& C:\ProgramData\dowod\odcisk.ps1 'D:\Filmy' C:\ProgramData\dowod\filmy2.txt
+X
+klawisz win-d
+psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'
+czekaj 10
+zrzut
+klik 72 255
+czekaj 4

@@ -1,0 +1,3 @@
+> limit 200  [0.0 s]
+> psu Get-AppxPackage | % { $p=$_; $m=Join-Path $p.InstallLocation 'AppxManifest.xml'; if(Test-Path $m){ $t=[IO.File]::ReadAllText($m); if($t -match 'window …  [7.3 s]
+Microsoft.WindowsTerminal | ms-resource:AppStoreName

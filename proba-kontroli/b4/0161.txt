@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0, [Math]::Min(160, $_.Length)) }  [0.3 s]
+07:14:36.841 WYNIK {"op":"przywroc","dane":"srednie","dysk":"C","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":148,"koniec":"Przywrócono: 1 pozy
+07:14:40.421 cisza po 3518 ms
+> bez-zrzutu   [0.0 s]

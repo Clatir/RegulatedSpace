@@ -1,0 +1,172 @@
+> host cat /etc/samba/smb.conf; getfacl -p $DYSKI/nas/Kopie; testparm -s 2>/dev/null | head -40  [0.0 s]
+[global]
+  server string = NAS
+  netbios name = NAS
+  security = user
+  map to guest = Never
+  server signing = mandatory
+  vfs objects = acl_xattr streams_xattr
+  ea support = yes
+  store dos attributes = yes
+  map archive = no
+  map hidden = no
+  map system = no
+  map readonly = no
+[dane]
+  path = /proba/nas
+  read only = no
+  valid users = nas
+# file: /proba/nas/Kopie
+# owner: nas
+# group: root
+user::rwx
+group::r-x
+other::r-x
+
+# Global parameters
+[global]
+	netbios name = NAS
+	security = USER
+	server signing = required
+	server string = NAS
+	idmap config * : backend = tdb
+	map archive = No
+	vfs objects = acl_xattr streams_xattr
+
+
+[dane]
+	path = /proba/nas
+	read only = No
+	valid users = nas
+> host smbcontrol all debug 5; : > /var/log/samba/log.smbd; ls /var/log/samba  [0.0 s]
+cores
+log.smbd
+> klik 1021 157  [0.3 s]
+> czekaj 3  [3.0 s]
+> tekst N:\Kopie  [0.4 s]
+> klawisz enter  [0.1 s]
+> czekaj 2  [2.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]
+> host smbcontrol all debug 1; cd /var/log/samba; grep -h -i -n "rename\|NT_STATUS\|proba" log.* | grep -v "^.*debug_" | tail -120 | cut -c1-260  [0.0 s]
+5775:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+5791:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+5793:  smbd_do_setfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b (fnum 159750222) info_level=1004 totdata=40
+5843:  vfs_ChDir to /proba/nas
+5845:  vfs_ChDir: vfs_ChDir got /proba/nas
+5847:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+5857:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b) returning 0644
+5863:  open_directory: opening directory Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b, access_mask = 0x100080, share_access = 0x7 create_options = 0x200000, create_disposition = 0x1, file_attributes = 0x90
+5905:  vfs_ChDir to /proba/nas
+5907:  vfs_ChDir: vfs_ChDir got /proba/nas
+5909:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+5911:  smbd_do_qfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b (fnum 1918511140) level=1007 max_data=32
+5921:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+5937:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+5939:  smbd_do_setfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b (fnum 159750222) info_level=1004 totdata=40
+5965:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+5975:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b) returning 0644
+5981:  open_directory: opening directory Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b, access_mask = 0x100080, share_access = 0x7 create_options = 0x200000, create_disposition = 0x1, file_attributes = 0x90
+6023:  vfs_ChDir to /proba/nas
+6025:  vfs_ChDir: vfs_ChDir got /proba/nas
+6027:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6029:  smbd_do_qfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b (fnum 696966683) level=1007 max_data=32
+6039:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6055:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6057:  smbd_do_setfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a (fnum 280338696) info_level=1004 totdata=40
+6083:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6093:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a) returning 0644
+6112:  nas opened file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a read=No write=No (numopen=10)
+6141:  vfs_ChDir to /proba/nas
+6143:  vfs_ChDir: vfs_ChDir got /proba/nas
+6145:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6147:  smbd_do_qfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a (fnum 1630161509) level=1007 max_data=32
+6157:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6163:  nas closed file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a (numopen=8) NT_STATUS_OK
+6175:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6185:  open_directory: opening directory Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp, access_mask = 0x100081, share_access = 0x7 create_options = 0x4001, create_disposition = 0x1, file_attributes = 0x90
+6227:  vfs_ChDir to /proba/nas
+6229:  vfs_ChDir: vfs_ChDir got /proba/nas
+6231:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6233:  dptr_create: dir=Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp
+6235:  dptr_create: creating new dirptr [0] for path [Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp]
+6243:  smbd_smb2_request_error_ex: idx[1] status[NT_STATUS_NO_SUCH_FILE] || at source3/smbd/smb2_query_directory.c:161
+6249:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6267:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6297:  synthetic_pathref: opening [Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/.a] failed
+6307:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/.a) returning 0644
+6337:  nas opened file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/.a read=Yes write=Yes (numopen=10)
+6602:  vfs_ChDir to /proba/nas
+6604:  vfs_ChDir: vfs_ChDir got /proba/nas
+6606:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6626:  close_remove_share_mode: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/.a. Delete on close was set - deleting file.
+6646:  nas closed file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/.a (numopen=8) NT_STATUS_OK
+6658:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6660:  smbd_do_setfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a (fnum 280338696) info_level=1011 totdata=152
+6708:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6718:  open_directory: opening directory Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp, access_mask = 0x100081, share_access = 0x7 create_options = 0x4001, create_disposition = 0x1, file_attributes = 0x90
+6760:  vfs_ChDir to /proba/nas
+6762:  vfs_ChDir: vfs_ChDir got /proba/nas
+6764:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6780:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6790:  open_directory: opening directory Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp, access_mask = 0x100081, share_access = 0x7 create_options = 0x4001, create_disposition = 0x1, file_attributes = 0x90
+6832:  vfs_ChDir to /proba/nas
+6834:  vfs_ChDir: vfs_ChDir got /proba/nas
+6836:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6852:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+6897:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c) returning 0644
+6903:  nas opened file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c read=No write=No (numopen=13)
+6911:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c:rs:$DATA) returning 0644
+6917:  nas opened file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c:rs:$DATA read=No write=No (numopen=12)
+6927:  nas closed file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c:rs:$DATA (numopen=11) NT_STATUS_OK
+6933:  nas closed file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c (numopen=11) NT_STATUS_OK
+6943:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c) returning 0644
+6962:  nas opened file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c read=No write=No (numopen=10)
+6987:  vfs_ChDir to /proba/nas
+6989:  vfs_ChDir: vfs_ChDir got /proba/nas
+6991:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7005:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7046:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c) returning 0644
+7052:  nas opened file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c read=No write=No (numopen=14)
+7060:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c:rs:$DATA) returning 0644
+7066:  nas opened file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c:rs:$DATA read=No write=No (numopen=13)
+7076:  nas closed file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c:rs:$DATA (numopen=12) NT_STATUS_OK
+7082:  nas closed file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c (numopen=12) NT_STATUS_OK
+7092:  unix_mode: unix_mode(Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c) returning 0644
+7111:  nas opened file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c read=No write=No (numopen=11)
+7154:  vfs_ChDir to /proba/nas
+7156:  vfs_ChDir: vfs_ChDir got /proba/nas
+7158:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7164:  smbd_do_qfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c (fnum 1288836212) level=1007 max_data=32
+7174:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7197:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7213:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7215:  smbd_do_setfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c (fnum 1288836212) info_level=1013 totdata=1
+7223:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7225:  smbd_do_qfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c (fnum 1288836212) level=1048 max_data=252
+7235:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7247:  close_remove_share_mode: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c. Delete on close was set - deleting file.
+7281:  nas closed file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/c (numopen=8) NT_STATUS_OK
+7293:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7295:  smbd_do_qfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a (fnum 280338696) level=1034 max_data=56
+7305:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7339:  smbd_smb2_request_error_ex: idx[1] status[NT_STATUS_SHARING_VIOLATION] || at source3/smbd/smb2_setinfo.c:142
+7345:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7373:  close_directory: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/b. Delete on close was set - deleting directory returned NT_STATUS_OK.
+7391:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7393:  smbd_do_qfilepathinfo: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a (fnum 280338696) level=1048 max_data=252
+7403:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7419:  close_remove_share_mode: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a. Delete on close was set - deleting file.
+7453:  nas closed file Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp/a (numopen=6) NT_STATUS_OK
+7465:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7483:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7503:  close_directory: Kopie/~RegulatedSpace proba 1f8368c803a0491bbaa3397c293187a3.tmp. Delete on close was set - deleting directory returned NT_STATUS_OK.
+7521:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7537:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7553:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7569:  smbd_smb2_request_error_ex: idx[1] status[NT_STATUS_OBJECT_PATH_NOT_FOUND] || at source3/smbd/smb2_create.c:393
+7575:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7591:  smbd_smb2_request_error_ex: idx[1] status[NT_STATUS_OBJECT_PATH_NOT_FOUND] || at source3/smbd/smb2_create.c:393
+7597:  print_impersonation_info: Impersonated user: uid=(1002,1002), gid=(0,1002), cwd=[/proba/nas]
+7613:  smbd_smb2_request_error_ex: idx[1] status[NT_STATUS_OBJECT_PATH_NOT_FOUND] || at source3/smbd/smb2_create.c:393

@@ -1,0 +1,9 @@
+2027-01-01T22:08:07.117Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-01T22:08:23.459Z ERROR 32: opis z wiersza poleceń
+2027-01-01T22:08:25.414Z INFO bilet 2cbd8ed53dd84a468673671b1dcc6f66, rodzaj take
+2027-01-01T22:08:29.996Z INFO bilet a951d2d5568b4a46a985b99d42895773, rodzaj take
+2027-01-01T22:08:34.318Z INFO bilet 86687a4066e34ec5bac880ce2e0bc54e, rodzaj take
+2027-01-01T22:08:40.405Z INFO bilet 6584db3eb3804e878b7ec3d2c246d6ed, rodzaj take
+2027-01-01T22:08:50.182Z INFO bilet 8da4edd630104ec99bbf9826fcfe98cd, rodzaj take
+2027-01-01T22:08:57.667Z INFO bilet 91210098c04f434690f271cac242d770, rodzaj take
+2027-01-01T22:09:05.292Z INFO bilet a9a2813124fa44d686ad1ed11ad648bb, rodzaj take

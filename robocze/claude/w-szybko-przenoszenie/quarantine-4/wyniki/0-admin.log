@@ -1,0 +1,4 @@
+2027-01-01T22:04:25.937Z ERROR pełny dysk: brak miejsca z testu
+2027-01-01T22:04:25.937Z WARN zostało w kwarantannie: 37ec5925fc854fc1aef7038f00ae612f: Dysk T: jest całkiem pełny i nie ma na nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz.
+2027-01-01T22:05:52.591Z ERROR dziennik: odpowiedź zmieniona przez test
+2027-01-01T22:06:27.578Z WARN zostało w kwarantannie: bff64f32d3aa463b9ff81044db2d296a: 7: otwarcie: 0xC0000043

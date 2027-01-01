@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> ps Get-ChildItem C:\Users\Public\rs-b -EA 0 | Out-String …  [22.4 s]
+
+install 0
+9b2163e4064440eaae5b2c137ef42a6f {"path":"C:\\Users\\Public\\rs-b\\p\\plik 0.tmp","id":"9b2163e4064440eaae5b2c137ef42a6f"}
+ Volume in drive C is Windows
+ Volume Serial Number is 7091-F5DD
+File Not Found
+The filename, directory name, or volume label syntax is incorrect.

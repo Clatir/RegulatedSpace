@@ -1,0 +1,29 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-siec0b.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($ …  [3.3 s]
+=== 0 ms
+W:\male\ NTFS znaki False
+rozgrzewka watkow  a: 5325 ms listy, 90 ms wynik, procesor 5469
+watkow  a: 5239 ms listy, 15 ms wynik, procesor 5438
+watkow 32: 5433 ms listy, 21 ms wynik, procesor 4688
+watkow  8: 6133 ms listy, 15 ms wynik, procesor 4484
+watkow  a: 5336 ms listy, 16 ms wynik, procesor 4969
+watkow 32: 5185 ms listy, 24 ms wynik, procesor 5188
+watkow  8: 6390 ms listy, 13 ms wynik, procesor 4422
+watkow  a: 5425 ms listy, 15 ms wynik, procesor 5281
+watkow 32: 5926 ms listy, 13 ms wynik, procesor 5406
+watkow  8: 12594 ms listy, 67 ms wynik, procesor 5125
+watkow  a: 8014 ms listy, 20 ms wynik, procesor 5672
+watkow 32: 7546 ms listy, 34 ms wynik, procesor 5328
+watkow  8: 7115 ms listy, 29 ms wynik, procesor 4750
+watkow  a: 5477 ms listy, 34 ms wynik, procesor 5547
+watkow 32: 5500 ms listy, 24 ms wynik, procesor 5609
+watkow  8: 6667 ms listy, 31 ms wynik, procesor 4609
+watkow  a: 5536 ms listy, 27 ms wynik, procesor 5516
+watkow 32: 5665 ms listy, 16 ms wynik, procesor 5375
+watkow  8: 9556 ms listy, 39 ms wynik, procesor 4703
+watkow  a: 5333 ms listy, 19 ms wynik, procesor 5484
+watkow 32: 5448 ms listy, 23 ms wynik, procesor 4984
+watkow  8: 6568 ms listy, 14 ms wynik, procesor 4766
+36211 wezlow, 2878320 B, pominietych 0, bajtow 131072000
+KONIEC

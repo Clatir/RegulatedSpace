@@ -1,0 +1,10 @@
+kolko 714 480 30
+czekaj 1
+zrzut
+ps <<X
+$q='C:\'+[char]36+'RegulatedSpace.Quarantine'
+$d=[IO.Directory]::GetDirectories($q)
+"wpisow: $($d.Count); z item: $(@($d | ? { [IO.File]::Exists("$_\item") -or [IO.Directory]::Exists("$_\item") }).Count); z purge.json: $(@($d | ? { [IO.File]::Exists("$_\purge.json") }).Count)"
+$d | ? { [IO.File]::Exists("$_\purge.json") } | select -first 12 | % { "$([IO.Path]::GetFileName($_)) item=$([IO.File]::Exists("$_\item")) len=$((gi "$_\item" -Force -EA 0).Length) $([IO.File]::ReadAllText("$_\purge.json"))" }
+X
+bez-zrzutu

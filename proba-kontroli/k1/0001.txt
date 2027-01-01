@@ -1,0 +1,4 @@
+> czekaj-na-windows 60  [15.8 s]
+pulpit jest
+> host rm -f ${DYSKI:?}/nas.tar; df -h / | tail -1  [0.2 s]
+/dev/root       145G   66G   79G  46% /

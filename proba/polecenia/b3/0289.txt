@@ -1,0 +1,8 @@
+bez-zrzutu
+ps <<XX
+$s=[Security.Cryptography.SHA256]::Create(); function Suma($f){ [BitConverter]::ToString($s.ComputeHash([IO.File]::ReadAllBytes($f))) }
+for ($i=0; $i -lt 60 -and -not (Test-Path 'C:\Program Files\RegulatedSpace\rs-service.exe'); $i++) { Start-Sleep 1 }
+Start-Sleep 3
+'zainstalowana = skan: ' + ((Suma 'C:\Program Files\RegulatedSpace\rs-service.exe') -eq (Suma 'C:\rs\skan\build\helper\rs-service.exe'))
+'zainstalowana = base: ' + ((Suma 'C:\Program Files\RegulatedSpace\rs-service.exe') -eq (Suma 'C:\rs\base\build\helper\rs-service.exe'))
+XX

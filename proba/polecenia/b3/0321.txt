@@ -1,0 +1,12 @@
+bez-zrzutu
+ps <<XX
+Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Threading.Tasks;
+public static class Wiele { public static string Zrob(string root, int dirs, int per) { var t = System.Diagnostics.Stopwatch.StartNew();
+Parallel.For(0, dirs, new ParallelOptions { MaxDegreeOfParallelism = 4 }, d => { string p = Path.Combine(root, "f" + d); Directory.CreateDirectory(p); for (int i = 0; i < per; i++) File.WriteAllBytes(Path.Combine(p, "p" + i + ".txt"), new byte[200]); });
+return "gotowe " + t.ElapsedMilliseconds + " ms"; } }
+'@
+[Wiele]::Zrob('D:\rs-skan', 4000, 200)
+fsutil fsinfo ntfsinfo D: | Select-String 'Mft Valid|Bytes Per Cluster' | Out-String
+fsutil fsinfo ntfsinfo C: | Select-String 'Mft Valid|Bytes Per Cluster' | Out-String
+XX

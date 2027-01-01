@@ -1,0 +1,7 @@
+klik 912 237
+czekaj 6
+zrzut
+klik 830 290
+czekaj 8
+zrzut
+ps Get-Process Discord,steam,steamwebhelper,firefox,msedge -ea 0 | group Name | % { "$($_.Name) $($_.Count)" }

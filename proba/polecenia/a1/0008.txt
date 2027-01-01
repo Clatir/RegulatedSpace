@@ -1,0 +1,2 @@
+ps & C:\ProgramData\dowod\stan.ps1 start
+ps gc C:\ProgramData\dowod\start\autostart.txt -Encoding UTF8 | % { $_.Substring(0,[Math]::Min(210,$_.Length)) }; gc C:\ProgramData\dowod\start\autostart-sklep.txt; gci C:\ProgramData\dowod\start | select Name,Length

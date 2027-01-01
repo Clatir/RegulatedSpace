@@ -1,0 +1,2 @@
+host systemctl restart smbd
+wroc zainstalowany

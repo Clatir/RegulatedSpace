@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps $a=Get-Content C:\rs\pelne-test.txt -Encoding utf8; 'ok: ' + ($a | Select-String '^ +ok ').Count; $a | Where-Object { $_ -notmatch '^::' } | Select-St …  [0.3 s]
+ok: 11
+
+dowiązania: 6 odmów w 314 ms

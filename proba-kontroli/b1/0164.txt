@@ -1,0 +1,9 @@
+> klik 1341 307  [0.2 s]
+> czekaj 3  [3.0 s]
+> ps $p='G:\Otwarte'; mkdir $p,"$p\a","$p\b" -force | out-null …  [0.8 s]
+dlugosc 937
+G:\Otwarte : rzeczy 44, bajtow 2000007, odcisk 3A29E5729DC840AE
+> klik 1067 106  [0.2 s]
+> czekaj 5  [5.0 s]
+> klik 232 356  [0.2 s]
+> czekaj 2  [2.0 s]

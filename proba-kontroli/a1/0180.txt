@@ -1,0 +1,49 @@
+> ps & C:\ProgramData\dowod\przygot.ps1; & C:\ProgramData\dowod\dodcisk.ps1 | tee C:\ProgramData\dowod\dz1.txt  [10.0 s]
+0
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+E: wolne 0
+F 30 1504924047 36-22-34-31-E0-9E 639343684025685418 639343684025685418
+F 256 246533101 45-9C-87-96-F1-A6 639343684025526049 639343684025505790
+F 8 443076505 8B-71-A3-6F-86-0D 639343684025624768 639343684025624768
+F 16 -1056557487 8B-71-A3-6F-86-0D 639343684025685418 639343684025685418
+D 61 -55693490 639343684025465375
+D 122 -1509956535 639343684025465375
+D 183 -531592508 639343684025465375
+D 244 -1975060249 639343684025465375
+D 305 -996696222 639343684025485568
+D 366 1844008029 639343684025485568
+D 427 -1472595240 639343684025485568
+D 488 -248740613 639343684025485568
+D 549 729623414 639343684025485568
+D 610 -1217049326 639343684025485568
+F 627 -1323262542 FB-30-61-B8-9E-AB 639343684025485568 639343684025485568
+D 17 643595230 639343684025604598
+F 30 1315749397 4E-B7-F8-C2-AF-49 639343684025604598 639343684025604598
+F 17 -1847931629 BB-B2-65-0C-B1-2B 639343684025546239 639343684025546239
+F 22 -243967588 42-D1-A5-02-6A-73 639343684025705694 639343684025705694
+F 17 -554365336 26-5C-B4-59-B7-EC 639343684025546239 639343684025546239
+D 9 568169931 639343684026283923
+F 18 -134411268 56-70-52-B5-80-10 639343684026283923 639343684026283923
+F 18 2012410814 4D-88-2C-7D-AC-43 639343684026283923 639343684026263632
+F 21 -1664860308 C4-98-D6-EA-89-3A 639343684025665173 639343684025665173
+
+[błędy] Exception calling "OpenRead" with "1" argument(s): "Operacja nie zakończyła się pomyślnie, ponieważ plik zawiera wirusa
+  lub potencjalnie niechciane oprogramowanie.
+ "
+ At C:\ProgramData\dowod\dodcisk.ps1:3 char:321
+ + ... meUtc($e).Ticks)"; Ide $e } else { $f=[IO.File]::OpenRead($e); $h=[Bi ...
+ +                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+     + FullyQualifiedErrorId : IOException
+  
+ Exception calling "ComputeHash" with "1" argument(s): "Nie można uzyskać dostępu do zamkniętego pliku."
+ At C:\ProgramData\dowod\dodcisk.ps1:3 char:349
+ + ... enRead($e); $h=[BitConverter]::ToString($s.ComputeHash($f)).Substring ...
+ +                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+     + FullyQualifiedErrorId : ObjectDisposedException
+> klik 72 85  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]

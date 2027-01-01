@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Crash.cs') | Out-Null …  [0.2 s]
+5383
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\crash.ps1') | Out-Null …  [0.2 s]
+1201
+> ps cd C:\rs …  [62.6 s]
+raw: zapisy 39 ms, obraz dysku wziety 141 ms po nich
+  raw: cale 100, brak 0, zla tresc 50, rzecz we wpisie 0 [0: 40/40 pierwszy bajt 0] [3: 40/40 pierwszy bajt 0] [6: 40/40 pierwszy bajt 0]
+Windows has scanned the file system and found no problems.
+raw: zapisy 51 ms, obraz dysku wziety 148 ms po nich
+  raw flush: cale 150, brak 0, zla tresc 0, rzecz we wpisie 150
+Windows has scanned the file system and found no problems.
+raw: zapisy 49 ms, obraz dysku wziety 138 ms po nich
+  raw przenies: cale 150, brak 0, zla tresc 0, rzecz we wpisie 80
+Windows has scanned the file system and found no problems.
+  przed UserDiskWrites=5 MftWrites=151 LogFileWrites=327  po UserDiskWrites=5 MftWrites=156 LogFileWrites=449 
+raw: zapisy 70 ms, obraz dysku wziety 146 ms po nich
+  raw flush stat: cale 150, brak 0, zla tresc 0, rzecz we wpisie 150
+Windows has scanned the file system and found no problems.
+  przed UserDiskWrites=5 MftWrites=151 LogFileWrites=324  po UserDiskWrites=103 MftWrites=208 LogFileWrites=386 
+grupa1: zapisy 50 ms, obraz dysku wziety 149 ms po nich
+  grupa1 flush stat: cale 150, brak 0, zla tresc 0, rzecz we wpisie 150
+Windows has scanned the file system and found no problems.
+  przed UserDiskWrites=5 MftWrites=151 LogFileWrites=324  po UserDiskWrites=103 MftWrites=208 LogFileWrites=644 
+kazdy: zapisy 78 ms, obraz dysku wziety 148 ms po nich
+  kazdy flush stat: cale 150, brak 0, zla tresc 0, rzecz we wpisie 150
+Windows has scanned the file system and found no problems.

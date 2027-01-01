@@ -1,0 +1,15 @@
+ps & C:\ProgramData\dowod\proc.ps1 5 | out-null; gc C:\ProgramData\dowod\proc.ps1 | select -first 12
+limit 300
+restart-windows
+czekaj-na-windows
+czekaj 260
+ps <<X
+$b=(gcim Win32_OperatingSystem).LastBootUpTime; "start: $b"
+$l=Get-Process explorer | sort StartTime | select -first 1; "explorer: $($l.StartTime)"
+Get-Process firefox,steam,Discord,msedge,Greenshot,OneDrive,armsvc -ea 0 | sort StartTime | group Name | % { "$($_.Name) x$($_.Count) od $($_.Group[0].StartTime)" }
+Get-Service DiagTrack,AdobeARMservice | % { "$($_.Name) $($_.Status) $($_.StartType)" }
+powercfg /getactivescheme; "hiberfil: $(Test-Path C:\hiberfil.sys -ea 0) " + [IO.File]::Exists('C:\hiberfil.sys')
+Get-ScheduledTask -TaskPath '\RegulatedSpace\*' -ea 0 | % { $i=$_ | Get-ScheduledTaskInfo; "$($_.TaskName) $($_.State) ostatnio $($i.LastRunTime) wynik $($i.LastTaskResult)" }
+& C:\ProgramData\dowod\stan.ps1 porest1; & C:\ProgramData\dowod\porownaj.ps1 pozm1 porest1
+X
+zrzut

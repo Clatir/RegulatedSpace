@@ -1,0 +1,31 @@
+> klik 72 255  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> klik 72 119  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 400 433  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 225 830  [0.3 s]
+> czekaj 5  [5.0 s]
+> klik 1330 228  [0.3 s]
+> tekst Steam  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 400 301  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> klik 225 830  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> psu gci N:\ -Force | % Name  [4.0 s]
+Dokumenty
+Zdjecia
+Kopie
+Filmy
+> ps Get-ScheduledTask | ? TaskPath -match Regul | % TaskName; gci D:\ -Force | % Name  [2.5 s]
+Steam (41bac0d7)
+$RECYCLE.BIN
+Archiwum
+Filmy
+Kopia zdjęć
+System Volume Information
+~RegulatedSpace 755ab1349a8b47e78ac619270608efaf.tmp

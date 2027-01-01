@@ -1,0 +1,20 @@
+> limit 900  [0.0 s]
+> ps $ProgressPreference='SilentlyContinue'; New-Item C:\proba-pliki,C:\ProgramData\dowod -ItemType Directory -Force | Out-Null …  [31.4 s]
+
+Name         Length
+----         ------
+ff.exe     98592144
+node.msi   30818304
+RS114.exe 114682441
+
+
+firefox 0
+node 1603
+
+Name               Length
+----               ------
+helper.exe        1492136
+shortcuts_log.ini     352
+uninstall.log        2340
+> psu Start-Process C:\proba-pliki\RS114.exe  [14.1 s]
+> spokoj 60  [1.4 s]

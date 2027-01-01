@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b211122.txt -Encoding utf8  [1.3 s]
+{"scen":"male-1000@DS","build":"base","round":0,"ms":19038,"f.start":196,"f.check":100,"f.copy":8379,"f.compare":10362,"cpu":32,"D":{"odcz":2000,"zap":0,"MBo":14,"MBz":0},"p.rs-agent":6391,"pliki":1000}
+{"scen":"male-1000@DS","build":"n3","round":0,"ms":9060,"f.start":194,"f.check":90,"f.copy":4801,"f.compare":3975,"cpu":60,"D":{"odcz":2000,"zap":0,"MBo":14,"MBz":0},"p.rs-agent":7953,"pliki":1000}
+{"scen":"male-1000@DS","build":"n3","round":1,"ms":9422,"f.start":365,"f.check":138,"f.copy":5171,"f.compare":3747,"cpu":65,"D":{"odcz":2000,"zap":0,"MBo":14,"MBz":0},"p.rs-agent":8375,"pliki":1000}
+{"scen":"male-1000@DS","build":"base","round":1,"ms":18064,"f.start":174,"f.check":114,"f.copy":9323,"f.compare":8454,"cpu":32,"D":{"odcz":2000,"zap":0,"MBo":14,"MBz":0},"p.rs-agent":5890,"pliki":1000}
+== male-1000@DS base: 19038 (18064–19038) ms, n=2; check 114 (100–114), copy 9323 (8379–9323), compare 10362 (8454–10362), start 196 (174–196), cpu 32 (32–32)%
+== male-1000@DS n3: 9422 (9060–9422) ms, n=2; check 138 (90–138), copy 5171 (4801–5171), compare 3975 (3747–3975), start 365 (194–365), cpu 65 (60–65)%

@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> limit 1500  [0.0 s]
+> ps mkdir C:\rs -Force | Out-Null; cd C:\rs …  [191.9 s]
+99ce5f23 Merge pull request #14 from Clatir/claude/inspiring-clarke-acyd98
+> regulated-space@1.1.4 preinstall
+> node scripts/check-node.mjs
+
+
+added 435 packages in 2m
+out/renderer/assets/index-D31TAmpJ.css                          28.72 kB
+out/renderer/assets/index-DzOlHAv4.js                          719.90 kB
+
+[32m✓ built in 398ms[39m
+> node scripts/build-helper.mjs
+
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+> node scripts/build-helper.mjs --test
+
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików
+
+DriveLetter FileSystem         Size SizeRemaining
+----------- ----------         ---- -------------
+            FAT32          99614720      63617024
+C           NTFS       160939618304   29066543104
+D           NTFS       161059172352  157825056768

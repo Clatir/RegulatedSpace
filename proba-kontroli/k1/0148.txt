@@ -1,0 +1,33 @@
+> host docker rm -f s413 s415 s417 s419 s422 >/dev/null; docker rmi debian:11 ubuntu:22.04 debian:12 ubuntu:24.04 debian:13 | grep -c Untagged; docker ps -aq …  [7.6 s]
+5
+0
+/proba/nas:
+Dokumenty
+Filmy
+Kopie
+Zdjecia
+
+/proba/nas/Kopie:
+/dev/root       145G   78G   67G  54% /
+> wroc zainstalowany  [18.0 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 5  [5.0 s]
+> migawki   [0.0 s]
+List of snapshots present on all disks:
+ID      TAG               VM_SIZE                DATE        VM_CLOCK     ICOUNT
+--      czysta           3.81 GiB 2027-01-01 02:15:57  0000:01:13.968         --
+--      zainstalowany    6.77 GiB 2027-01-01 02:22:22  0000:07:14.767         --
+/dev/root       145G   78G   67G  54% /
+
+> psu Get-PSDrive -PSProvider FileSystem | select Name,Root | ft -auto | out-string; Test-Path C:\Udzial; @(Get-ChildItem N:\Kopie -Force).Count  [9.7 s]
+
+Name Root
+---- ----
+C    C:\ 
+D    D:\ 
+N    N:\ 
+
+
+
+False
+0

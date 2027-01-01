@@ -1,0 +1,5 @@
+klik 1018 510
+czekaj 8
+zrzut
+host find /proba/s415/zwykly -not -path '*drobne/*' -printf '%p|%s|%t\n'; find /proba/s415/zwykly -type f | wc -l; cd /proba/s415/zwykly/Album; find . -type f -exec sha256sum {} + | sort -k2 | sha256sum
+ps gci 'D:\Do przeniesienia' | select Name | Out-String

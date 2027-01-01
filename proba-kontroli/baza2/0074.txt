@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> limit 150  [0.0 s]
+> host cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'ps' 90 <<'XPS'
+defrag C: /L | select -last 4
+defrag D: /L | select -last 2
+
+XPS  [7.7 s]
+
+
+	Retrim:
+		Total space trimmed         = 110.12 GB
+	Retrim:
+		Total space trimmed         = 73.18 GB

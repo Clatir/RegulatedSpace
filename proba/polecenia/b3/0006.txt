@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<XX
+Get-Process node,powershell,rs-* -EA 0 | select Name,Id,StartTime | ft | out-string
+gc C:\rs\plan1.txt,C:\rs\plan1.err -EA 0
+XX

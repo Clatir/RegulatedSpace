@@ -1,0 +1,17 @@
+> zrzut   [0.1 s]
+> klik 1019 315  [0.3 s]
+> klik 1019 285  [0.3 s]
+> czekaj 3  [3.0 s]
+> siec off  [0.0 s]
+kabel sieciowy: off
+> zrzut   [0.1 s]
+> czekaj 20  [20.0 s]
+> zrzut   [0.1 s]
+> czekaj 70  [70.0 s]
+> zrzut   [0.1 s]
+> host find $DYSKI/nas/Kopie -printf '%p %s\n'  [0.0 s]
+/proba/nas/Kopie 4096
+/proba/nas/Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp 4096
+/proba/nas/Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp/b 4096
+/proba/nas/Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp/a 1
+/proba/nas/Kopie/~RegulatedSpace proba d9ead82324394a23b5ccb0699320cffa.tmp/c 1

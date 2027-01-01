@@ -1,0 +1,9 @@
+klik 500 455
+czekaj 1
+klik 1315 822
+czekaj 3
+klik 962 271
+spokoj 30
+czekaj 2
+zrzut
+ps gci G:\ -force | select Name; gci G:\Otwarte -recurse -ea 0 | measure | select Count

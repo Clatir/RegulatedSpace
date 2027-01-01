@@ -1,0 +1,8 @@
+> klik 234 830  [0.3 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]
+> czekaj 12  [12.0 s]
+> zrzut   [0.1 s]
+> ps Get-Process mspaint -ea 0 | % { "$($_.Id) $($_.MainWindowTitle)" }; 'koniec'  [1.3 s]
+10964 
+koniec

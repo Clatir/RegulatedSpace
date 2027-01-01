@@ -1,0 +1,16 @@
+klik 156 740
+czekaj 4
+zrzut
+klik 941 876
+czekaj 2
+klik 972 571
+czekaj 5
+zrzut
+klik 1030 876
+czekaj 6
+zrzut
+klik 1074 876
+czekaj 3
+zrzut
+klik 1118 876
+czekaj 3

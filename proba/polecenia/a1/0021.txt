@@ -1,0 +1,6 @@
+ps & C:\ProgramData\dowod\odcisk.ps1 'D:\Kopia zdjęć' C:\ProgramData\dowod\kopia1.txt; & C:\ProgramData\dowod\odcisk.ps1 'D:\Archiwum' C:\ProgramData\dowod\arch1.txt; gci D:\ -recurse -depth 2 | select FullName,Length | ft -auto | out-string -width 200 | % { $_.Substring(0,[Math]::Min(3000,$_.Length)) }
+klik 960 150
+czekaj 2
+zrzut
+klik 650 150
+czekaj 2

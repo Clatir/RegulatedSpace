@@ -1,0 +1,42 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 40 | % { $_.Substring(0, [Math]::Min(240, $_.Length)) }  [3.1 s]
+06:58:59.902 cisza po 3025 ms
+06:59:03.446 WYNIK {"op":"przywroc","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":1914,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[6,"bin-progress: Przywracam na miejsce…"],[1914,"bin-progre
+06:59:05.987 cisza po 2509 ms
+06:59:16.820 cisza po 4024 ms
+06:59:22.192 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"drugi":true,"zimno":false,"ms":2208,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróci dopier
+06:59:27.012 cisza po 3011 ms
+06:59:30.559 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":2033,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[2,"bin-progress: Liczę, co znikn
+06:59:33.443 cisza po 2504 ms
+06:59:43.181 cisza po 3026 ms
+06:59:48.538 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":2163,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróci dopiero po opróżnie
+06:59:53.308 cisza po 3013 ms
+06:59:56.861 WYNIK {"op":"przywroc","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":1947,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[7,"bin-progress: Przywracam na miejsce…"],[1947,"bin-progre
+07:00:02.928 cisza po 6038 ms
+07:00:12.843 cisza po 3022 ms
+07:00:18.212 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"drugi":true,"zimno":false,"ms":2158,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20,0 KB. Miejsce wróci dopier
+07:00:23.091 cisza po 3021 ms
+07:00:26.887 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":2268,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","etapy":[[1,"bin-progress: Liczę, co znikn
+07:00:30.902 cisza po 2524 ms
+07:01:22.229 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66550000,"proba":1,"zimno":false,"ms":49859,"koniec":"Usunięto trwale: 10 000 plików, 81,7 MB.×","etapy":[[3,"bin-progress: Liczę, co zniknie
+07:01:22.229 === KONIEC
+07:01:57.713 === zimno
+07:01:57.714 === przenies:male:C:D:2
+07:02:18.830 cisza po 3015 ms
+07:02:33.981 cel: D:\Cel\pomiar-male | 
+07:02:37.027 cisza po 3014 ms
+07:02:38.557 zimno: ok 0 0
+07:03:36.735 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"male","dysk":"C→D","plikow":30000,"bajtow":199660904,"proba":1,"zimno":true,"ms":56634,"koniec":"Przeniesiono „pomiar-male”D:\\Cel\\pomiar-maleKopia jest zgodna z oryginałem: 30 
+07:04:30.348 cisza po 2508 ms
+07:04:46.088 cel: D:\Cel\pomiar-male | 
+07:04:48.630 cisza po 2509 ms
+07:04:49.850 zimno: ok 0 0
+07:05:48.291 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"male","dysk":"C→D","plikow":30000,"bajtow":199660904,"proba":2,"zimno":true,"ms":57056,"koniec":"Przeniesiono „pomiar-male”D:\\Cel\\pomiar-maleKopia jest zgodna z oryginałem: 30 
+07:06:22.759 === odnPrzenies:male:C:D:1
+07:06:45.090 cisza po 2513 ms
+07:06:46.525 zimno: ok 0 0
+07:07:17.373 cisza po 3023 ms
+07:07:17.679 zimno: ok 0 0
+07:08:42.266 WYNIK {"op":"odniesienie","dane":"male","dysk":"C→D","zimno":true,"plikow":30000,"bajtow":199660904,"proba":1,"robocopy-MT1":26083,"robocopy-MT1-zrzut":385,"robocopy-MT16":57665,"robocopy-MT16-zrzut":326,"czytaj-oryg-1":11244.4
+07:09:13.060 === cieplo
+07:09:13.060 === folder:male:E:2:5000
+> bez-zrzutu   [0.0 s]

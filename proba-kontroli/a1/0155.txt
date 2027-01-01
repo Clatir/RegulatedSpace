@@ -1,0 +1,16 @@
+> klik 1170 182  [0.3 s]
+> czekaj 10  [10.0 s]
+> spokoj 60  [1.3 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\przegl.ps1 pr4 | sls 'History|ookies'  [2.2 s]
+
+\Local\Google\Chrome\User Data\Default\History 212992 CertUtil: Proces nie mo�e uzyska� dost�pu do pliku, poniewa� jest
+ on u�ywany przez inny proces.
+\Local\Google\Chrome\User Data\Default\Network\Cookies 20480 CertUtil: Proces nie mo�e uzyska� dost�pu do pliku, poniew
+a� jest on u�ywany przez inny proces.
+\Local\Microsoft\Edge\User Data\Default\History 258048 CertUtil: Proces nie mo�e uzyska� dost�pu do pliku, poniewa� jes
+t on u�ywany przez inny proces.
+\Local\Microsoft\Edge\User Data\Default\Network\Cookies 20480 CertUtil: Proces nie mo�e uzyska� dost�pu do pliku, ponie
+wa� jest on u�ywany przez inny proces.
+\Roaming\Mozilla\Firefox\Profiles\yaz3x4k2.default-release\cookies.sqlite 98304 CertUtil: Proces nie mo�e uzyska� dost�
+pu do pliku, poniewa� jest on u�ywany przez inny proces.

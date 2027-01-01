@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> ps foreach ($b in 'n8','stare7','n8','stare7') { & "C:\rs\$b\build\helper-test\rs-service.exe" selftest-lock | Out-Null; "$b $LASTEXITCODE" }  [6.2 s]
+n8 0
+stare7 0
+n8 0
+stare7 0
+
+[błędy] & : The term 'C:\rs\stare7\build\helper-test\rs-service.exe' is not recognized as the name of a cmdlet, function, scrip
+t file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct
+ and try again.
+At C:\ProgramData\proba-s.ps1:2 char:49
++ ... n8','stare7') { & "C:\rs\$b\build\helper-test\rs-service.exe" selftes ...
++                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\rs\stare7\bu...\rs-service.exe:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+& : The term 'C:\rs\stare7\build\helper-test\rs-service.exe' is not recognized as the name of a cmdlet, function, scrip
+t file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct
+ and try again.
+At C:\ProgramData\proba-s.ps1:2 char:49
++ ... n8','stare7') { & "C:\rs\$b\build\helper-test\rs-service.exe" selftes ...
++                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\rs\stare7\bu...\rs-service.exe:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException

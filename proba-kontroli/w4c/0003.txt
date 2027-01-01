@@ -1,0 +1,30 @@
+> ps mkdir C:\ProgramData\kier -Force | Out-Null …  [52.2 s]
+dysk.ps1 884
+stare2.ps1 556
+zabij7.ps1 1041
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+
+Name             Length LastWriteTime      
+----             ------ -------------      
+sterownik-1.exe 2000000 22.11.2026 17:13:12
+sterownik-2.exe 2000000 22.11.2026 17:13:12
+sterownik-3.exe 2000000 22.11.2026 17:13:12
+sterownik-4.exe 2000000 22.11.2026 17:13:12
+sterownik-5.exe 2000000 22.11.2026 17:13:12
+
+
+
+
+DriveLetter FileSystem DriveType         Size
+----------- ---------- ---------         ----
+          D NTFS       Fixed     161059172352
+          V NTFS       Fixed       2146365440
+            FAT32      Fixed         99614720
+          C NTFS       Fixed     160939618304
+
+
+
+plikow: 1500
+> bez-zrzutu   [0.0 s]

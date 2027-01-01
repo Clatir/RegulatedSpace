@@ -1,0 +1,31 @@
+> limit 900  [0.0 s]
+> bez-zrzutu   [0.0 s]
+> ps $s=New-Object -ComObject Microsoft.Update.Session; $r=$s.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0") …  [29.2 s]
+pobranie 2
+instalacja 2
+
+
+AMProductVersion          : 4.18.26110.10
+AMEngineVersion           : 1.1.26110.12
+AntivirusSignatureVersion : 1.469.68.0
+> host cd ~; which node dotnet git; node -v; dotnet --list-sdks; df -h . | tail -1; echo $DYSKI; ls $DYSKI $DYSKI/nas …  [0.7 s]
+/usr/local/bin/node
+/usr/bin/git
+v24.24.0
+/dev/root       145G   72G   73G  50% /
+/proba
+/proba:
+c.qcow2
+d.qcow2
+nas
+nas.tar
+vars.qcow2
+
+/proba/nas:
+Dokumenty
+Filmy
+Kopie
+Zdjecia
+e94dff2 Test: kopia deinstalatora w folderze tymczasowym, której rodzica nikt nie zobaczył
+
+[błędy] bash: line 1: dotnet: command not found

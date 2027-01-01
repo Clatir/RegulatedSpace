@@ -1,0 +1,6 @@
+ps <<XKONIECX
+mkdir C:\ProgramData\dowod -Force | Out-Null
+[IO.File]::WriteAllText('C:\ProgramData\dowod\okno.ps1',[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('IyBaYW15a2EgcHJvZ3JhbXkgeiBhdXRvc3RhcnR1IGkgd3lzdXdhIG9rbm8gUmVndWxhdGVkU3BhY2UgKHN0YW5vd2lza28sIG5pZSBwcm9ncmFtKQpHZXQtUHJvY2VzcyBEaXNjb3JkLHN0ZWFtLHN0ZWFtd2ViaGVscGVyLGZpcmVmb3gsbXNlZGdlLEdyZWVuc2hvdCAtZWEgMCB8IFN0b3AtUHJvY2VzcyAtRm9yY2UgLWVhIDAKR2V0LVByb2Nlc3MgUmVndWxhdGVkU3BhY2UgLWVhIDAgfCBzZWxlY3QgLWZpcnN0IDEgUGF0aAo=')),(New-Object Text.UTF8Encoding $true))
+gci C:\ProgramData\dowod\*.ps1 | % { "$($_.Name) $($_.Length)" }
+XKONIECX
+bez-zrzutu

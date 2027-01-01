@@ -1,5 +1,13 @@
-2027-01-01T04:01:42.617Z INFO start 1.1.3, proces 9756
-2027-01-01T04:04:35.856Z WARN folder kwarantanny na T dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T04:04:35.857Z WARN wpis kwarantanny 3458fede69b6481f8897344bf8854157 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T04:04:35.858Z WARN wpis kwarantanny a594b2a909d945a580867064369b17df dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T04:04:41.240Z WARN wpis kwarantanny a594b2a909d945a580867064369b17df dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T04:57:57.514Z INFO start 1.1.3, proces 9196
+2027-01-01T04:58:17.389Z INFO naraz: 8
+2027-01-01T04:58:17.442Z INFO naraz: 32
+2027-01-01T04:58:18.739Z INFO naraz: 32
+2027-01-01T04:59:52.166Z INFO naraz: 8
+2027-01-01T04:59:52.185Z INFO naraz: 8
+2027-01-01T04:59:52.706Z INFO naraz: 8
+2027-01-01T04:59:58.735Z INFO naraz: 8
+2027-01-01T05:00:28.132Z WARN folder kwarantanny na T dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T05:00:28.134Z WARN wpis kwarantanny ab44d65621d94f34af7bb71393b7056f dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T05:00:28.134Z WARN wpis kwarantanny e71409e777bb41bd9952620d49ad62e4 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T05:00:33.974Z WARN wpis kwarantanny ab44d65621d94f34af7bb71393b7056f dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T05:00:49.269Z WARN wpis kwarantanny d0e26367076847929bec46b3a66bc5b3 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003

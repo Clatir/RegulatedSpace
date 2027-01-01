@@ -1,0 +1,98 @@
+> limit 90  [0.0 s]
+> ps $env:WSL_UTF8='1' …  [4.3 s]
+[2027/01/01 09:53:02.110673,  0] ../../source3/smbd/server.c:2119(main)
+  smbd version 4.23.15 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+[2027/01/01 09:53:50.338310,  0] ../../source3/smbd/server.c:2119(main)
+  smbd version 4.23.15 started.
+  Copyright Andrew Tridgell and the Samba Team 1992-2025
+tcp        0      0 0.0.0.0:10447           0.0.0.0:*               LISTEN      
+tcp        0      0 0.0.0.0:10446           0.0.0.0:*               LISTEN      
+tcp        0      0 :::10447                :::*                    LISTEN      
+tcp        0      0 :::10446                :::*                    LISTEN      
+net use 63 ms
+razem 87 ms
+tcp        0      0 0.0.0.0:10447           0.0.0.0:*               LISTEN      
+tcp        0      0 0.0.0.0:10446           0.0.0.0:*               LISTEN      
+tcp        0      0 :::10447                :::*                    LISTEN      
+tcp        0      0 :::10446                :::*                    LISTEN      
+net use 16 ms
+razem 48 ms
+New connections will be remembered.
+
+There are no entries in the list.
+
+
+
+[błędy] net : System error 67 has occurred.
+At C:\ProgramData\proba-s.ps1:11 char:2
++  net use $v[3] "\\$($v[2])\rs-domyslne" nas12345 /user:nas /tcpport:$ ...
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (System error 67 has occurred.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The network name cannot be found.
+Exception calling "WriteAllText" with "2" argument(s): "Could not find a part of the path 'S:\a.txt'."
+At C:\ProgramData\proba-s.ps1:14 char:2
++  [IO.File]::WriteAllText("${r}a.txt",'x'); [IO.File]::Move("${r}a.txt ...
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException
+ 
+Exception calling "Move" with "2" argument(s): "Could not find file 'S:\a.txt'."
+At C:\ProgramData\proba-s.ps1:14 char:44
++ ... xt("${r}a.txt",'x'); [IO.File]::Move("${r}a.txt","${r}b.txt"); [IO.Di ...
++                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : FileNotFoundException
+ 
+Exception calling "GetFiles" with "1" argument(s): "Could not find a part of the path 'S:\'."
+At C:\ProgramData\proba-s.ps1:14 char:86
++ ... ::Move("${r}a.txt","${r}b.txt"); [IO.Directory]::GetFiles($r); [IO.Fi ...
++                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException
+ 
+Exception calling "Delete" with "1" argument(s): "Could not find a part of the path 'S:\b.txt'."
+At C:\ProgramData\proba-s.ps1:14 char:116
++ ... b.txt"); [IO.Directory]::GetFiles($r); [IO.File]::Delete("${r}b.txt")
++                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException
+ 
+net : System error 67 has occurred.
+At C:\ProgramData\proba-s.ps1:11 char:2
++  net use $v[3] "\\$($v[2])\rs-domyslne" nas12345 /user:nas /tcpport:$ ...
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (System error 67 has occurred.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The network name cannot be found.
+Exception calling "WriteAllText" with "2" argument(s): "Could not find a part of the path 'T:\a.txt'."
+At C:\ProgramData\proba-s.ps1:14 char:2
++  [IO.File]::WriteAllText("${r}a.txt",'x'); [IO.File]::Move("${r}a.txt ...
++  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException
+ 
+Exception calling "Move" with "2" argument(s): "Could not find file 'T:\a.txt'."
+At C:\ProgramData\proba-s.ps1:14 char:44
++ ... xt("${r}a.txt",'x'); [IO.File]::Move("${r}a.txt","${r}b.txt"); [IO.Di ...
++                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : FileNotFoundException
+ 
+Exception calling "GetFiles" with "1" argument(s): "Could not find a part of the path 'T:\'."
+At C:\ProgramData\proba-s.ps1:14 char:86
++ ... ::Move("${r}a.txt","${r}b.txt"); [IO.Directory]::GetFiles($r); [IO.Fi ...
++                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException
+ 
+Exception calling "Delete" with "1" argument(s): "Could not find a part of the path 'T:\b.txt'."
+At C:\ProgramData\proba-s.ps1:14 char:116
++ ... b.txt"); [IO.Directory]::GetFiles($r); [IO.File]::Delete("${r}b.txt")
++                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : DirectoryNotFoundException
+> bez-zrzutu   [0.0 s]

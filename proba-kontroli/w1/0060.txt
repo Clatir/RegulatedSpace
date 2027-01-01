@@ -1,0 +1,71 @@
+> bez-zrzutu   [0.0 s]
+> ps foreach($b in "stare","koniec2"){ $b; Get-Content C:\rs\$b-test.txt -Encoding utf8 | Where-Object { $_ -match "^czas" } | Out-String -Width 250 }  [0.3 s]
+stare
+czas: files.measure z jednym plikiem: 93 3 3 3 3 3 ms
+czas: to samo z pytaniem, kto tego używa: 310 261 267 262 ms
+czas: files.measure po 100 ścieżek (25 plików i 75 nazw, których nie ma): 20 18 19 19 20 18 18 18 ms
+czas: files.measure 200 plików i jeden spis folderu: 61 ms
+czas: files.measure po 200 plików: 51 52 52 50 51 50 ms
+czas: q.put po 200 plików, 1200 razem: 2462 1917 1890 1899 1862 1898 ms
+czas: q.list, 1200 rzeczy, strona po stronie: 324 5 6 8 5 5 4 ms
+czas: journal.list po 500: 15 12 16 ms
+czas: q.restore po 200: 1092 1083 1063 1084 1096 1079 ms
+czas: q.ticket i trwałe usunięcie 200 plików: 80 392 ms
+czas: files.measure folderu z 20 000 plików: 224 102 104 ms
+czas: q.list w trakcie liczenia 3 ms, przerwane po 32 ms
+czas: q.put i q.restore tego folderu: 524 25 ms
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 867 ms, rs-admin 5450 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 157 ms, rs-admin 3902 ms
+czas: bin.check, 20000 rzeczy w Koszu: 75 ms
+czas: files.digest 2 × 512 MB: 851 ms, Node 827 ms
+czas: helper.status: 20 4 3 ms
+czas: volumes: 13 1 1 ms
+czas: startup.list: 222 23 22 ms
+czas: tasks.list: 804 490 494 ms
+czas: services.list: 2725 100 98 ms
+czas: addons.list: 125 49 45 ms
+czas: startup.other: 3 0 0 ms
+czas: programs.list: 247 157 159 ms
+czas: system.facts: 121 14 13 ms
+czas: diagnosis.read: 309 3 2 ms
+czas: troubles.list: 54 40 40 ms
+czas: system.settings: 29 10 10 ms
+czas: sensors.read: 3 1 1 ms
+czas: usage.user: 42 38 37 ms
+czas: app.list: 2 1 1 ms
+czas: usage.system: 6 2 ms
+
+koniec2
+czas: files.measure z jednym plikiem: 92 3 3 3 3 3 ms
+czas: to samo z pytaniem, kto tego używa: 307 274 253 258 ms
+czas: files.measure po 100 ścieżek (25 plików i 75 nazw, których nie ma): 21 20 19 19 18 19 19 24 ms
+czas: files.measure 200 plików i jeden spis folderu: 59 ms
+czas: files.measure po 200 plików: 50 52 52 52 51 49 ms
+czas: q.put po 200 plików, 1200 razem: 2118 1917 1846 1842 1861 1885 ms
+czas: q.list, 1200 rzeczy, strona po stronie: 334 6 7 9 5 6 5 ms
+czas: journal.list po 500: 18 14 8 ms
+czas: q.restore po 200: 1078 1093 1111 1074 1102 1113 ms
+czas: q.ticket i trwałe usunięcie 200 plików: 85 383 ms
+czas: files.measure folderu z 20 000 plików: 356 117 103 ms
+czas: q.list w trakcie liczenia 3 ms, przerwane po 29 ms
+czas: q.put i q.restore tego folderu: 512 24 ms
+czas: trwałe usunięcie, 3000 osobnych plików: q.ticket 892 ms, rs-admin 5150 ms
+czas: trwałe usunięcie, folder z 30 000 plików: q.ticket 158 ms, rs-admin 3722 ms
+czas: bin.check, 20000 rzeczy w Koszu: 73 ms
+czas: files.digest 2 × 512 MB: 835 ms, Node 835 ms
+czas: helper.status: 20 4 4 ms
+czas: volumes: 13 1 1 ms
+czas: startup.list: 67 23 23 ms
+czas: tasks.list: 519 497 485 ms
+czas: services.list: 116 101 105 ms
+czas: addons.list: 60 45 45 ms
+czas: startup.other: 3 0 0 ms
+czas: programs.list: 219 159 158 ms
+czas: system.facts: 77 16 15 ms
+czas: diagnosis.read: 335 2 2 ms
+czas: troubles.list: 53 41 40 ms
+czas: system.settings: 20 12 11 ms
+czas: sensors.read: 3 1 1 ms
+czas: usage.user: 45 39 38 ms
+czas: app.list: 2 2 1 ms
+czas: usage.system: 6 2 ms

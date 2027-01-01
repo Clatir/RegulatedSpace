@@ -1,0 +1,5 @@
+ps $f=[IO.File]::OpenWrite('C:\Users\Test\Narzedzia\gamma.exe'); $f.Position=1000; $f.WriteByte(77); $f.Close(); del 'C:\Users\Test\Downloads\node-v22.12.0-x64.msi' -ea 0; gci C:\Users\Test\Downloads | ? Name -match node | % Name
+klik 962 325
+czekaj 8
+zrzut
+ps gci C:\Users\Test\Narzedzia | % Name; gci C:\Users\Test\Downloads | ? Name -match node | % Name

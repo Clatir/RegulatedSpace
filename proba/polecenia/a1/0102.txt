@@ -1,0 +1,1 @@
+host sed -n '7305,7345p' /var/log/samba/log.smbd | cut -c1-400; grep -n "rename" /var/log/samba/log.smbd | head -20 | cut -c1-300

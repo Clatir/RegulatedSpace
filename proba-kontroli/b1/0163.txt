@@ -1,0 +1,15 @@
+> ps sleep 3; gci D:\Filmy -force | select Name,Length  [3.3 s]
+
+Name                                                 Length    
+----                                                 ------    
+Trudne                                                         
+film 1.mkv                                           629145600 
+film.mkv                                             400424960 
+~RegulatedSpace 42eb347e2f5c4c00baeb1f140f21a26d.tmp 6291456000
+> psu Start-Process 'C:\Users\runneradmin\Desktop\RegulatedSpace.lnk'; Start-Process 'C:\Users\runneradmin\Desktop\RegulatedSpace.lnk'  [0.3 s]
+> czekaj 7  [7.0 s]
+> zrzut   [0.2 s]
+> klik 72 85  [0.2 s]
+> czekaj 3  [3.0 s]
+> ps (gps RegulatedSpace | ? MainWindowTitle).Count  [0.3 s]
+1

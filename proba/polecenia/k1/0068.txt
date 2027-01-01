@@ -1,0 +1,8 @@
+klik 962 271
+czekaj 5
+spokoj 15
+psu Start-Process powershell -ArgumentList '-NoProfile','-Command',"`$s=[IO.File]::Open('G:\drugi.mkv','Open','Read','Read'); Start-Sleep 90"; Start-Sleep 3; "ok"
+klik 400 457
+czekaj 1
+klik 1387 796
+czekaj 2

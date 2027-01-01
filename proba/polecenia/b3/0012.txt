@@ -1,0 +1,16 @@
+bez-zrzutu
+limit 900
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Flush4.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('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')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Flush4.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Flush4.cs').Length
+XX
+ps <<XX
+cd C:\rs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:Flush4.exe Flush4.cs
+'--- C: pieczec 300 B'
+.\Flush4.exe C:\rs\ff 300
+'--- D: pieczec 300 B'
+.\Flush4.exe D:\ff 300
+'--- C: pieczec 1500 B'
+.\Flush4.exe C:\rs\ff 1500
+XX

@@ -1,0 +1,4 @@
+ps <<X
+Get-Process RegulatedSpace -ea 0 | Stop-Process -Force; "zamkniety"
+X
+bez-zrzutu

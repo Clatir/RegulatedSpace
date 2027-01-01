@@ -1,0 +1,4 @@
+ruch 700 400
+czekaj 2
+zrzut
+ps Get-Date; (Get-Counter '\Processor(_Total)\% Processor Time' -ea 0).CounterSamples | select -first 1 | % CookedValue; Get-Process dwm,explorer,RegulatedSpace -ea 0 | select Name,Id,Responding,CPU | ft -auto | out-string

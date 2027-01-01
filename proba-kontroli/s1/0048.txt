@@ -1,0 +1,6 @@
+> ps New-Item -ItemType Directory 'D:\Z serwera' | Out-Null  [1.3 s]
+> klik 145 119  [0.3 s]
+> czekaj 1  [1.0 s]
+> klik 1023 139  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.1 s]

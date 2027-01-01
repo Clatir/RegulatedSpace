@@ -1,0 +1,19 @@
+bez-zrzutu
+limit 460
+ps <<XX
+'@echo off
+chcp 65001 >nul
+cd /d C:\rs\stare
+set CI=1
+call npx playwright test -c playwright.windows.config.ts tests/windows/quarantine.spec.ts -g "na całkiem pełnym dysku|rzecz z odłączonego|plik otwarty w programie|podrobiony i zmieniony|jedna zła rzecz|odpowiedź o tysiącach|wersja testowa odmawia|po zgodzie|za zgodą" > C:\rs\stare-test.txt 2>&1
+echo KONIEC %errorlevel% >> C:\rs\stare-test.txt' | Out-File C:\rs\stare-test.tmp; [IO.File]::WriteAllText("C:\rs\stare-test.cmd", (Get-Content C:\rs\stare-test.tmp -Raw))
+Remove-Item C:\rs\stare-test.txt -EA 0
+Remove-Item 'C:\ProgramData\RegulatedSpace Test\config.json' -Force -EA 0
+Remove-Item 'C:\rs-test\programy' -Recurse -Force -EA 0
+'stare ustawienia: ' + (Test-Path 'C:\ProgramData\RegulatedSpace Test\config.json') + ', stara kopia: ' + (Test-Path 'C:\rs-test\programy')
+schtasks /create /f /tn rs-testy-stare /tr C:\rs\stare-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-Null
+schtasks /run /tn rs-testy-stare | Out-Null
+$end=(Get-Date).AddSeconds(400)
+while((Get-Date) -lt $end){ Start-Sleep 3; if((Test-Path C:\rs\stare-test.txt) -and (Select-String -Path C:\rs\stare-test.txt -Pattern '^KONIEC' -Quiet)){ break } }
+Get-Content C:\rs\stare-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|rror: |passed|failed|KONIEC|Expected|Received|^ +>|w po.owie|^ +[+-] |ziarno|punkt' | Out-String -Width 260
+XX

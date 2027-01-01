@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b102558.txt -Encoding utf8  [0.2 s]
+{"scen":"male-5000@CD","build":"base","round":0,"ms":6344,"f.start":287,"f.check":872,"f.copy":2066,"f.compare":3118,"cpu":17,"C":{"odcz":12374,"zap":31,"MBo":81,"MBz":0},"D":{"odcz":5019,"zap":5571,"MBo":35,"MBz":84},"p.rs-agent":2984,"p.System":172,"pliki":5000}

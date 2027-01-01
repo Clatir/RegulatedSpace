@@ -394,7 +394,12 @@ for (const s of SERVERS) {
     // By itself: the program is still waiting for the test.
     await expect.poll(() => leftovers(s, 'pelny'), { timeout: 10_000 }).toEqual([])
     await agent.ask('move.test.go')
-    await agent.until((l) => l.moveId === started.moveId && ended(l), MINUTE)
+    const r = await agent.until((l) => l.moveId === started.moveId && ended(l), MINUTE)
+    console.log(JSON.stringify(r))
+    // Whole or not at all, and the original is still here.
+    expect(linux(s, 'ls -A /dane/pelny')).toBe(r.type === 'move.done' ? 'do próby.txt' : '')
+    expect(existsSync(file)).toBe(true)
+    linux(s, "rm -f '/dane/pelny/do próby.txt'")
     connect(s, 'pelny')
     await looked()
     agent.child.kill('SIGKILL')
@@ -413,8 +418,11 @@ for (const s of SERVERS) {
     mkdirSync(`${shut}\\nie zniknie`)
     expect(() => rmdirSync(`${shut}\\nie zniknie`), 'prawa nie działają').toThrow()
     const r = await check(file, `${shut}\\do próby.txt`)
-    console.log(JSON.stringify(r))
-    expect(linux(s, 'ls -AR "/dane/prawa/Tylko dodawanie"').split('\n').filter((l) => l && !l.endsWith(':'))).toEqual(['nie zniknie'])
+    const since = Date.now()
+    const rest = (): string[] => linux(s, 'ls -AR "/dane/prawa/Tylko dodawanie"').split('\n').filter((l) => l && !l.endsWith(':'))
+    console.log(JSON.stringify(r), rest().join(' | '), linux(s, 'smbstatus -L 2>&1 | tail -n +4 || true'))
+    await expect.poll(rest, { timeout: MINUTE, intervals: [500] }).toEqual(['nie zniknie'])
+    console.log(`po ${Date.now() - since} ms`)
     expect(r).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('nie pozwala Twojemu kontu tworzyć i usuwać plików') })
     linux(s, 'rm -r /dane/prawa/*')
   })
@@ -506,7 +514,10 @@ for (const s of SERVERS) {
 test('samba: a file that grows past 4 GB on its way is tried in a folder of a new name', async () => {
   const s = SERVERS[1]!
   connect(s, 'pelny')
-  const file = `${HERE}\\rosnie.bin`
+  // In a folder: a file that moves alone and has changed is not copied again.
+  const folder = `${HERE}\\Rosnący`
+  const file = `${folder}\\rosnie.bin`
+  mkdirSync(folder)
   writeFileSync(file, 'x')
   // Without it the whole length would be written on both sides.
   expect(run('fsutil.exe', ['sparse', 'setflag', file])).toMatchObject({ code: 0 })
@@ -514,16 +525,16 @@ test('samba: a file that grows past 4 GB on its way is tried in a folder of a ne
   const watch = spawn('wsl.exe', ['-d', s.name, '-u', 'root', '--exec', 'sh', '-c', 'while [ ! -e /tmp/koniec ]; do for f in /dane/pelny/~*proba*; do [ -e "$f" ] || continue; grep -qxF "$f" /tmp/proby || echo "$f" >> /tmp/proby; done; done'], { stdio: 'ignore', windowsHide: true })
   await sleep(2000)
   const from = Date.now()
-  const r = await move(file, `${LETTER}\\rosnie.bin`, 'copied', () => truncateSync(file, 4 * 1024 * MB + 5))
+  const r = await move(folder, `${LETTER}\\Rosnący`, 'copied', () => truncateSync(file, 4 * 1024 * MB + 5))
   console.log(`ponad 4 GB: ${Date.now() - from} ms`, JSON.stringify(r))
   linux(s, 'touch /tmp/koniec')
   watch.kill()
   expect(r).toMatchObject({ type: 'move.done' })
-  expect(linux(s, 'stat -c %s /dane/pelny/rosnie.bin')).toBe(String(4 * 1024 * MB + 5))
+  expect(linux(s, "stat -c %s '/dane/pelny/Rosnący/rosnie.bin'")).toBe(String(4 * 1024 * MB + 5))
   // The first one may still be on its way out when the second one is made.
   const names = linux(s, 'cat /tmp/proby').split('\n')
   expect(names, names.join('\n')).toHaveLength(2)
   expect(leftovers(s, 'pelny')).toEqual([])
-  linux(s, 'rm /dane/pelny/rosnie.bin')
-  rmSync(file)
+  linux(s, "rm -r '/dane/pelny/Rosnący'")
+  rmSync(folder, { recursive: true })
 })

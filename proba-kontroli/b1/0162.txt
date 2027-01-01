@@ -1,0 +1,19 @@
+> zrzut   [0.2 s]
+> klik 915 451  [0.2 s]
+> czekaj 3  [3.0 s]
+> zrzut   [0.2 s]
+> ps gci D:\Filmy,G:\ -force | select FullName,Length; gps RegulatedSpace,rs-agent,rs-service -ea 0 | select Name …  [0.3 s]
+
+FullName                                                      Length    
+--------                                                      ------    
+D:\Filmy\Trudne                                                         
+D:\Filmy\film 1.mkv                                           629145600 
+D:\Filmy\film.mkv                                             400424960 
+D:\Filmy\~RegulatedSpace 42eb347e2f5c4c00baeb1f140f21a26d.tmp 6291456000
+G:\System Volume Information                                            
+G:\duzy film.mkv                                              6291456000
+                                                                        
+C:\Users\Public\Desktop\Google Chrome.lnk                               
+C:\Users\Public\Desktop\Microsoft Edge.lnk                              
+C:\Users\Public\Desktop\R 4.6.2.lnk                                     
+C:\Users\runneradmin\Desktop\RegulatedSpace.lnk

@@ -1,0 +1,14 @@
+psu Start-Process explorer.exe -ArgumentList 'C:\Users\Test\Downloads'
+czekaj 6
+zrzut
+klawisz ctrl-a
+czekaj 1
+klawisz shift-f10
+czekaj 4
+zrzut
+ps <<X
+$sid='S-1-5-21-1157679980-3468891741-4040961370-1000'
+$e=Get-Process explorer | select -first 9; foreach($p in $e){ "$($p.Id) 7-zip.dll: " + [bool]($p.Modules | ? ModuleName -like '7-zip*') }
+reg query "HKU\$sid\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked" 2>&1
+reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked" 2>&1
+X

@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> psu $env:COLD='1';  cd C:\g; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c node przen.mjs 3 male-30000@CD base=C:\rs\base\build\helper n1 …  [0.2 s]

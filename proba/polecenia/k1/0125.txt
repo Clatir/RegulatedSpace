@@ -1,0 +1,27 @@
+host <<X
+for c in s415 s417 s419 s422; do
+docker exec $c bash -c 'cat >/etc/samba/smb.conf <<C
+[global]
+  server string = NAS
+  security = user
+  map to guest = Never
+[dane]
+  path = /proba/nas
+  read only = no
+  valid users = nas
+  vfs objects = acl_xattr streams_xattr
+  ea support = yes
+  store dos attributes = yes
+  map archive = no
+[zwykly]
+  path = /proba/nas
+  read only = no
+  valid users = nas
+C
+printf "nas12345\nnas12345\n" | smbpasswd -s -a nas >/dev/null; mkdir -p /run/samba; pkill smbd; sleep 1; smbd -D; sleep 1; pgrep smbd | wc -l; testparm -s 2>/dev/null | head -30 | grep -c path'
+done
+for i in 3 4 5 6; do smbclient -L 172.17.0.$i -U nas%nas12345 2>&1 | grep -i disk; done
+X
+psu <<X
+foreach($i in 3,4,5,6){ "172.17.0.$i : " + (Test-NetConnection 172.17.0.$i -Port 445 -WarningAction SilentlyContinue).TcpTestSucceeded }
+X

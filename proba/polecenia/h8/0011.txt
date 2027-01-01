@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 60
+ps <<XX
+2548,7316,1776 | % { $p=Get-Process -Id $_ -ErrorAction Ignore; if($p){ "$($p.Id) $($p.Name)"; if($p.Name -in 'powershell','node','rs-agent'){ Stop-Process $p -Force } } }
+Start-Sleep 2; Remove-Item D:\pary -Recurse -Force; Get-Process node,rs-agent -ErrorAction Ignore | % { "zostal $($_.Id) $($_.Name)" }
+XX

@@ -1,0 +1,10 @@
+klik 170 289
+czekaj 5
+zrzut
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan2.ps1 3000
+klik 290 216
+czekaj 1
+zrzut
+ps <<X
+Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\ProgramData\kier\zabij.ps1','od','300','rs-service'; sleep 2; gc C:\ProgramData\kier\zabij.txt
+X

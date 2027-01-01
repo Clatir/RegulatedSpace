@@ -1,0 +1,30 @@
+> klik 1048 162  [0.3 s]
+> czekaj 6  [6.0 s]
+> zrzut   [0.2 s]
+> ps $d='C:\Users\Test\Downloads'; foreach($n in 'ff.exe','RS114.exe','node.msi'){ copy "C:\proba-pliki\$n" "$d\$n" -Force } …  [2.2 s]
+7z2409-x64.exe atr=32 :: 
+ff.exe atr=32 :: 
+node-v22.12.0-win-x64.zip atr=32 :: 
+node-v22.12.0-x64 (1).msi atr=32 :: 
+node-v22.12.0-x64.msi atr=32 :: 
+node.msi atr=32 :: 
+npp.8.7.Installer.x64.exe atr=32 :: 
+RS114.exe atr=32 :: 
+ff.exe ::  Extended Attributes (EA) information for file C:\proba-pliki\ff.exe:  Total Ea Size: 0xc4        Ea Buffer Offset: 0        Ea Name: $KERNEL.PURGE.ESBCACHE Ea Value Length: a5       0000:  
+RS114.exe ::  Extended Attributes (EA) information for file C:\proba-pliki\RS114.exe:  Total Ea Size: 0x1e0       Ea Buffer Offset: 0        Ea Name: $KERNEL.PURGE.ESBCACHE Ea Value Length: 57       0
+
+[błędy] Exception calling "Substring" with "2" argument(s): "Indeks i długość muszą odwoływać się do lokalizacji w ciągu.
+ Nazwa parametru: length"
+ At line:4 char:49
+ + ...  "$($_.Name) :: $((fsutil file queryEA $_.FullName) -join ' ' )".Subs ...
+ +                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+     + FullyQualifiedErrorId : ArgumentOutOfRangeException
+  
+ Exception calling "Substring" with "2" argument(s): "Indeks i długość muszą odwoływać się do lokalizacji w ciągu.
+ Nazwa parametru: length"
+ At line:4 char:49
+ + ...  "$($_.Name) :: $((fsutil file queryEA $_.FullName) -join ' ' )".Subs ...
+ +                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+     + FullyQualifiedErrorId : ArgumentOutOfRangeException

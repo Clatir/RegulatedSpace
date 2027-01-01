@@ -1,0 +1,8 @@
+klik 1048 162
+czekaj 6
+zrzut
+ps <<X
+$d='C:\Users\Test\Downloads'; foreach($n in 'ff.exe','RS114.exe','node.msi'){ copy "C:\proba-pliki\$n" "$d\$n" -Force }
+gci $d -file | % { "$($_.Name) atr=$([int]$_.Attributes) :: $((fsutil file queryEA $_.FullName) -match 'Name:|Nazwa|nie|brak' -join ' | ')" }
+gci C:\proba-pliki -file | % { "$($_.Name) :: $((fsutil file queryEA $_.FullName) -join ' ' )".Substring(0,200) }
+X

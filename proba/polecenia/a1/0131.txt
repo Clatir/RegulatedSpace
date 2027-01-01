@@ -1,0 +1,14 @@
+klik 686 595
+czekaj 2
+klik 1049 49
+czekaj 2
+klik 72 51
+czekaj 5
+zrzut
+klik 72 153
+czekaj 10
+zrzut
+klik 72 221
+czekaj 5
+zrzut
+ps Get-Date

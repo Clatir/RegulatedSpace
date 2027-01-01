@@ -1,0 +1,7 @@
+> klawisz esc  [0.1 s]
+> czekaj 1  [1.0 s]
+> klik 206 740  [0.5 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.3 s]
+> klik 1008 876  [0.5 s]
+> czekaj 4  [4.0 s]

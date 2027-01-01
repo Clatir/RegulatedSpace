@@ -1,0 +1,41 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps mkdir C:\rs -Force | Out-Null …  [142.7 s]
+2cef63da Kontrakt 1.1.5: dziennik mówi, co się stało; profil przeglądarki, partia bez odpowiedzi
+> regulated-space@1.1.4 preinstall
+> node scripts/check-node.mjs
+
+
+added 435 packages in 2m
+
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+
+rs-service.exe 1.1.4 (test): zbudowany, 147 plików
+rs-admin.exe 1.1.4 (test): zbudowany, 95 plików
+rs-agent.exe 1.1.4 (test): zbudowany, 169 plików
+rs-setup.exe 1.1.4 (test): zbudowany, 93 plików
+
+
+FullName                                               Length
+--------                                               ------
+C:\rs\base\build\helper\PresentMon-2.6.1-x64.exe       980320
+C:\rs\base\build\helper\rs-admin.exe                   337408
+C:\rs\base\build\helper\rs-agent.exe                   718336
+C:\rs\base\build\helper\rs-service.exe                 578560
+C:\rs\base\build\helper\rs-setup.exe                  2952192
+C:\rs\base\build\helper-test\PresentMon-2.6.1-x64.exe  980320
+C:\rs\base\build\helper-test\rs-admin.exe              339968
+C:\rs\base\build\helper-test\rs-agent.exe              727040
+C:\rs\base\build\helper-test\rs-service.exe            590848
+C:\rs\base\build\helper-test\rs-setup.exe             2980864
+C:\rs\base\build\obj\helper\rs-admin.info.cs              998
+C:\rs\base\build\obj\helper\rs-agent.info.cs              994
+C:\rs\base\build\obj\helper\rs-service.info.cs            982
+C:\rs\base\build\obj\helper\rs-setup.info.cs              988
+C:\rs\base\build\obj\helper-test\rs-admin.info.cs        1005
+C:\rs\base\build\obj\helper-test\rs-agent.info.cs        1001
+C:\rs\base\build\obj\helper-test\rs-service.info.cs       989
+C:\rs\base\build\obj\helper-test\rs-setup.info.cs         995

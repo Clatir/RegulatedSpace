@@ -1,0 +1,2 @@
+> ps move C:\pomiar\wyniki.jsonl C:\pomiar\wyniki-proba2.jsonl -Force; copy C:\pomiar\wyniki-1.jsonl C:\pomiar\wyniki.jsonl  [0.2 s]
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,14 @@
+> bez-zrzutu   [0.0 s]
+> ps gwmi Win32_Process | ? { $_.CommandLine -match 'kg-test\.cmd' } | % { taskkill /F /T /PID $_.ProcessId } | Out-String …  [0.5 s]
+SUCCESS: The process with PID 6208 (child process of PID 4964) has been terminated.
+SUCCESS: The process with PID 4964 (child process of PID 10040) has been terminated.
+SUCCESS: The process with PID 10040 (child process of PID 1172) has been terminated.
+SUCCESS: The process with PID 6416 (child process of PID 8572) has been terminated.
+SUCCESS: The process with PID 1172 (child process of PID 8572) has been terminated.
+SUCCESS: The process with PID 8572 (child process of PID 2628) has been terminated.
+
+SUCCESS: The scheduled task "rs-testy-kg" has been terminated successfully.
+
+
+[błędy] ERROR: The process with PID 8624 (child process of PID 6208) could not be terminated.
+Reason: The operation attempted is not supported.

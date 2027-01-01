@@ -302,13 +302,21 @@ class File:
 
 
 def lock_volume(file):
-    """FSCTL_LOCK_VOLUME. Windows lets go of the volume when the file is closed."""
+    """
+    FSCTL_LOCK_VOLUME. Windows lets go of the volume when the file is closed. Anything that has a file open there, if only for a
+    moment (an antivirus), makes it refuse, so it is asked for half a minute.
+    """
     import ctypes
     import msvcrt
+    import time
     kernel, got = ctypes.WinDLL('kernel32', use_last_error=True), ctypes.c_ulong()
     handle = ctypes.c_void_p(msvcrt.get_osfhandle(file.fileno()))
-    if not kernel.DeviceIoControl(handle, 0x90018, None, 0, None, 0, ctypes.byref(got), None):
-        raise ctypes.WinError(ctypes.get_last_error())
+    end = time.monotonic() + 30
+    while not kernel.DeviceIoControl(handle, 0x90018, None, 0, None, 0, ctypes.byref(got), None):
+        error = ctypes.get_last_error()
+        if error != 5 or time.monotonic() > end:
+            raise ctypes.WinError(error)
+        time.sleep(0.25)
 
 
 class Scan:

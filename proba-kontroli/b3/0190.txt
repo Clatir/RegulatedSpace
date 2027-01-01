@@ -1,0 +1,29 @@
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stare6.tgz') | Out-Null …  [0.2 s]
+119521
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\mk.ps1') | Out-Null …  [0.2 s]
+550
+> ps $env:TESTB='1'
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\mk.ps1 stare6 C:\rs\stare6.tgz 2>&1 | Out-String -Width 300  [2.0 s]
+helper\src\Common\DiskFlush.cs(123,23): error CS0219: Warning as Error: The variable 'denied' is assigned but its value is never used
+helper\src\Common\DiskFlush.cs(123,35): error CS0219: Warning as Error: The variable 'invalid' is assigned but its value is never used
+powershell : node : rs-service: kompilacja nie udała się (kod 1)
+At C:\ProgramData\proba-s.ps1:3 char:1
++ powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\mk.ps1 star ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node : rs-servi...ała się (kod 1):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+At C:\rs\mk.ps1:7 char:8
++ cd $d; node scripts/build-helper.mjs 2>&1; if($args -contains 'test'  ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (rs-service: kom...ała się (kod 1):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+helper\src\Common\DiskFlush.cs(123,23): error CS0219: Warning as Error: The variable 'denied' is assigned but its value is never used
+helper\src\Common\DiskFlush.cs(123,35): error CS0219: Warning as Error: The variable 'invalid' is assigned but its value is never used
+node : rs-service: kompilacja nie udała się (kod 1)
+At C:\rs\mk.ps1:7 char:87
++ ... s 'test' -or $env:TESTB){ node scripts/build-helper.mjs --test 2>&1 }
++                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (rs-service: kom...ała się (kod 1):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError

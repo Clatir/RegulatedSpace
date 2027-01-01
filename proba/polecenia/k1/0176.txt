@@ -1,0 +1,4 @@
+host systemctl restart smbd
+wroc zainstalowany
+czekaj 3
+migawki

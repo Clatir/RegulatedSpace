@@ -1,0 +1,16 @@
+ps <<XX
+cd C:\rs
+$f=[IO.Path]::GetTempFileName()
+"create vdisk file=D:\c.vhd maximum=80 type=fixed","select vdisk file=D:\c.vhd" | Out-File $f -Encoding ascii; diskpart.exe /s $f | Out-Null; copy D:\c.vhd D:\i.vhd
+"select vdisk file=D:\c.vhd","attach vdisk","create partition primary","format fs=ntfs quick","assign letter=V" | Out-File $f -Encoding ascii; diskpart.exe /s $f | Out-Null
+$n=(Get-Partition -DriveLetter V).DiskNumber
+C:\rs\m5\build\helper-test\rs-service.exe selftest-flush V: \\.\PhysicalDrive$n D:\i.vhd | Out-String
+chkdsk V: | Select-Object -Last 22 | Out-String; "kod zywego $LASTEXITCODE"
+"select vdisk file=D:\c.vhd","detach vdisk" | Out-File $f -Encoding ascii; diskpart.exe /s $f | Out-Null
+"select vdisk file=D:\i.vhd","attach vdisk","select partition 1","assign letter=V" | Out-File $f -Encoding ascii; diskpart.exe /s $f | Out-Null
+Start-Sleep 2
+chkdsk V: | Out-String -Width 200; "kod $LASTEXITCODE"
+chkdsk V: /f /x | Out-String -Width 200; "kod naprawy $LASTEXITCODE"
+"select vdisk file=D:\i.vhd","detach vdisk" | Out-File $f -Encoding ascii; diskpart.exe /s $f | Out-Null
+del D:\c.vhd,D:\i.vhd
+XX

@@ -1,0 +1,14 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 12 | % { $_.Substring(0, [Math]::Min(800, $_.Length)) }  [0.2 s]
+02:28:01.721 BŁĄD odniesienie:male:D:1:5000 Error: narz zmiana pewna D:\odn D:\odn-cel 1: 1 : 2
+
+    at narz (file:///C:/pomiar/rs.mjs:14:29)
+    at Object.odniesienie (file:///C:/pomiar/zad.mjs:94:53)
+    at main (file:///C:/pomiar/zad.mjs:195:21)
+02:28:02.732 === KONIEC
+02:28:57.348 === tempOdniesienie:10000:1
+02:29:13.567 cisza po 4029 ms
+02:29:27.287 cisza po 4025 ms
+02:30:58.916 cisza po 3523 ms
+02:32:35.698 cisza po 3525 ms
+02:36:15.326 cisza po 4545 ms
+> bez-zrzutu   [0.0 s]

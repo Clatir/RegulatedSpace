@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> limit 260  [0.0 s]
+> ps '@echo off …  [9.4 s]
+stare ustawienia: False, stara kopia: False
+
+recycle-bin: 0 s, {"re":6,"ok":false,"code":"odmowa","error":"Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz."}, zwolnione undefined
+  x  1 tests\windows\system-czyszczenie.spec.ts:119:1 › the bin is emptied only when nothing was thrown away after the scan (3.3s)
+    Error: expect(received).toEqual(expected) // deep equality
+    Expected: {"at": Any<Number>, "bytes": 10485760, "files": 0, "id": Any<String>, "ok": true, "path": null, "summary": "Opróżniono Kosz na dysku C:", "undo": null, "what": "czyszczenie"}
+    Received: undefined
+    > 113 |     expect(after[0]).toEqual({ id: expect.any(String), at: expect.any(Number), what: 'czyszczenie', summary, path: null, files: 0, bytes: won.freed ?? 0, ok: done.ok || done.code === 'trwa', undo: null })
+  1 failed
+KONIEC 1

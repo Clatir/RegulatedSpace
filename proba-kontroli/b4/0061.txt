@@ -1,0 +1,5 @@
+> ps gcim Win32_Process -Filter "name='node.exe'" | % { "$($_.ProcessId) $($_.CommandLine)" }; gc C:\pomiar\wyjscie.txt -Tail 5  [1.1 s]
+7524 node  zad.mjs przenies:pliczek:D:C:1  
+03:49:49.307 === przenies:pliczek:D:C:1
+03:49:52.454 cisza po 2512 ms
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,34 @@
+> limit 900  [0.0 s]
+> ps Get-CimInstance Win32_OperatingSystem | select Caption,Version,BuildNumber | fl …  [35.1 s]
+
+
+Caption     : Microsoft Windows 11 Pro
+Version     : 10.0.26100
+BuildNumber : 26100
+
+
+
+
+
+AMProductVersion          : 4.18.23110.3
+AMEngineVersion           : 1.1.23110.2
+AntivirusSignatureVersion : 1.403.7.0
+RealTimeProtectionEnabled : True
+IsTamperProtected         : True
+
+
+
+
+
+
+AMProductVersion          : 4.18.23110.3
+AMEngineVersion           : 1.1.26110.12
+AntivirusSignatureVersion : 1.469.68.0
+
+
+
+Narzędzie Windows do usuwania złośliwego oprogramowania dla komputerów z procesorem x64 — v5.148 (KB890830)
+Aktualizacja dla Windows Security platform — Baza wiedzy 5007651 (wersja 10.0.29700.1004)
+Aktualizacja platformy chroniącej przed złośliwym kodem Microsoft Defender Antivirus — KB4052623 (Wersja 4.18.26110.10) — Bieżący kanał (ogólna dostępność)
+2026-10 Aktualizacja zabezpieczeń (KB5127648) (26100.9711)
+2026-10 Aktualizacja zabezpieczeń .NET Framework w wersji (KB5127690)

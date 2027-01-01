@@ -1,0 +1,12 @@
+> usun-migawke z6  [0.7 s]
+usunięta
+> usun-migawke z7  [0.4 s]
+usunięta
+> wroc zainstalowany  [18.2 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> migawki   [0.0 s]
+List of snapshots present on all disks:
+ID      TAG               VM_SIZE                DATE        VM_CLOCK     ICOUNT
+--      czysta           3.81 GiB 2027-01-01 02:15:57  0000:01:13.968         --
+--      zainstalowany    6.77 GiB 2027-01-01 02:22:22  0000:07:14.767         --
+/dev/root       145G   78G   68G  54% /

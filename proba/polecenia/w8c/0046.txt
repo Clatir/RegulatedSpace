@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-ChildItem D:\*.vhd*,C:\rs-test\*.vhd* -EA 0 | select FullName,Length | ft -auto | Out-String; Get-Disk | select Number,FriendlyName,BusType,Location | ft -auto | Out-String -Width 200; Get-Volume | select DriveLetter,FileSystemLabel,FileSystem,Size | ft -auto | Out-String

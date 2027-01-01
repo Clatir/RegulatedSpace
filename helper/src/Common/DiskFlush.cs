@@ -100,6 +100,12 @@ namespace RegulatedSpace
             const int notDone = 31;
             // Until the end is reached nobody may go on as if it had been done.
             foreach (Waiter w in round) w.Error = notDone;
+            if (round.Count == 1 && round[0].Files.Length == 1)
+            {
+                // The full wait takes the data of its own file along. Sent before it, they cost one more write to the disk.
+                round[0].Error = Full(round[0].Files[0]);
+                return;
+            }
             // What goes wrong here is the matter of that one file.
             int[] own = new int[round.Count];
             List<SafeFileHandle> sent = new List<SafeFileHandle>();
@@ -143,7 +149,7 @@ namespace RegulatedSpace
         }
 
 #if RS_TEST
-        public static int Fulls;
+        public static int Fulls, Sents;
         static int refuse;
 
         /// <summary>One round for these, in this order; the error each of them gets. `first` = what the first full wait answers instead of the disk; 0 = the disk does.</summary>
@@ -164,6 +170,9 @@ namespace RegulatedSpace
 
         static int Sent(SafeFileHandle file)
         {
+#if RS_TEST
+            Sents++;
+#endif
             const int notImplemented = unchecked((int)0xC0000002), invalidParameter = unchecked((int)0xC000000D), invalidRequest = unchecked((int)0xC0000010), notSupported = unchecked((int)0xC00000BB);
             byte[] io = new byte[2 * IntPtr.Size];
             int status = NtFlushBuffersFileEx(file, FLUSH_FLAGS_FILE_DATA_ONLY, IntPtr.Zero, 0, io);

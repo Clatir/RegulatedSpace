@@ -70,7 +70,7 @@ namespace RegulatedSpace
 
         /// <summary>
         /// One wait for three files of which the last cannot be waited for; for two when the disk says that it failed, and when only
-        /// the handle is refused, each with the number of full waits; and what volume each of these paths is said to be on.
+        /// the handle is refused; for one alone; each with the number of full waits and of files sent before them; and what volume each of these paths is said to be on.
         /// </summary>
         public static int Round(string folder)
         {
@@ -83,7 +83,8 @@ namespace RegulatedSpace
             using (SafeFileHandle a = Native.CreateFile(names[0], write, Native.SHARE_ALL, IntPtr.Zero, always, 0, IntPtr.Zero))
             using (SafeFileHandle b = Native.CreateFile(names[1], write, Native.SHARE_ALL, IntPtr.Zero, always, 0, IntPtr.Zero))
             using (SafeFileHandle c = Native.CreateFile(names[2], read, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
-                say.Set("file", Asked(0, a, b, c)).Set("disk", Asked(deviceError, a, b)).Set("handle", Asked(invalidHandle, a, b));
+                say.Set("file", Asked(0, a, b, c)).Set("disk", Asked(deviceError, a, b)).Set("handle", Asked(invalidHandle, a, b))
+                    .Set("alone", Asked(0, a)).Set("aloneDisk", Asked(deviceError, a)).Set("aloneFile", Asked(0, c));
             foreach (string path in new[]
             {
                 "\\Device\\HarddiskVolume3\\Filmy\\a.txt", "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume1\\a.txt", "\\Device\\HarddiskDmVolumes\\PcDg0\\Volume2\\a.txt",
@@ -94,10 +95,10 @@ namespace RegulatedSpace
 
         static JObj Asked(int first, params SafeFileHandle[] files)
         {
-            int begun = DiskFlush.Fulls;
+            int begun = DiskFlush.Fulls, sent = DiskFlush.Sents;
             List<object> errors = new List<object>();
             foreach (int error in DiskFlush.Together(first, files)) errors.Add((long)error);
-            return new JObj().Set("errors", errors).Set("waits", DiskFlush.Fulls - begun);
+            return new JObj().Set("errors", errors).Set("waits", DiskFlush.Fulls - begun).Set("sent", DiskFlush.Sents - sent);
         }
 
         static void Copy(string drive, string image)

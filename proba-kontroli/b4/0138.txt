@@ -1,0 +1,5 @@
+> klik 307 265  [0.2 s]
+> czekaj 1  [1.0 s]
+> klik 1286 791  [0.2 s]
+> czekaj 5  [5.0 s]
+> spokoj 10  [1.2 s]

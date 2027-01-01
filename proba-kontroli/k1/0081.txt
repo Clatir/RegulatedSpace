@@ -1,0 +1,24 @@
+> bez-zrzutu   [0.0 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\proc.ps1 60  [4.0 s]
+02:24:02.915 START   5472 rodzic   5048 C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:24:03.305 START  10200 rodzic   6032 C:\Windows\System32\consent.exe
+02:24:03.462 START   8772 rodzic   2428 C:\Windows\System32\ctfmon.exe
+02:24:06.026 KONIEC 11000                C:\Users\Test\AppData\Local\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe
+02:24:25.970 KONIEC 10200                C:\Windows\System32\consent.exe
+02:24:25.984 START    968 rodzic   5472 C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:24:27.237 START  10904 rodzic    968 C:\Program Files\Mozilla Firefox\uninstall\uninstaller.exe
+02:24:27.888 START   5216 rodzic  10904 C:\Users\Test\AppData\Local\Temp\~nsuA.tmp\Un_A.exe
+02:24:27.910 KONIEC 10904                C:\Program Files\Mozilla Firefox\uninstall\uninstaller.exe
+02:24:27.920 KONIEC   968                C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:24:28.111 KONIEC  5472                C:\Program Files\Mozilla Firefox\uninstall\helper.exe
+02:24:28.911 KONIEC  8772                C:\Windows\System32\ctfmon.exe
+02:24:43.209 START   4844 rodzic   1552 C:\Windows\System32\appidcertstorecheck.exe
+02:24:43.368 KONIEC  4844                C:\Windows\System32\appidcertstorecheck.exe
+02:24:49.515 START  11188 rodzic   3320 C:\Program Files\Qemu-ga\gspawn-win64-helper.exe
+02:24:49.566 START   3640 rodzic  11188 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+02:24:49.574 KONIEC 11188                C:\Program Files\Qemu-ga\gspawn-win64-helper.exe
+02:24:51.574 KONIEC  3640                C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+02:24:56.911 START   7128 rodzic   3320 C:\Program Files\Qemu-ga\gspawn-win64-helper.exe
+02:24:56.961 START    708 rodzic   7128 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+02:24:56.968 KONIEC  7128                C:\Program Files\Qemu-ga\gspawn-win64-helper.exe
+02:24:58.191 START   1056 rodzic    708 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe

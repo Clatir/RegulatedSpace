@@ -1,0 +1,16 @@
+> ps mkdir C:\ProgramData\dowod -Force | Out-Null …  [1.6 s]
+atryb.ps1 2133
+dane.ps1 2941
+dane2.ps1 1499
+dysk.ps1 1205
+ea.ps1 971
+kwar.ps1 804
+licz.ps1 3835
+obciaz.ps1 1181
+odcisk.ps1 5308
+porownaj.ps1 281
+proc.ps1 768
+przegl.ps1 960
+roznice.ps1 304
+stan.ps1 3343
+> bez-zrzutu   [0.0 s]

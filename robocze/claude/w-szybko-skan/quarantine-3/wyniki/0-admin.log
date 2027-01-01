@@ -1,0 +1,21 @@
+2027-01-01T16:28:01.706Z INFO bilet 40aab25506344d219c98d57b6e12d2f3, rodzaj purge
+2027-01-01T16:28:03.191Z INFO bilet 4d40922f2660496dbfbae5dc8f90f18b, rodzaj purge
+2027-01-01T16:28:03.242Z ERROR nie usuwam 7ce43e776b224c82ae8475f76dc7b6c4: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T16:28:03.497Z INFO bilet 271f677b2306404da3ea7a4cf65c3cc0, rodzaj purge
+2027-01-01T16:29:06.407Z INFO bilet 668eb8b15118441bad794e9d4df29cff, rodzaj purge
+2027-01-01T16:29:07.511Z WARN zostało w kwarantannie: 7ce43e776b224c82ae8475f76dc7b6c4: b: otwarcie: 0xC0000043
+2027-01-01T16:29:09.016Z ERROR 30: bilet: 0xC0000034
+2027-01-01T16:29:09.075Z ERROR 31: wiek biletu 660040 ms
+2027-01-01T16:29:09.120Z ERROR 34: prawa biletu: obcy właściciel
+2027-01-01T16:29:09.224Z ERROR nie usuwam 791a8c5059ab4930893f2eb5e9913be6: zawartość zmieniła się od pytania o zgodę
+2027-01-01T16:29:09.412Z ERROR nie usuwam aea4836f80f14f0d8d249a8025e426d4: zawartość zmieniła się od pytania o zgodę
+2027-01-01T16:29:09.489Z ERROR 34: zawartość biletu
+2027-01-01T16:29:09.593Z ERROR nie usuwam aea4836f80f14f0d8d249a8025e426d4: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T16:29:09.771Z ERROR 11: numer biletu
+2027-01-01T16:29:12.469Z WARN zostało w kwarantannie: 1188d087098a498dbdae361f9e36c5a6: b: otwarcie: 0xC0000043
+2027-01-01T16:29:14.085Z ERROR nie usuwam e3311076c94b4cc4a8887abed2fbd4dc: przybyło tu plików, których nie było przy przeniesieniu
+2027-01-01T16:29:26.075Z WARN zostało w kwarantannie: 994244635cb742a9b8179db65486bde2: usuwanie zostało przerwane
+2027-01-01T16:29:29.087Z WARN zostało w kwarantannie: 9aaf6f18b27142e3b8de95f10845fdf1: 1: otwarcie: 0xC0000043
+2027-01-01T16:29:30.461Z WARN zostało w kwarantannie: d38b4529688449c9b07cbdf2e09918ef: 1: otwarcie: 0xC0000043
+2027-01-01T16:29:38.176Z WARN liczenie tego, co zostało, 64cbf69912b44434a42f562823662f72: odpowiedź zmieniona przez test
+2027-01-01T16:29:38.186Z WARN zostało w kwarantannie: 64cbf69912b44434a42f562823662f72: 1: otwarcie: 0xC0000043

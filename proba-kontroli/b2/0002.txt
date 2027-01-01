@@ -1,0 +1,5 @@
+> limit 180  [0.0 s]
+> ps $h=(certutil -hashfile C:\pomiar\RegulatedSpace-Setup.exe SHA256)[1]; "sha $h " + ((gc C:\pomiar\SHA256SUMS.txt) -match $h) …  [21.0 s]
+sha 5fa8e4e120b2f49f57ab9aeaf77f8bc5e4e72a2410a58702fffc0d6306175611 True
+instalacja kod 0 20.3599215 s
+C:\Users\runneradmin\AppData\Local\Programs\regulated-space

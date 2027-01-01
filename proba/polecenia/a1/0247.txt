@@ -1,0 +1,15 @@
+ps $p=Get-CimInstance Win32_Process -Filter 'ProcessId=3268'; if($p.CommandLine -match 'trzymaj'){Stop-Process -Id 3268}; gci N:\ -ea 0; gci \\nas\dane | % Name
+psu gci N:\ | % { "$($_.Name) $($_.Length)" }
+klik 400 438
+klik 1315 822
+czekaj 4
+klik 978 271
+czekaj 5
+klik 955 150
+czekaj 3
+zrzut
+klik 72 119
+czekaj 3
+klik 238 123
+czekaj 4
+zrzut

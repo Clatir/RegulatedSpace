@@ -1,0 +1,29 @@
+> ps & C:\ProgramData\dowod\stan.ps1 start  [5.2 s]
+stan start zapisany
+> ps gc C:\ProgramData\dowod\start\autostart.txt -Encoding UTF8 | % { $_.Substring(0,[Math]::Min(210,$_.Length)) }; gc C:\ProgramData\dowod\start\autostart …  [1.6 s]
+C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\desktop.ini|174
+C:\Users\Test\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\desktop.ini|174
+HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run|SecurityHealth|040000000000000000000000
+HKLM:\Software\Microsoft\Windows\CurrentVersion\Run|SecurityHealth|C:\WINDOWS\system32\SecurityHealthSystray.exe
+HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run|Discord|C:\ProgramData\SquirrelMachineInstalls\Discord.exe --checkInstall
+Registry::HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Run|Discord|"C:\Users\Test\AppData\Local\Discord\Discord.exe" --processStart Discord.exe --process-s
+Registry::HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Run|Greenshot|"C:\Users\Test\AppData\Local\Programs\Greenshot\Greenshot.exe"
+Registry::HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Run|MicrosoftEdgeAutoLaunch_2601F365331078934833C24AD8FFD7E4|"C:\Program Files (x86)\Microsoft\Edge\
+Registry::HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Run|Mozilla-Firefox-308046B0AF4A39CB|"C:\Program Files\Mozilla Firefox\firefox.exe" -os-autostart
+Registry::HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Run|OneDrive|"C:\Users\Test\AppData\Local\Microsoft\OneDrive\OneDrive.exe" /background
+Registry::HKEY_USERS\S-1-5-21-1157679980-3468891741-4040961370-1000\Software\Microsoft\Windows\CurrentVersion\Run|Steam|"C:\Program Files (x86)\Steam\steam.exe" -silent
+Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe|WebViewHostStartupId|2|0
+Microsoft.StartExperiencesApp_8wekyb3d8bbwe|MicrosoftStartFeedProvider|2|0
+Microsoft.WindowsTerminal_8wekyb3d8bbwe|StartTerminalOnLoginTask|0|0
+MSTeams_8wekyb3d8bbwe|TeamsTfwStartupTask|2|0
+
+Name                Length
+----                ------
+autostart-sklep.txt    265
+autostart.txt         1825
+dzialaja.txt          5839
+uslugi.txt           22022
+ustawienia.txt       23134
+wolne.txt              137
+zadania.txt          14865
+zasilanie.txt        13175

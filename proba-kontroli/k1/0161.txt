@@ -1,0 +1,3 @@
+> host systemctl restart smbd  [0.1 s]
+> wroc zainstalowany  [18.2 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)

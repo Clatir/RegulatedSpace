@@ -1,0 +1,30 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.2 s]
+NIEWYKRYTA bez prawa klienta
+     ok 1 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (18.1s)
+     1 passed (57.1s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (57.1s)
+NIEWYKRYTA bez prawa klienta przed zajeciem
+     ok 1 tests\windows\quarantine-group.spec.ts:418:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (18.0s)
+     1 passed (57.0s)
+     ::notice title=🎭 Playwright Run Summary::  1 passed (57.0s)
+WYKRYTA bez repozytorium i chmury
+     x  1 tests\windows\quarantine-group.spec.ts:369:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (23.4s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:369:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedync
+     Error: expect(received).toEqual(expected) // deep equality
+WYKRYTA porzadek nie uzupelnia dziennika
+     x  1 tests\windows\quarantine-group.spec.ts:1065:3 › usługa przerwana w każdym punkcie, gdy wiele plików idzie do kwarantanny: każdy jest dokładnie raz (23.8s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1065:3 › usługa przerwana w każdym punkcie, gdy wiele plików idzie do kwarantanny: każdy jest dokładnie
+     Error: q.put, punkt 18
+WYKRYTA na pelnym dysku bez miejsca po starym spisie
+     x  1 tests\windows\quarantine-group.spec.ts:1264:1 › dysk pełny do ostatniego bajtu: nic się nie rusza i jest zdanie dlaczego, a to, co już leży w grupie, wraca (8.4s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1264:1 › dysk pełny do ostatniego bajtu: nic się nie rusza i jest zdanie dlaczego, a to, co już leży w 
+     Error: expect(received).toEqual(expected) // deep equality
+WYKRYTA nie porownuje po przeniesieniu
+     x  1 tests\windows\quarantine-group.spec.ts:532:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.8s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:532:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie
+     Error: expect(received).toEqual(expected) // deep equality

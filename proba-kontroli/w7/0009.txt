@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b095601.txt -Encoding utf8  [0.2 s]
+{"rodzaj":"male","plikow":5000,"bajtow":33298844,"ms":2767}
+{"scen":"male-5000@CD","build":"base","round":0,"ms":10517,"f.start":239,"f.check":393,"f.copy":6666,"f.compare":3218,"cpu":13,"C":{"odcz":10072,"zap":100,"MBo":70,"MBz":1},"D":{"odcz":5000,"zap":5328,"MBo":35,"MBz":86},"p.rs-agent":2891,"p.System":110,"pliki":5000}
+== male-5000@CD base: 10517 (10517–10517) ms, n=1; check 393 (393–393), copy 6666 (6666–6666), compare 3218 (3218–3218), start 239 (239–239), cpu 13 (13–13)%
+KONIEC

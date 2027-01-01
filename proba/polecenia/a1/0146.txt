@@ -1,0 +1,8 @@
+klik 704 625
+czekaj 3
+kolko 800 600 -40
+czekaj 1
+zrzut
+kolko 800 600 3
+czekaj 2
+zrzut

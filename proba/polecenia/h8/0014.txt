@@ -1,0 +1,7 @@
+bez-zrzutu
+limit 60
+ps <<XX
+Get-Process chodz* | % { "$($_.Id) $($_.Name) cpu $($_.CPU)"; Stop-Process $_ -Force }
+Get-ChildItem C:\rs\*.exe | % Name
+Get-Process | sort CPU -Descending | select -First 5 | % { "$($_.Name) $([int]$_.CPU)" }
+XX

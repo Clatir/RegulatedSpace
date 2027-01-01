@@ -1,0 +1,16 @@
+> klik 1018 463  [0.3 s]
+> czekaj 8  [8.0 s]
+> host df -h /proba/nas/Pelny | tail -1; dd if=/dev/zero of=/proba/nas/Pelny/cudzy.bin bs=1M count=1700 2>&1 | tail -1;  df -h /proba/nas/Pelny | tail -1  [1.0 s]
+/dev/loop0      3.1G  461M  2.4G  16% /proba/nas/Pelny
+1782579200 bytes (1.8 GB, 1.7 GiB) copied, 0.941423 s, 1.9 GB/s
+/dev/loop0      3.1G  2.2G  715M  76% /proba/nas/Pelny
+> zrzut   [0.2 s]
+> czekaj 30  [30.0 s]
+> zrzut   [0.1 s]
+> host ls -la /proba/nas/Pelny  [0.0 s]
+total 1740836
+drwxr-xr-x  4 nas  root       4096 Jan  1 10:55 .
+drwxr-xr-x  7 nas  root       4096 Jan  1 10:51 ..
+-rw-r--r--  1 root root 1782579200 Jan  1 10:55 cudzy.bin
+drwx------  2 root root      16384 Jan  1 10:50 lost+found
+drwxrwxr-x+ 2 nas  nas        4096 Jan  1 10:55 ~RegulatedSpace 52ab92b8d47e4c6aa344f291c3b02f5f.tmp

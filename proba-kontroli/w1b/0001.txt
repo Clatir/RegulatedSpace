@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Date; (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; Test-Path C:\rs; Get-PSDrive C,D | Select-Object Name,Free  [0.8 s]
+piątek, 1 stycznia 2027 16:23:13
+13896796
+False
+
+Name : C
+Free : 29351301120
+
+
+Name : D
+Free : 157814251520

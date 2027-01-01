@@ -174,7 +174,9 @@ test('what cannot be read says why, and the rest is read', async () => {
 })
 
 test('many files read at once: every answer stands in the place of its file, and „Przerwij” ends all of them', async () => {
-  const contents = Array.from({ length: 60 }, (_, k) => randomBytes(k % 7 === 0 ? 3 * MB : 1 + k * 1000))
+  // The large ones are read in pieces of 4 MB, two in turn.
+  const large = [3 * MB, 4 * MB, 4 * MB + 1, 8 * MB - 1, 8 * MB, 9 * MB + 5, 12 * MB, 20 * MB + 3, 0]
+  const contents = Array.from({ length: 60 }, (_, k) => randomBytes(k % 7 === 0 ? large[k / 7]! : 1 + k * 1000))
   const paths = contents.map((b, k) => file(`wiele ${k}.bin`, b))
   const asked = paths.flatMap((p, k) => (k % 10 === 4 ? [`${DIR}\\nie ma ${k}.bin`, p] : [p]))
   for (const whole of [true, false]) {

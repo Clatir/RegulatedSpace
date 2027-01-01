@@ -1,0 +1,5 @@
+psu powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\foldery9.ps1
+klik 58 85
+czekaj 5
+klik 300 140
+czekaj 4

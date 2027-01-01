@@ -396,14 +396,17 @@ Typy: `src/shared/quarantine.ts`.
 **Dziennik mówi, co się stało, a nie co było zamówione** (1.1.5):
 - Trwałe usunięcie przerwane w połowie: `ok: false`, `files` i `bytes` = ile zniknęło, `stayed: {files, bytes}` = ile zostało w kwarantannie. Gdy zginął sam
   `rs-admin`, taki wpis dopisuje porządek po przerwanej operacji, raz. Nie da się policzyć: liczby 0 i `stayed: null`, czyli „nie wiadomo”.
+- `unsized: true` = `files` i `bytes` to nie policzone zero, tylko brak liczby: okno pisze „nie wiadomo” (rzecz z dysku sieciowego, której rozmiaru nikt nie znał).
+- `item` = numer rzeczy przy `przeniesienie`, `przywrocenie` i `usuniecie` (bez rzeczy innego konta), żeby okno nie dopasowywało wpisów po ścieżce.
 - Następne usunięcie reszty i przywrócenie reszty mają liczby tej reszty, więc suma wpisów zgadza się z tym, co było na dysku.
 - `away: true` przy `przeniesienie`: rzecz nie wróciła i nie zniknęła według dziennika, a na podłączonych dyskach jej nie ma. „Da się cofnąć?” = „nie wiadomo”.
   `q.restore`, `q.allowBack` i `q.ticket` mówią wtedy, że leży na dysku, który nie jest podłączony; „nie ma w kwarantannie” tylko o rzeczy, której koniec jest znany.
 - `czyszczenie` (Kosz, `windows-old`, `component-cleanup`): dopisuje `rs-admin` po pracy Windowsa, także nieudanej (`ok: false`). `path: null`, `summary` = co i na których
-  dyskach, `bytes` = ta sama liczba co `clean.result.freed`, brak = `bytes: 0` i „nie wiadomo”. `files: 0`, `undo: null`. Praca, która trwa dalej (`trwa`), ma w `summary` „Windows jeszcze pracował”.
+  dyskach, `bytes` = ta sama liczba co `clean.result.freed`, brak = `bytes: 0` i „nie wiadomo”. `files: 0`, `undo: null`. Praca, która trwa dalej (`trwa`), ma `ok: true`, `bytes: 0` i w `summary` „Windows jeszcze pracował”.
 
 **Partia bez odpowiedzi** (połączenie urwane, usługa padła): okno czyta `q.list`, a przy przywracaniu też `journal.list`, i mówi, co się naprawdę stało z każdą rzeczą tej
-partii: leży w kwarantannie = przeniesiona, z `id`; nie ma jej tam = została. Listy nie da się odczytać: kod `nie-wiadomo` i zdanie. Nic nie jest wysyłane drugi raz (T538).
+partii: leży w kwarantannie = przeniesiona, z `id`; nie ma jej tam = została. Listy nie da się odczytać: kod `nie-wiadomo` i zdanie. Ten sam kod daje agent
+(`net.put`, `net.restore`), gdy serwer zamilkł w trakcie zmiany nazwy. Takiej rzeczy okno nie liczy ani jako przeniesionej, ani jako pozostawionej. Nic nie jest wysyłane drugi raz (T538).
 „Cofnij” obejmuje wszystko, co w ten sposób znalazło się w kwarantannie.
 
 **Dysk całkiem pełny**: gdy na opis rzeczy albo folder kwarantanny nie ma miejsca, kod `pelny` i zdanie, co zrobić (opróżnić Kosz tego dysku albo usunąć mały plik), nigdy goły kod Windowsa.

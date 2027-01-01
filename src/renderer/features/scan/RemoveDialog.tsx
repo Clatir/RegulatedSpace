@@ -13,9 +13,10 @@ import { PathList } from '../../components/PathList'
 import { cx } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { BinProgress } from '../quarantine/BinProgress'
+import { NotMoved } from '../quarantine/NotMoved'
 import { apartFromLeft, askAgain } from '../quarantine/purge'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
-import { forGoodNote, linksWords, refusal } from '../quarantine/words'
+import { apartFromLost, forGoodNote, linksWords, LOST_TITLE } from '../quarantine/words'
 import { ownerOf, ownerWarning } from '../programs/owners'
 import { ownerOn } from './disks'
 import { sizeOf } from './parts'
@@ -78,7 +79,9 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
   const amount = formatSize(sum.bytes)
   const title =
     step.at === 'refused'
-      ? 'Nie wszystko udało się usunąć'
+      ? apartFromLost(step.refused)[0].length
+        ? 'Nie wszystko udało się usunąć'
+        : LOST_TITLE
       : step.at === 'failed'
         ? 'Nie usunięto wszystkiego'
         : offered.length === 1
@@ -116,7 +119,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
       }
     >
       {step.at === 'refused' ? (
-        <PathList label="Czego nie udało się usunąć" testId="remove-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r, 'Nie udało się usunąć.'), bad: true }))} />
+        <NotMoved rows={step.refused} testId="remove-refused" otherwise="Nie udało się usunąć." />
       ) : (
         <>
           {offered.length > 0 && (

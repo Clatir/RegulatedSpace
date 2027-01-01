@@ -242,7 +242,7 @@ describe('foldery, których nie zmierzono', () => {
     expect(at('leftover-unmeasured')!.textContent).toContain('nie wiadomo')
     expect(document.querySelector('[data-testid="finished-dialog"] input')).toBeNull()
     expect(at('leftovers-move')).toBeNull()
-    expect(at('finished-dialog')!.textContent).not.toContain('Nie widać folderów')
+    expect(at('finished-dialog')!.textContent).not.toContain('Nie znaleziono folderów')
     calls.leftovers.mockResolvedValue(result({ leftovers: [left('C:\\Dane\\a')] }))
     await press(at('leftovers-recheck'))
     expect(calls.leftovers).toHaveBeenCalledExactlyOnceWith('a')

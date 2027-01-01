@@ -74,6 +74,18 @@ describe('znacznik instalacji', () => {
 describe('odinstalowanie a pomocnik', () => {
   const body = macro('customUnInstall')
 
+  it('pusty spis przenoszenia znika razem ze swoim folderem, a niepusty zostaje: pokazuje niedokończone kopie', () => {
+    const file = '"$LOCALAPPDATA\\RegulatedSpace\\move.json"'
+    const lines = body.split('\n').map((l) => l.trim())
+    const at = lines.indexOf(`Delete ${file}`)
+    expect(at).toBeGreaterThan(0)
+    const before = lines.slice(lines.indexOf(`FileOpen $R1 ${file} r`), at)
+    expect(before).toEqual([`FileOpen $R1 ${file} r`, '${ifNot} ${Errors}', 'FileSeek $R1 0 END $R2', 'FileClose $R1', '${if} $R2 == "0"'])
+    // Without /r: whatever else lies there stays.
+    expect(lines).toContain('RMDir "$LOCALAPPDATA\\RegulatedSpace"')
+    expect(body).not.toMatch(/RMDir \/r "\$LOCALAPPDATA/)
+  })
+
   it('przy aktualizacji pomocnika nie rusza', () => {
     expect(body.trim()).toMatch(/^\$\{ifNot\} \$\{isUpdated\}[\s\S]*\$\{endIf\}$/)
     // Nothing after the block: every step above belongs to it.

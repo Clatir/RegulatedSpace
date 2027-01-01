@@ -5,7 +5,7 @@ import { programName } from '@shared/catalog'
 import type { CleanCategory } from '@shared/catalog/types'
 import { counted, formatDate, formatSize, plural } from '@shared/format'
 import type { PutResult } from '@shared/quarantine'
-import { goneWord } from '../quarantine/words'
+import { apartFromLost, goneWord } from '../quarantine/words'
 
 export type Shelf = 'bezpieczne' | 'do-przejrzenia' | 'osobno'
 export const SHELVES: { id: Shelf; name: string; hint: string }[] = [
@@ -137,16 +137,18 @@ export const readyWords = (r: CleanReady): string | null => r.skipped ?? (r.wait
 export const apart = (all: readonly PutResult[]): [PutResult[], PutResult[]] => [all.filter((r) => r.id), all.filter((r) => !r.id)]
 
 export function doneWords(d: CleanDone): string {
-  const [lying, left] = apart(d.refused)
+  const [lying, rest] = apart(d.refused)
+  const [left, { length: lost }] = apartFromLost(rest)
   const won = d.freed ? `Wolnego miejsca jest więcej o ${formatSize(d.freed)}.` : null
   const moved = d.removed.files ? `${goneWord(d.removed.note)}: ${files(d.removed.files)}, ${formatSize(d.removed.bytes)}.` : d.moved.files ? `Do kwarantanny: ${files(d.moved.files)}, ${formatSize(d.moved.bytes)}.` : null
   const stayed = left.length ? `Zostało na miejscu: ${counted(left.length, 'pozycja', 'pozycje', 'pozycji')}.` : null
+  const unsure = lost ? `Nie wiadomo, gdzie leży: ${counted(lost, 'pozycja', 'pozycje', 'pozycji')}.` : null
   const check = lying.length ? `W kwarantannie do sprawdzenia: ${counted(lying.length, 'pozycja', 'pozycje', 'pozycji')}.` : null
   const own = d.going || d.skipped
   // Empty folders are things too, and they lie in the quarantine.
   const folders = moved ? 0 : d.removed.places || d.ids.length - lying.length
   const empty = folders ? `${d.removed.places ? goneWord(d.removed.note) : 'Do kwarantanny'}: ${counted(folders, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : null
   // A tool of Windows says nothing itself: the number is the free space before and after.
-  const tool = own || moved || empty || stayed || check ? null : d.freed === null ? 'Wyczyszczone. Ile miejsca wróciło, nie wiadomo.' : `Wyczyszczone. Wolnego miejsca jest więcej o ${formatSize(d.freed)}.`
-  return [moved ?? empty ?? tool, check, stayed, own, own ? won : null].filter(Boolean).join(' ')
+  const tool = own || moved || empty || stayed || unsure || check ? null : d.freed === null ? 'Wyczyszczone. Ile miejsca wróciło, nie wiadomo.' : `Wyczyszczone. Wolnego miejsca jest więcej o ${formatSize(d.freed)}.`
+  return [moved ?? empty ?? tool, check, stayed, unsure, own, own ? won : null].filter(Boolean).join(' ')
 }

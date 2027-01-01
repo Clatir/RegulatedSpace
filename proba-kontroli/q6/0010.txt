@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> psu! $env:INDEKS='1'; $env:N=10000; $env:OUT='C:\rs\wyniki.jsonl'; $env:PLACE='C:\rs-b'; cmd /c "node C:\rs\pelna.mjs C:\rs\base\build\helper 2>&1"  [228.1 s]
+pusta {"put":418,"lista":203,"strona1":203,"dziennik":61,"powrot":17,"lista_po":2,"ile":1,"KB":0,"kopia_ms":0}
+pelna 10000 {"put":67,"lista":2642,"strona1":2526,"dziennik":44,"powrot":22,"lista_po":2612,"ile":10001,"KB":1655,"kopia_ms":8}
+  pe´┐Żny odczyt: 10000 rzeczy, 1077 ms
+  nic: 0,7 ms, 3 zmian dysku, wpis´┐Żw do odczytu 0
+  atrybuty opisu: 0,4 ms, 4 zmian dysku, wpis´┐Żw do odczytu 1
+  podmieniony bajt opisu: 17,3 ms, 3 zmian dysku, wpis´┐Żw do odczytu 1
+  opis jak by´┐Ż: 10,7 ms, 3 zmian dysku, wpis´┐Żw do odczytu 1
+  rzecz zabrana z wpisu: 0,5 ms, 3 zmian dysku, wpis´┐Żw do odczytu 1 Held \NotMov
+  rzecz z powrotem: 0,5 ms, 3 zmian dysku, wpis´┐Żw do odczytu 1 NotMovHeld \
+  prawa wpisu: 0,0 ms, 0 zmian dysku, wpis´┐Żw do odczytu 0
+  obcy folder w sk´┐Żadzie: 9,1 ms, 2 zmian dysku, wpis´┐Żw do odczytu 1 -nie ma
+  obcy folder znika: 7,1 ms, 1 zmian dysku, wpis´┐Żw do odczytu 0
+  5000 obcych plik´┐Żw: 1,5 ms, 20000 zmian dysku, wpis´┐Żw do odczytu 0
+  sprawdzenie pe´┐Żnym odczytem: 1133 ms, r´┐Ż´┐Żnic 0
+
+
+oproznienie 3070 + 35825

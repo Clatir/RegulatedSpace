@@ -1,0 +1,19 @@
+czekaj 8
+zrzut
+limit 900
+host <<X
+# Extra Samba servers of other versions in containers on k1's own host, same share settings as the original one.
+set -u
+mk() { # name image
+  docker rm -f $1 >/dev/null 2>&1
+  docker run -d --name $1 $2 sleep infinity >/dev/null || return
+  docker exec $1 bash -c 'export DEBIAN_FRONTEND=noninteractive; (apt-get update -qq && apt-get install -y -qq samba samba-vfs-modules attr || apt-get install -y -qq samba) >/dev/null 2>&1; useradd -M nas; mkdir -p /proba/nas/Kopie /var/log/samba; chown -R nas /proba/nas; smbd --version'
+}
+mk s413 debian:11
+mk s415 ubuntu:22.04
+mk s417 debian:12
+mk s419 ubuntu:24.04
+mk s422 debian:13
+docker ps --format '{{.Names}} {{.Image}}'
+for c in s413 s415 s417 s419 s422; do docker inspect -f '{{.Name}} {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $c; done
+X

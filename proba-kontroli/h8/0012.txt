@@ -1,0 +1,39 @@
+> bez-zrzutu   [0.0 s]
+> limit 300  [0.0 s]
+> host ip -br link; ip -br addr; ip route; pgrep -a qemu | tr ' ' '\n' | grep -i -A1 netdev; df -h $DYSKI | tail -1 …  [5.2 s]
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             00:0d:3a:a5:c2:43 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens1             UP             00:0d:3a:a5:c2:43 <BROADCAST,MULTICAST,SLAVE,UP,LOWER_UP> 
+docker0          DOWN           b6:c7:33:8e:1f:93 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             10.1.0.64/20 metric 100 fe80::20d:3aff:fea5:c243/64 
+ens1             UP             
+docker0          DOWN           172.17.0.1/16 
+default via 10.1.0.1 dev eth0 proto dhcp src 10.1.0.64 metric 100 
+10.1.0.0/20 dev eth0 proto kernel scope link src 10.1.0.64 metric 100 
+10.1.0.1 dev eth0 proto dhcp scope link src 10.1.0.64 metric 100 
+168.63.129.16 via 10.1.0.1 dev eth0 proto dhcp src 10.1.0.64 metric 100 
+169.254.169.254 via 10.1.0.1 dev eth0 proto dhcp src 10.1.0.64 metric 100 
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 linkdown 
+-netdev
+user,id=n0
+--
+e1000e,netdev=n0,id=nic0,mac=52:54:00:12:34:56
+-device
+/dev/root       145G   94G   52G  65% /
+qdisc noqueue 0: dev lo root refcnt 2 
+qdisc mq 0: dev eth0 root 
+qdisc fq_codel 0: dev eth0 parent :4 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+qdisc fq_codel 0: dev eth0 parent :3 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+qdisc fq_codel 0: dev eth0 parent :2 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+qdisc fq_codel 0: dev eth0 parent :1 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+qdisc clsact ffff: dev eth0 parent ffff:fff1 
+qdisc mq 0: dev ens1 root 
+qdisc fq_codel 0: dev ens1 parent :4 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+qdisc fq_codel 0: dev ens1 parent :3 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+netem-jest
+
+[błędy] 
+real	0m3.537s
+user	0m0.593s
+sys	0m1.864s

@@ -4,7 +4,8 @@
  * disk is a virtual one. Windows CI only.
  */
 import { expect, test } from '@playwright/test'
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { appendFileSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { CloudFreed, MoveDone } from '../../src/shared/files'
 import { Agent, agentAs, makeAccount, prepare, ps, PROGRAMS, ROOT, run, SHARED, sleep, type Line } from './tools'
@@ -18,9 +19,10 @@ const LIMITS = { from: FROM, to: DISK }
 const TEMPORARY = /^~RegulatedSpace [0-9a-f]{32}\.tmp$/
 
 const proba = (...args: string[]): string => {
-  const r = run(PROBA, args, {}, 300_000)
-  if (r.code !== 0) throw new Error(`proba ${args.join(' ')}: ${r.out}`)
-  return r.out
+  // Five thousand lines are more than the megabyte `run` takes.
+  const r = spawnSync(PROBA, args, { encoding: 'utf8', timeout: 300_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true })
+  if (r.status !== 0) throw new Error(`proba ${args.join(' ')}: ${r.stdout.slice(0, 2000)}${r.stderr}${r.error ? String(r.error) : ''}`)
+  return r.stdout + r.stderr
 }
 /** Everything about the original, also what a copy cannot have. */
 const exact = (path: string): string => proba('picture', path, 'exact')
@@ -440,6 +442,112 @@ test('trouble on the way leaves the original whole and no half of a copy', async
     expect(await left()).toEqual([temporary()])
     wipe(temporary())
     expect(existsSync(target)).toBe(false)
+  })
+})
+
+/** Enough small files that many are on their way at once, in folders; every tenth has a second and a third name in other folders. */
+const many = (name: string): string => {
+  const path = `${FROM}\\${name}`
+  if (existsSync(path)) return path
+  const inside = (folder: number, file: number): string => `${path}\\f${String(folder % 40).padStart(2, '0')}\\${String(file).padStart(3, '0')}.txt`
+  for (let f = 0; f < 40; f++) {
+    mkdirSync(`${path}\\f${String(f).padStart(2, '0')}`, { recursive: true })
+    for (let i = 0; i < 100; i++) writeFileSync(inside(f, i), `${f} ${i} `.repeat(600 + i * 7))
+  }
+  for (let f = 0; f < 40; f++) for (let i = 0; i < 100; i += 10) for (const other of [13, 27]) linkSync(inside(f, i), inside(f + other, 100 + i + other))
+  for (let i = 0; i < 3; i++) writeFileSync(`${path}\\f0${i}\\długi.bin`, Buffer.alloc(9 * 1024 * 1024 + i * 4097, 65 + i))
+  return path
+}
+/** What Windows has read from the disk of the copy so far; what comes from its memory does not count. */
+const fromDisk = (): number => Number(ps(`(Get-CimInstance Win32_PerfRawData_PerfDisk_LogicalDisk -Filter "Name='${LETTER}:'").DiskReadBytesPersec`))
+
+test('many files at once: names of one file, the reading back from the disk, and trouble with one of them', async () => {
+  const path = many('Dużo naraz')
+  const target = `${DISK}Dużo naraz`
+  wipe(target)
+  // Before the picture: the folders remember that somebody has read their lists. Each file counts once, by its first name.
+  const first = (e: { name: string; isFile: () => boolean }): boolean => e.isFile() && !(Number.parseInt(e.name, 10) >= 100)
+  const bytes = readdirSync(path, { recursive: true, withFileTypes: true }).filter(first).reduce((n, e) => n + statSync(join(e.parentPath, e.name)).size, 0)
+  const before = exact(path)
+  const was = picture(path)
+  await fresh()
+  const clean = (what: string): void => {
+    untouched(path, before, `${what}: oryginał się zmienił`)
+    expect(leftovers(), what).toEqual([])
+    expect(existsSync(target), what).toBe(false)
+  }
+  /** Something done while files are on their way, as soon as the program says that it is in this phase. */
+  const during = async (phase: 'copy' | 'compare', then: (moveId: unknown) => unknown): Promise<Line> => {
+    const before = agent.lines.length
+    const started = await agent.ask('move.start', { path, to: target, test: LIMITS })
+    expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+    await agent.until((l) => agent.lines.indexOf(l) >= before && l.moveId === started.moveId && l.type === 'move.progress' && l.phase === phase, 120_000)
+    await then(started.moveId)
+    return agent.until((l) => l.moveId === started.moveId && ended(l), 300_000)
+  }
+
+  await test.step('the copy is the same, and all of it came back from the disk', async () => {
+    let read = 0
+    const r = await move(path, target, { at: 'copied', then: () => void (read = fromDisk()) })
+    read = fromDisk() - read
+    console.log(`porównanie: ${read} B z dysku, kopia ma ${bytes} B`)
+    expect(r, JSON.stringify(r)).toMatchObject({ type: 'move.done', files: 4003 })
+    expect(read).toBeGreaterThanOrEqual(bytes)
+    same(picture(target), was, 'kopia wielu plików naraz')
+    untouched(path, before, 'oryginał się zmienił')
+    wipe(target)
+  })
+  await test.step('one damaged copy of four thousand', async () => {
+    const r = await move(path, target, {
+      at: 'copied',
+      then: () => void ps(`$f = '${join(DISK, leftovers()[0]!, 'f23\\041.txt')}'; $t = [IO.File]::GetLastWriteTimeUtc($f); $s = [IO.File]::OpenWrite($f); $s.Position = 2000; $s.WriteByte(1); $s.Close(); [IO.File]::SetLastWriteTimeUtc($f, $t)`)
+    })
+    expect(r).toMatchObject({ type: 'move.failed', code: 'blad', error: expect.stringContaining('zapisał inne dane') })
+    expect(r.error).toContain('(Dużo naraz\\f23\\041.txt)')
+    clean('jedna uszkodzona kopia')
+  })
+  await test.step('one original another program has open alone', async () => {
+    let other: ChildProcess | undefined
+    const r = await move(path, target, {
+      at: 'checked',
+      then: async () => {
+        other = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${path}\\f17\\055.txt', 'Open', 'Read', 'None'); 'mam'; [Console]::In.ReadLine()`], { stdio: ['pipe', 'pipe', 'inherit'] })
+        await new Promise((r) => other!.stdout!.once('data', r))
+      }
+    })
+    other!.stdin!.end()
+    await new Promise((r) => (other!.exitCode === null ? other!.once('exit', r) : r(0)))
+    expect(r).toMatchObject({ type: 'move.failed', code: 'uzywane' })
+    expect(r.error).toContain('(Dużo naraz\\f17\\055.txt)')
+    clean('otwarty oryginał')
+  })
+  for (const phase of ['copy', 'compare'] as const)
+    await test.step(`called off while files are on their way (${phase})`, async () => {
+      const from = Date.now()
+      const r = await during(phase, (moveId) => agent.ask('move.cancel', { moveId }))
+      console.log(`przerwanie (${phase}): ${Date.now() - from} ms od początku`)
+      expect(r).toMatchObject({ type: 'move.cancelled' })
+      clean(`przerwanie: ${phase}`)
+    })
+  await test.step('originals written to while others are on their way', async () => {
+    const r = await during('copy', () => {
+      // One of the first files and one of the last. The program may be reading just this one: then once more.
+      for (const file of [`${path}\\f00\\001.txt`, `${path}\\f39\\099.txt`])
+        for (const end = Date.now() + 10_000; ; )
+          try {
+            appendFileSync(file, 'dopisane')
+            break
+          } catch (e) {
+            if (Date.now() > end) throw e
+          }
+    })
+    expect(r, JSON.stringify(r)).toMatchObject({ type: 'move.done' })
+    // Whoever writes to a file opens the folder it lies in, and Windows notes that on the folder.
+    const opened = (text: string): string => text.replace(/^((?:\.|\\f\d+) \|.*?) \| otw \d+/gm, '$1')
+    same(opened(picture(target)), opened(picture(path)), 'kopia po zmianie w trakcie')
+    for (const file of ['f00\\001.txt', 'f39\\099.txt']) expect(readFileSync(`${target}\\${file}`, 'utf8')).toMatch(/dopisane$/)
+    expect(leftovers()).toEqual([])
+    wipe(target)
   })
 })
 

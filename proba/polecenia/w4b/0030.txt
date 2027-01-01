@@ -1,0 +1,4 @@
+klik 386 696
+czekaj 3
+zrzut
+ps sc.exe config RegulatedSpaceHelper start= demand

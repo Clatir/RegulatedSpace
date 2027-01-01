@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\b173420.txt -Encoding utf8  [1.6 s]

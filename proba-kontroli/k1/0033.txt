@@ -1,0 +1,21 @@
+> limit 300  [0.0 s]
+> psu $k=(Get-Date).AddMinutes(4); while((Get-Process rustup-init -ea 0) -and (Get-Date) -lt $k){ Start-Sleep 3 } …  [11.9 s]
+init dziala: False
+rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo-clippy.exe linki=14 ea=Total Ea Size: 0xa3      
+cargo-fmt.exe linki=14 ea=Total Ea Size: 0xa3      
+cargo-miri.exe linki=14 ea=Total Ea Size: 0xa3      
+cargo.exe linki=14 ea=Total Ea Size: 0xa3      
+clippy-driver.exe linki=14 ea=Total Ea Size: 0xa3      
+rls.exe linki=14 ea=Total Ea Size: 0xa3      
+rust-analyzer.exe linki=14 ea=Total Ea Size: 0xa3      
+rust-gdb.exe linki=14 ea=Total Ea Size: 0xa3      
+rust-gdbgui.exe linki=14 ea=Total Ea Size: 0xa3      
+rust-lldb.exe linki=14 ea=Total Ea Size: 0xa3      
+rustc.exe linki=14 ea=Total Ea Size: 0xa3      
+rustdoc.exe linki=14 ea=Total Ea Size: 0xa3      
+rustfmt.exe linki=14 ea=Total Ea Size: 0xa3      
+rustup.exe linki=14 ea=Total Ea Size: 0xa3      
+alfa.exe 8594928 linki=1 ea= 5518AD65F576
+beta.exe 8594928 linki=1 ea= 5518AD65F576
+gamma.exe 8594928 linki=1 ea= 5518AD65F576

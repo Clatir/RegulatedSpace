@@ -1,0 +1,11 @@
+> klik 1012 246  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.3 s]
+> klik 618 611  [0.4 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> ps "D: wolne: $((gwmi Win32_LogicalDisk -Filter "DeviceID='D:'").FreeSpace)"; gci 'D:\$RECYCLE.BIN' -Recurse -Force -File | % { "$($_.Length) $($_.Name)" …  [1.9 s]
+D: wolne: 451858432
+129 desktop.ini
+znowu: 0
+po usunieciu w Windowsie: 12955648, jest: False

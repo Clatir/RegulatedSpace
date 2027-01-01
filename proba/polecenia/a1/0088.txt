@@ -1,0 +1,24 @@
+klik 1010 565
+czekaj 5
+zrzut
+limit 300
+restart-windows
+czekaj-na-windows
+czekaj 60
+klawisz win-d
+ps <<X
+Get-Process firefox,steam,Discord,msedge,Greenshot,OneDrive,armsvc -ea 0 | sort StartTime | group Name | % { "$($_.Name) x$($_.Count) od $($_.Group[0].StartTime)" }
+Get-Service DiagTrack,AdobeARMservice | % { "$($_.Name) $($_.Status) $($_.StartType)" }
+(Get-ScheduledTask -TaskPath '\RegulatedSpace\*' -ea 0).TaskName
+& C:\ProgramData\dowod\stan.ps1 porest2; & C:\ProgramData\dowod\porownaj.ps1 przed1 porest2
+X
+psu Start-Process explorer.exe -ArgumentList 'C:\Users\Test\Downloads'
+czekaj 6
+klik 767 872
+czekaj 2
+klawisz ctrl-a
+klawisz shift-f10
+czekaj 3
+klik 453 754
+czekaj 4
+zrzut

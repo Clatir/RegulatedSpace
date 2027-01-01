@@ -1,0 +1,51 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\nowe2-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 60 | Out-String -Width 1500  [0.2 s]
+Running 49 tests using 1 worker
+
+  ok  1 tests\windows\siec.spec.ts:196:1 › sieć: rzecz idzie do kwarantanny na tym samym dysku i wraca, a nic nie jest kopiowane (2.6s)
+  ok  2 tests\windows\siec.spec.ts:239:1 › sieć: zajęta nazwa dostaje dopisek, brakujący folder powstaje na nowo (2.3s)
+  ok  3 tests\windows\siec.spec.ts:257:1 › sieć: rzecz wraca tylko tam, dokąd miała wrócić według pytania, i nigdy przez dowiązanie (1.1s)
+  ok  4 tests\windows\siec.spec.ts:282:1 › sieć: długie ścieżki, nazwy z kropką i spacją na końcu, tylko do odczytu i dowiązania w środku (2.2s)
+  ok  5 tests\windows\siec.spec.ts:305:1 › sieć: litera i adres, dwie litery jednego udziału, litera do folderu w udziale (4.9s)
+  ok  6 tests\windows\siec.spec.ts:328:1 › sieć: pomiar plików z sieci i z tego komputera w jednym pytaniu, w kolejności pytania (363ms)
+  ok  7 tests\windows\siec.spec.ts:340:1 › sieć: czego nie wolno ruszać, zostaje, a pomiar przed zabraniem odmawia tak samo (3.0s)
+  ok  8 tests\windows\siec.spec.ts:365:1 › sieć: udostępniony dysk z Windowsem ma nietykalne te same foldery co dysk tego komputera (4.4s)
+  ok  9 tests\windows\siec.spec.ts:380:1 › sieć: rzecz inna niż w skanie zostaje na miejscu (942ms)
+  ok 10 tests\windows\siec.spec.ts:400:1 › sieć: otwarte pliki nie dają się zabrać, a po zamknięciu tak (5.5s)
+  ok 11 tests\windows\siec.spec.ts:427:1 › sieć: dysk tylko do odczytu odmawia zdaniem o serwerze, a nie zgodą Windowsa (3.6s)
+  ok 12 tests\windows\siec.spec.ts:441:1 › sieć: plik z drugą nazwą poza folderem jest policzony jak w skanie (752ms)
+przerwane przenoszenie: 12 punktów, przywracanie: 6
+  ok 13 tests\windows\siec.spec.ts:471:1 › sieć: przerwane w każdym punkcie przenoszenie i przywracanie nie gubi niczego (9.1s)
+przerwane usuwanie: 21 punktów
+  ok 14 tests\windows\siec.spec.ts:511:1 › sieć: przerwane w każdym punkcie trwałe usuwanie da się dokończyć, a reszta jest cała (21.0s)
+  ok 15 tests\windows\siec.spec.ts:557:1 › sieć: trwałe usunięcie tylko po zgodzie Windowsa, raz i tylko tego, o co pytał (1.8s)
+  ok 16 tests\windows\siec.spec.ts:595:1 › sieć: rzecz zmieniona po zgodzie zostaje (5.4s)
+  ok 17 tests\windows\siec.spec.ts:646:1 › sieć: na serwerze innym niż Windows folder dostaje na chwilę inną nazwę, a po przerwaniu „Przywróć” oddaje mu właściwą (1.3s)
+  ok 18 tests\windows\siec.spec.ts:671:1 › sieć: folder, który nie daje się nazwać inaczej, zostaje, a imię, które nie wróciło, zatrzymuje usuwanie (9.4s)
+  ok 19 tests\windows\siec.spec.ts:699:1 › sieć: plik tylko do odczytu, który ma drugą nazwę poza rzeczą, zostaje pod nią tylko do odczytu (2.0s)
+  ok 20 tests\windows\siec.spec.ts:714:1 › sieć: otwarty plik zostaje po zgodzie w kwarantannie, a reszta znika (3.0s)
+  ok 21 tests\windows\siec.spec.ts:731:1 › sieć: pełny dysk nie zatrzymuje usuwania, a zgoda nie przepada, zanim cokolwiek się zacznie (3.5s)
+  ok 22 tests\windows\siec.spec.ts:756:1 › sieć: liczby w pytaniu są z dysku, a nie z opisu, a własny Kosz serwera jest powiedziany (708ms)
+  ok 23 tests\windows\siec.spec.ts:780:1 › sieć: cudze i nieczytelne rzeczy to zdanie, a nie pozycja, i nic ich nie rusza (881ms)
+  ok 24 tests\windows\siec.spec.ts:810:1 › sieć: folder kwarantanny, który jest dowiązaniem, nie jest używany (453ms)
+  ok 25 tests\windows\siec.spec.ts:822:1 › sieć: Windows mówi, czy odpowiada serwer, czy kopia na tym komputerze (908ms)
+Numery folderów (N:\): korzeń|0-562949954850187|0-1407374884977386 w środku|0-21673573207011197|0-562949954850187 w środku|0-10414574139723188|0-21673573207011197 w środku|0-4785074605510085|0-10414574139723188
+Numery folderów (\\localhost\rs-dane\): korzeń|0-562949954850187|0-1407374884977386 w środku|0-21673573207011197|0-562949954850187 w środku|0-10414574139723188|0-21673573207011197 w środku|0-4785074605510085|0-10414574139723188
+Numery folderów (cały dysk): korzeń|0-1407374883553285|0-0 w środku|0-281474976711453|0-1407374883553285 w środku|0-281474976714437|0-281474976711453 = w środku, w środku
+Wolumin (ntfs): NTFS 0xc700fe, statystyki: 1280 B, rodzaj 1, wpis dziennika: 72 B, rodzaj 72, dowiązanie: błąd 4390
+Numery folderów (exfat): korzeń|0-0|0-0 nie mówi|0-2162912|0-0 w środku|0-2260992|0-2162912 = nie mówi, w środku
+Wolumin (exfat): exFAT 0x20006, statystyki: 512 B, rodzaj 3, wpis dziennika: błąd 1, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale exfat: jest
+Numery folderów (fat32): korzeń|0-0|0-0 nie mówi|0-12583008|0-0 w środku|0-12595264|0-12583008 = nie mówi, w środku
+Wolumin (fat32): FAT32 0x20006, statystyki: 512 B, rodzaj 2, wpis dziennika: błąd 1, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale fat32: jest
+Numery folderów (refs): korzeń|1536-0|0-0 nie mówi|1794-0|0-0 nie mówi|1795-0|0-0 = nie mówi, nie mówi
+Wolumin (refs): ReFS 0x1cc610ce, statystyki: 256 B, rodzaj 4, wpis dziennika: 64 B, rodzaj 64, dowiązanie: błąd 4390
+Trwałe usunięcie na udziale refs: jest
+  ok 26 tests\windows\siec.spec.ts:837:1 › sieć: serwer Windows mówi, w którym folderze leży każdy folder (37.7s)
+  ok 27 tests\windows\siec.spec.ts:890:1 › sieć: usługa nie dotyka sieci (181ms)
+lista z milczącym dyskiem: 8026 ms
+przenoszenie na milczącym dysku: 30014 ms
+zerwij w net.put.meta, 1491 ms: {"re":12,"ok":true,"results":[{"path":"F:\\drugi.txt","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.back.folders, 1490 ms: {"re":16,"ok":true,"results":[{"id":"siec-c76700586d254f94931b2f2af65d3213","code":"blad","error":"Dysk sieciowy przestał odpowiadać, więc z tą rzeczą nic się nie stało. Spróbuj jeszcze raz, gdy wróci."}]}
+zerwij w net.purge.deleted, 1547 ms: {"re":22,"ok":true,"files":4,"bytes":32,"results":[{"id":"siec-d1e3df51b49849dc96e82391cc43b216","code":"czesciowo","error":"Dysk sieciowy przestał odpowiadać w trakcie usuwania. Część tej rzeczy mogła już zniknąć, a reszta nadal leży w kwarantannie."},{"id":"siec-8e7d92f9e0f743eb919a58331203cf60"}]}

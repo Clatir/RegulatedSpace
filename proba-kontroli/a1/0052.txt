@@ -1,0 +1,35 @@
+> klik 1015 658  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> prad   [0.6 s]
+prąd odcięty; QEMU 10535
+> czekaj-na-windows   [21.2 s]
+pulpit jest
+> czekaj 15  [15.0 s]
+> ps 'w Temp: ' + @(gci C:\Users\Test\AppData\Local\Temp -filter stary-*.tmp).Count …  [2.5 s]
+w Temp: 5916
+
+[błędy] Exception calling "GetDirectories" with "1" argument(s): "Nie można odnaleźć części ścieżki „C:\`$RegulatedSpace.Quaran
+ tine”."
+ At line:3 char:1
+ + 'folderow w kwarantannie: ' + @([IO.Directory]::GetDirectories('C:\`$ ...
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+     + FullyQualifiedErrorId : DirectoryNotFoundException
+> klawisz win-d  [0.1 s]
+> psu Start-Process 'C:\Users\Test\Desktop\RegulatedSpace.lnk'  [5.8 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.1 s]
+> klik 72 255  [0.3 s]
+> czekaj 5  [5.0 s]
+> zrzut   [0.1 s]
+> ps 'w Temp: ' + @(gci C:\Users\Test\AppData\Local\Temp -filter stary-*.tmp).Count …  [2.2 s]
+w Temp: 5916
+
+[błędy] Exception calling "GetDirectories" with "1" argument(s): "Nie można odnaleźć części ścieżki „C:\`$RegulatedSpace.Quaran
+ tine”."
+ At line:3 char:1
+ + 'folderow w kwarantannie: ' + @([IO.Directory]::GetDirectories('C:\`$ ...
+ + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+     + FullyQualifiedErrorId : DirectoryNotFoundException

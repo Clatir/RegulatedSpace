@@ -1,0 +1,58 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-reszta5.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader( …  [0.2 s]
+s11 True
+p15 True
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 2 tests using 1 worker
+
+zaplanowane zadania: 8 odmów w 2391 ms
+  ok 1 tests\windows\quarantine.spec.ts:2418:1 › czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna (8.5s)
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":25}
+  ok 2 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (17.6s)
+
+  2 passed (1.1m)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 2 tests using 1 worker
+
+zaplanowane zadania: 8 odmów w 2912 ms
+  ok 1 tests\windows\quarantine.spec.ts:2418:1 › czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna (9.0s)
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":32}
+  ok 2 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (17.1s)
+
+  2 passed (1.1m)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 2 tests using 1 worker
+
+zaplanowane zadania: 8 odmów w 2406 ms
+  ok 1 tests\windows\quarantine.spec.ts:2418:1 › czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna (8.6s)
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":31}
+  ok 2 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.9s)
+
+  2 passed (1.1m)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 2 tests using 1 worker
+
+zaplanowane zadania: 8 odmów w 3012 ms
+  ok 1 tests\windows\quarantine.spec.ts:2418:1 › czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna (9.2s)
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":30}
+  ok 2 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (17.5s)
+
+  2 passed (1.1m)
+=== s11 tests/windows/quarantine.spec.ts
+
+Running 2 tests using 1 worker
+
+zaplanowane zadania: 8 odmów w 2403 ms
+  ok 1 tests\windows\quarantine.spec.ts:2418:1 › czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna (8.6s)
+wspólne czekanie na dysk: {"things":150,"asked":300,"rounds":33}
+  ok 2 tests\windows\quarantine.spec.ts:3359:1 › wspólne czekanie na dysk: dysk odczytany w chwili, gdy ono się kończy, ma cały opis i każdą rzecz na nowym miejscu (16.7s)
+
+  2 passed (1.1m)
+=== p15 tests/windows/quarantine.spec.ts
+
+Running 2 tests using 1 worker

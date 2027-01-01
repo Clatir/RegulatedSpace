@@ -1,0 +1,8 @@
+klik 1015 398
+czekaj 1
+ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; "przed: $($s.State) pid $($s.ProcessId)"; if($s.ProcessId){ Stop-Process -Id $s.ProcessId -Force }; sleep 1; $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; "po: $($s.State) pid $($s.ProcessId)"
+zrzut
+czekaj 15
+spokoj 90
+zrzut
+ps $s=gcim Win32_Service -filter "Name='RegulatedSpaceHelper'"; "teraz: $($s.State) pid $($s.ProcessId)"; 'w Temp: ' + @(gci C:\Users\Test\AppData\Local\Temp -filter stary-*.tmp).Count; 'w kwarantannie: ' + @(gci -LiteralPath ('C:\'+[char]36+'RegulatedSpace.Quarantine') -force -ea 0).Count

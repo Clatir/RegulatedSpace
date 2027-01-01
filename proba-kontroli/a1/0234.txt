@@ -1,0 +1,7 @@
+> ps New-Item -ItemType Directory C:\Users\Test\Documents\Otwarte -Force|Out-Null …  [7.6 s]
+zajety
+> klik 72 85  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 451 106  [0.3 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]

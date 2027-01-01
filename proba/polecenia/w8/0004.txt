@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\baza.txt -Tail 12 | Out-String -Width 200; $d=Get-Volume -DriveLetter D; "D wolne: " + $d.SizeRemaining; (Get-MpComputerStatus).RealTimeProtectionEnabled

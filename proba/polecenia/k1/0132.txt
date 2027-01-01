@@ -1,0 +1,4 @@
+host docker exec s415 bash -c 'mkdir -p /proba/nas/Probny; for i in 1 2 3; do head -c 3000000 /dev/urandom > /proba/nas/Probny/plik$i.bin; done; chown -R nas /proba/nas; ls -la /proba/nas/Probny'
+klik 1020 400
+czekaj 3
+zrzut

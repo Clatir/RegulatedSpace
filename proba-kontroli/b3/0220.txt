@@ -1,0 +1,418 @@
+> bez-zrzutu   [0.0 s]
+> limit 500  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.3 s]
+12060
+> ps $env:N='2000'; $env:XP='restore'; $env:PLACE='C:\Users\Public\rs-b' …  [95.8 s]
+XP restore true 0 
+XP restore false 0 Merged Etl: C:\rs\restore.etl
+The trace you have just captured "C:\rs\restore.etl" may contain personally identifiable information, including but not necessarily limited to paths to files accessed, paths to registry accessed and process names. Exact information depends on the events that were logge
+{"round":0,"scen":"small","build":"p","n":2000,"measure":314,"put":16580,"putParts":[[40,548],[80,666],[160,1198],[200,1514],[200,1521],[200,1478],[200,1614],[200,1699],[200,1594],[200,2044],[196,1588],[124,1116]],"list":375,"listFirst":370,"restore":8134,"restoreParts":[[40,188],[80,342],[160,641],[200,829],[200,832],[200,806],[200,788],[200,798],[200,782],[200,795],[200,801],[120,532]],"ticket":284,"purge":2087}
+
+
+
+Lines Words Characters Property
+----- ----- ---------- --------
+ 1713                          
+
+
+
+   Process Name ( PID),     Weight,    Usage %,          Module Name!Function Name
+           Idle (   0),       1004,       0.00,            "Unknown"!"Unknown"
+           Idle (   0),   19312614,      56.30,         ntoskrnl.exe!HalProcessorIdle
+           Idle (   0),      15984,       0.05,         ntoskrnl.exe!HalpInterruptSendIpi
+           Idle (   0),      29990,       0.09,         ntoskrnl.exe!KiInterruptSubDispatchNoLockNoEtw
+           Idle (   0),      58968,       0.17,         ntoskrnl.exe!KeClockInterruptNotify
+           Idle (   0),       5996,       0.02,         ntoskrnl.exe!SwapContext
+           Idle (   0),       5995,       0.02,         ntoskrnl.exe!KiInterruptSubDispatch
+           Idle (   0),       1997,       0.01,         ntoskrnl.exe!KiIdleLoop
+           Idle (   0),      38195,       0.11,         ntoskrnl.exe!KiDpcInterrupt
+           Idle (   0),        998,       0.00,         ntoskrnl.exe!PoIdle
+           Idle (   0),       1992,       0.01,         ntoskrnl.exe!KiInsertQueueDpc
+           Idle (   0),        999,       0.00,         ntoskrnl.exe!KiCheckForTimerExpiration
+           Idle (   0),       2002,       0.01,         ntoskrnl.exe!PpmIdleExecuteTransition
+           Idle (   0),       1000,       0.00,         ntoskrnl.exe!PpmUnlockProcessors
+           Idle (   0),       1001,       0.00,         ntoskrnl.exe!KeQueryPerformanceCounter
+           Idle (   0),        999,       0.00,         ntoskrnl.exe!KiRemoveTimer2
+           Idle (   0),        999,       0.00,         ntoskrnl.exe!KiResumeThreadCycleAccumulation
+           Idle (   0),        995,       0.00,         ntoskrnl.exe!KiUpdateRunTime
+           Idle (   0),        999,       0.00,         ntoskrnl.exe!KeIsEmptyAffinityEx
+           Idle (   0),       1001,       0.00,         ntoskrnl.exe!KiAcquirePrcbLock
+           Idle (   0),       1000,       0.00,         ntoskrnl.exe!PpmExitCoordinatedIdle
+           Idle (   0),       1000,       0.00,         CLASSPNP.SYS!ClasspWriteIOResultEvent
+           Idle (   0),        996,       0.00,         storport.sys!RaidStartNextIoPacket
+           Idle (   0),        997,       0.00,         storport.sys!StorPortNotification
+           Idle (   0),        999,       0.00,         storport.sys!RaidAdapterRequestComplete
+           Idle (   0),        999,       0.00,         storport.sys!RaidUnitCompleteRequest
+           Idle (   0),       1059,       0.00,         stornvme.sys!ProcessCommandInSpecificQueue
+         System (   4),       2001,       0.01,            "Unknown"!"Unknown"
+         System (   4),        999,       0.00,         ntoskrnl.exe!ExpAcquireResourceSharedLite
+         System (   4),       8013,       0.02,         ntoskrnl.exe!ExReleaseResourceLite
+         System (   4),        999,       0.00,         ntoskrnl.exe!ExpInterlockedPopEntrySListEnd
+         System (   4),      33979,       0.10,         ntoskrnl.exe!HalpInterruptSendIpi
+         System (   4),       2993,       0.01,         ntoskrnl.exe!KeAbPreAcquire
+         System (   4),       9041,       0.03,         ntoskrnl.exe!ExAllocateHeapPool
+         System (   4),       1001,       0.00,         ntoskrnl.exe!ExAcquireResourceSharedLite
+         System (   4),       4998,       0.01,         ntoskrnl.exe!RtlpHpLfhSubsegmentDelayFreeListBatch
+         System (   4),       2001,       0.01,         ntoskrnl.exe!IoGetRelatedDeviceObject
+         System (   4),        995,       0.00,         ntoskrnl.exe!IopDequeueIrpFromThread
+         System (   4),       2002,       0.01,         ntoskrnl.exe!KeAcquireGuardedMutex
+         System (   4),       1999,       0.01,         ntoskrnl.exe!KiAdvanceReadyQueueEnumerator
+         System (   4),       1000,       0.00,         ntoskrnl.exe!ExpInterlockedPopEntrySListFault
+         System (   4),       3997,       0.01,         ntoskrnl.exe!KeClockInterruptNotify
+         System (   4),       2998,       0.01,         ntoskrnl.exe!KiAbEntryFreeAndEnableInterrupts
+         System (   4),       2994,       0.01,         ntoskrnl.exe!SwapContext
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KeWaitForSingleObject
+         System (   4),       1000,       0.00,         ntoskrnl.exe!IopDecrementDeviceObjectRef
+         System (   4),       8998,       0.03,         ntoskrnl.exe!KiAcquireQueuedSpinLockInstrumented
+         System (   4),       1001,       0.00,         ntoskrnl.exe!MmSetAddressRangeModifiedEx
+         System (   4),       3999,       0.01,         ntoskrnl.exe!RtlRbRemoveNode
+         System (   4),       3003,       0.01,         ntoskrnl.exe!ExAcquireRundownProtectionCacheAwareEx
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KeReleaseInStackQueuedSpinLock
+         System (   4),        999,       0.00,         ntoskrnl.exe!KiInterruptSubDispatch
+         System (   4),       2001,       0.01,         ntoskrnl.exe!ExReleaseRundownProtectionCacheAwareEx
+         System (   4),       3996,       0.01,         ntoskrnl.exe!ExpAcquireSpinLockSharedAtDpcLevelInstrumented
+         System (   4),      42974,       0.13,         ntoskrnl.exe!RtlpHpLfhSubsegmentDelayFreeListProcess
+         System (   4),        998,       0.00,         ntoskrnl.exe!ExReleaseCacheAwarePushLockSharedEx
+         System (   4),       1001,       0.00,         ntoskrnl.exe!KeAcquireInStackQueuedSpinLock
+         System (   4),       1005,       0.00,         ntoskrnl.exe!ExAcquireAutoExpandPushLockShared
+         System (   4),       1002,       0.00,         ntoskrnl.exe!ExpApplyPriorityBoost
+         System (   4),        998,       0.00,         ntoskrnl.exe!ExpAcquireSpinLockExclusiveAtDpcLevelInstrumented
+         System (   4),       1997,       0.01,         ntoskrnl.exe!MiInsertPageInFreeOrZeroedList
+         System (   4),        999,       0.00,         ntoskrnl.exe!MI_PAGE_TO_FULL_COLOR
+         System (   4),       3990,       0.01,         ntoskrnl.exe!KeQueryCurrentStackInformationEx
+         System (   4),        999,       0.00,         ntoskrnl.exe!KiUpdateVPBackingThreadPriority
+         System (   4),       1002,       0.00,         ntoskrnl.exe!MiAddPageToInsertList
+         System (   4),       8002,       0.02,         ntoskrnl.exe!ObfDereferenceObjectWithTag
+         System (   4),       1000,       0.00,         ntoskrnl.exe!IopQueueThreadIrp
+         System (   4),       2998,       0.01,         ntoskrnl.exe!RtlRbInsertNodeEx
+         System (   4),       2001,       0.01,         ntoskrnl.exe!CcFlushCachePreProcess
+         System (   4),        993,       0.00,         ntoskrnl.exe!MmUnmapViewInSystemCache
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KiChooseTargetProcessor
+         System (   4),        999,       0.00,         ntoskrnl.exe!__security_check_cookie
+         System (   4),       1001,       0.00,         ntoskrnl.exe!FsRtlAcquireHeaderMutex
+         System (   4),       1999,       0.01,         ntoskrnl.exe!KeResetEvent
+         System (   4),      27008,       0.08,         ntoskrnl.exe!ExFreePoolWithTag
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KiAbEntryRemoveFromTree
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KiStartReadyQueueEnumeratorForRescheduleContext
+         System (   4),        999,       0.00,         ntoskrnl.exe!MiGetAvailablePagesBelowPriority
+         System (   4),       1000,       0.00,         ntoskrnl.exe!FsRtlReleaseEofLock
+         System (   4),       1998,       0.01,         ntoskrnl.exe!IopIncrementDeviceObjectRefCount
+         System (   4),       2997,       0.01,         ntoskrnl.exe!RtlAvlRemoveNode
+         System (   4),       5993,       0.02,         ntoskrnl.exe!RtlpHpVsChunkFree
+         System (   4),        999,       0.00,         ntoskrnl.exe!MiRemoveUnusedSegment
+         System (   4),       1002,       0.00,         ntoskrnl.exe!MiClearFilePointer
+         System (   4),       1001,       0.00,         ntoskrnl.exe!RtlpTreeDoubleRotateNodes
+         System (   4),       1000,       0.00,         ntoskrnl.exe!MiLockWorkingSetOptimal
+         System (   4),       1002,       0.00,         ntoskrnl.exe!KeInitializeEvent
+         System (   4),       1000,       0.00,         ntoskrnl.exe!PopFxDereferenceDevice
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KeReleaseInStackQueuedSpinLockFromDpcLevel
+         System (   4),       3011,       0.01,         ntoskrnl.exe!MiLockPageLeafPageTable
+         System (   4),        999,       0.00,         ntoskrnl.exe!ObpFreeObject
+         System (   4),       2008,       0.01,         ntoskrnl.exe!__memset_spec_ermsb
+         System (   4),        987,       0.00,         ntoskrnl.exe!KiAbProcessPreContextSwitch
+         System (   4),       1001,       0.00,         ntoskrnl.exe!KiInsertQueueDpc
+         System (   4),       2000,       0.01,         ntoskrnl.exe!MiSetPageZeroInProgress
+         System (   4),       4999,       0.01,         ntoskrnl.exe!MiUnlinkFreeOrZeroedPage
+         System (   4),        999,       0.00,         ntoskrnl.exe!KiSwapContext
+         System (   4),       1001,       0.00,         ntoskrnl.exe!KeAbPostRelease
+         System (   4),       1000,       0.00,         ntoskrnl.exe!CcPurgeCacheSection
+         System (   4),       4009,       0.01,         ntoskrnl.exe!MiSafeLockPage
+         System (   4),       1000,       0.00,         ntoskrnl.exe!CcDeleteMbcb
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KeRcuReadLock
+         System (   4),        995,       0.00,         ntoskrnl.exe!MiCheckProtoPtePageState
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KeGetProcessorIndexFromNumber
+         System (   4),       1001,       0.00,         ntoskrnl.exe!RtlBackoff
+         System (   4),       1001,       0.00,         ntoskrnl.exe!IofCallDriver
+         System (   4),       2000,       0.01,         ntoskrnl.exe!ObReferenceObjectSafeWithTag
+         System (   4),       1000,       0.00,         ntoskrnl.exe!ExAcquireAutoExpandPushLockExclusive
+         System (   4),       3000,       0.01,         ntoskrnl.exe!KxWaitForLockOwnerShipWithIrql
+         System (   4),        999,       0.00,         ntoskrnl.exe!ExpReleaseFastResourceExclusiveSlow
+         System (   4),       1991,       0.01,         ntoskrnl.exe!KiUpdateSpeculationControl
+         System (   4),       2001,       0.01,         ntoskrnl.exe!KiStartRescheduleContext
+         System (   4),       1000,       0.00,         ntoskrnl.exe!IopfCallDriver
+         System (   4),       1002,       0.00,         ntoskrnl.exe!KiAcquirePrcbLocksForIsolationUnit
+         System (   4),       2001,       0.01,         ntoskrnl.exe!MiDeleteControlArea
+         System (   4),       2007,       0.01,         ntoskrnl.exe!RtlpHpVsContextFree
+         System (   4),       1001,       0.00,         ntoskrnl.exe!ExfAcquirePushLockExclusiveEx
+         System (   4),        993,       0.00,         ntoskrnl.exe!CcWriteBehindPostProcess
+         System (   4),        999,       0.00,         ntoskrnl.exe!KiCheckWaitNext
+         System (   4),       1006,       0.00,         ntoskrnl.exe!MiAllocatePool
+         System (   4),       2003,       0.01,         ntoskrnl.exe!MiFlushTbList
+         System (   4),       1000,       0.00,         ntoskrnl.exe!IopDeleteFileObjectExtension
+         System (   4),       1000,       0.00,         ntoskrnl.exe!IoGetTransactionParameterBlock
+         System (   4),       1998,       0.01,         ntoskrnl.exe!KxReleaseQueuedSpinLock
+         System (   4),       1002,       0.00,         ntoskrnl.exe!KiAbConvertWaiterToOwnerEntry
+         System (   4),        995,       0.00,         ntoskrnl.exe!KiSearchForNewThread
+         System (   4),       2002,       0.01,         ntoskrnl.exe!CcAcquireByteRangeForWrite
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KeZeroPages
+         System (   4),       6995,       0.02,         ntoskrnl.exe!RtlpHpSegContextCompact
+         System (   4),        999,       0.00,         ntoskrnl.exe!MiAgePte
+         System (   4),       1000,       0.00,         ntoskrnl.exe!CcSetValidData
+         System (   4),       2000,       0.01,         ntoskrnl.exe!FsRtlTeardownPerFileContexts
+         System (   4),       3998,       0.01,         ntoskrnl.exe!MiSegmentDelete
+         System (   4),        995,       0.00,         ntoskrnl.exe!KiSwapThread
+         System (   4),        997,       0.00,         ntoskrnl.exe!IoAllocateMdl
+         System (   4),        998,       0.00,         ntoskrnl.exe!KeReleaseMutantEx
+         System (   4),        999,       0.00,         ntoskrnl.exe!RtlDeleteNoSplay
+         System (   4),       2000,       0.01,         ntoskrnl.exe!CcShouldLazyWriteCacheMap
+         System (   4),       1000,       0.00,         ntoskrnl.exe!MiComputePxeWalkAction
+         System (   4),       1000,       0.00,         ntoskrnl.exe!CcUnmapVacb
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KiUpdateSoftParkElectionStatisticsOnRemoval
+         System (   4),        999,       0.00,         ntoskrnl.exe!KiAddThreadToReadyQueue
+         System (   4),       2001,       0.01,         ntoskrnl.exe!CcFindNextWorkQueueEntry
+         System (   4),       1000,       0.00,         ntoskrnl.exe!CcGetPrivateVolumeCacheMap
+         System (   4),        999,       0.00,         ntoskrnl.exe!MiDecommitAddToList
+         System (   4),        998,       0.00,         ntoskrnl.exe!RtlCSparseBitmapFindBitSetCapped
+         System (   4),       1009,       0.00,         ntoskrnl.exe!RtlpHpLfhSubsegmentDecommitPages
+         System (   4),       1001,       0.00,         ntoskrnl.exe!MmUnmapLockedPages
+         System (   4),        994,       0.00,         ntoskrnl.exe!RtlpHpLfhOwnerCompact
+         System (   4),        999,       0.00,         ntoskrnl.exe!ExpAcquireFastResourceExclusiveSlow
+         System (   4),        999,       0.00,         ntoskrnl.exe!FsRtlTeardownPerStreamContexts
+         System (   4),       1001,       0.00,         ntoskrnl.exe!RtlpxLookupFunctionTable
+         System (   4),       1000,       0.00,         ntoskrnl.exe!MiClearPteAccessed
+         System (   4),       1000,       0.00,         ntoskrnl.exe!RtlpHpSegLfhVsDecommit
+         System (   4),       2006,       0.01,         ntoskrnl.exe!IoRetrievePriorityInfo
+         System (   4),        999,       0.00,         ntoskrnl.exe!MI_READ_PTE_LOCK_FREE
+         System (   4),        993,       0.00,         ntoskrnl.exe!MmGetControlAreaPartition
+         System (   4),        999,       0.00,         ntoskrnl.exe!KxWaitForLockChainValid
+         System (   4),       1992,       0.01,         ntoskrnl.exe!RtlpHpLfhOwnerRunMaintenance
+         System (   4),        999,       0.00,         ntoskrnl.exe!MiInitializeProbePacketVm
+         System (   4),       1000,       0.00,         ntoskrnl.exe!ExpInterlockedPopEntrySListResume
+         System (   4),       1000,       0.00,         ntoskrnl.exe!ExDeleteResourceLite
+         System (   4),        993,       0.00,         ntoskrnl.exe!TRY_ACQUIRE_EXLOCK_EXCLUSIVE
+         System (   4),       2000,       0.01,         ntoskrnl.exe!MiLockMultipleZeroChunks
+         System (   4),       1001,       0.00,         ntoskrnl.exe!MiMapBackgroundPagesToZero
+         System (   4),        999,       0.00,         ntoskrnl.exe!KiAcquireKobjectLockSafe
+         System (   4),        997,       0.00,         ntoskrnl.exe!CcLazyWriteScanVolume
+         System (   4),       1000,       0.00,         ntoskrnl.exe!FsRtlUninitializeBaseMcb
+         System (   4),        999,       0.00,         ntoskrnl.exe!ExpWaitForFastResource
+         System (   4),       1009,       0.00,         ntoskrnl.exe!MiAllocateReadList
+         System (   4),       2006,       0.01,         ntoskrnl.exe!KeWaitForMultipleObjects
+         System (   4),        999,       0.00,         ntoskrnl.exe!CcApplyLowIoPriorityToThread
+         System (   4),       1000,       0.00,         ntoskrnl.exe!RtlpHpVsSlotFreeList
+         System (   4),       1000,       0.00,         ntoskrnl.exe!KiAbSetMinimumThreadPriority
+         System (   4),        999,       0.00,         ntoskrnl.exe!KiDispatchInterrupt
+         System (   4),       2995,       0.01,           FLTMGR.SYS!FltGetStreamHandleContext
+         System (   4),       2001,       0.01,           FLTMGR.SYS!FltpPerformPreCallbacksWorker
+         System (   4),        999,       0.00,           FLTMGR.SYS!FltpLegacyProcessingAfterPreCallbacksCompleted
+         System (   4),       9004,       0.03,           FLTMGR.SYS!TreeUnlinkMulti
+         System (   4),        998,       0.00,           FLTMGR.SYS!FltpPassThroughInternal
+         System (   4),       1005,       0.00,           FLTMGR.SYS!FltpBuildDeviceControlRequest
+         System (   4),       1001,       0.00,           FLTMGR.SYS!__memset_spec_ermsb
+         System (   4),       2999,       0.01,           FLTMGR.SYS!DeleteFileListCtrlCallback
+         System (   4),       1000,       0.00,           FLTMGR.SYS!DeleteNameCacheNodes
+         System (   4),        999,       0.00,           FLTMGR.SYS!FltGetStreamContext
+         System (   4),       1001,       0.00,           FLTMGR.SYS!FltpMoveIrpToCallbackData
+         System (   4),       2001,       0.01,           FLTMGR.SYS!FltReleaseFileNameInformation
+         System (   4),        999,       0.00,           FLTMGR.SYS!DoReleaseContext
+         System (   4),       1001,       0.00,         CLASSPNP.SYS!SubmitTransferPacket
+         System (   4),       1000,       0.00,         storport.sys!RaUnitAddToPendingList
+         System (   4),        988,       0.00,         storport.sys!RaidAdapterMapBuffers
+         System (   4),       1001,       0.00,             Ntfs.sys!NtfsCheckFileRecord
+         System (   4),       2981,       0.01,             Ntfs.sys!NtfsReadUsnJournal
+         System (   4),       1997,       0.01,             Ntfs.sys!NtfsAcquireExclusiveFcb
+         System (   4),        996,       0.00,             Ntfs.sys!memcpy
+         System (   4),        995,       0.00,             Ntfs.sys!NtfsValidateUsnPage
+         System (   4),       2002,       0.01,             Ntfs.sys!NtfsCleanupIrpContext
+         System (   4),       2002,       0.01,             Ntfs.sys!NtfsDeleteScb
+         System (   4),       2000,       0.01,             Ntfs.sys!NtfsCommonClose
+         System (   4),       1002,       0.00,             Ntfs.sys!NtfsStatusTraceAndDebugInternal
+         System (   4),       1002,       0.00,             Ntfs.sys!NtfsUserFsRequest
+         System (   4),       2000,       0.01,             Ntfs.sys!NtfsFsdClose
+         System (   4),       4001,       0.01,             Ntfs.sys!NtfsAcquireScbForLazyWrite
+         System (   4),       1000,       0.00,             Ntfs.sys!TxfCompleteRequest
+         System (   4),       1000,       0.00,             Ntfs.sys!NtfsTeardownFromLcb
+         System (   4),       2001,       0.01,             Ntfs.sys!NtfsTeardownStructures
+         System (   4),       1006,       0.00,             Ntfs.sys!NtfsAcquireResourceShared
+         System (   4),        997,       0.00,             Ntfs.sys!Feature_NTFS_UMA2__private_IsEnabledDeviceUsageNoInline
+         System (   4),       1995,       0.01,             Ntfs.sys!NtfsFilterCallbackAcquireForCreateSection
+         System (   4),       1002,       0.00,             Ntfs.sys!TxfCheckForFloaterDelete
+         System (   4),        992,       0.00,             Ntfs.sys!NtfsUninitializeNtfsMcb
+         System (   4),        993,       0.00,             Ntfs.sys!NtfsFsdFileSystemControl
+         System (   4),       2003,       0.01,             Ntfs.sys!NtfsDeleteFcb
+         System (   4),       1001,       0.00,             Ntfs.sys!NtfsFreeNonpagedDataFcb
+         System (   4),       1000,       0.00,              Wof.sys!fast_decode_aligned_offset_block
+         System (   4),       1000,       0.00,            luafv.sys!LuafvPreAcquireForSectionSynchronization
+         System (   4),       1001,       0.00,            luafv.sys!LuafvUpdateFileTableForChangeRecord
+         System (   4),        995,       0.00,          dxgmms2.sys!VidSchiUnwaitMonitoredFences
+         System (   4),       1000,       0.00,          dxgmms2.sys!VidSchiProfilePerformanceTick
+         System (   4),       1001,       0.00,          bindflt.sys!BfPreClose
+         System (   4),        998,       0.00,             KslD.sys!"Unknown"
+      csrss.exe ( 732),       1003,       0.00,         ntoskrnl.exe!KiAdvanceReadyQueueEnumerator
+      csrss.exe ( 732),       1004,       0.00,           csrsrv.dll!CsrLocateThreadByClientId
+   services.exe ( 952),       1001,       0.00,         ntoskrnl.exe!ExpTryConvertSharedSpinLockExclusiveInstrumented
+   services.exe ( 952),        997,       0.00,              Wof.sys!memcpy
+   services.exe ( 952),       1003,       0.00,         services.exe!CWin32ServiceRecord::GetServiceRank
+    svchost.exe ( 808),       1001,       0.00,         ntoskrnl.exe!NtWaitForWorkViaWorkerFactory
+      lsass.exe ( 980),       1001,       0.00,            ntdll.dll!RtlpHpSegContextCompact
+    svchost.exe (1080),        995,       0.00,         ntoskrnl.exe!KeAbPreAcquire
+    svchost.exe (1080),        992,       0.00,         ntoskrnl.exe!KiInterruptSubDispatchNoLockNoEtw
+    svchost.exe (1080),        999,       0.00,         ntoskrnl.exe!RtlpCopyAces
+    svchost.exe (1080),       1012,       0.00,         ntoskrnl.exe!MiPrefetchVirtualMemory
+    svchost.exe (1080),       1005,       0.00,            ntdll.dll!RtlpHpAllocateHeapSlow
+    svchost.exe (1080),       1000,       0.00,            ntdll.dll!RtlpHpLfhOwnerCompact
+    svchost.exe (1080),        998,       0.00,            rpcss.dll!CComProcessInfo::GetSource
+    svchost.exe (1592),       1001,       0.00,         ntoskrnl.exe!KiAcquireQueuedSpinLockInstrumented
+    svchost.exe (1592),        998,       0.00,         ntoskrnl.exe!ExFreePoolWithTag
+    svchost.exe (1592),       1005,       0.00,         ntoskrnl.exe!CmpDereferenceKeyControlBlock
+    svchost.exe (1592),        994,       0.00,              Wof.sys!fast_decode_aligned_offset_block
+    svchost.exe (1616),       1000,       0.00,         ntoskrnl.exe!ExpAcquireSpinLockExclusiveAtDpcLevelInstrumented
+    svchost.exe (1616),        995,       0.00,            ntdll.dll!RtlpHpLfhSubsegmentDelayFreeListBatch
+    svchost.exe (1936),       4000,       0.01,         ntoskrnl.exe!HalpInterruptSendIpi
+    svchost.exe (1936),       1001,       0.00,         ntoskrnl.exe!KeAbPreAcquire
+    svchost.exe (1936),       1001,       0.00,         ntoskrnl.exe!ExAllocateHeapPool
+    svchost.exe (1936),        999,       0.00,         ntoskrnl.exe!CmpCallCallBacksEx
+    svchost.exe (1936),        999,       0.00,         ntoskrnl.exe!KiStackAttachProcess
+    svchost.exe (1936),       1001,       0.00,         ntoskrnl.exe!PspChargeProcessWakeCounter
+    svchost.exe (1936),       1001,       0.00,         ntoskrnl.exe!KiReleasePrcbLock
+    svchost.exe (1936),       1005,       0.00,         ntoskrnl.exe!MiFlushTbList
+    svchost.exe (1936),       1000,       0.00, bcryptprimitives.dll!MSCryptHashDataInternal
+    svchost.exe (1936),        999,       0.00,            ntdll.dll!RtlpHpAllocateHeapSlow
+    svchost.exe (1936),        998,       0.00,            ntdll.dll!RtlFreeHeap
+    svchost.exe (1936),       1001,       0.00,            ntdll.dll!RtlpWalkFrameChain
+    svchost.exe (1936),       1001,       0.00,            ntdll.dll!ZwClearEvent
+    svchost.exe (1936),       1000,       0.00,         repdrvfs.dll!CNamespaceHandle::GetClassDirect
+    svchost.exe (1936),        999,       0.00,         wbemcomn.dll!CWStringArray::Add
+    svchost.exe (1936),       1000,       0.00,         wbemcomn.dll!DLRegQueryValueExW
+    svchost.exe (1936),        998,       0.00,         fastprox.dll!wil::details::FeatureImpl<__WilFeatureTraits_Feature_3140903226>::GetCachedFeatureEnabledState
+    svchost.exe (1936),       1000,       0.00,         fastprox.dll!CWbemObject::Next
+    svchost.exe (2296),        999,       0.00,           rpcrt4.dll!Ndr64StubWorker
+    svchost.exe (2592),        995,       0.00,          sechost.dll!EtwpLoadEventTrigger
+    svchost.exe (2592),       1006,       0.00,            ntdll.dll!RtlpHpSegContextCompact
+   rs-agent.exe (5612),        999,       0.00,            "Unknown"!"Unknown"
+   rs-agent.exe (5612),        999,       0.00,         ntoskrnl.exe!KeYieldExecution
+   rs-agent.exe (5612),        998,       0.00,           FLTMGR.SYS!FltpTraceIOStatusOnFailure
+   rs-agent.exe (5612),       2996,       0.01,      mscorlib.ni.dll!"Unknown"
+Runner.Worker.exe (7216),       1000,       0.00,         ntoskrnl.exe!ExAcquireRundownProtectionCacheAwareEx
+Runner.Worker.exe (7216),       1001,       0.00,         ntoskrnl.exe!KiAbProcessPreContextSwitch
+Runner.Worker.exe (7216),       1000,       0.00,          winhttp.dll!dllmain_dispatch
+Runner.Worker.exe (7216),       1001,       0.00,            ntdll.dll!NtDelayExecution
+Runner.Worker.exe (7216),        997,       0.00,       KernelBase.dll!SetEvent
+Runner.Worker.exe (7216),        999,       0.00,       KernelBase.dll!WaitForMultipleObjectsEx
+Runner.Worker.exe (7216),       1000,       0.00,          coreclr.dll!SystemNative::GetTickCount
+Runner.Worker.exe (7216),       1001,       0.00,          coreclr.dll!ThreadNative::SpinWait
+       node.exe (11256),       1001,       0.00,            "Unknown"!"Unknown"
+       node.exe (11256),       1004,       0.00,         ntoskrnl.exe!HalpInterruptSendIpi
+       node.exe (11256),        991,       0.00,         ntoskrnl.exe!ExAllocateHeapPool
+       node.exe (11256),       1003,       0.00,         ntoskrnl.exe!KiInsertQueueApc
+       node.exe (11256),       7999,       0.02,             node.exe!"Unknown"
+      xperf.exe (1048),       3001,       0.01,         ntoskrnl.exe!RtlImageNtHeader
+      xperf.exe (1048),       2014,       0.01,         ntoskrnl.exe!ExpAcquireResourceSharedLite
+      xperf.exe (1048),       1988,       0.01,         ntoskrnl.exe!ExReleaseResourceLite
+      xperf.exe (1048),       1000,       0.00,         ntoskrnl.exe!ExAcquireCacheAwarePushLockSharedEx
+      xperf.exe (1048),       1000,       0.00,         ntoskrnl.exe!CcRemapBcb
+      xperf.exe (1048),       2002,       0.01,         ntoskrnl.exe!ExpInterlockedPopEntrySListEnd
+      xperf.exe (1048),       1000,       0.00,         ntoskrnl.exe!HalpInterruptSendIpi
+      xperf.exe (1048),       1996,       0.01,         ntoskrnl.exe!KeAbPreAcquire
+      xperf.exe (1048),       3001,       0.01,         ntoskrnl.exe!ExAllocateHeapPool
+      xperf.exe (1048),       1000,       0.00,         ntoskrnl.exe!RtlpHpVsChunkSplit
+      xperf.exe (1048),        998,       0.00,         ntoskrnl.exe!KiDeliverApc
+      xperf.exe (1048),        999,       0.00,         ntoskrnl.exe!MiCompleteProtoPteFault
+      xperf.exe (1048),       3000,       0.01,         ntoskrnl.exe!MmEnumerateAddressSpaceAndReferenceImages
+      xperf.exe (1048),        999,       0.00,         ntoskrnl.exe!ExAcquireResourceSharedLite
+      xperf.exe (1048),       1002,       0.00,         ntoskrnl.exe!RtlpHpLfhSubsegmentDelayFreeListBatch
+      xperf.exe (1048),       1004,       0.00,         ntoskrnl.exe!ExpInterlockedPushEntrySList
+      xperf.exe (1048),        999,       0.00,         ntoskrnl.exe!KeSetEvent
+      xperf.exe (1048),        999,       0.00,         ntoskrnl.exe!memcpy
+      xperf.exe (1048),       1000,       0.00,         ntoskrnl.exe!MiResolveProtoPteFault
+      xperf.exe (1048),       1000,       0.00,         ntoskrnl.exe!MiUnlockVadShared
+      xperf.exe (1048),       1001,       0.00,         ntoskrnl.exe!MiVadDeleted
+      xperf.exe (1048),       1000,       0.00,         ntoskrnl.exe!MiDecommitAddToList
+      xperf.exe (1048),       1001,       0.00,           FLTMGR.SYS!FltpDbgStatus
+      xperf.exe (1048),       1001,       0.00,           FLTMGR.SYS!FltGetStreamHandleContext
+      xperf.exe (1048),       1000,       0.00,           FLTMGR.SYS!FltpGetStreamListCtrl
+      xperf.exe (1048),       1000,       0.00,             Ntfs.sys!NtfsCheckFileRecord
+      xperf.exe (1048),        998,       0.00,             Ntfs.sys!NtfsCommonQueryInformation
+      xperf.exe (1048),       1001,       0.00,             Ntfs.sys!NtfsFindExistingLcb
+      xperf.exe (1048),       1000,       0.00,             Ntfs.sys!Feature_1419746617__private_IsEnabledDeviceUsageNoInline
+      xperf.exe (1048),       1004,       0.00,             Ntfs.sys!NtfsCheckAttributeRecord
+      xperf.exe (1048),       1000,       0.00,             Ntfs.sys!NtfsMapStream
+      xperf.exe (1048),       1002,       0.00,          combase.dll!DecrementProcessInitializeCount
+      xperf.exe (8632),       1001,       0.00,         ntoskrnl.exe!RtlImageNtHeader
+      xperf.exe (8632),       1999,       0.01,         ntoskrnl.exe!ExpAcquireResourceSharedLite
+      xperf.exe (8632),       3003,       0.01,         ntoskrnl.exe!ExReleaseResourceLite
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!CcRemapBcb
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!ExpInterlockedPopEntrySListEnd
+      xperf.exe (8632),       3999,       0.01,         ntoskrnl.exe!HalpInterruptSendIpi
+      xperf.exe (8632),       3000,       0.01,         ntoskrnl.exe!KeAbPreAcquire
+      xperf.exe (8632),      12997,       0.04,         ntoskrnl.exe!ExAllocateHeapPool
+      xperf.exe (8632),       3003,       0.01,         ntoskrnl.exe!RtlpHpVsChunkSplit
+      xperf.exe (8632),       2997,       0.01,         ntoskrnl.exe!MmEnumerateAddressSpaceAndReferenceImages
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!RtlpHpLfhSubsegmentDelayFreeListBatch
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!KiSystemServiceUser
+      xperf.exe (8632),       2007,       0.01,         ntoskrnl.exe!KiInterruptSubDispatchNoLockNoEtw
+      xperf.exe (8632),       2001,       0.01,         ntoskrnl.exe!KeAcquireGuardedMutex
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!KeClockInterruptNotify
+      xperf.exe (8632),       9000,       0.03,         ntoskrnl.exe!KiAbEntryFreeAndEnableInterrupts
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!SwapContext
+      xperf.exe (8632),       2004,       0.01,         ntoskrnl.exe!CmpPerformCompleteKcbCacheLookup
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!KiAcquireQueuedSpinLockInstrumented
+      xperf.exe (8632),       2001,       0.01,         ntoskrnl.exe!RtlRbRemoveNode
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!ObpReferenceObjectByHandleWithTag
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!ExReleaseRundownProtectionCacheAwareEx
+      xperf.exe (8632),       3999,       0.01,         ntoskrnl.exe!ExpAcquireSpinLockSharedAtDpcLevelInstrumented
+      xperf.exe (8632),        998,       0.00,         ntoskrnl.exe!RtlpHpLfhSubsegmentDelayFreeListProcess
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!RtlpHpLfhSubsegmentCommitBlock
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!CmpCallCallBacksEx
+      xperf.exe (8632),       2002,       0.01,         ntoskrnl.exe!ExpInterlockedPushEntrySList
+      xperf.exe (8632),       1004,       0.00,         ntoskrnl.exe!MiPurgingPageFromLookaside
+      xperf.exe (8632),        998,       0.00,         ntoskrnl.exe!CcUnpinFileDataEx
+      xperf.exe (8632),       3015,       0.01,         ntoskrnl.exe!KiDpcInterrupt
+      xperf.exe (8632),       4003,       0.01,         ntoskrnl.exe!RtlRbInsertNodeEx
+      xperf.exe (8632),       3008,       0.01,         ntoskrnl.exe!KiPageFault
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!ExReleaseFastMutex
+      xperf.exe (8632),       1004,       0.00,         ntoskrnl.exe!ObpLookupObjectName
+      xperf.exe (8632),       4007,       0.01,         ntoskrnl.exe!ExFreePoolWithTag
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!MiCompletePrivateZeroFault
+      xperf.exe (8632),       1001,       0.00,         ntoskrnl.exe!KiStackAttachProcess
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!MiAcquirePageListLock
+      xperf.exe (8632),       4999,       0.01,         ntoskrnl.exe!RtlpHpVsChunkFree
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!RtlpHpSegPageRangeAllocate
+      xperf.exe (8632),       1004,       0.00,         ntoskrnl.exe!__memset_spec_ermsb
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!KeLeaveCriticalRegionThread
+      xperf.exe (8632),        998,       0.00,         ntoskrnl.exe!RtlpHpVsContextAllocate
+      xperf.exe (8632),       2002,       0.01,         ntoskrnl.exe!RtlpHpVsSlotAllocate
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!ObfReferenceObjectWithTag
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!IoGetAttachedDeviceReference
+      xperf.exe (8632),        998,       0.00,         ntoskrnl.exe!memcpy
+      xperf.exe (8632),       1001,       0.00,         ntoskrnl.exe!ObReferenceObjectSafeWithTag
+      xperf.exe (8632),       2000,       0.01,         ntoskrnl.exe!FsRtlAcquireEofLock
+      xperf.exe (8632),       2002,       0.01,         ntoskrnl.exe!ExAcquireFastResourceShared
+      xperf.exe (8632),       4997,       0.01,         ntoskrnl.exe!__memset_spec_ermsb_repmovsb
+      xperf.exe (8632),        998,       0.00,         ntoskrnl.exe!ExAllocatePool2
+      xperf.exe (8632),        998,       0.00,         ntoskrnl.exe!RtlpHpVsContextFree
+      xperf.exe (8632),       1003,       0.00,         ntoskrnl.exe!MiAddWorkingSetEntries
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!PspChargeProcessWakeCounter
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!CmpLockKcbShared
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!CmpRecordRegistryLockRelease
+      xperf.exe (8632),      54012,       0.16,         ntoskrnl.exe!EtwpGetTraceGuidInfo
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!RtlpHpTryAcquireQueuedLockExclusive
+      xperf.exe (8632),       3000,       0.01,         ntoskrnl.exe!EtwpFindGuidEntryByGuid
+      xperf.exe (8632),        997,       0.00,         ntoskrnl.exe!KiSystemServiceExit
+      xperf.exe (8632),       1001,       0.00,         ntoskrnl.exe!ExpGetProcessInformation
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!PsQueryThreadStartAddress
+      xperf.exe (8632),        998,       0.00,         ntoskrnl.exe!EtwpLogSystemEventUnsafe
+      xperf.exe (8632),        996,       0.00,         ntoskrnl.exe!MiInitializePfn
+      xperf.exe (8632),       1001,       0.00,         ntoskrnl.exe!RtlpHpReleaseQueuedLockExclusive
+      xperf.exe (8632),        997,       0.00,         ntoskrnl.exe!MiUserFault
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!EtwpEnumerateTraceGuids
+      xperf.exe (8632),       2002,       0.01,         ntoskrnl.exe!EtwpGetNextGuidEntry
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!RtlpHpAcquireQueuedLockExclusive
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!IoGetTopLevelIrp
+      xperf.exe (8632),       1001,       0.00,         ntoskrnl.exe!NtQueryValueKey
+      xperf.exe (8632),        992,       0.00,         ntoskrnl.exe!ExpWorkerFactoryCompletionPacketRoutine
+      xperf.exe (8632),       1003,       0.00,         ntoskrnl.exe!MiZeroFault
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!PsBoostThreadIo
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!SeSecurityAttributePresent
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!EtwpEnumerateAddressSpace
+      xperf.exe (8632),        998,       0.00,         ntoskrnl.exe!MiLockVadShared
+      xperf.exe (8632),        999,       0.00,         ntoskrnl.exe!MiValidateInPage
+      xperf.exe (8632),       1000,       0.00,         ntoskrnl.exe!MiDeleteVa
+      xperf.exe (8632),       1002,       0.00,         ntoskrnl.exe!CmpLockRegistry
+      xperf.exe (8632),       2998,       0.01,           FLTMGR.SYS!FltpGetFileNameInformation
+      xperf.exe (8632),        998,       0.00,           FLTMGR.SYS!FltpReleaseStreamListCtrl
+      xperf.exe (8632),       1001,       0.00,             Ntfs.sys!NtfsFindPrefixHashEntry
+      xperf.exe (8632),       1001,       0.00,             Ntfs.sys!NtfsCheckAttributeRecord
+      xperf.exe (8632),       1000,       0.00,             Ntfs.sys!NtfsIncrementCleanupCounts
+      xperf.exe (8632),       2000,       0.01,             Ntfs.sys!NtfsWalkUpTree
+      xperf.exe (8632),       1002,       0.00,             Ntfs.sys!NtfsCreateScb

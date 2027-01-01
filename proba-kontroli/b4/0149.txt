@@ -1,0 +1,16 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 14 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.2 s]
+06:58:49.801 cisza po 3521 ms
+06:58:55.167 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":2136,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20
+06:58:59.902 cisza po 3025 ms
+06:59:03.446 WYNIK {"op":"przywroc","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":1914,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[6,"bin-progress: Pr
+06:59:05.987 cisza po 2509 ms
+06:59:16.820 cisza po 4024 ms
+06:59:22.192 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"drugi":true,"zimno":false,"ms":2208,"koniec":"Przeniesiono do kwarantanny: „pomiar
+06:59:27.012 cisza po 3011 ms
+06:59:30.559 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":2,"zimno":false,"ms":2033,"koniec":"Usunięto trwale: 1 plik, 20,0 KB.×","e
+06:59:33.443 cisza po 2504 ms
+06:59:43.181 cisza po 3026 ms
+06:59:48.538 WYNIK {"op":"do-kwarantanny","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":2163,"koniec":"Przeniesiono do kwarantanny: „pomiar-pliczek”, 20
+06:59:53.308 cisza po 3013 ms
+06:59:56.861 WYNIK {"op":"przywroc","dane":"pliczek@pelna10000","dysk":"C","plikow":1,"bajtow":20000,"proba":3,"zimno":false,"ms":1947,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[7,"bin-progress: Pr
+> bez-zrzutu   [0.0 s]

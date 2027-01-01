@@ -1,0 +1,11 @@
+migawki
+wroc zainst
+limit 200
+ps <<X
+auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}","{0CCE922C-69AE-11D9-BED3-505054503030}" /success:enable
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System | select EnableLUA,ConsentPromptBehaviorAdmin,PromptOnSecureDesktop | fl | out-string
+Get-MpComputerStatus | select RealTimeProtectionEnabled,AntivirusEnabled,IsTamperProtected | fl | out-string
+(Get-CimInstance Win32_Processor).Name; (Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors; (gp 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion
+(gp 'C:\Program Files\RegulatedSpace\RegulatedSpace.exe','C:\Users\Test\AppData\Local\Programs\regulated-space\RegulatedSpace.exe' -EA 0).VersionInfo.ProductVersion
+X
+psu @(Get-Process firefox,RegulatedSpace -EA 0) | group Name | select Name,Count | ft -auto | out-string

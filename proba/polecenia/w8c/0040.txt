@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'bieg-piec2' -and $_.ProcessId -ne $PID } | % { "$($_.ProcessId) $($_.Name)"; Stop-Process -Id $_.ProcessId -Force -EA 0 }; Start-Sleep 1; Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'playwright' } | % { "$($_.ProcessId) $($_.Name)"; Stop-Process -Id $_.ProcessId -Force -EA 0 }; Get-Process rs-agent -EA 0 | Stop-Process -Force

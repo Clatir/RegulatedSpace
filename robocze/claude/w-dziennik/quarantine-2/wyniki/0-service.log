@@ -1,40 +1,40 @@
-2027-01-01T10:36:54.639Z INFO start 1.1.4, proces 6344
-2027-01-01T10:37:07.445Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T10:37:15.207Z WARN zgoda 31: wiek biletu 660842 ms
-2027-01-01T10:37:18.392Z WARN zgoda 34: prawa biletu: obcy właściciel
-2027-01-01T10:37:19.892Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T10:37:23.053Z WARN zgoda 34: prawa biletu: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T10:37:24.475Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T10:37:27.319Z WARN zgoda 34: brak podpisu
-2027-01-01T10:37:30.379Z WARN zgoda 34: numer w bilecie
-2027-01-01T10:37:31.799Z WARN zgoda 11: numer biletu
-2027-01-01T10:37:43.326Z WARN zgoda 30: bilet: 0xC0000034
-2027-01-01T10:44:21.946Z INFO start 1.1.4, proces 5152
-2027-01-01T10:44:21.992Z INFO dziennik uzupełniony po przerwaniu: przeniesienie dce2f7c3d2b0406b8a25114604094229
-2027-01-01T10:44:21.996Z WARN wpis kwarantanny dce2f7c3d2b0406b8a25114604094229: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2027-01-01T10:44:38.005Z WARN wpis kwarantanny 817366336c3e40b2bef4af0246a49817 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T10:45:37.200Z WARN wpis kwarantanny 7bccf69c558e4792a6a5c4131a41668a dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
-2027-01-01T10:46:41.726Z WARN rzecz po przeniesieniu 98ddc361aa3c4b19a027f5b136b950d4: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
-2027-01-01T10:47:05.461Z INFO naraz: 8
-2027-01-01T10:47:06.234Z INFO naraz: 32
-2027-01-01T10:47:09.749Z INFO naraz: 32
-2027-01-01T10:47:10.623Z INFO naraz: 8
-2027-01-01T10:47:11.579Z INFO naraz: 32
-2027-01-01T10:47:14.730Z INFO naraz: 32
-2027-01-01T10:47:15.614Z INFO naraz: 8
-2027-01-01T10:47:16.390Z INFO naraz: 32
-2027-01-01T10:47:19.770Z INFO naraz: 32
-2027-01-01T10:47:20.652Z INFO naraz: 8
-2027-01-01T10:47:21.433Z INFO naraz: 32
-2027-01-01T10:47:24.755Z INFO naraz: 32
-2027-01-01T10:47:28.264Z INFO naraz: 32
-2027-01-01T10:47:33.400Z INFO naraz: 32
-2027-01-01T10:47:35.936Z INFO naraz: 8
-2027-01-01T10:47:35.984Z INFO naraz: 8
-2027-01-01T10:47:36.015Z INFO naraz: 8
-2027-01-01T10:47:36.045Z INFO naraz: 8
-2027-01-01T10:47:36.077Z INFO naraz: 8
-2027-01-01T10:47:36.112Z INFO naraz: 8
-2027-01-01T10:47:38.689Z INFO naraz: 32
-2027-01-01T10:47:47.355Z INFO naraz: 32
-2027-01-01T10:47:53.468Z INFO naraz: 8
+2027-01-01T11:10:58.467Z INFO start 1.1.4, proces 7724
+2027-01-01T11:11:11.791Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T11:11:18.980Z WARN zgoda 31: wiek biletu 661120 ms
+2027-01-01T11:11:22.367Z WARN zgoda 34: prawa biletu: obcy właściciel
+2027-01-01T11:11:24.195Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T11:11:27.659Z WARN zgoda 34: prawa biletu: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T11:11:29.185Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T11:11:32.215Z WARN zgoda 34: brak podpisu
+2027-01-01T11:11:35.347Z WARN zgoda 34: numer w bilecie
+2027-01-01T11:11:36.857Z WARN zgoda 11: numer biletu
+2027-01-01T11:11:49.914Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T11:18:29.869Z INFO start 1.1.4, proces 5868
+2027-01-01T11:18:29.928Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 405165fd12b84246929273ec7b9ef975
+2027-01-01T11:18:29.935Z WARN wpis kwarantanny 405165fd12b84246929273ec7b9ef975: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T11:18:46.242Z WARN wpis kwarantanny 1c73a8998d59463ab1faf9c9a10af826 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T11:19:46.994Z WARN wpis kwarantanny eb6823de0b8640a3880d656c75a9451c dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T11:20:52.595Z WARN rzecz po przeniesieniu 82166a4f3aad4b12875d441eeca8e5b2: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
+2027-01-01T11:21:17.170Z INFO naraz: 8
+2027-01-01T11:21:18.109Z INFO naraz: 32
+2027-01-01T11:21:21.664Z INFO naraz: 32
+2027-01-01T11:21:22.512Z INFO naraz: 8
+2027-01-01T11:21:23.463Z INFO naraz: 32
+2027-01-01T11:21:27.031Z INFO naraz: 32
+2027-01-01T11:21:27.891Z INFO naraz: 8
+2027-01-01T11:21:28.827Z INFO naraz: 32
+2027-01-01T11:21:32.408Z INFO naraz: 32
+2027-01-01T11:21:33.253Z INFO naraz: 8
+2027-01-01T11:21:34.196Z INFO naraz: 32
+2027-01-01T11:21:37.780Z INFO naraz: 32
+2027-01-01T11:21:41.491Z INFO naraz: 32
+2027-01-01T11:21:45.927Z INFO naraz: 32
+2027-01-01T11:21:48.497Z INFO naraz: 8
+2027-01-01T11:21:48.539Z INFO naraz: 8
+2027-01-01T11:21:48.585Z INFO naraz: 8
+2027-01-01T11:21:48.620Z INFO naraz: 8
+2027-01-01T11:21:48.656Z INFO naraz: 8
+2027-01-01T11:21:48.694Z INFO naraz: 8
+2027-01-01T11:21:52.704Z INFO naraz: 32
+2027-01-01T11:21:59.407Z INFO naraz: 32
+2027-01-01T11:22:05.610Z INFO naraz: 8

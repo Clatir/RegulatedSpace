@@ -1,0 +1,8 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 6 | % { $_.Substring(0, [Math]::Min(300, $_.Length)) }  [0.3 s]
+nie
+01.01.2027
+07:31
+Do kwarantanny
+C:\pomiar-plicze
+06:34:03.950 === kwarantanna:2
+> bez-zrzutu   [0.0 s]

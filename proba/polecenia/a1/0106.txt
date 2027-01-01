@@ -1,0 +1,17 @@
+klik 1021 157
+czekaj 3
+tekst D:\
+klawisz enter
+czekaj 2
+klawisz enter
+czekaj 4
+zrzut
+klik 1019 285
+czekaj 3
+siec off
+zrzut
+czekaj 30
+zrzut
+czekaj 60
+zrzut
+ps gci D:\ -Force | ft Name,LastWriteTime -auto | out-string; gci D:\*Regul* -Force -Recurse -ea 0 | select FullName,Length | ft -auto | out-string -width 200

@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [1.9 s]
+06:32:22.351 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-4-sha","ms":5739.6,"plikow":400,"bajtow":3200000000}
+06:32:28.883 WYNIK {"op":"odniesienie","dane":"kopie","dysk":"D","co":"czytaj-8-sha","ms":5732.4,"plikow":400,"bajtow":3200000000}
+> bez-zrzutu   [0.0 s]

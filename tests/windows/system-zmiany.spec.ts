@@ -173,8 +173,6 @@ function clean(): void {
   dropTasks('\\RegulatedSpace Test')
   raw('remove', 'HKCU', `${MODEL}\\SystemAppData\\Rs.Test_abcdefghjkmnp`)
   raw('remove', 'HKCU', `${MODEL}\\Repository\\Packages\\Rs.Test_1.0.0.0_x64__abcdefghjkmnp`)
-  raw('remove', 'HKCU', `${MODEL}\\SystemAppData\\Rs.Zasob_abcdefghjkmnp`)
-  raw('remove', 'HKCU', `${MODEL}\\Repository\\Packages\\Rs.Zasob_1.0.0.0_x64__abcdefghjkmnp`)
   raw('remove', 'HKCU', 'Software\\RS zmiany')
 }
 
@@ -280,23 +278,23 @@ test('aplikacja ze Sklepu: wyłączona przez swój stan i przywrócona', async (
 })
 
 test('aplikacja ze Sklepu, której nazwa leży w jej zasobach, nigdzie nie nazywa się „ms-resource:…”', async () => {
-  const family = 'Rs.Zasob_abcdefghjkmnp', id = `store:${family}\\Start`, key = `${MODEL}\\SystemAppData\\${family}\\Start`, packages = `${MODEL}\\Repository\\Packages`
+  const family = 'Rs.Test_abcdefghjkmnp', id = `store:${family}\\Start`, key = `${MODEL}\\SystemAppData\\${family}\\Start`, packages = `${MODEL}\\Repository\\Packages`
   const named = async (): Promise<string | undefined> => (await list<StartupEntry>('startup.list')).find((e) => e.id === id)?.name
   // Windows has no such package, so there is nobody to ask for the text: the name of the package stands for it.
-  set('HKCU', `${packages}\\Rs.Zasob_1.0.0.0_x64__abcdefghjkmnp`, 'DisplayName', text('ms-resource:AppStoreName'))
+  set('HKCU', `${packages}\\Rs.Test_1.0.0.0_x64__abcdefghjkmnp`, 'DisplayName', text('ms-resource:AppStoreName'))
   set('HKCU', key, 'State', '4:02000000')
-  expect(await named()).toBe('Rs.Zasob')
+  expect(await named()).toBe('Rs.Test')
   const c = await done('startup.set', { target: id, state: 'off' })
-  expect(c.name).toBe('Rs.Zasob')
+  expect(c.name).toBe('Rs.Test')
   await done('change.undo', { changeId: c.id })
   // A part with pictures comes later in the register and has no name of its own.
-  set('HKCU', `${packages}\\Rs.Zasob_1.0.0.0_x64__abcdefghjkmnp`, 'DisplayName', text('RS z zasobów'))
-  set('HKCU', `${packages}\\Rs.Zasob_1.0.0.0_x86_split.scale-100_abcdefghjkmnp`, 'PackageID', text('Rs.Zasob_1.0.0.0_x86_split.scale-100_abcdefghjkmnp'))
+  set('HKCU', `${packages}\\Rs.Test_1.0.0.0_x64__abcdefghjkmnp`, 'DisplayName', text('RS z zasobów'))
+  set('HKCU', `${packages}\\Rs.Test_1.0.0.0_x86_split.scale-100_abcdefghjkmnp`, 'PackageID', text('Rs.Test_1.0.0.0_x86_split.scale-100_abcdefghjkmnp'))
   expect(await named()).toBe('RS z zasobów')
   const again = await done('startup.set', { target: id, state: 'off' })
   expect(again.name).toBe('RS z zasobów')
   await done('change.undo', { changeId: again.id })
-  raw('remove', 'HKCU', `${packages}\\Rs.Zasob_1.0.0.0_x86_split.scale-100_abcdefghjkmnp`)
+  raw('remove', 'HKCU', `${packages}\\Rs.Test_1.0.0.0_x86_split.scale-100_abcdefghjkmnp`)
   // Every app of this computer has one a person can read.
   for (const e of await list<StartupEntry>('startup.list')) expect(e.name, e.id).not.toMatch(/ms-resource|@\{/)
 })

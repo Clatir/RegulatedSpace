@@ -1,0 +1,89 @@
+> host for p in $(pgrep smbd); do smbcontrol $p debug 10; done; date +%T; ss -tnop 'sport = :445' | cut -c1-150  [0.2 s]
+10:33:40
+State Recv-Q Send-Q Local Address:Port Peer Address:Port Process                                                               
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49180 users:(("smbd[127.0.0.1]",pid=5018,fd=27)) timer:(keepalive,108min,0)
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:43030 users:(("smbd[127.0.0.1]",pid=5018,fd=30)) timer:(keepalive,117min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49198 users:(("smbd[127.0.0.1]",pid=5018,fd=37)) timer:(keepalive,108min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49208 users:(("smbd[127.0.0.1]",pid=5018,fd=49)) timer:(keepalive,108min,0)
+ESTAB 0      0          10.1.0.51:445     10.1.0.51:49184 users:(("smbd[127.0.0.1]",pid=5018,fd=8))  timer:(keepalive,108min,0)
+ESTAB 0      0          127.0.0.1:445     127.0.0.1:49388 users:(("smbd[127.0.0.1]",pid=5018,fd=32)) timer:(keepalive,87min,0)
+> klik 1018 492  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie  [0.0 s]
+10:33:45
+Projekt
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp
+> czekaj 9  [9.0 s]
+> zrzut   [0.1 s]
+> host date +%T; ls -A /proba/nas/Kopie; for p in $(pgrep smbd); do smbcontrol $p debug 0; done; ls -la /var/log/samba; grep -a -n -i 'break\|defer\|delay\|t …  [0.2 s]
+10:33:54
+Projekt
+~RegulatedSpace a9d42dce15f649bd935e84a7a15a6103.tmp
+total 7264
+drwxr-x---  3 root adm       4096 Jan  1 10:33 .
+drwxrwxr-x 16 root syslog    4096 Jan  1 09:49 ..
+drwx------  3 root root      4096 Jan  1 09:49 cores
+-rw-r--r--  1 root root   2208177 Jan  1 10:33 log.smbd
+-rw-r--r--  1 root root   5212445 Jan  1 10:33 log.smbd.old
+/var/log/samba/log.smbd.old:59594:[2027/01/01 10:33:41.492024, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/smbd/open.c:2708(defer_open)
+/var/log/samba/log.smbd.old:59595:  defer_open: deferring mid 339
+/var/log/samba/log.smbd.old:59598:[2027/01/01 10:33:41.492037, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=smb2] source3/smbd/smb2_create.c:2407(push_deferred_open_message_smb2)
+/var/log/samba/log.smbd.old:59599:  push_deferred_open_message_smb2: timeout at 2027/01/01 10:34:51.489001
+/var/log/samba/log.smbd.old:59628:[2027/01/01 10:33:41.492136, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=smb2] source3/smbd/smb2_create.c:2222(open_was_deferred_smb2)
+/var/log/samba/log.smbd.old:59629:  open_was_deferred_smb2: mid = 339
+/var/log/samba/log.smbd.old:59641:[2027/01/01 10:33:41.492166, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=locking] source3/smbd/smb2_oplock.c:871(process_oplock_break_message)
+/var/log/samba/log.smbd.old:59642:  process_oplock_break_message: Got break message from 5018
+/var/log/samba/log.smbd.old:59643:[2027/01/01 10:33:41.492174,  1, pid=5018, effective(1002, 1002), real(1002, 0), class=rpc_parse] source3/smbd/smb2_oplock.c:873(process_oplock_break_message)
+/var/log/samba/log.smbd.old:59644:       &msg: struct oplock_break_message
+/var/log/samba/log.smbd.old:59650:          break_to                 : 0x03 (3)
+/var/log/samba/log.smbd.old:59651:[2027/01/01 10:33:41.492186,  3, pid=5018, effective(1002, 1002), real(1002, 0), class=locking] source3/smbd/smb2_oplock.c:752(initial_break_processing)
+/var/log/samba/log.smbd.old:59652:  initial_break_processing: called for 66305:14551954:0/55010
+/var/log/samba/log.smbd.old:59694:          breaking                 : 0x00 (0)
+/var/log/samba/log.smbd.old:59695:          breaking_to_requested    : 0x00000000 (0)
+/var/log/samba/log.smbd.old:59699:          breaking_to_required     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:59738:          breaking                 : 0x01 (1)
+/var/log/samba/log.smbd.old:59739:          breaking_to_requested    : 0x00000003 (3)
+/var/log/samba/log.smbd.old:59743:          breaking_to_required     : 0x00000003 (3)
+/var/log/samba/log.smbd.old:59769:          breaking                 : 0x01 (1)
+/var/log/samba/log.smbd.old:59770:          breaking_to_requested    : 0x00000003 (3)
+/var/log/samba/log.smbd.old:59774:          breaking_to_required     : 0x00000003 (3)
+/var/log/samba/log.smbd.old:59811:          breaking                 : 0x01 (1)
+/var/log/samba/log.smbd.old:59812:          breaking_to_requested    : 0x00000003 (3)
+/var/log/samba/log.smbd.old:59816:          breaking_to_required     : 0x00000003 (3)
+/var/log/samba/log.smbd.old:59837:  fsp_lease_update: cancel outdated timeout
+/var/log/samba/log.smbd.old:59839:  fsp_lease_update: setup timeout handler
+/var/log/samba/log.smbd.old:59852:[2027/01/01 10:33:41.492561, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=locking] source3/smbd/smb2_oplock.c:1020(process_oplock_break_message)
+/var/log/samba/log.smbd.old:59853:  break_from=7, break_to=3
+/var/log/samba/log.smbd.old:59854:[2027/01/01 10:33:41.492567, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=smb2] source3/smbd/smb2_break.c:459(send_break_message_smb2)
+/var/log/samba/log.smbd.old:59855:  send_break_message_smb2: sending oplock break for file Kopie/~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp/a, fnum 1907653711, smb2 level 3
+/var/log/samba/log.smbd.old:59963:                  durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:60007:                          durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:60358:[2027/01/01 10:33:42.391586, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/smbd/open.c:2556(delay_for_oplock)
+/var/log/samba/log.smbd.old:60359:  delay_for_oplock: oplock type 0x0 granted ()(0x0), on file Kopie/~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp/a, requested 0x0 ()(0x0) => total (RWH)(0x7)
+/var/log/samba/log.smbd.old:60599:                  durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:60641:                          durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:61465:                  durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:61509:                          durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:61759:[2027/01/01 10:33:42.396345, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/smbd/open.c:2556(delay_for_oplock)
+/var/log/samba/log.smbd.old:61760:  delay_for_oplock: oplock type 0x0 granted ()(0x0), on file Kopie/~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp/a:rs, requested 0x0 ()(0x0) => total ()(0x0)
+/var/log/samba/log.smbd.old:62023:                  durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:62065:                          durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:62756:[2027/01/01 10:33:51.556953, 10, pid=5018, effective(0, 0), real(0, 0), class=smb2] source3/smbd/smb2_create.c:2245(remove_deferred_open_message_smb2_internal)
+/var/log/samba/log.smbd.old:62757:  remove_deferred_open_message_smb2_internal: mid 339
+/var/log/samba/log.smbd.old:62882:                  durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:62926:                          durable_timeout_msec     : 0x00000000 (0)
+/var/log/samba/log.smbd.old:63277:[2027/01/01 10:33:51.559055, 10, pid=5018, effective(1002, 1002), real(1002, 0)] source3/smbd/open.c:2556(delay_for_oplock)
+/var/log/samba/log.smbd.old:63278:  delay_for_oplock: oplock type 0x0 granted ()(0x0), on file Kopie/~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp/c, requested 0x0 ()(0x0) => total (RWH)(0x7)
+/var/log/samba/log.smbd.old:63498:[2027/01/01 10:33:51.559832, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=locking] source3/smbd/smb2_oplock.c:1992(delay_for_handle_lease_break_check)
+/var/log/samba/log.smbd.old:63499:  delay_for_handle_lease_break_check: fsp [Kopie/~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp/b]
+/var/log/samba/log.smbd.old:63500:[2027/01/01 10:33:51.559840, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=locking] source3/smbd/smb2_oplock.c:1654(delay_for_handle_lease_break_fsp_check)
+/var/log/samba/log.smbd.old:63501:  delay_for_handle_lease_break_fsp_check: fsp [Kopie/~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp/b]
+/var/log/samba/log.smbd.old:63536:[2027/01/01 10:33:51.559938, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=locking] source3/smbd/smb2_oplock.c:1805(delay_for_handle_lease_break_below_check)
+/var/log/samba/log.smbd.old:63537:  delay_for_handle_lease_break_below_check: fsp [Kopie/~RegulatedSpace proba 0c95ffed035348559f76106c90df946b.tmp/b]
+/var/log/samba/log.smbd.old:64038:[2027/01/01 10:33:51.561341, 10, pid=5018, effective(1002, 1002), real(1002, 0), class=locking] source3/smbd/smb2_oplock.c:1264(do_dirlease_break_to_none)
+/var/log/samba/log.smbd.old:64039:  do_dirlease_break_to_none: lease_key=17829244963552565137/11801331559593073196
+/var/log/samba/log.smbd.old:64057:          breaking                 : 0x00 (0)
+/var/log/samba/log.smbd.old:64058:          breaking_to_requested    : 0x00000000 (0)
+/var/log/samba/log.smbd.old:64062:          breaking_to_required     : 0x00000000 (0)

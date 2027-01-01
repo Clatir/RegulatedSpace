@@ -1,0 +1,18 @@
+> bez-zrzutu   [0.0 s]
+> limit 200  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Pamiec.cs') | Out-Null …  [0.2 s]
+2738
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pamiec.ps1') | Out-Null …  [0.2 s]
+480
+> ps foreach($l in 'D','C'){ C:\rs\pamiec.ps1 s1 $l 4 2>&1 | Out-String -Width 300 }  [17.0 s]
+z dysku  start 1348  mft 1520  names 66  write 122  razem 3056, procesor 922, suma 4B-B8-DD-9F-E5-1B-38-8A
+z pamieci  start 36  mft 454  names 46  write 95  razem 595, procesor 609, suma 4B-B8-DD-9F-E5-1B-38-8A
+z pamieci  start 3  mft 423  names 61  write 115  razem 598, procesor 672, suma 4B-B8-DD-9F-E5-1B-38-8A
+z pamieci  start 5  mft 404  names 48  write 94  razem 546, procesor 609, suma 4B-B8-DD-9F-E5-1B-38-8A
+z pamieci  start 3  mft 398  names 48  write 94  razem 540, procesor 578, suma 4B-B8-DD-9F-E5-1B-38-8A
+
+z dysku  start 76  mft 4864  names 128  write 313  razem 5382, procesor 1688, suma 2F-13-E7-45-D0-68-DF-D4
+z pamieci  start 19  mft 938  names 87  write 182  razem 1207, procesor 1297, suma 2F-13-E7-45-D0-68-DF-D4
+z pamieci  start 3  mft 718  names 87  write 183  razem 988, procesor 1094, suma 2F-13-E7-45-D0-68-DF-D4
+z pamieci  start 3  mft 719  names 86  write 192  razem 998, procesor 1094, suma 2F-13-E7-45-D0-68-DF-D4
+z pamieci  start 3  mft 711  names 87  write 186  razem 984, procesor 1094, suma 2F-13-E7-45-D0-68-DF-D4

@@ -1,0 +1,25 @@
+> bez-zrzutu   [0.0 s]
+> limit 280  [0.0 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pomiar.ps1 zimny  [88.6 s]
+w kwarantannie na C: 20092 rzeczy, okno otwarte: 4
+pierwszy wiersz: {"re":0,"ok":false,"code":"argument","error":"Nieczytelne polecenie."}
+init 12 ms
+rozgrzewka: pytanie 1889 ms: {"re":2,"ok":false,"code":"nie-wiadomo","error":"Nie wiadomo, gdzie jest ta rzecz: nie ma jej na podłączonych dyskach, a
+pamiec podreczna: 0 0 True 0 0 0 
+po restarcie 1: pytanie 13706 ms ("code":"nie-wiadomo")
+lista: 20092 rzeczy, pierwsza strona 3698 ms, cala 4331 ms
+razem od pytania do calej listy: 19717 ms
+pamiec podreczna: 0 0 True 0 0 0 
+po restarcie 2: pytanie 8888 ms ("code":"nie-wiadomo")
+lista: 20092 rzeczy, pierwsza strona 3340 ms, cala 3719 ms
+razem od pytania do calej listy: 14266 ms
+pamiec podreczna: 0 0 True 0 0 0 
+po restarcie 3: pytanie 8798 ms ("code":"nie-wiadomo")
+lista: 20092 rzeczy, pierwsza strona 3477 ms, cala 4416 ms
+razem od pytania do calej listy: 13938 ms
+bez restartu: lista: 20092 rzeczy, pierwsza strona 3201 ms, cala 3325 ms
+> ps Get-PhysicalDisk | ft FriendlyName,MediaType,BusType -auto | Out-String  [28.6 s]
+FriendlyName                  MediaType BusType
+------------                  --------- -------
+Microsoft NVMe Direct Disk v2 SSD       NVMe   
+Virtual_Disk NVME Premium     SSD       NVMe

@@ -1,0 +1,18 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\n20-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Select-String '^ +(ok|x|-) |error.:|passed|failed|KONIEC|Expecte …  [0.2 s]
+
+  ok  1 tests\windows\scan.spec.ts:96:1 › the system disk adds up with Windows, and a file kept only in the cloud stays there (8.1s)
+  ok  2 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 4096 B is the same for both scanners (16.0s)
+  ok  3 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 65536 B is the same for both scanners (14.8s)
+  ok  4 tests\windows\scan.spec.ts:121:3 › the test disk with clusters of 512 B is the same for both scanners (15.3s)
+  ok  5 tests\windows\scan.spec.ts:143:1 › what was deleted just before the scan is not counted: Windows writes its table down with a delay (47.2s)
+  ok  6 tests\windows\scan.spec.ts:196:1 › a big file deleted while the disk is read does not spoil the sum: the disk is read once more (26.2s)
+  ok  7 tests\windows\scan.spec.ts:211:1 › a big file made while the disk is read is in the result (10.9s)
+  ok  8 tests\windows\scan.spec.ts:222:1 › a file and a full folder moved while the disk is read are where they are now (20.0s)
+  ok  9 tests\windows\scan.spec.ts:283:1 › an internal disk with exFAT is scanned through its folders (6.4s)
+  ok 10 tests\windows\scan.spec.ts:301:1 › a disk with ReFS: two names of one file count once, and copies may share their place (8.1s)
+  ok 11 tests\windows\scan.spec.ts:327:1 › a network disk is scanned with the rights of the account (1.8s)
+  ok 12 tests\windows\scan.spec.ts:346:1 › two disks are scanned side by side, and the disk of Windows still adds up (5.8s)
+  ok 13 tests\windows\scan.spec.ts:364:1 › a cancelled scan says so and leaves the way free for the next one (243ms)
+  13 passed (3.0m)
+KONIEC 0

@@ -1,0 +1,40 @@
+2027-01-01T11:42:59.289Z INFO start 1.1.5, proces 8268
+2027-01-01T11:43:13.072Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T11:43:20.454Z WARN zgoda 31: wiek biletu 661125 ms
+2027-01-01T11:43:24.040Z WARN zgoda 34: prawa biletu: obcy właściciel
+2027-01-01T11:43:25.608Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T11:43:29.246Z WARN zgoda 34: prawa biletu: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T11:43:30.804Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T11:43:33.921Z WARN zgoda 34: brak podpisu
+2027-01-01T11:43:37.106Z WARN zgoda 34: numer w bilecie
+2027-01-01T11:43:38.660Z WARN zgoda 11: numer biletu
+2027-01-01T11:43:51.289Z WARN zgoda 30: bilet: 0xC0000034
+2027-01-01T11:50:43.360Z INFO start 1.1.5, proces 4688
+2027-01-01T11:50:43.413Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 6d860db4c1204a91880d7a639475cfc6
+2027-01-01T11:50:43.419Z WARN wpis kwarantanny 6d860db4c1204a91880d7a639475cfc6: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2027-01-01T11:50:59.886Z WARN wpis kwarantanny ee33e426d709401ea38d32798c569e53 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T11:52:01.974Z WARN wpis kwarantanny eb4a3d0ddd5d4e999f3fc9de8e5c50b1 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-01T11:53:09.091Z WARN rzecz po przeniesieniu 4d3b4594e5874c3583e159d0c8e36bb3: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
+2027-01-01T11:53:34.829Z INFO naraz: 8
+2027-01-01T11:53:35.876Z INFO naraz: 32
+2027-01-01T11:53:39.615Z INFO naraz: 32
+2027-01-01T11:53:40.456Z INFO naraz: 8
+2027-01-01T11:53:41.507Z INFO naraz: 32
+2027-01-01T11:53:45.227Z INFO naraz: 32
+2027-01-01T11:53:46.087Z INFO naraz: 8
+2027-01-01T11:53:47.132Z INFO naraz: 32
+2027-01-01T11:53:50.843Z INFO naraz: 32
+2027-01-01T11:53:51.683Z INFO naraz: 8
+2027-01-01T11:53:52.688Z INFO naraz: 32
+2027-01-01T11:53:56.383Z INFO naraz: 32
+2027-01-01T11:54:00.372Z INFO naraz: 32
+2027-01-01T11:54:05.862Z INFO naraz: 32
+2027-01-01T11:54:08.543Z INFO naraz: 8
+2027-01-01T11:54:08.598Z INFO naraz: 8
+2027-01-01T11:54:08.644Z INFO naraz: 8
+2027-01-01T11:54:08.690Z INFO naraz: 8
+2027-01-01T11:54:08.738Z INFO naraz: 8
+2027-01-01T11:54:08.797Z INFO naraz: 8
+2027-01-01T11:54:13.273Z INFO naraz: 32
+2027-01-01T11:54:21.285Z INFO naraz: 32
+2027-01-01T11:54:27.204Z INFO naraz: 8

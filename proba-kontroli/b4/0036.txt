@@ -1,0 +1,14 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 12 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.2 s]
+03:22:55.694 cisza po 40412 ms
+03:22:58.826 cisza po 2518 ms
+03:23:01.942 WYNIK {"op":"do-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":495,"koniec":"Przeniesiono do kwarantanny: „pomiar-duzy”, 2,8 GB. Miejsce
+03:23:05.616 cisza po 2506 ms
+03:23:07.159 WYNIK {"op":"przywroc","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":122,"koniec":"Przywrócono: 1 pozycja.×","etapy":[[1,"bin-progress: Przywracam n
+03:23:09.718 cisza po 2508 ms
+03:23:13.540 WYNIK {"op":"do-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"drugi":true,"zimno":false,"ms":461,"koniec":"Przeniesiono do kwarantanny: „pomiar-duzy”, 2,
+03:23:17.320 cisza po 2525 ms
+03:23:19.370 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":451,"koniec":"Usunięto trwale: 1 plik, 2,8 GB.×","etapy":[[1,"
+03:23:58.903 cisza po 37869 ms
+03:24:01.987 cisza po 2507 ms
+03:24:05.588 WYNIK {"op":"usun-trwale-z-dysku","dane":"duzy","dysk":"D","plikow":1,"bajtow":3000000000,"proba":2,"zimno":false,"ms":899,"koniec":"Usunięto trwale: 1 plik, 2,8 GB.×","etapy":[[0,"bin-pr
+> bez-zrzutu   [0.0 s]

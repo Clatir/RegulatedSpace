@@ -1,0 +1,42 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 40 | % { $_.Substring(0, [Math]::Min(330, $_.Length)) }  [0.3 s]
+04:07:24.033 === odnPrzenies:male:C:D:2
+04:08:29.156 cisza po 2523 ms
+04:08:43.846 cisza po 3514 ms
+04:09:23.063 WYNIK {"op":"odniesienie","dane":"male","dysk":"C→D","zimno":false,"plikow":30000,"bajtow":199660904,"proba":1,"robocopy-MT1":9548,"robocopy-MT1-zrzut":267,"robocopy-MT16":5561,"robocopy-MT16-zrzut":403,"czytaj-oryg-1":16256.8,"czytaj-kopia-1":5889.9,"czytaj-oryg-8":8273.8,"czytaj-kopia-8":2580}
+04:10:15.696 cisza po 2518 ms
+04:10:30.281 cisza po 3514 ms
+04:11:05.512 WYNIK {"op":"odniesienie","dane":"male","dysk":"C→D","zimno":false,"plikow":30000,"bajtow":199660904,"proba":2,"robocopy-MT1":9397,"robocopy-MT1-zrzut":396,"robocopy-MT16":5396,"robocopy-MT16-zrzut":494,"czytaj-oryg-1":13279.3,"czytaj-kopia-1":5851.8,"czytaj-oryg-8":7380.3,"czytaj-kopia-8":2603.2}
+04:11:37.839 === przenies:male:C:D:3
+04:12:43.175 cisza po 2525 ms
+04:12:59.029 cel: D:\Cel\pomiar-male | 
+04:13:01.573 cisza po 2515 ms
+04:13:53.678 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"male","dysk":"C→D","plikow":30000,"bajtow":199660904,"proba":1,"zimno":false,"ms":50700,"koniec":"Przeniesiono „pomiar-male”D:\\Cel\\pomiar-maleKopia jest zgodna z oryginałem: 30 000 plików, 245 MB. Oryginał leży w kwarantannie. Miejsce na starym dysku wróci dopiero p
+04:14:42.973 cisza po 2528 ms
+04:14:56.261 cel: D:\Cel\pomiar-male | 
+04:14:58.822 cisza po 2532 ms
+04:15:30.286 BŁĄD przenies:male:C:D:3 Error: nie da się kliknąć: q('move-go')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async op (file:///C:/pomiar/zad.mjs:23:14)
+    at async Object.przenies (file:///C:/pomiar/zad.mjs:219:7)
+    at async main (file:///C:/pomiar/zad.mjs:285:11)
+04:15:31.300 === przenies:duzy:C:D:3
+04:16:53.374 cisza po 63164 ms
+04:17:07.007 cel: D:\Cel\pomiar-duzy | 
+04:17:09.569 cisza po 2533 ms
+04:17:41.144 BŁĄD przenies:duzy:C:D:3 Error: nie da się kliknąć: q('move-go')
+    at Rs.klik (file:///C:/pomiar/rs.mjs:107:37)
+    at async op (file:///C:/pomiar/zad.mjs:23:14)
+    at async Object.przenies (file:///C:/pomiar/zad.mjs:219:7)
+    at async main (file:///C:/pomiar/zad.mjs:285:11)
+04:17:42.145 === odnPrzenies:duzy:C:D:2
+04:18:04.814 cisza po 4025 ms
+04:18:19.638 cisza po 2515 ms
+04:18:33.904 cisza po 2510 ms
+04:19:09.920 WYNIK {"op":"odniesienie","dane":"duzy","dysk":"C→D","zimno":false,"plikow":1,"bajtow":3000000000,"proba":1,"robocopy-MT1":797,"robocopy-MT1-zrzut":11281,"robocopy-MT16":770,"robocopy-MT16-zrzut":10769,"robocopy-J":11035,"robocopy-J-zrzut":195,"czytaj-oryg-1":6970,"czytaj-kopia-1":5356.8,"czytaj-oryg-8":6988.6,"czyt
+04:19:30.209 cisza po 2511 ms
+04:19:44.149 cisza po 2517 ms
+04:19:58.551 cisza po 2512 ms
+04:20:34.631 WYNIK {"op":"odniesienie","dane":"duzy","dysk":"C→D","zimno":false,"plikow":1,"bajtow":3000000000,"proba":2,"robocopy-MT1":934,"robocopy-MT1-zrzut":10274,"robocopy-MT16":780,"robocopy-MT16-zrzut":10889,"robocopy-J":11047,"robocopy-J-zrzut":203,"czytaj-oryg-1":7008.3,"czytaj-kopia-1":5353,"czytaj-oryg-8":6998.1,"czyt
+04:20:34.648 === wiele:D:10000:3
+04:20:39.850 cisza po 2525 ms
+> bez-zrzutu   [0.0 s]

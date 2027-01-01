@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps cd C:\rs\m7 …  [63.0 s]
+
+Running 1 test using 1 worker
+
+  ok 1 tests\windows\quarantine.spec.ts:2229:1 › zadanie dodane, wyłączone, włączone i usunięte między poleceniami: usługa wie o tym przy następnym (25.1s)
+
+  1 passed (1.0m)
+::notice title=🎭 Playwright Run Summary::  1 passed (1.0m)

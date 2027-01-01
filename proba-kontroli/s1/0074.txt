@@ -1,0 +1,9 @@
+> host ss -tln | grep 4415; docker exec s415 ps | grep smbd  [0.1 s]
+LISTEN 0      50           0.0.0.0:4415      0.0.0.0:*   
+LISTEN 0      50              [::]:4415         [::]:*   
+   25 root      0:00 [smbd]
+   28 root      0:00 [smbd-notifyd]
+   34 nas       0:02 [smbd]
+   53 root      0:00 smbd -D
+   55 root      0:00 {smbd-notifyd} smbd -D
+   56 root      0:00 {cleanupd} smbd -D

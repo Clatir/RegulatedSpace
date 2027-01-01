@@ -1,0 +1,11 @@
+klik 800 420
+czekaj 1
+klawisz tab 3
+klawisz enter
+czekaj 4
+zrzut
+klik 917 499
+czekaj 3
+klik 72 153
+czekaj 10
+zrzut

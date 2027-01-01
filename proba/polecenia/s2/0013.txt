@@ -1,0 +1,16 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\stare-test.txt -Encoding UTF8 | ? { $_ -notmatch '^::(error|notice|warning)' } | select -Last 200 | Out-String -Width 1500
+XX
+ps <<X
+schtasks /end /tn rs-testy-stare; sleep 1
+Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'rs\\stare|playwright' } | % { Stop-Process -Id $_.ProcessId -Force -EA 0 }
+Get-Process rs-agent -EA 0 | Stop-Process -Force
+X
+ps <<XX
+$c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\nowe`r`nset CI=1`r`nrmdir /s /q C:\rs-test\programy`r`ncall npx playwright test -c playwright.windows.config.ts tests/windows/samba  > C:\rs\nowe-test.txt 2>&1`r`necho KONIEC %errorlevel% >> C:\rs\nowe-test.txt`r`n"
+[IO.File]::WriteAllText('C:\rs\nowe-test.cmd', $c, (New-Object Text.UTF8Encoding $false))
+Remove-Item C:\rs\nowe-test.txt -EA 0
+schtasks /create /f /tn rs-testy-nowe /tr C:\rs\nowe-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-String
+schtasks /run /tn rs-testy-nowe | Out-String
+XX

@@ -1,0 +1,42 @@
+> bez-zrzutu   [0.0 s]
+> limit 1500  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\zb.ps1') | Out-Null …  [1.5 s]
+841
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\miary.mjs') | Out-Null …  [0.2 s]
+1552
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\przerwa.mjs') | Out-Null …  [0.2 s]
+1521
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Kosz.cs') | Out-Null …  [0.2 s]
+1979
+> ps powershell -ExecutionPolicy Bypass -File C:\rs\zb.ps1 s4 origin/claude/w-szybko-skan …  [505.6 s]
+f4c94131 Pierwsza rzecz do kwarantanny po przerwie: usługa pyta o cztery zadania naraz
+programow 4
+miejsc 160 D:\dane\zestaw 0\grupa 0
+caly spis      naraz 1        base   mediana     1706  (1694..1738, 5)
+caly spis      naraz 1        s4     mediana     1684  (1668..1711, 5)
+caly spis      naraz 2        base   mediana     1698  (1682..1725, 5)
+caly spis      naraz 2        s4     mediana     1672  (1664..1701, 5)
+caly spis      naraz 4        base   mediana     1700  (1676..1711, 5)
+caly spis      naraz 4        s4     mediana     1670  (1667..1703, 5)
+jedno pytanie  n   1          base   mediana      0.9  (0.7..26.2, 5)
+jedno pytanie  n   1          s4     mediana      0.8  (0.8..25.2, 5)
+jedno pytanie  n  10          base   mediana      0.6  (0.5..266, 5)
+jedno pytanie  n  10          s4     mediana      0.6  (0.5..110, 5)
+jedno pytanie  n  50          base   mediana      0.6  (0.6..536, 5)
+jedno pytanie  n  50          s4     mediana      0.6  (0.5..545, 5)
+jedno pytanie  n 200          base   mediana      0.6  (0.5..1719, 5)
+jedno pytanie  n 200          s4     mediana      0.6  (0.5..1731, 5)
+po przerwie    1 measure      base   mediana     38.1  (2.3..39.2, 6)
+po przerwie    1 measure      s4     mediana     38.2  (2.3..39.6, 6)
+po przerwie    2 put          base   mediana      326  (220..1140, 6)
+po przerwie    2 put          s4     mediana      179  (128..231, 6)
+zaraz potem    1 measure      base   mediana      2.1  (2.0..2.2, 6)
+zaraz potem    1 measure      s4     mediana      2.3  (2.0..7.3, 6)
+zaraz potem    2 put          base   mediana     64.1  (52.5..225, 6)
+zaraz potem    2 put          s4     mediana     64.9  (50.0..201, 6)
+sta: 2379 ms, procesor 5781, kod 0
+mta: 6511 ms, procesor 9609, kod 0
+sta: 2566 ms, procesor 5328, kod 0
+mta: 6939 ms, procesor 10375, kod 0

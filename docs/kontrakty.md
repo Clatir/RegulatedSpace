@@ -325,8 +325,22 @@ Typy: `src/shared/quarantine.ts`.
   ukryty, właściciel i dostęp: SYSTEM i Administratorzy, DACL chroniony. Zastany cudzy folder albo dowiązanie dostaje inną nazwę, nie jest używany.
   Folder znika z ostatnią rzeczą, więc jego obecność znaczy „coś tu leży”: widzi ją każde konto (pyta o nią deinstalator), a zawartość
   tylko administrator.
+- **Grupa** (1.2.0, D60, T750): co najmniej 10 zwykłych plików z jedną nazwą z jednego `q.put` na jednym dysku trafia razem do
+  `<28 losowych>0000\`, najwyżej 1000: folder `item` z rzeczami pod numerami `0000`…, `meta.json` z `version: 2` (wspólny opis, zapisany raz, nigdy
+  nie zmieniany), jego druga kopia `meta.kopia.json` i `stan.jsonl` (tylko dopisywany, 4096 bajtów zajętych z góry). `id` rzeczy = te 28 znaków i numer rzeczy
+  plus 1 (cztery cyfry szesnastkowe). Wszystko inne (pojedyncza rzecz, mniej niż 10 plików, folder, plik z kilkoma nazwami) ma wpis z `version: 1`. Oba
+  formaty leżą obok siebie i żaden nie jest przerabiany. 1.1.x grupy nie rusza: mówi, że jej opis jest nieczytelny, i nie daje się odinstalować.
+  Opis, którego nie da się odczytać albo który nie zgadza się z pieczęcią, zastępuje druga kopia pod tym samym warunkiem (T763).
+- **Stan rzeczy w grupie** wynika z dysku: jest w `item` = w kwarantannie. Nie ma jej: ostatni wiersz `stan.jsonl` mówi, czy wróciła (`powrot`, z nazwą
+  docelową), czy została usunięta (`usuwanie`), a `koniec`, że dziennik już to wie. Bez wiersza, znacznika i wpisu w dzienniku = nigdy nie przyszła; bez
+  wiersza, ale ze znacznikiem albo wpisem = „nie wiadomo”. Wiersz: `\n`, 16 znaków SHA-256 treści, spacja, treść, `\n`; urwany nic nie znaczy.
+- **Kolejność w grupie**: opis i kopia na dysku → zmiany nazw (jeden wątek) → porównanie → pieczęć na dysku → dziennik na dysku. Wiersz `powrot` i
+  `usuwanie` jest na dysku przed pierwszą zmianą, której dotyczy. Po zaniku prądu w połowie może być cała grupa, ale każda rzecz jest cała, w jednym
+  z dwóch miejsc i opisana. Rzeczy, których klient sam nie mógłby wstawić z powrotem, idą w grupie po osiem (T754).
 - **Prawa klienta**: `q.put {items}` przenosi tylko to, co klient sam mógłby zabrać: `DELETE` na rzeczy albo `FILE_DELETE_CHILD` na
   folderze nad nią, sprawdzone jego żetonem na otwartych uchwytach, przed zajęciem i po nim. Inaczej kod `uprawnienia` i nic się nie rusza.
+  W grupie prawa pliku rozpoznaje numer z tablicy plików; prawa o nieznanym numerze są sprawdzane żetonem klienta, zanim plik zostanie zajęty. Po
+  zajęciu są sprawdzane na uchwycie każdej rzeczy.
 - **Zgoda na rzecz administratora**: `q.allow` → `admin.run` → `q.put {ticketId}`. `rs-admin.exe` niczego nie przenosi, zapisuje tylko
   `tickets\<id>.allowed`: treść biletu podpisana kluczem pomocnika (rodzaj „zgoda”, T523). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
 - **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
@@ -336,7 +350,8 @@ Typy: `src/shared/quarantine.ts`.
 - **Pieczęć**: `ProgramData\RegulatedSpace\seals\<id>.json`, podpisana (rodzaj „pieczęć”): `id`, `meta` (skrót `meta.json`), `log` (numer
   dziennika zmian dysku), `stamp` (rzecz po przeniesieniu). Ma ją każda rzecz z dysku z dziennikiem. Przed przeniesieniem powstaje wstępna,
   bez `log` i `stamp`; gdy taka zostanie, przeniesienie zostało przerwane albo ktoś dosięgnął rzeczy. Usługa nie rusza, gdy do `seals`
-  może pisać ktoś poza administratorem.
+  może pisać ktoś poza administratorem. Grupa ma jedną pieczęć `<28 losowych>0000.json` z osobno podpisanymi wierszami: wstępny (`id`, `meta`, `log`),
+  potem `from` i `stamps` ze znacznikiem każdej rzeczy. Rzecz bez znacznika ma pieczęć wstępną. Znacznik sprawdza się dla każdej rzeczy osobno.
 - **Powrót za zgodą** wymaga zgodnej pieczęci. Osobne zdania odmowy: brak pieczęci, uszkodzona albo obca, wstępna, dziennik dysku wyłączony
   albo założony na nowo („nie wiadomo”), plik z innymi nazwami („nie wiadomo”), ktoś miał dostęp. Rzecz zostaje w kwarantannie: można ją
   trwale usunąć albo skopiować jako administrator. Po zmianie nazwy jest porównywana jeszcze raz i przy różnicy zabierana z powrotem.
@@ -353,10 +368,13 @@ Typy: `src/shared/quarantine.ts`.
 - **Prawdziwe miejsce**: ścieżki programów, usług, zaplanowanych zadań i bibliotek gier są porównywane tam, dokąd naprawdę prowadzą
   (dowiązanie na drodze), bez pytania dysku sieciowego.
 - **Kopia dysku i inne konto**: `q.restore` i `q.ticket` odmawiają, `gaps` mówi, że tam leżą (o innym koncie tylko liczbę).
+- **Skrócenie dziennika** (16 MB) zapisuje chwilę, sprzed której brakujących wierszy „przeniesiono” porządek już nie uzupełnia: inaczej przy bardzo dużej
+  kwarantannie dziennik byłby skracany i uzupełniany w kółko (T764).
 - **Dziennik bez zapisu** (pełny dysk): lista, przywracanie i usuwanie działają, wpisy dochodzą później.
 - **Przeniesienie**: ścieżka → uchwyt przez `PathGuard` → zgodność z oczekiwanym stanem → `meta.json` na dysku (flush) → zmiana nazwy
   względem uchwytu folderu docelowego. Tylko w obrębie dysku, bez kopiowania. Stan wynika z tego, co jest na dysku: `item` istnieje =
-  w kwarantannie; `meta.json` bez `item` = przeniesienie nie doszło do skutku i sam wpis jest sprzątany.
+  w kwarantannie; `meta.json` bez `item` = przeniesienie nie doszło do skutku i sam wpis jest sprzątany. W grupie folder rzeczy jest sprawdzany raz na
+  polecenie i trzymany otwarty do końca, a rzecz otwierana względem niego.
 - **Przywrócenie**: ten sam folder nadrzędny otwarty bez podążania za dowiązaniami; brakujące foldery powstają na nowo; zajęta nazwa →
   `nazwa (przywrócone).ext`, nigdy nadpisanie. Potem znika `<guid>`.
 - **Trwałe usunięcie** dotyczy **wyłącznie** zawartości folderów kwarantanny. „Usuń trwale” z pominięciem kwarantanny to: przeniesienie
@@ -386,7 +404,7 @@ Typy: `src/shared/quarantine.ts`.
 | `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 2000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
 | `q.allow` | jak `q.put` | `ticketId`, `paths` (całe foldery, które mieszczą się w opisie, niekoniecznie pierwsze z listy), `summary`, `files`, `bytes`, `warning?` (zdanie o plikach z innymi nazwami; okno pokazuje je przy pytaniu). Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód”. Powtórzona ścieżka albo rzecz leżąca w innej z listy: `argument` |
 | `q.put` | `ticketId` | `results` w kolejności z `q.allow`, po zgodzie zapisanej przez `rs-admin.exe`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
-| `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu; `shared: true`: pliki z innymi nazwami. Takie rzeczy są liczone na nowo przy każdej liście |
+| `q.list` | `offset`, `since?` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu; `shared: true`: pliki z innymi nazwami. Takie rzeczy są liczone na nowo przy każdej liście |
 | `q.restore` | `ids` (≤ 2000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
 | `q.allowBack` | `ids` (≤ 2000) | `ticketId`, `ids` (całe foldery, o ile odpowiedź je zmieści; reszta w następnej zgodzie), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości; niezgodna pieczęć: `odmowa` |
 | `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą. Niezgodna pieczęć także po zgodzie: `odmowa`; nazwa zajęta po zgodzie: `zmienione` |
@@ -436,8 +454,8 @@ pierwszej stronie `q.list`, przed `q.allowBack` i `q.ticket`, gdy blokadę `quar
 tego, kto ją miał) i gdy jej własna praca się nie skończyła albo przerwał ją błąd dysku. Poza tym najwyżej raz na minutę: `q.put`, `q.restore` i `journal.list` nie
 robią tego w każdej części. `q.restore` sprawdza wtedy uprawnienia tylko tych wpisów, o które proszono.
 
-**Kilka rzeczy naraz**: `q.put`, `q.restore`, `q.ticket` i `rs-admin purge` od 8 rzeczy pracują nad ośmioma naraz; `results` zostaje w kolejności
-listy. Same i po kolei idą: plik z kilkoma nazwami, folder z ponad 1000 plików, rzecz leżąca w innej z tej listy, ta sama ścieżka drugi
+**Kilka rzeczy naraz**: rzeczy z własnym wpisem `q.put`, `q.restore`, `q.ticket` i `rs-admin purge` od 8 rzeczy obsługują po osiem naraz, a grupę jeden
+wątek (T753). Plik otwarty w innym programie od razu wypada z grupy i czeka po niej, osobno (T755). `results` zostaje w kolejności listy. Same i po kolei idą: plik z kilkoma nazwami, folder z ponad 1000 plików, rzecz leżąca w innej z tej listy, ta sama ścieżka drugi
 raz, ścieżka dłuższa niż 500 znaków i powrót do folderu, którego nie ma. Kolejność zapisów jednej rzeczy się nie zmienia, z jednym
 wyjątkiem: `rs-admin purge` usuwa wpisy (`meta.json` i znaki) dopiero, gdy wiersze dziennika o wszystkich rzeczach z biletu są na dysku.
 Na zapis `purge.json` czeka tylko przy folderze (T617). `rs-admin purge` bierze folder z ponad 2000 plików sam, a jego pliki po osiem
@@ -447,7 +465,11 @@ naraz (T620). Na plik otwarty w innym programie `q.put` czeka do sekundy, a po p
 ostatnio przeniesionej, przy tej samej chwili po `id`. Kwarantannę czyta tylko pierwsza strona; następne są z tego samego odczytu, dopóki
 nikt niczego nie zmienił i nie minęła minuta. Okno pyta dalej z `offset` = liczba już odebranych, aż ma `total`. `version` to skrót
 całej listy, ten sam na każdej stronie: inny niż na pierwszej znaczy, że coś w międzyczasie przybyło, ubyło albo zmniejszyło się, więc
-okno zaczyna od zera. `gaps` = zdania o tym, czego nie dało się odczytać (wpis bez czytelnego opisu, zmienione uprawnienia, zablokowany
+okno zaczyna od zera. Usługa trzyma listę w pamięci i przed każdym użyciem pyta dziennik zmian dysku, które wpisy ktokolwiek od tego czasu ruszył; tylko te
+czyta od nowa (T758). Wszystko czyta po starcie, przy pierwszej stronie bez `since`, gdy dziennik zmian jest inny albo sięga za krótko, gdy dysk zniknął i wrócił
+oraz po błędzie dysku. Na dysku bez dziennika zmian czyta grupy i wpisy za każdym razem. Operacja na rzeczy zawsze sprawdza ją na dysku.
+Z `since` = `version` poprzedniej listy odpowiedź jest samą różnicą: `{version, since, changed: QuarantineItem[], gone: string[], total, gaps}`. Gdy usługa tej
+wersji nie pamięta albo różnica się nie mieści: zwykła pierwsza strona, bez `since`. Okno porównuje liczbę pozycji z `total`; niezgodność = pełny odczyt. `gaps` = zdania o tym, czego nie dało się odczytać (wpis bez czytelnego opisu, zmienione uprawnienia, zablokowany
 dysk, kopia kwarantanny na drugim dysku, rzeczy innego konta, folder `.obcy-*`): na którym dysku i że rzecz nadal tam leży. Takiej pozycji
 nie ma w `items` ani w `total`.
 
@@ -465,7 +487,7 @@ Samo liczenie zna tylko zakazane miejsca. Z `leaving: true` odmawia wszystkiego,
 odmówiłby `q.put`, więc czyta też programy, gry, usługi, procesy i zadania: to trwa, dlatego jedno polecenie na wiele ścieżek, nie odwrotnie.
 
 **Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `eraseMeasured`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
-jedna operacja, druga dostaje `zajete`. Przenosi i przywraca partiami: zaczyna od 40 pozycji i zwiększa do 200, dopóki partia trwa poniżej 2 s (na dysku sieciowym zawsze 40); `stop` działa między partiami, a w trakcie trwałego usuwania przez `q.purgeStop`; reszta dostaje kod `przerwane`. Przed zgodą
+jedna operacja, druga dostaje `zajete`. Przenosi i przywraca partiami: zaczyna od 40 pozycji i zwiększa do 1000, dopóki partia trwa poniżej 2 s (na dysku sieciowym zawsze 40); `stop` działa między partiami, a w trakcie trwałego usuwania przez `q.purgeStop`; reszta dostaje kod `przerwane`. Przed zgodą
 „Przerwij” w `erase` odkłada wszystko na miejsce i okna zgody nie ma. `purge` i `erase` dostają liczby z przycisku: inna liczba niż w bilecie =
 `zmienione`, nic nie znika, a `now` i `left` mówią, co jest na dysku teraz i co zostanie, więc następne kliknięcie ma już dobre liczby.
 Po jawnym „Nie” `erase` przywraca wszystko. Gdy nikt nie odpowiedział (`bez-odpowiedzi`: Windows sam zamyka swoje okno po dwóch minutach), kwarantanna
@@ -480,7 +502,8 @@ uszkodzonych ustawieniach i powyżej 200 000 rzeczy (tyle mieści bilet).
 
 `rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
 z biletem (inaczej nic nie usuwa). Każdą rzecz liczy jeszcze raz przed usunięciem pierwszej: ta, która jest inna niż w bilecie, zostaje z powodem, a reszta
-znika, więc usunięte jest zawsze to, na co była zgoda, albo mniej (T619). Bilet znika przed pierwszym usunięciem. Obok niego leżą `tickets\<id>.progress`
+znika, więc usunięte jest zawsze to, na co była zgoda, albo mniej (T619). Bilet znika przed pierwszym usunięciem. Grupa ma w bilecie skrót opisu i znacznik każdej
+rzeczy; inny skrót opisu = zostaje cała grupa. Wiersz `usuwanie` jest na dysku, zanim zniknie pierwsza rzecz. Obok niego leżą `tickets\<id>.progress`
 (co 300 ms, tylko dopóki pracuje), `.stop` (życzenie końca) i `.result` (rzecz po rzeczy: `ok` albo `stayed`). Kody wyjścia: 50 nic się nie zgadza
 (`zmienione`), 51 część została (`czesciowo`), 52 zajęte (`zajete`), 54 przerwane (`przerwane`).
 

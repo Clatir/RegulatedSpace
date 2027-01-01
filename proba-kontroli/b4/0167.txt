@@ -1,0 +1,16 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 14 | % { $_.Substring(0, [Math]::Min(160, $_.Length)) }  [0.2 s]
+07:14:57.165 WYNIK {"op":"usun-trwale-z-kwarantanny","dane":"srednie","dysk":"C","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":1575,"koniec":"U
+07:15:15.475 cisza po 2527 ms
+07:15:25.075 cisza po 3020 ms
+07:15:29.215 WYNIK {"op":"usun-trwale-z-dysku","dane":"srednie","dysk":"C","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":1447,"koniec":"Usunięt
+07:15:29.217 === KONIEC
+07:16:08.549 === przenies:srednie:C:D:3
+07:16:24.412 cisza po 3017 ms
+07:16:39.704 cel: D:\Cel\pomiar-srednie | 
+07:16:42.757 cisza po 3022 ms
+07:17:00.370 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"srednie","dysk":"C→D","plikow":1000,"bajtow":2000000000,"proba":1,"zimno":false,"ms":16259,"koniec
+07:17:20.299 cisza po 4551 ms
+07:17:35.077 cel: D:\Cel\pomiar-srednie | 
+07:17:39.628 cisza po 4523 ms
+07:17:57.229 WYNIK {"op":"przeniesienie-na-inny-dysk","dane":"srednie","dysk":"C→D","plikow":1000,"bajtow":2000000000,"proba":2,"zimno":false,"ms":16096,"koniec
+> bez-zrzutu   [0.0 s]

@@ -1,0 +1,10 @@
+2027-01-01T11:54:32.175Z INFO start 1.1.4, proces 7896
+2027-01-01T11:54:34.520Z INFO naraz: 8
+2027-01-01T11:54:36.118Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T11:54:36.263Z INFO naraz: 32
+2027-01-01T11:54:36.287Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-01T11:54:36.289Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-7de590c6
+2027-01-01T11:54:36.507Z INFO naraz: 32
+2027-01-01T11:54:39.344Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass24.<>c__DisplayClass26.<>c__DisplayClass28.<Put>b__22()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)
+2027-01-01T11:54:39.359Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 3bb74cf0dc674fc9996792148451d082
+2027-01-01T11:54:39.361Z WARN wpis kwarantanny 3bb74cf0dc674fc9996792148451d082: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora

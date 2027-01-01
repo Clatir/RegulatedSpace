@@ -1,0 +1,23 @@
+> limit 300  [0.0 s]
+> klik 1014 343  [0.3 s]
+> czekaj 9  [9.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 14  [14.0 s]
+> zrzut   [0.1 s]
+> ps & C:\ProgramData\dowod\procff.ps1 | ? { $_ -notmatch 'gspawn' }  [3.2 s]
+06:35:18.332 start helper.exe pid=0xce0 rodzic=rs-agent.exe
+06:35:27.838 start helper.exe pid=0x2f70 rodzic=helper.exe
+06:35:28.676 start uninstaller.exe pid=0x29c rodzic=helper.exe
+06:35:28.840 start Un_A.exe pid=0x294c rodzic=uninstaller.exe
+06:35:28.861 koniec uninstaller.exe pid=0x29c rodzic=
+06:35:28.871 koniec helper.exe pid=0x2f70 rodzic=
+06:35:28.978 koniec helper.exe pid=0xce0 rodzic=
+06:36:00.065 koniec Un_A.exe pid=0x294c rodzic=
+06:36:38.441 start helper.exe pid=0x2d88 rodzic=rs-agent.exe
+06:36:47.750 start helper.exe pid=0x2c88 rodzic=helper.exe
+06:36:48.056 start uninstaller.exe pid=0x788 rodzic=helper.exe
+06:36:48.206 start Un_A.exe pid=0x284 rodzic=uninstaller.exe
+06:36:48.220 koniec uninstaller.exe pid=0x788 rodzic=
+06:36:48.230 koniec helper.exe pid=0x2c88 rodzic=
+06:36:48.327 koniec helper.exe pid=0x2d88 rodzic=
+06:36:50.939 start msiexec.exe pid=0x33c rodzic=rs-agent.exe

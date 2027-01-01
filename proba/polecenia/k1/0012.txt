@@ -1,0 +1,3 @@
+ps Get-Process | ? {$_.Name -match 'Regul|smartscreen|consent|explorer'} | ft Name,Id,StartTime
+czekaj 3
+zrzut

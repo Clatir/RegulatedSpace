@@ -1,10 +1,21 @@
 /** „Kwarantanna”: what lies there, putting back, removal for good, the journal, and its line on „Do zrobienia”. */
+import { writeFileSync } from 'node:fs'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { launch, test } from './app'
 
 /** A picture for a look by eye, only when asked for: RS_SHOTS=<folder>. */
 const shot = async (page: Page, name: string): Promise<void> => {
   if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/${name}.png` })
+}
+/** The same view at 150%, taken by the window itself: Playwright's own picture cuts an enlarged page. */
+const shotBig = async (app: ElectronApplication, page: Page, name: string): Promise<void> => {
+  const zoom = (by: number): Promise<void> => app.evaluate(({ BrowserWindow }, z) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(z), by)
+  if (!process.env.RS_SHOTS) return
+  await zoom(1.5)
+  await page.waitForTimeout(300)
+  const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString('base64'))
+  writeFileSync(`${process.env.RS_SHOTS}/${name}-150.png`, Buffer.from(png, 'base64'))
+  await zoom(1)
 }
 
 const toasts = (page: Page): Locator => page.getByTestId('toast')
@@ -293,7 +304,22 @@ test('dziennik: co, skąd, ile miejsca, czy da się cofnąć, i dalsze strony', 
   await expect(line('lot nad jeziorem.mp4')).toContainText('tak, z kwarantanny')
   await expect(line('Wyłączono „Gwiazdozbiór')).toContainText('tak, w „Co zamula”')
   await expect(line('arkusz.xlsx')).toContainText('nie udało się')
+  const note = page.getByTestId('journal-note')
+  await expect(line('Opróżniono Kosz na dyskach C: i D:.')).toContainText(/Czyszczenie.*1,1\sGB.*nie$/)
+  await expect(line('Windows jeszcze pracował')).toContainText(/nie wiadomo.*nie$/)
+  await expect(line('Pusty folder')).toContainText(/0\sB/)
+  await expect(line('Druga gra')).toContainText('nie wiadomo, ile zniknęło')
+  await expect(line('zdjęcia z wakacji')).toContainText(/3,0\sGB.*nie wiadomo$/)
+  await line('zdjęcia z wakacji').click()
+  await expect(note).toContainText('Dysk z tą rzeczą nie jest podłączony.')
+  await shot(page, 'kwarantanna-dziennik-odlaczony')
+  await line('Stara gra').click()
+  await expect(line('Stara gra')).toContainText(/usunięto część.*76,0\sMB.*zostało 158\sMB/)
+  await expect(note).toContainText(/Zniknęło: 9\s721\splików, 76,0\sMB. W kwarantannie zostało: 20\s279\splików, 158\sMB./)
+  await shot(page, 'kwarantanna-dziennik-czesc')
+  await shotBig(app, page, 'kwarantanna-dziennik-czesc')
   await line('lot nad jeziorem.mp4').click()
+  await expect(note).toHaveCount(0)
   await shot(page, 'kwarantanna-dziennik')
   expect(await sideways(page)).toEqual([])
   await page.getByTestId('journal-restore').click()

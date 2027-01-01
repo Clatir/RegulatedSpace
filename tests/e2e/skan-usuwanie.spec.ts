@@ -237,7 +237,7 @@ test('czego nie da się usunąć: powód przy przycisku, w menu i przy ścieżce
   await page.getByTestId('menu-remove').click()
   await dialog(page).getByTestId('remove-move').click()
   await expect(dialog(page).getByTestId('remove-refused')).toContainText(FILM)
-  await expect(dialog(page).getByTestId('remove-refused')).toContainText('Plik jest otwarty w innym programie. Trzyma to program: Odtwarzacz.')
+  await expect(dialog(page).getByTestId('remove-refused')).toContainText('Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz. Trzyma to program: Odtwarzacz.')
   await shot(page, 'dysk-odmowa')
   await dialog(page).getByRole('button', { name: 'Zamknij' }).click()
 

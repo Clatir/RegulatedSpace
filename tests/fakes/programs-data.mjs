@@ -22,6 +22,7 @@
 //   RS_FAKE_UNINSTALL=stays   the uninstaller ends and the program is still on the list
 //   RS_FAKE_UNINSTALL_FAIL=<text>    the uninstaller of a program with this text in its name does not start
 //   RS_FAKE_UNINSTALL_STAYS=<text>   it ends and this one program is still on the list
+//   RS_FAKE_BROWSER=1         Google Chrome is on the list too
 //   RS_FAKE_OWN=1             RegulatedSpace is on the list itself, as after its installer
 //   RS_FAKE_CONSENT=deny      the consent window is refused
 //   RS_FAKE_CONSENT=part      the removal takes the first thing and cannot take the others: they lie in the quarantine, with the reason
@@ -101,6 +102,7 @@ export function createProgramsData(env, tell = () => undefined) {
   const full = env.RS_FAKE_PROGRAMS === '1'
   const pc = full ? computer(started) : env.RS_FAKE_PROGRAMS === 'zamula' ? slowComputer() : { entries: [], traces: { user: [], system: [] }, coverage: [] }
   if (env.RS_FAKE_OWN === '1') pc.entries.push(program('hkcu:6E75BA91-33EF-4354-9C84-99104F99902B', 'RegulatedSpace', { publisher: 'RegulatedSpace', version: '1.1.0', installedAt: ago(3) }))
+  if (env.RS_FAKE_BROWSER === '1') pc.entries.push(program('win:Google Chrome', 'Google Chrome', { publisher: 'Google LLC', version: '140.0', installedAt: ago(300), folder: 'C:\\Program Files\\Google\\Chrome\\Application' }))
   /** Path of each thing in the quarantine by its id. */
   const bin = new Map()
   /** Rises with every change of the quarantine: pages of two versions do not make one list. */
@@ -129,6 +131,12 @@ export function createProgramsData(env, tell = () => undefined) {
     note('zmiana', 'Wyłączono „Gwiazdozbiór – klient gier” z autostartu.', { at: ago(1), undo: { kind: 'zmiana', id: 'c1' } })
     note('usuniecie', 'Usunięto trwale 3 pliki.', { at: ago(1) - 60_000, files: 3, bytes: 2 * GB })
     note('odinstalowanie', 'Odinstalowano „Stary Konwerter”.', { at: ago(3) })
+    note('przeniesienie', 'Przeniesiono do kwarantanny.', { at: ago(5), path: 'E:\\Kopie\\zdjęcia z wakacji', files: 640, bytes: 3 * GB, away: true })
+    note('przeniesienie', 'Przeniesiono do kwarantanny.', { at: ago(6), path: 'C:\\Users\\Test\\Documents\\Pusty folder' })
+    note('usuniecie', 'Usuwanie przerwano w połowie.', { at: ago(7), path: 'C:\\Gry\\Stara gra', files: 9721, bytes: 76 * MB, ok: false, stayed: { files: 20_279, bytes: 158 * MB } })
+    note('usuniecie', 'Usuwanie przerwano w połowie.', { at: ago(8), path: 'C:\\Gry\\Druga gra', ok: false, stayed: null })
+    note('czyszczenie', 'Opróżniono Kosz na dyskach C: i D:.', { at: ago(9), bytes: gb(1.1) })
+    note('czyszczenie', 'Posprzątano składniki Windowsa na dysku C:. Windows jeszcze pracował.', { at: ago(10) })
     note('przeniesienie', 'Plik jest otwarty w innym programie.', { at: ago(4), path: 'C:\\Users\\Test\\Documents\\arkusz.xlsx', files: 1, bytes: 2 * MB, ok: false })
     journal.sort((a, b) => b.at - a.at)
   }
@@ -185,7 +193,7 @@ export function createProgramsData(env, tell = () => undefined) {
     version++
     const results = call.items.map((i) => {
       if ((call.keep ?? []).some((k) => i.path === k || i.path.startsWith(`${k}\\`))) return { path: i.path, code: 'odmowa', error: 'Oznaczone „nie ruszać”.' }
-      if (has(i.path, env.RS_FAKE_IN_USE)) return { path: i.path, code: 'uzywane', error: 'Plik jest otwarty w innym programie.', detail: 'Odtwarzacz' }
+      if (has(i.path, env.RS_FAKE_IN_USE)) return { path: i.path, code: 'uzywane', error: 'Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.', detail: 'Odtwarzacz' }
       if (theirs(i.path) && !consent) return { path: i.path, code: 'uprawnienia', error: 'To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.' }
       const id = `q-${randomBytes(6).toString('hex')}`
       const shared = has(i.path, env.RS_FAKE_SHARED) && { shared: true }
@@ -253,6 +261,8 @@ export function createProgramsData(env, tell = () => undefined) {
         bin.delete(id)
         note('usuniecie', 'Usunięto trwale.', { path: item.path, files: item.files, bytes: item.bytes, movedAt: item.movedAt })
       }
+      // Only what was tried has a line; what „Przerwij” came before has none.
+      if (work.stopped === null) for (const i of work.items.slice(count)) note('usuniecie', 'Nie udało się usunąć.', { path: i.path, ok: false, stayed: { files: i.files, bytes: i.bytes } })
       const [gone, stays] = [work.items.slice(0, count), work.items.slice(count)]
       work.end = { state: 'koniec', gone: gone.length, files: sum(gone, 'files'), bytes: sum(gone, 'bytes'), left: stays.map((i) => ({ id: i.id, path: i.path, error: why })) }
       if (work.stopped !== null) return no('przerwane', 'Przerwano. To, co nie zdążyło zniknąć, nadal leży w kwarantannie.')
@@ -390,5 +400,5 @@ export function createProgramsData(env, tell = () => undefined) {
     }
   }
 
-  return { agent, service, lying: () => bin.size, holds: (path) => [...bin.values()].some((i) => i.path === path) }
+  return { agent, service, note, lying: () => bin.size, holds: (path) => [...bin.values()].some((i) => i.path === path) }
 }

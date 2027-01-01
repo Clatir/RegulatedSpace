@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 160  [0.0 s]
+> ps '@echo off …  [51.4 s]
+stare ustawienia: False, stara kopia: False
+
+  x  1 tests\windows\quarantine.spec.ts:3416:1 › na całkiem pełnym dysku przeniesienie i przywrócenie mówią zdaniem, co zrobić, i niczego nie ruszają (7.2s)
+    Error: write EPIPE
+    > 185 |     super((t) => void socket.write(t))
+    Error: połączenie zamknięte: [{"re":2,"ok":true,"results":[{"path":"V:\\Pelny\\film.bin","code":"pelny","error":"Dysk V: jest całkiem pełny i nie ma na nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z ni
+ego mały plik i spróbuj jeszcze raz."},{"path":"V:\\Pelny\\drugi.bin","code":"pelny","error":"Dysk V: jest całkiem pełny i nie ma na nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj
+ jeszcze raz."}]},{"re":3,"ok":true,"results":[{"path":"V:\\Pelny\\film.bin","id":"975451cc70904e859db21dbb4e6e3be3"}]},{"re":4,"ok":true,"results":[{"path":"V:\\Pelny\\drugi.bin","code":"pelny","error":"Dysk V: jest całkiem pełny i nie ma na nim miejsca nawet
+ na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz."}]},{"re":5,"ok":true,"results":[{"id":"975451cc70904e859db21dbb4e6e3be3","code":"pelny","error":"Dysk V: jest całkiem pełny i nie ma na
+ nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz."}]},{"re":6,"ok":true,"results":[{"id":"975451cc70904e859db21dbb4e6e3be3","path":"V:\\Pelny\\film.bin"}]}]
+    > 168 |       if (this.closed || Date.now() > end) throw new Error(`${this.closed ? 'połączenie zamknięte' : 'brak odpowiedzi'}: ${JSON.stringify(this.lines.slice(-5))}`)
+  1 failed
+KONIEC 1

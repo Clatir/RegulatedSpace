@@ -1,0 +1,11 @@
+bez-zrzutu
+limit 560
+ps <<X
+$ErrorActionPreference='Continue'
+mkdir C:\rs -Force | Out-Null; cd C:\rs
+cmd /c "git clone -q -b claude/w-partia https://github.com/Clatir/RegulatedSpace.git base 2>&1"
+cd C:\rs\base; git log --oneline -1
+cmd /c "npm ci --no-audit --no-fund --loglevel=error 2>&1" | select -last 5
+cmd /c "npm run dist:win 2>&1" | select -last 12
+dir release | ft Name,Length -auto | Out-String
+X

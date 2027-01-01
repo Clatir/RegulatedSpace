@@ -1,0 +1,49 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\t1-test.txt -Encoding utf8 | Where-Object { $_ -notmatch '^::' } | Out-String -Width 260  [0.2 s]
+Running 1 test using 1 worker
+
+DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+This operation takes effect immediately (no reboot required)
+ DisableLastAccess = 0  (User Managed, Last Access Time Updates ENABLED)
+
+porównanie: 6168576 B z dysku, kopia ma 49840743 B
+  x  1 tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them (38.3s)
+
+
+
+  1) tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them › the copy is the same, and all of it came back from the disk 
+
+    Error: {"re":2,"ok":false,"code":"odmowa","error":"W folderze docelowym jest już coś o nazwie „Dużo naraz”. Program niczego nie nadpisuje."}
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 2
+    + Received  + 4
+
+      Object {
+    -   "files": 4003,
+    -   "type": "move.done",
+    +   "code": "odmowa",
+    +   "error": "W folderze docelowym jest już coś o nazwie „Dużo naraz”. Program niczego nie nadpisuje.",
+    +   "ok": false,
+    +   "re": 2,
+      }
+
+      491 |     read = fromDisk() - read
+      492 |     console.log(`porównanie: ${read} B z dysku, kopia ma ${bytes} B`)
+    > 493 |     expect(r, JSON.stringify(r)).toMatchObject({ type: 'move.done', files: 4003 })
+          |                                  ^
+      494 |     expect(read).toBeGreaterThanOrEqual(bytes)
+      495 |     same(picture(target), was, 'kopia wielu plików naraz')
+      496 |     untouched(path, before, 'oryginał się zmienił')
+        at C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:493:34
+        at C:\rs\t1\tests\windows\system-przenoszenie.spec.ts:488:3
+
+    Error Context: test-results\windows\windows-system-przenoszeni-e629f-nd-trouble-with-one-of-them\error-context.md
+
+    Error Context: test-results\windows\windows-system-przenoszeni-e629f-nd-trouble-with-one-of-them\error-context.md
+
+  1 failed
+    tests\windows\system-przenoszenie.spec.ts:464:1 › many files at once: names of one file, the reading back from the disk, and trouble with one of them 
+KONIEC 1

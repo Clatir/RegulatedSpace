@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> limit 60  [0.0 s]
+> ps [Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=[IO.File]::Open("C:\rs\out-siec5.txt","Open","Read","ReadWrite"); $r=New-Object IO.StreamReader($f …  [2.3 s]
+=== 5 ms
+W:\male\ NTFS znaki False
+rozgrzewka watkow  8: 12858 ms listy, 29 ms wynik, procesor 4672
+watkow  8: 11091 ms listy, 15 ms wynik, procesor 4703
+watkow 32: 7188 ms listy, 25 ms wynik, procesor 6500
+watkow  a: 6202 ms listy, 17 ms wynik, procesor 6063
+watkow  8: 11321 ms listy, 21 ms wynik, procesor 5203
+watkow 32: 6622 ms listy, 19 ms wynik, procesor 5688
+watkow  a: 5849 ms listy, 18 ms wynik, procesor 6406
+watkow  8: 11442 ms listy, 14 ms wynik, procesor 5141
+watkow 32: 5458 ms listy, 14 ms wynik, procesor 5375
+watkow  a: 5509 ms listy, 22 ms wynik, procesor 5469
+watkow  8: 11781 ms listy, 11 ms wynik, procesor 4672
+watkow 32: 5332 ms listy, 16 ms wynik, procesor 6141
+watkow  a: 5411 ms listy, 15 ms wynik, procesor 5609
+watkow  8: 11271 ms listy, 19 ms wynik, procesor 4922
+watkow 32: 8798 ms listy, 18 ms wynik, procesor 6016
+watkow  a: 6701 ms listy, 31 ms wynik, procesor 6063
+36211 wezlow, 2878320 B, pominietych 0, bajtow 131072000
+KONIEC

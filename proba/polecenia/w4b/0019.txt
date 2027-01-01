@@ -1,0 +1,4 @@
+bez-zrzutu
+limit 280
+ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\pomiar.ps1 zimny
+ps Get-PhysicalDisk | ft FriendlyName,MediaType,BusType -auto | Out-String

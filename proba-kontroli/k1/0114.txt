@@ -1,0 +1,18 @@
+> wroc z7  [18.3 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 762 271  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 4  [4.0 s]
+> klik 1047 260  [0.4 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan7.ps1  [3.7 s]
+D:\Duzo2: nie ma
+kwarantanny na D: nie ma
+przeniesienie | Przeniesiono do kwarantanny: Duzo2 | files 30000 bytes 245760000 ok True
+usuniecie | Usunięto trwale: Duzo2 | files 30000 bytes 245760000 ok True
+rs-admin:

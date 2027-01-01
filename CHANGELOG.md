@@ -8,6 +8,8 @@ Poprawki po kontroli programu na prawdziwych komputerach z Windows 11: program m
   przenieść, usunąć i porównać w „Duplikatach”. Prawdziwe pliki „tylko online” są chronione jak dotąd.
 - „Odinstaluj” w kolejce: Firefox i programy, których deinstalator kopiuje się na czas pracy, nie dostają już wyniku „nadal zainstalowany”, a następny
   deinstalator czeka na swoją kolej.
+- Autostart pokazuje zwykłe nazwy aplikacji ze Sklepu zamiast „ms-resource:…”.
+- „Duplikaty”: programy i rozszerzenia z ukrytych folderów profilu (na przykład `.vscode`) można zaznaczyć tylko pojedynczo.
 - Pomocnik przerwał pracę w trakcie czyszczenia albo przywracania: program sprawdza, co naprawdę trafiło do kwarantanny, podaje prawdziwą liczbę, a „Cofnij”
   przywraca wszystko. Gdy nie da się tego sprawdzić, pisze „nie wiadomo” i pokazuje, o które rzeczy chodzi.
 - Dziennik mówi, ile plików naprawdę zniknęło, a ile zostało, gdy trwałe usuwanie zostało przerwane. Pokazuje też opróżnienie Kosza i sprzątanie Windowsa.

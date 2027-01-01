@@ -1,0 +1,36 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+65480
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [0.2 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+13503
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\awaria.ps1') | Out-Null …  [0.2 s]
+1770
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.mjs') | Out-Null …  [0.2 s]
+10686
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\stara.ps1') | Out-Null …  [0.2 s]
+624
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\foldery.ps1') | Out-Null …  [0.2 s]
+635
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\prog.ps1') | Out-Null …  [0.2 s]
+580
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [0.2 s]
+11348
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 16:36:45
+> ps Set-MpPreference -DisableRealtimeMonitoring $true -EA 0 …  [33.8 s]
+setup 0
+{"scen":"grupa","dysk":"C","n":1000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":995,"cpu":953,"defender":0,"zapisy":51},"list":11,"listed":1000,"restore":{"ms":386,"cpu":297,"defender":0,"zapisy":52},"wrocilo":1000,"takie_same":1000,"purge":{"ms":183,"cpu":94,"defender":0,"zapisy":46},"usuniete":1000,"zostalo":0,"foldery":100,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":551,"p.foldery":188,"p.zajecie":223,"p.opis":20,"p.zrzut-opisu":90,"p.pieczec-wstepna":7,"p.nazwy":436,"p.zrzut-nazw":0,"p.porownanie":13,"p.pieczec":135,"p.dziennik":53,"r.zasady":4,"r.opis":5,"r.foldery":93,"r.otwarcie":24,"r.znak":41,"r.nazwy":178,"r.zrzut-nazw":0,"r.dziennik":31,"r.sprzatanie":5,"t.opis":12,"t.liczenie":6,"u.opis":9,"u.znak":34,"u.usuwanie":109,"u.zrzut":2,"u.dziennik":5,"u.sprzatanie":3}}
+
+== runda 0 dysk C 1.1.4 n 5
+{"round":0,"scen":"small","build":"base","n":5,"measure":52,"put":382,"putM":{"zapisy":45,"defender":0,"cpu":281},"putParts":[[5,382]],"list":19,"listFirst":18,"restore":86,"restoreM":{"zapisy":27,"defender":0,"cpu":31},"restoreParts":[[5,86]],"ticket":33,"purge":174,"purgeM":{"zapisy":16,"defender":0,"cpu":0}}
+== runda 0 dysk C grupa n 5
+{"scen":"grupa","dysk":"C","n":5,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":286,"cpu":141,"defender":0,"zapisy":11},"list":7,"listed":5,"restore":{"ms":26,"cpu":16,"defender":0,"zapisy":6},"wrocilo":5,"takie_same":5,"purge":{"ms":20,"cpu":0,"defender":0,"zapisy":6},"usuniete":5,"zostalo":0,"foldery":5,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":256,"p.foldery":19,"p.zajecie":8,"p.opis":7,"p.zrzut-opisu":18,"p.pieczec-wstepna":5,"p.nazwy":2,"p.zrzut-nazw":0,"p.porownanie":1,"p.pieczec":12,"p.dziennik":11,"r.zasady":1,"r.opis":0,"r.foldery":2,"r.otwarcie":1,"r.znak":8,"r.nazwy":2,"r.zrzut-nazw":0,"r.dziennik":6,"r.sprzatanie":2,"t.opis":1,"t.liczenie":1,"u.opis":0,"u.znak":9,"u.usuwanie":1,"u.zrzut":0,"u.dziennik":4,"u.sprzatanie":1}}
+
+== runda 1 dysk C grupa n 5

@@ -1,0 +1,22 @@
+> host for c in s415 s417 s419 s422; do …  [9.6 s]
+2
+2
+2
+2
+3
+2
+3
+2
+	dane            Disk      
+	zwykly          Disk      
+	dane            Disk      
+	zwykly          Disk      
+	dane            Disk      
+	zwykly          Disk      
+	dane            Disk      
+	zwykly          Disk
+> psu foreach($i in 3,4,5,6){ "172.17.0.$i : " + (Test-NetConnection 172.17.0.$i -Port 445 -WarningAction SilentlyContinue).TcpTestSucceeded }  [13.1 s]
+172.17.0.3 : True
+172.17.0.4 : True
+172.17.0.5 : True
+172.17.0.6 : True

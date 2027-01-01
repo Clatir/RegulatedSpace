@@ -1,0 +1,18 @@
+> wroc z7  [18.2 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 762 271  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 618 611  [0.4 s]
+> czekaj 3  [3.0 s]
+> klik 1047 260  [0.3 s]
+> czekaj 4  [4.0 s]
+> zrzut   [0.2 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan7.ps1  [4.0 s]
+D:\Duzo2: nie ma
+kwarantanna 7a314c3dc93a4b358a5d7f1f1fa53a8f: 10514 plikow; w srodku: content.bin item meta.json purge.json
+przeniesienie | Przeniesiono do kwarantanny: Duzo2 | files 30000 bytes 245760000 ok True
+usuniecie | Usunięto tylko część, reszta została w kwarantannie: Duzo2 | files 30000 bytes 245760000 ok False
+rs-admin:

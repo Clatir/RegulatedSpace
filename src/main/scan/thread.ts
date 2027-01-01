@@ -60,13 +60,3 @@ export function startEngine(o: { file: string; dir: string; keep: () => string[]
     }
   }
 }
-
-/** The newest scan of the disk of Windows: the other disks may be gone by now. Whoever asks for it next hears what is wrong with it. */
-export async function openWindowsDisk(engine: Pick<RemoteEngine, 'list' | 'overview'>): Promise<void> {
-  try {
-    const last = (await engine.list()).find((s) => s.volume.system)
-    if (last) await engine.overview(last.id)
-  } catch {
-    // Nobody has asked yet.
-  }
-}

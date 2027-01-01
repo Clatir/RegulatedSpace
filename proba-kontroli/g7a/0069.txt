@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Process TiWorker,MsMpEng -ea 0 | ft Name,Id,CPU | Out-String; (Get-MpComputerStatus).AntivirusSignatureLastUpdated; (Get-MpComputerStatus).AMEngineVersion  [6.5 s]
+
+Name       Id       CPU
+----       --       ---
+MsMpEng  5176 166,09375
+TiWorker 8584  467,0625
+
+
+
+
+piątek, 1 stycznia 2027 09:47:47
+1.1.26110.12

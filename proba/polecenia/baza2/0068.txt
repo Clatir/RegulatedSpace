@@ -1,0 +1,29 @@
+bez-zrzutu
+limit 260
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 200 <<'XPS'
+$dl = "$env:USERPROFILE\Downloads"
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+foreach ($p in @('https://www.7-zip.org/a/7z2409-x64.exe','7z2409-x64.exe','2025-11-03'),@('https://nodejs.org/dist/v22.12.0/node-v22.12.0-x64.msi','node-v22.12.0-x64.msi','2025-12-12'),@('https://nodejs.org/dist/v22.12.0/node-v22.12.0-win-x64.zip','node-v22.12.0-win-x64.zip','2026-04-20'),@('https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.7/npp.8.7.Installer.x64.exe','npp.8.7.Installer.x64.exe','2026-12-20')) {
+  Invoke-WebRequest $p[0] -OutFile "$dl\$($p[1])" -UseBasicParsing
+  $f = Get-Item "$dl\$($p[1])"; $f.CreationTime = $f.LastWriteTime = $f.LastAccessTime = [datetime]$p[2]
+}
+Copy-Item "$dl\node-v22.12.0-x64.msi" "$dl\node-v22.12.0-x64 (1).msi"
+Copy-Item "$env:USERPROFILE\Pictures\2024-Mazury\IMG_00[1-4]*.jpg" $dl
+Copy-Item "$env:USERPROFILE\Videos\Nagranie-ekranu.mp4" "D:\Archiwum\do kosza.mp4"
+Copy-Item "$env:USERPROFILE\Videos\Nagranie-ekranu.mp4" "$dl\film do kosza.mp4"
+$sh = New-Object -ComObject Shell.Application
+Add-Type -AssemblyName Microsoft.VisualBasic
+foreach ($x in (Get-ChildItem $dl\IMG_*.jpg) + (Get-Item "D:\Archiwum\do kosza.mp4", "$dl\film do kosza.mp4")) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($x.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin') }
+"kosz: $($sh.Namespace(10).Items().Count)"
+$g = (Get-ChildItem 'C:\Program Files\GIMP 3\bin\gimp-3*.exe' | select -First 1).FullName
+Start-Process $g "`"$env:USERPROFILE\Pictures\2024-Mazury\IMG_0005.jpg`""
+Start-Process "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe" "`"$env:USERPROFILE\Kod\RegulatedSpace`"" -ErrorAction Continue
+Start-Process 'C:\Program Files\Audacity\Audacity.exe'
+Start-Process 'C:\Program Files\qBittorrent\qbittorrent.exe'
+Start-Process (Get-ChildItem "$env:USERPROFILE\Documents\PDF\*.pdf")[0].FullName
+Start-Process mspaint "`"$env:USERPROFILE\Pictures\2024-Mazury\IMG_0006.jpg`""
+Get-ChildItem $dl | ft Name,Length,LastWriteTime -a
+
+XPS
+XHOST

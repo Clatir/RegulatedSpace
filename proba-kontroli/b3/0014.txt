@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+11337
+> ps $env:N='500'
+$env:STAT='1'
+node C:\rs\bench.mjs 1 'small' base=C:\rs\base\build\helper mine=C:\rs\m1\build\helper 2>&1 | Out-String -Width 2000  [39.0 s]
+IO put/szt base small {"UserFileWrites":4.05,"UserDiskWrites":1.91,"MetaDataWrites":2.1,"MetaDataDiskWrites":2.23,"MftWrites":2.06,"BitmapWrites":0.04,"UserIndexWrites":0.06,"LogFileWrites":6.55}
+IO restore/szt base small {"UserFileWrites":1.65,"UserDiskWrites":0.67,"MetaDataWrites":1.11,"MetaDataDiskWrites":1.25,"MftWrites":1,"BitmapWrites":0.11,"UserIndexWrites":0.05,"LogFileWrites":2}
+IO purge/szt base small {"MetaDataDiskWrites":0.03,"LogFileWrites":0.03}
+{"round":0,"scen":"small","build":"base","n":500,"measure":112,"put":7375,"putParts":[[40,814],[80,1209],[132,1865],[142,1943],[106,1545]],"list":158,"listFirst":158,"restore":2362,"restoreParts":[[40,218],[80,365],[160,741],[200,904],[20,134]],"ticket":77,"purge":1171}
+IO put/szt mine small {"UserFileWrites":4.16,"UserDiskWrites":1.92,"MetaDataWrites":2.29,"MetaDataDiskWrites":2.46,"MftWrites":2.12,"BitmapWrites":0.15,"UserIndexWrites":0.07,"LogFileWrites":3.59}
+IO restore/szt mine small {"UserFileWrites":1.22,"UserDiskWrites":0.25,"MetaDataWrites":1.09,"MetaDataDiskWrites":1.25,"MftWrites":1.01,"BitmapWrites":0.08,"UserIndexWrites":0.07,"LogFileWrites":1.78}
+IO purge/szt mine small {"UserFileWrites":0.73,"MetaDataDiskWrites":0.06,"LogFileWrites":0.04}
+{"round":0,"scen":"small","build":"mine","n":500,"measure":120,"put":7028,"putParts":[[40,714],[80,1163],[138,1848],[149,1978],[93,1324]],"list":166,"listFirst":166,"restore":3184,"restoreParts":[[40,330],[80,503],[160,971],[200,1212],[20,168]],"ticket":75,"purge":1151}

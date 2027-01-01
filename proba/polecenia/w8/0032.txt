@@ -1,0 +1,10 @@
+bez-zrzutu
+limit 110
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Potok.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICBeKN2sCA1BvdG9rLmNzAJ1V30/cOBB+56+Yi3RqUvZCFtHeiSxUQOFa6egillMfCg/eZLKxyNqp7dzugvq/34zzgy3HAzoeNvZ4/M3MN5+HvT2otdP3Ma4RJkY3KrfHMCl0laMBXUAlzAKhkBWS/RBmn05+23/3nk+0au0gCke+QmlXojkEgyKnXQ4ZoTnMQSpwjVEj0AbIBRSuHdQSM2x9VyWjuFJaj0mf7uZOY6VawGxjHS5T2N7FH6VYKG2dzOyzk8/TZ4a/pPr+zDTDrDHSbeIzs6mdXhhRl5tnPjclZ0eG+EbYe5vu1M28khlYJygqZJWwFq6YPHjcgd5snWGMqcKwWxYjmGtdgSgJbkRsOJhXOruP4LELGF4QATNH4ZZg4YgIWsGTKSQA3l3qHONpjardnmQZWhtfe1DvXQqDfv+VSsMRjFv7tHZSK0s1f29QOSmqWSZUFPXBqaXcUVuKLnRrOFOLMOIc5xuH3+6gP/VbX8AdFfZfY0pc8J8sIPzF18wgXLVKu1aHoaJ7be6hGEEy6hiJ4BiSiFOJb4xQttBmeconnReVrpqqonWUwo8uEFYW+wgvww5xVYs/1OQ0XZinwA2eEMBxq80jb4ivGxWGERwd95hOb+eavjJP5TlaO8KwTeVST5pIPaFOUx1DJT/hXUglqm1QxjLILwlOpTvT6h809PDiGz3zQgv5+idhy6jH/FmwTNClkKrTJZW/ZiqGXcHS+ygNZk6bTfwnOlaPDdffxtTp4G08lyqI6DHcY7hPX31ijNiEFK1jc7kthjFMJrCf3KWvldnM6XolXFb6JzDs4pkTxn3BFQciXiDkOiS5JCl9JjBOEl7t7r6om6WnjmYAqoUrt9tCBFpdYewfC40IDAMrlgJsQz8PUIslTSgJAexCOE4O/ojf/f4e9kgK55WoLeZEgKOnhJmmkRk9dSFIgojuBHB5umeDQadD6qZN3VDqtI2vhLFIHCd33F6ugjxREA2hnxoZTWKeoMQYUfwIzjT0tAvBov+x5dwNm1Kv2NvAr7APRxQJPgxXg3FAfazb34OARHL4dEaG4XAcMPSjf8IcfxgVV0bz0IGaaujWbX9Cbmhn8YbPqtBhcHZ4e2vs7a0S5oH/wzD4g1wqHTD835ZmFlbV+ZqmsUPC9GWN4BpzL0NCUrkw+bRxdcPPkoun1CKo469CugttztfSsTL8EOChW1iictQjdSqM+qEEr5LZFg7xSV9m8k39xm957en7AActOtE4xHlBVp5C8m4rJ2EcQpBJrCtas1IYk/XildaPfs+fzyHqtEvaG+P/VGA/N5J2MvwLwctGnPUHAAA=')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Potok.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Potok.cs').Length
+XX
+ps <<XX
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /r:System.Core.dll /out:C:\rs\potok.exe C:\rs\Potok.cs
+C:\rs\potok.exe 5 D:\pary\duze | Group-Object { ($_ -split ' ')[0..1] -join ' ' } | % { $v=$_.Group | % { if($_ -match ' (\d+) MB/s'){ [int]$Matches[1] } } | sort; "$($_.Name): $($v -join ' ')" }
+XX

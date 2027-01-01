@@ -1,0 +1,42 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Grupa.cs') | Out-Null …  [0.2 s]
+50814
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\buduj.ps1') | Out-Null …  [0.2 s]
+907
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\sys.ps1') | Out-Null …  [0.2 s]
+825
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\naprzemian.ps1') | Out-Null …  [0.2 s]
+544
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench.mjs') | Out-Null …  [0.2 s]
+13258
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna.mjs') | Out-Null …  [0.2 s]
+11192
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\buduj.ps1 2>&1 | Out-String -Width 300  [0.8 s]
+piątek, 1 stycznia 2027 11:29:52
+> ps & C:\rs\sys.ps1 "C:\rs\proto\grupa.exe fakty C:\gt 5" …  [130.1 s]
+zamknięte 0 | Installed 23 ms, cpu 31, def 0 | Services 25 ms, cpu 31, def 0 | Tasks 189 ms, cpu 16, def 0 | Running 7 ms, cpu 0, def 0 | razem 179; programy 75 usługi 27 zadania 7 procesy 20
+zamknięte 0 | Installed 13 ms, cpu 16, def 0 | Services 17 ms, cpu 16, def 0 | Tasks 183 ms, cpu 16, def 0 | Running 4 ms, cpu 0, def 0 | razem 204; programy 75 usługi 27 zadania 7 procesy 20
+zamknięte 0 | Installed 18 ms, cpu 16, def 0 | Services 23 ms, cpu 31, def 0 | Tasks 169 ms, cpu 78, def 0 | Running 5 ms, cpu 0, def 0 | razem 176; programy 75 usługi 27 zadania 7 procesy 20
+zamknięte 0 | Installed 13 ms, cpu 16, def 0 | Services 17 ms, cpu 16, def 0 | Tasks 0 ms, cpu 0, def 0 | Running 4 ms, cpu 0, def 0 | razem 26; programy 75 usługi 27 zadania 7 procesy 20
+zamknięte 0 | Installed 13 ms, cpu 16, def 0 | Services 17 ms, cpu 16, def 0 | Tasks 0 ms, cpu 0, def 0 | Running 4 ms, cpu 0, def 0 | razem 27; programy 75 usługi 27 zadania 7 procesy 20
+
+dziennik C: 19999 KB, 236191 zmian w 250.8 ms (cpu 0), cały dziennik 33 MB
+dziennik C: 19999 KB, 236192 zmian w 11.8 ms (cpu 0), cały dziennik 33 MB
+dziennik C: 19999 KB, 236192 zmian w 11.2 ms (cpu 16), cały dziennik 33 MB
+
+dziennik C: 499 KB, 6153 zmian w 0.8 ms (cpu 0), cały dziennik 33 MB
+dziennik C: 499 KB, 6154 zmian w 0.4 ms (cpu 0), cały dziennik 33 MB
+dziennik C: 499 KB, 6154 zmian w 0.6 ms (cpu 0), cały dziennik 33 MB
+
+{"scen":"grupa","dysk":"D","n":10000,"part":1000,"watki":1,"own":0,"batch":8,"put":{"ms":6090,"cpu":2734,"defender":0,"zapisy":4252},"list":45,"listed":10000,"restore":{"ms":1109,"cpu":1000,"defender":0,"zapisy":132},"wrocilo":10000,"takie_same":10000,"purge":{"ms":761,"cpu":750,"defender":0,"zapisy":83},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1045,"p.foldery":34,"p.zajecie":1756,"p.opis":46,"p.zrzut-opisu":29,"p.pieczec-wstepna":8,"p.nazwy":1097,"p.zrzut-nazw":384,"p.porownanie":305,"p.pieczec":9610,"p.dziennik":233,"r.zasady":8,"r.opis":26,"r.foldery":367,"r.otwarcie":137,"r.znak":10,"r.nazwy":470,"r.zrzut-nazw":3,"r.dziennik":77,"r.sprzatanie":8,"t.opis":60,"t.liczenie":53,"u.opis":55,"u.znak":3,"u.usuwanie":572,"u.zrzut":2,"u.dziennik":8,"u.sprzatanie":5}}
+
+{"scen":"grupa","dysk":"D","n":10000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":2412,"cpu":2391,"defender":0,"zapisy":158},"list":61,"listed":10000,"restore":{"ms":1149,"cpu":1047,"defender":0,"zapisy":153},"wrocilo":10000,"takie_same":10000,"purge":{"ms":766,"cpu":750,"defender":0,"zapisy":100},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1093,"p.foldery":30,"p.zajecie":1818,"p.opis":49,"p.zrzut-opisu":25,"p.pieczec-wstepna":9,"p.nazwy":912,"p.zrzut-nazw":17,"p.porownanie":110,"p.pieczec":283,"p.dziennik":152,"r.zasady":8,"r.opis":30,"r.foldery":385,"r.otwarcie":130,"r.znak":39,"r.nazwy":468,"r.zrzut-nazw":3,"r.dziennik":75,"r.sprzatanie":8,"t.opis":66,"t.liczenie":56,"u.opis":60,"u.znak":3,"u.usuwanie":562,"u.zrzut":2,"u.dziennik":9,"u.sprzatanie":5}}
+
+{"scen":"grupa","dysk":"C","n":10000,"part":1000,"watki":1,"own":0,"batch":8,"put":{"ms":12581,"cpu":4672,"defender":0,"zapisy":4794},"list":80,"listed":10000,"restore":{"ms":4496,"cpu":2672,"defender":0,"zapisy":606},"wrocilo":10000,"takie_same":10000,"purge":{"ms":1745,"cpu":1484,"defender":0,"zapisy":111},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1236,"p.foldery":267,"p.zajecie":2367,"p.opis":54,"p.zrzut-opisu":227,"p.pieczec-wstepna":9,"p.nazwy":9242,"p.zrzut-nazw":79,"p.porownanie":305,"p.pieczec":13586,"p.dziennik":161,"r.zasady":10,"r.opis":29,"r.foldery":401,"r.otwarcie":234,"r.znak":239,"r.nazwy":3436,"r.zrzut-nazw":1,"r.dziennik":129,"r.sprzatanie":13,"t.opis":86,"t.liczenie":58,"u.opis":65,"u.znak":143,"u.usuwanie":1368,"u.zrzut":3,"u.dziennik":9,"u.sprzatanie":10}}
+
+{"scen":"grupa","dysk":"C","n":10000,"part":1000,"watki":1,"own":0,"batch":0,"put":{"ms":8742,"cpu":4203,"defender":0,"zapisy":1150},"list":71,"listed":10000,"restore":{"ms":3805,"cpu":2719,"defender":0,"zapisy":517},"wrocilo":10000,"takie_same":10000,"purge":{"ms":1821,"cpu":1422,"defender":0,"zapisy":113},"usuniete":10000,"zostalo":0,"ponowne":0,"krotkie":0,"czesci":{"p.kto-uzywa":1057,"p.foldery":1197,"p.zajecie":2310,"p.opis":59,"p.zrzut-opisu":241,"p.pieczec-wstepna":9,"p.nazwy":9222,"p.zrzut-nazw":2,"p.porownanie":120,"p.pieczec":1225,"p.dziennik":220,"r.zasady":8,"r.opis":28,"r.foldery":373,"r.otwarcie":267,"r.znak":184,"r.nazwy":2838,"r.zrzut-nazw":1,"r.dziennik":90,"r.sprzatanie":12,"t.opis":66,"t.liczenie":61,"u.opis":63,"u.znak":137,"u.usuwanie":1467,"u.zrzut":5,"u.dziennik":10,"u.sprzatanie":8}}
+> ps $env:N=10000; $env:PLACE='D:\rs-b'; $env:OUT='C:\rs\wyniki.jsonl'; cmd /c "node C:\rs\pelna.mjs C:\rs\base\build\helper 2>&1"  [41.4 s]
+pusta {"put":201,"lista":144,"strona1":144,"dziennik":44,"powrot":11,"lista_po":2,"ile":1,"KB":0,"kopia_ms":0}
+pelna 10000 {"put":42,"lista":1412,"strona1":1341,"dziennik":63,"powrot":9,"lista_po":1424,"ile":10001,"KB":1654,"kopia_ms":15}
+oproznienie 1493 + 3951

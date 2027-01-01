@@ -1,0 +1,9 @@
+klik 762 271
+czekaj 6
+klik 618 611
+czekaj 0.5
+ps $p=gcim Win32_Process -filter "Name='rs-admin.exe'"; $p | % { "rs-admin $($_.ProcessId) $($_.CommandLine)"; Stop-Process -Id $_.ProcessId -Force }; sleep 1; & C:\ProgramData\dowod\ile.ps1
+czekaj 3
+spokoj 60
+zrzut
+ps & C:\ProgramData\dowod\ile.ps1

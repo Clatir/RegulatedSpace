@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\kg-test.txt -Encoding UTF8 | ? { $_ -match '^  +(ok|x|-) |passed|failed|KONIEC|przerwania|zabita|czas:|dowiązanie' } | Out-String -Width 400
+Get-Content C:\rs\kg-test.txt -Encoding UTF8 | ? { $_ -match '^::error' } | % { $_.Replace('%0A',"`n").Replace('%3A',':').Replace('%2C',',') } | Out-String -Width 2500
+XX

@@ -1,0 +1,17 @@
+klik 1341 307
+czekaj 3
+ps <<X
+$p='G:\Otwarte'; mkdir $p,"$p\a","$p\b" -force | out-null
+1..20 | %{ [IO.File]::WriteAllBytes("$p\a\plik $_.dat",(New-Object byte[] 50000)); [IO.File]::WriteAllBytes("$p\b\plik $_.dat",(New-Object byte[] 50000)) }
+Set-Content "$p\b\otwarty.txt" 'tresc'
+# very long path and odd names
+$d='\\?\G:\Dlugie'; for($i=0;$i -lt 6;$i++){ $d+='\'+('bardzo dluga nazwa folderu z polskimi znakami zolw '*3).Trim()+$i; [IO.Directory]::CreateDirectory($d) | out-null }
+[IO.File]::WriteAllText("$d\gleboko.txt",'tekst'); "dlugosc $($d.Length)"
+[IO.Directory]::CreateDirectory('\\?\G:\Dziwne\con') | out-null; [IO.File]::WriteAllText('\\?\G:\Dziwne\con\nul.txt','x'); [IO.File]::WriteAllText('\\?\G:\Dziwne\kropka.','x'); [IO.File]::WriteAllText('\\?\G:\Dziwne\spacja ','x'); [IO.File]::WriteAllText("\\?\G:\Dziwne\emoji $([char]0xD83D)$([char]0xDE00) $([char]0x202E)txt.exe",'x')
+Start-Process powershell '-NoProfile -Command $f=[IO.File]::Open(''G:\Otwarte\b\otwarty.txt'',''Open'',''ReadWrite'',''None''); sleep 400' -WindowStyle Hidden
+& C:\ProgramData\dowod\odcisk.ps1 G:\Otwarte C:\ProgramData\dowod\otw.txt
+X
+klik 1067 106
+czekaj 5
+klik 232 356
+czekaj 2

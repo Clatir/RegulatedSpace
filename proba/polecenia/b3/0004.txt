@@ -1,0 +1,13 @@
+bez-zrzutu
+limit 900
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\Flush2.cs') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICIQLN2sCA0ZsdXNoMi5jcwC9Vl1v2zYUfc+vuBMwQIJYVfaWtI2jDm2Tbh3qrqgLFJhrDLRE2ZwlUhXp+iPwf98lRTuS47TDHvZgQ7wi7z3n3A9qqbiYwWijNCsHsGytomtOZ0IqzVN19ObNH0eGD0uhecmiN0KzWlYjVn/lKTs+9nFeM5qhYW8f8rSWSuY6+sTFT/1oRHP2GxVZgUfPlKYYGtKCKgXv4fYMYHxdFG/KStba94TOiiLCnxdMwO1lawwvgAsN7/TrYqnmL5d5zmr1mhfsZu0b/+axiQFzAkuzNy/oTBFA8O91DZWzCgLTjWbjCXAZDDC6C6J0bbBng73B7Zomgq2aRf8ijietI18lzxCRb2KPNIpQQt6OHdzehbrz0ruYDCwXlZxkk0ddPqTh0dCI/sREkJgY7MBzX/2QxAHoeS1XYCLcrFNWaS6Fr6KPcmQ5+d7aC3D77gj5DU3nvgGibQIVaeR5kZrzV7h4DlIwJGHtmITkUW8ATbaRk7aU3NK5QGa5rK1TnsQDfuXsAx6G6EiP+aR1ys9YwWZUM98FWQxgNUfivr9IbM0VMl2wDOsvrVnJhPZrllsoQXAlAgPPXxhm+DO+o5GmWETGYnAwQ7AJBWsMADqAdfS75MLvymFi10uBiI8kGtGN7wpjNae6q1Dz4jlQRJ/J5RRLb8qUTnrsGVHLEr0dxKhxUV+dD2org/NYJVnoff5ce6Efhhg+CL2/vAGMtKxWVKdzWCWH54bZO7YyyKlf4b8LWapkFd0UtFIo1EepaTHkRcEVS6XI1GMxaEANqZ5HQ2RuVqRU6AAxhkmpjFivpFCyYNGnmmv2lqOs3m1MHj2Jd3DbI08u4yiO8blUj9VWg1+ilrd9Zw08YrVBd4/PiXHfFbfVHQb/njzq0O4bWxZ3Br8iZjGUGYteoUEzu36R4vhR0QfMqIVqjaM5rVnL1sP4eUPFn2KvTKO3TMz03JptwxkRa6aXOFTy+30xpChTAxPLnAZ2RgFkCR1j+8M1r1mqZb1xwA5rP7PzBA6l1/SWKTwkN56gkn3yM3lKehc7dGqrTid6PrBl5r2ABd1mG6gKvoAGpq6XLCCAFbDg4IWaPI3JoWdaQtpO7r617YSv7ETuTKjEZKEKF0FwkMPGadpo55IHDaiX0I9jCwkHzJRtcbDhAQKCwkIKzlL4m2VMdPH2DGK28AiefRhvj/SePbsPeI8O7ylVScV8B+pBIt7WO0mlkwo3lF0u7IzeJwRz8XDCnh5lyvqZJXnhkvaqpQ9xCXRT3ffCWegFba0eyOo3ZdKnZfpmXvFOysnsvwrn8v/vRbFKXBslLpHs3xVn9QpWaoufBwvOYEsrrjYEKolfCwd1ekEj195+oo6+r9AdK9OpRXE0RcZ9c2Hvdew42euIh8aLyUG7RoBvCY/aNmfsnDG7zRK3TrpC7uVrC29ExN1G9KPqbrXcjS2plRFEbEpbW0tySh5+sjcf7roThXA8dEOvoik27tHsDfB0917HGPZO/96gbcTY7Tv+ZAoe6vh9D9/DvbHpspfnxpTwLWy62hvPX9r3bwP6wmE+nF57Ie+E7fqx0V1WXsO25BRbWdDtaoPatzZiPMFmEjudM9zFBH4d4LpJnUfOT6eji+08dt9IbodMDggHNkXRUH5l/pcf+0kS/yIvZegJj+yXZnEp7xHYwZcwvBPSUfkVzuOGjSWDXO4V1/8Kenecvj1o1xV3F+41IkI8GTnkZ3e2O/sHgimPGOwMAAA=')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\Flush2.cs'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\Flush2.cs').Length
+XX
+ps <<XX
+cd C:\rs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:Flush2.exe Flush2.cs
+.\Flush2.exe C:\rs\ff
+'--- D:'
+.\Flush2.exe D:\ff
+XX

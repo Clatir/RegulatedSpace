@@ -1,0 +1,16 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 14 | % { $_.Substring(0, [Math]::Min(400, $_.Length)) }  [0.2 s]
+03:54:04.838 cisza po 2521 ms
+03:54:08.197 WYNIK {"op":"do-kwarantanny","dane":"osobne","dysk":"D","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":1908,"koniec":"Przeniesiono do kwarantanny: 500 pozycji, 4,1 MB. Miejsce wróci dopiero po opróżnieniu kwarantanny.Cofnij×","etapy":[[5,"bin-progress: Przenoszę do kwarantanny… ¦ okno: Usunąć zaznaczone: 500 pozycji?"],[8,"bin-progress: Przenoszę do kwarantanny: 0 z 500Prz
+03:54:10.735 cisza po 2512 ms
+03:54:15.684 cisza po 2515 ms
+03:54:18.474 WYNIK {"op":"przywroc","dane":"osobne","dysk":"D","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":1160,"koniec":"Przywrócono: 500 pozycji.×","etapy":[[4,"bin-progress: Przywracam na miejsce: 0 z 500Przerwij"],[1156,""],[1160,"dymek: Przywrócono: 500 pozycji.×"]],"pts":[[4,"bin-progress: Przywracam na miejsce: 0 z 500Przerwij"],[467,"bin-progress: Przywracam na miejsce: 120 
+03:54:22.518 cisza po 4018 ms
+03:54:27.094 Zaznaczone: 500 pozycji · na dysku 4,1 MB · 500 plików
+03:54:33.103 cisza po 2514 ms
+03:54:35.153 WYNIK {"op":"oproznij-kwarantanne","dane":"osobne","dysk":"D","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":478,"koniec":"Usunięto trwale: 500 plików, 4,1 MB.×","etapy":[[2,"bin-progress: Liczę, co zniknie… ¦ okno: Trwałe usuwanie"],[6,"bin-progress: Liczę, co zniknie: 0 z 500Przerwij ¦ okno: Trwałe usuwanie"],[98,"bin-progress: Czekam na odpowiedź w oknie zgody Windowsa…
+03:54:38.057 cisza po 2519 ms
+03:54:42.684 Zaznaczone: 500 pozycji · na dysku 4,1 MB · 500 plików
+03:54:46.377 cisza po 2520 ms
+03:54:49.981 WYNIK {"op":"usun-trwale-z-dysku","dane":"osobne","dysk":"D","plikow":500,"bajtow":3322606,"proba":1,"zimno":false,"ms":2292,"koniec":"Usunięto trwale: 500 plików, 4,1 MB.×","etapy":[[3,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny… ¦ okno: Usunąć zaznaczone: 500 pozycji?"],[4,"bin-progress: Krok 1 z 2. Przenoszę do kwarantanny: 0 z 500Przerwij ¦ okno: Usunąć zaznaczone: 500 poz
+03:54:49.981 === resztki:500:1
+> zrzut   [0.2 s]

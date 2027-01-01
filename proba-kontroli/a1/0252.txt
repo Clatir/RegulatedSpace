@@ -1,0 +1,6 @@
+> klik 540 161  [0.3 s]
+> tekst RegulatedSpace  [0.7 s]
+> czekaj 3  [3.0 s]
+> klik 1011 315  [0.3 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]

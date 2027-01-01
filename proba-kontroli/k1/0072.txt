@@ -1,0 +1,9 @@
+> klik 500 257  [0.3 s]
+> czekaj 1  [1.0 s]
+> zrzut   [0.1 s]
+> ps "select vdisk file=C:\ProgramData\kier\zewn.vhdx","detach vdisk" | sc C:\ProgramData\kier\dp2.txt -Encoding ASCII …  [3.4 s]
+
+DiskPart successfully detached the virtual disk file.
+G: jest: False
+> czekaj 3  [3.0 s]
+> zrzut   [0.1 s]

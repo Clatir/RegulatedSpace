@@ -1,0 +1,3 @@
+klik 912 237
+czekaj 6
+zrzut

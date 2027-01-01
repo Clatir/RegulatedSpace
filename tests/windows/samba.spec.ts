@@ -8,6 +8,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import type { PutItem, PutResult, QuarantineItem } from '../../src/shared/quarantine'
 import { Agent, prepare, PROGRAMS, ROOT, run, sleep, type Line } from './tools'
 
 interface Server {
@@ -116,6 +117,8 @@ ${settings(s)}E
 printf 'nas12345\\nnas12345\\n' | smbpasswd -s -a nas`)
   await start(s)
 }
+/** The quarantine's folder on a server, as the test build names it. */
+const KEPT = '$RegulatedSpace.Quarantine.siec Test'
 /** Nobody answers and nobody hangs up. */
 const silence = (s: Server): string => linux(s, 'killall -STOP smbd')
 const speak = (s: Server): string => linux(s, 'killall -CONT smbd')
@@ -276,6 +279,25 @@ for (const s of SERVERS)
         expect(readFileSync(`${BACK}\\jeden plik.bin`).equals(readFileSync(file))).toBe(true)
         expect(seconds(`${BACK}\\jeden plik.bin`)).toBe(1_234_567_890)
         // The original on the server is for the quarantine to take.
+        expect(behind(s, share, 'Album')).toEqual(listed)
+      })
+      // The same pattern elsewhere: the server changes a name inside folders that the program holds open.
+      await test.step('kwarantanna na serwerze i z powrotem', async () => {
+        const ask = async (cmd: string, args: Record<string, unknown>): Promise<Line> => {
+          const r = await agent.ask(cmd, args, MINUTE)
+          expect(r, `${cmd}: ${JSON.stringify(r)}`).toMatchObject({ ok: true })
+          return r
+        }
+        const paths = [`${LETTER}\\Album`, `${LETTER}\\jeden plik.bin`]
+        const items = ((await ask('files.measure', { paths })).items as PutItem[]).map(({ path, bytes, files, stamp }) => ({ path, record: 0, seq: 0, bytes, files, stamp }))
+        const put = (await ask('net.put', { items, reason: 'Test', keep: [] })).results as PutResult[]
+        expect(put, JSON.stringify(put)).toEqual(paths.map((path) => ({ path, id: expect.any(String) })))
+        const ids = put.map((i) => i.id!)
+        expect(linux(s, `cd /dane/${share}; ls -A`)).toBe(KEPT)
+        expect(behind(s, share, `\\${KEPT}/${ids[0]!.slice(5)}/item`)).toEqual(listed)
+        expect(((await ask('net.list', { offset: 0 })).items as QuarantineItem[]).map((i) => i.path).sort()).toEqual(paths)
+        expect((await ask('net.restore', { ids })).results).toEqual(ids.map((id, i) => ({ id, path: paths[i] })))
+        expect(linux(s, `cd /dane/${share}; ls -A`).split('\n')).toEqual(['Album', 'jeden plik.bin'])
         expect(behind(s, share, 'Album')).toEqual(listed)
       })
       expect(leftovers(s, share)).toEqual([])

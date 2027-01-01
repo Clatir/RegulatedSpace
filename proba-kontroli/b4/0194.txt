@@ -1,0 +1,4 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 2 | % { $_.Substring(0, [Math]::Min(150, $_.Length)) }  [0.2 s]
+07:46:12.421 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":2,"zimno":false,"ms":1860,"koniec"
+07:46:12.422 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.81,7
+> bez-zrzutu   [0.0 s]

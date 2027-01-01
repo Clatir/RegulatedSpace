@@ -1,0 +1,12 @@
+> ps gc C:\pomiar\bieg.log -Encoding UTF8 -Tail 10 | % { $_.Substring(0, [Math]::Min(200, $_.Length)) }  [0.8 s]
+04:43:42.398 Zaznaczone: 5 000 pozycji · na dysku 40,8 MB · 5 000 plików
+04:43:46.145 cisza po 2507 ms
+04:44:02.504 WYNIK {"op":"usun-trwale-z-dysku","dane":"osobne","dysk":"D","plikow":5000,"bajtow":33298844,"proba":3,"zimno":false,"ms":15033,"koniec":"Usunięto trwale: 5 000 plików, 40,8 MB.×","etapy"
+04:44:02.504 === temp:10000:2:ct
+04:44:12.991 cisza po 2527 ms
+04:44:21.967 Zaznaczone: 1 kategoria, 81,7 MB
+04:44:24.510 cisza po 2516 ms
+04:44:27.811 WYNIK {"op":"czyszczenie-liczenie","dane":"osobne","dysk":"C","plikow":10000,"bajtow":66552696,"proba":1,"zimno":false,"ms":1862,"koniec":"1","etapy":[[3,"clean-measuring: Sprawdzam na dy
+04:44:27.812 Wyczyścić 1 kategorię?Pliki tymczasoweZwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.81,7 MBMiejsca, z których to zniknie:C:\Users\runneradm
+04:44:30.348 cisza po 2510 ms
+> bez-zrzutu   [0.0 s]

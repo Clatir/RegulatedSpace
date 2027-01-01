@@ -1,0 +1,8 @@
+limit 300
+psu <<X
+$k=(Get-Date).AddMinutes(4); while((Get-Process rustup-init -ea 0) -and (Get-Date) -lt $k){ Start-Sleep 3 }
+"init dziala: $([bool](Get-Process rustup-init -ea 0))"
+& C:\Users\Test\.cargo\bin\rustc.exe --version 2>&1 | % { "$_" }
+gci C:\Users\Test\.cargo\bin -ea 0 | % { "$($_.Name) linki=$((fsutil hardlink list $_.FullName).Count) ea=$(((fsutil file queryEA $_.FullName) -match 'Total') -join '')" }
+gci C:\Users\Test\Narzedzia | % { "$($_.Name) $($_.Length) linki=$((fsutil hardlink list $_.FullName).Count) ea=$(((fsutil file queryEA $_.FullName) -match 'Total') -join '') $((Get-FileHash $_.FullName).Hash.Substring(0,12))" }
+X

@@ -1,0 +1,16 @@
+limit 300
+psu fsutil file layout 'C:\Users\Test\Documents\Chmura\tylko w chmurze.bin' | sls 'File attributes|Allocated|Stream Vdl' | % Line; '{0:x}' -f [int][IO.File]::GetAttributes('C:\Users\Test\Documents\Chmura\tylko w chmurze.bin'); fsutil file queryEA 'C:\Users\Test\Downloads\7z2409-x64.exe' | select -First 14
+klik 495 139
+czekaj 20
+klik 885 348
+czekaj 1
+klik 390 390
+tekst 7z2409
+czekaj 3
+klik 600 470
+czekaj 2
+zrzut
+klik 732 348
+czekaj 3
+zrzut
+psu '{0:x}' -f [int][IO.File]::GetAttributes('C:\Users\Test\Documents\Chmura\tylko w chmurze.bin')

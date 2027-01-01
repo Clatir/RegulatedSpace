@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan2.ps1 20500  [20.9 s]
+kwarantanna: razem 0 (stary: 0, inne: 0), numery ..
+nie ma w Temp: 0; nie ma nigdzie: 0
+czekam: do 20100, rs-service 8936
+zabite przy 20114 o 12:27:03.232
+usluga: Stopped 0

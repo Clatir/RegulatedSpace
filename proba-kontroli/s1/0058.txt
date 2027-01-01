@@ -1,0 +1,30 @@
+> klik 400 479  [0.3 s]
+> prawy 400 479  [0.3 s]
+> czekaj 2  [2.0 s]
+> klik 485 639  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 1021 191  [0.3 s]
+> czekaj 4  [4.0 s]
+> tekst N:\Pelny  [0.4 s]
+> czekaj 1  [1.0 s]
+> klawisz enter  [0.1 s]
+> czekaj 3  [3.0 s]
+> klik 614 499  [0.3 s]
+> czekaj 5  [5.0 s]
+> czekaj 2  [2.0 s]
+> zrzut   [0.1 s]
+> klik 1018 463  [0.3 s]
+> czekaj 9  [9.0 s]
+> host df -h /proba/nas/Pelny | tail -1; dd if=/dev/zero of=/proba/nas/Pelny/cudzy.bin bs=1M count=1700 2>&1 | tail -1;  df -h /proba/nas/Pelny | tail -1  [1.0 s]
+/dev/loop0      3.1G  824K  2.9G   1% /proba/nas/Pelny
+1782579200 bytes (1.8 GB, 1.7 GiB) copied, 0.976948 s, 1.8 GB/s
+/dev/loop0      3.1G  1.7G  1.2G  59% /proba/nas/Pelny
+> zrzut   [0.1 s]
+> czekaj 25  [25.0 s]
+> zrzut   [0.1 s]
+> host ls -la /proba/nas/Pelny  [0.0 s]
+total 1740828
+drwxr-xr-x 3 nas  root       4096 Jan  1 10:52 .
+drwxr-xr-x 7 nas  root       4096 Jan  1 10:51 ..
+-rw-r--r-- 1 root root 1782579200 Jan  1 10:52 cudzy.bin
+drwx------ 2 root root      16384 Jan  1 10:50 lost+found

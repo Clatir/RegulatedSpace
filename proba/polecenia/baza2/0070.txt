@@ -1,0 +1,13 @@
+bez-zrzutu
+limit 210
+host <<XHOST
+cd /opt/r && git pull -q && python3 proba/maszyna_a.py --ps 'psu' 150 <<'XPS'
+$m = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs' -Recurse -Filter *.lnk
+foreach ($n in 'GIMP*','Audacity*','Telegram*','Zoom Workplace*','Epic Games Launcher*','Greenshot','Adobe Acrobat*','7-Zip File Manager*') {
+  $x = $m | ? { $_.BaseName -like $n } | select -First 1
+  if ($x) { "$n -> $($x.FullName)"; Start-Process $x.FullName; Start-Sleep 4 } else { "$n brak" }
+}
+foreach ($u in 'https://www.allegro.pl/kategoria/elektronika','https://www.onet.pl/informacje','https://commons.wikimedia.org/wiki/Main_Page','https://www.twitch.tv','https://news.ycombinator.com','https://www.reddit.com','https://www.theverge.com','https://store.steampowered.com/?l=polish') { Start-Process chrome $u; Start-Process firefox $u; Start-Process msedge $u; Start-Sleep 5 }
+
+XPS
+XHOST

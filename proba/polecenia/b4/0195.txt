@@ -1,0 +1,4 @@
+ps <<X
+Get-Process node, narz, RegulatedSpace -ea 0 | Stop-Process -Force; "zamkniete"
+X
+bez-zrzutu

@@ -1,0 +1,19 @@
+> wroc z7  [18.3 s]
+przywrócona (zegar Windowsa stoi na chwili migawki)
+> czekaj 2  [2.0 s]
+> ps [IO.File]::WriteAllBytes('C:\ProgramData\kier\zabij7.ps1',[Convert]::FromBase64String('IyB6YWJpajcucHMxIDxtcz4gOiBlbmRzIHJzLWFkbWluIHRoaXMgbG9uZyBhZnR …  [6.1 s]
+czekam
+> klik 1315 822  [0.3 s]
+> czekaj 3  [3.0 s]
+> klik 762 271  [0.3 s]
+> czekaj 6  [6.0 s]
+> klik 618 611  [0.5 s]
+> czekaj 10  [10.0 s]
+> zrzut   [0.2 s]
+> ps gc C:\ProgramData\kier\zabij7.txt; powershell -ExecutionPolicy Bypass -File C:\ProgramData\kier\stan7.ps1  [4.6 s]
+czekam
+zabity o 02:27:16.974
+D:\Duzo2: nie ma
+kwarantanna c9c8d91f77f642359380363fbe8e5c02: 19823 plikow; w srodku: content.bin item meta.json purge.json
+przeniesienie | Przeniesiono do kwarantanny: Duzo2 | files 30000 bytes 245760000 ok True
+rs-admin:

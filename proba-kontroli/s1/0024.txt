@@ -1,0 +1,41 @@
+> klik 1018 379  [0.3 s]
+> czekaj 15  [15.0 s]
+> zrzut   [0.1 s]
+> host ls -la /proba/s415/zwykly; find /proba/s415/zwykly -not -path '*drobne/*' | head -40  [0.0 s]
+total 48844
+drwxr-xr-x+ 3 packer packer     4096 Jan  1 10:24 $RegulatedSpace.Quarantine.siec
+drwxr-xr-x  3 packer root       4096 Jan  1 10:24 .
+drwxr-xr-x  4 packer root       4096 Jan  1 10:15 ..
+-rwxr--r--+ 1 packer packer 50000003 Jan 14  2017 jeden plik.bin
+/proba/s415/zwykly
+/proba/s415/zwykly/jeden plik.bin
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/meta.json
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/pobrany.pdf
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/.ustawienia
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/drobne
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/2019
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/2019/Wakacje nad morzem
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/2019/Wakacje nad morzem/raport [kopia] & reszta (1).docx
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/2019/całkiem pusty
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/2019/PUSTY i nie
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/2019/PUSTY i nie/x.bin
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/pusty.txt
+/proba/s415/zwykly/$RegulatedSpace.Quarantine.siec/1cd36018566d460b9717b1899ebf2c6e/item/zdjęcie ąęśżźćńół.jpg
+> psu gci D:\Album -Recurse -Force -Exclude 'plik*' | select FullName,Length,CreationTime,LastWriteTime,LastAccessTime,Attributes | ft -Auto | Out-String -Width 250  [6.4 s]
+
+FullName                                                          Length  CreationTime       LastWriteTime       LastAccessTime          Attributes
+--------                                                          ------  ------------       -------------       --------------          ----------
+D:\Album\2019                                                             1.05.2016 00:00:00 27.01.2017 12:00:00 1.01.2027 11:21:12       Directory
+D:\Album\2019\całkiem pusty                                               1.05.2016 00:00:00 27.01.2017 11:00:00 1.01.2027 11:21:12       Directory
+D:\Album\2019\PUSTY i nie                                                 1.05.2016 00:00:00 27.01.2017 10:00:00 1.01.2027 11:21:12       Directory
+D:\Album\2019\PUSTY i nie\x.bin                                   65536   1.05.2016 00:00:00 27.01.2017 09:00:00 1.01.2027 11:21:12         Archive
+D:\Album\2019\Wakacje nad morzem                                          1.05.2016 00:00:00 27.01.2017 08:00:00 1.01.2027 11:21:12       Directory
+D:\Album\2019\Wakacje nad morzem\raport [kopia] & reszta (1).docx 70000   1.05.2016 00:00:00 27.01.2017 07:00:00 1.01.2027 11:21:12         Archive
+D:\Album\drobne                                                           1.05.2016 00:00:00 27.01.2017 06:00:00 1.01.2027 11:21:12       Directory
+D:\Album\.ustawienia                                              11      1.05.2016 00:00:00 27.01.2017 13:00:00 1.01.2027 11:21:12 Hidden, Archive
+D:\Album\pobrany.pdf                                              7       1.05.2016 00:00:00 14.01.2017 17:00:00 1.01.2027 11:21:12         Archive
+D:\Album\pusty.txt                                                0       1.05.2016 00:00:00 14.01.2017 16:00:00 1.01.2027 11:21:12         Archive
+D:\Album\zdjęcie ąęśżźćńół.jpg                                    3000001 1.05.2016 00:00:00 14.01.2017 15:00:00 1.01.2027 11:21:12         Archive

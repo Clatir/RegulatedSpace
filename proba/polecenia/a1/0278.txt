@@ -1,0 +1,25 @@
+limit 300
+zrzut
+ps <<X
+$d='C:\Users\Test\Documents\Mnogo'; $b=New-Object byte[] 6000
+for($i=0;$i -lt 40;$i++){ $p="$d\f$i"; [void][IO.Directory]::CreateDirectory($p); for($j=0;$j -lt 1000;$j++){ $b[0]=$i; $b[1]=$j%251; [IO.File]::WriteAllBytes("$p\p$j.dat",$b) } }
+icacls $d /setowner Test /t /q | Out-Null
+(gci $d -Recurse -File).Count; "stary: $(Test-Path C:\Users\Test\Documents\Mnostwo)"
+X
+klik 451 106
+czekaj 14
+klik 290 336 3
+tekst Mnogo
+czekaj 3
+klik 400 438
+czekaj 1
+klik 1315 822
+czekaj 4
+klik 767 271
+czekaj 9
+klik 618 611
+czekaj 1
+zrzut
+klik 1047 264
+czekaj 4
+zrzut

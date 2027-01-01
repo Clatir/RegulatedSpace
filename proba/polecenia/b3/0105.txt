@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\rs\z4-test.txt -Encoding utf8 | Where-Object { $_ -notmatch "^::" } | Select-Object -Skip 3 -First 90 | Out-String -Width 260

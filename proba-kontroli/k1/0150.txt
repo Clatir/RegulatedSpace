@@ -1,0 +1,10 @@
+> psu Get-Process chrome,firefox -EA 0 | group Name | select Name,Count | ft -auto | out-string  [5.2 s]
+
+Name    Count
+----    -----
+firefox     9
+> klik 295 93  [0.3 s]
+> tekst Google Chrome  [0.7 s]
+> czekaj 2  [2.0 s]
+> klik 400 246  [0.3 s]
+> czekaj 2  [2.0 s]

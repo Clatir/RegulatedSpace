@@ -1,0 +1,9 @@
+limit 420
+ps <<X
+$k=(Get-Date).AddMinutes(6); Start-Sleep 5; while((Get-Process Dism -ea 0) -and (Get-Date) -lt $k){ Start-Sleep 5 }
+"dism dziala: $([bool](Get-Process Dism -ea 0))  $(Get-Date -f HH:mm:ss)"
+gc C:\ProgramData\RegulatedSpace\journal\operations.jsonl | measure | % Count
+gc C:\ProgramData\RegulatedSpace\log\admin*.log -ea 0 | select -last 5
+X
+czekaj 3
+zrzut

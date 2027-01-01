@@ -1,0 +1,15 @@
+klik 1269 26
+czekaj 4
+psu @(Get-Process firefox -EA 0).Count
+klik 295 93 3
+klawisz ctrl-a
+tekst Firefox
+czekaj 2
+klik 400 246
+czekaj 2
+zrzut
+klik 242 832
+czekaj 3
+zrzut
+klik 920 267
+czekaj 12

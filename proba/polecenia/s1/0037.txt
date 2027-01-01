@@ -1,0 +1,5 @@
+host ss -K 'sport = :445' 'dst 10.1.0.51' | tail -3; echo; ss -tn 'sport = :445'; which iptables nft; rm -f /var/log/samba/log.smbd.old
+klik 1018 492
+czekaj 8
+zrzut
+host date +%T; ls -A /proba/nas/Kopie;  ss -tn 'sport = :445'

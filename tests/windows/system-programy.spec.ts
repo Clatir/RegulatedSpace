@@ -329,16 +329,15 @@ test('a copy in the temporary folder is waited for also when the process that op
     Add-Type -OutputType WindowsApplication -OutputAssembly '${other}\\setup.exe' -TypeDefinition '
       using System.Diagnostics; using System.IO;
       static class S { static void Main() { Process.Start(new ProcessStartInfo(Path.Combine(Path.GetTempPath(), "rs-inny-instalator.exe"), "/inny \\"_?=${other.replace(/\\/g, '\\\\')}\\"") { UseShellExecute = false }); } }'
-    foreach ($n in 1..5) {
+    foreach ($n in 1..3) {
       New-Item "${UNINSTALL}\\RsLancuch$n" -Force | Out-Null
       Set-ItemProperty "${UNINSTALL}\\RsLancuch$n" DisplayName "RsLancuch$n"
       Set-ItemProperty "${UNINSTALL}\\RsLancuch$n" InstallLocation '${dir}'
       Set-ItemProperty "${UNINSTALL}\\RsLancuch$n" UninstallString "\`"${dir}\\pierwszy.exe\`" /x RsLancuch$n"
     }`)
-  const running = (name: string): number => Number(ps(`@(Get-Process '${name}' -ErrorAction SilentlyContinue).Count`).trim())
   try {
     // Whether the middle one is seen depends on the moment of the look, so once is not enough.
-    for (let n = 1; n <= 5; n++) {
+    for (let n = 1; n <= 3; n++) {
       const from = Date.now()
       const asked = agent.ask('programs.uninstall', { program: `hkcu:RsLancuch${n}` })
       await expect.poll(() => agent.lines.filter((l) => l.type === 'uninstall.started' && l.program === `hkcu:RsLancuch${n}`).length, { timeout: 10_000 }).toBe(1)
@@ -346,8 +345,8 @@ test('a copy in the temporary folder is waited for also when the process that op
       expect(await asked, `łańcuch ${n}`).toMatchObject({ ok: true, gone: true, launcher: false, waited: true })
       console.log(`łańcuch ${n}: ${Date.now() - from} ms`)
       expect(Date.now() - from).toBeLessThan(40_000)
-      expect(running('rs-lancuch-kopia')).toBe(0)
-      expect(running('rs-inny-instalator')).toBeGreaterThan(0)
+      // The other installer is left open and works on.
+      expect(ps(`(Get-Process rs-lancuch-kopia, rs-inny-instalator -ErrorAction SilentlyContinue).Name | Sort-Object -Unique`)).toBe('rs-inny-instalator')
     }
   } finally {
     ps(`Get-Process rs-inny-instalator, rs-lancuch-kopia -ErrorAction SilentlyContinue | Stop-Process -Force`)

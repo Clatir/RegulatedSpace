@@ -1,0 +1,46 @@
+> bez-zrzutu   [0.0 s]
+> limit 100  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\agent.mjs') | Out-Null …  [0.2 s]
+2432
+> ps $d=(Get-ChildItem C:\rs\ud-s6\scans\*.rss.zst | sort Length -Descending)[0].FullName; $d …  [1.0 s]
+C:\rs\ud-s6\scans\9d470bc0-a967-431e-82e5-0e1f8de846e3.rss.zst
+24.24.0 4 3925880372
+
+24.24.0 4 3925880372
+
+24.24.0 4 3925880372
+
+
+[błędy] file:///C:/rs/rozpak.mjs:3
+for (let r = 0; r < 9; r++) for (const [k, c] of [['4 MB', 4 << 20], ['dokladnie', n]]) { const a = performance.now(), o = z.zstdDecompressSync(p, { chunkSize: c }); (t[k] ??= []).push(performance.now() - a); if (o.length !== n) throw new Error(o.length) }
+                                                                                                                                                                                                                                           ^
+
+Error: 149314624
+    at file:///C:/rs/rozpak.mjs:3:236
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.24.0
+file:///C:/rs/rozpak.mjs:3
+for (let r = 0; r < 9; r++) for (const [k, c] of [['4 MB', 4 << 20], ['dokladnie', n]]) { const a = performance.now(), o = z.zstdDecompressSync(p, { chunkSize: c }); (t[k] ??= []).push(performance.now() - a); if (o.length !== n) throw new Error(o.length) }
+                                                                                                                                                                                                                                           ^
+
+Error: 149314624
+    at file:///C:/rs/rozpak.mjs:3:236
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.24.0
+file:///C:/rs/rozpak.mjs:3
+for (let r = 0; r < 9; r++) for (const [k, c] of [['4 MB', 4 << 20], ['dokladnie', n]]) { const a = performance.now(), o = z.zstdDecompressSync(p, { chunkSize: c }); (t[k] ??= []).push(performance.now() - a); if (o.length !== n) throw new Error(o.length) }
+                                                                                                                                                                                                                                           ^
+
+Error: 149314624
+    at file:///C:/rs/rozpak.mjs:3:236
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.24.0

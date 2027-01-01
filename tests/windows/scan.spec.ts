@@ -95,6 +95,10 @@ const at = (v: ScanView, path: string): number => findPath(v.s, v.t, path)
 
 test('the system disk adds up with Windows, and a file kept only in the cloud stays there', async () => {
   pwsh('chmura.ps1', '-Zbuduj', '-Folder', CLOUD)
+  const extra = `${ROOT}\\z atrybutem`
+  mkdirSync(extra)
+  writeFileSync(`${extra}\\program.exe`, 'x'.repeat(5000))
+  for (const path of [extra, `${extra}\\program.exe`]) pwsh('atrybut-rozszerzony.ps1', '-Sciezka', path)
   try {
     const file = `${CLOUD}\\tylko w chmurze.bin`
     const attributes = (): number => Number(ps(`[int][IO.File]::GetAttributes('${file}')`))
@@ -110,10 +114,17 @@ test('the system disk adds up with Windows, and a file kept only in the cloud st
     expect(node).toBeGreaterThan(0)
     expect(view.row(node)).toMatchObject({ alloc: 0, size: 100 * 1024 * 1024 })
     expect(view.s.flags[node]! & F.CLOUD).toBeTruthy()
+    expect(view.s.flags[node]! & F.RECALL).toBeTruthy()
     expect(attributes()).toBe(before)
+    // Windows gives an extended attribute to every program it has checked; that is no cloud.
+    for (const path of [extra, `${extra}\\program.exe`]) {
+      expect(at(view, path), path).toBeGreaterThan(0)
+      expect(view.s.flags[at(view, path)]! & (F.CLOUD | F.RECALL), path).toBe(0)
+    }
     expect(agent.lines.filter((l) => l.type === 'scan.progress').length).toBeGreaterThan(3)
   } finally {
     pwsh('chmura.ps1', '-Sprzatnij', '-Folder', CLOUD)
+    rmSync(extra, { recursive: true, force: true })
   }
 })
 

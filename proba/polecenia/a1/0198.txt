@@ -1,0 +1,9 @@
+klik 492 411
+czekaj 4
+zrzut
+klik 823 412
+czekaj 1
+klik 290 454 3
+tekst Mozilla
+czekaj 3
+zrzut

@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\ab.jsonl -Encoding UTF8 -EA 0 | Out-String -Width 8000; "STAN " + (Get-Content C:\rs\ab.txt -Encoding UTF8 -Tail 1 -EA 0).Substring(0,40)  [8.9 s]
+{"t":"2027-01-02T08:11:24.614Z","round":0,"scen":"small","build":"p114","n":10000,"measure":3247,"put":157887,"putM":{"zapisy":62557,"defender":406578,"cpu":138078},"putParts":[[40,1073],[75,1132],[132,1806],[146,1867],[156,2047],[152,2232],[136,1995],[136,1976],[138,2057],[134,2888],[93,2055],[91,2216]],"list":4752,"listFirst":4532,"since":3260,"sinceIsDiff":false,"restore":66377,"restoreM":{"zapisy":39815,"defender":-648391,"cpu":68641},"restoreParts":[[40,380],[80,697],[160,1076],[200,1411],[200,1353],[200,1351],[200,1528],[200,1318],[200,1422],[200,1401],[200,1516],[200,1492]],"put2":168680,"ticket":12632,"purge":60047,"oproznienie":72678,"trwale":241359,"purgeM":{"zapisy":16993,"defender":116218,"cpu":22375}}
+
+STAN {"round":0,"scen":"small","build":"p114"

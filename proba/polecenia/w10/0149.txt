@@ -1,0 +1,8 @@
+bez-zrzutu
+ps <<XX
+cd C:\rs\kg; Get-ChildItem wyniki | % { "$($_.Name) $($_.Length) $($_.LastWriteTime.ToString('HH:mm:ss'))" }
+$f=Get-ChildItem wyniki\grupa-*-service.log | sort LastWriteTime | select -First 1; "== $($f.Name)"; Get-Content $f.FullName -Encoding UTF8 -Tail 45 | Out-String -Width 400
+"== maszyna"; "start: $((gcim Win32_OperatingSystem).LastBootUpTime.ToString('s')), teraz $(Get-Date -Format s), $((gcim Win32_Processor).Name) x $env:NUMBER_OF_PROCESSORS, $((gcim Win32_OperatingSystem).Caption)"
+"Defender: $((Get-MpComputerStatus).RealTimeProtectionEnabled)"; Get-Process | sort CPU -Descending | select -First 12 Name,Id,CPU,StartTime | Out-String -Width 200
+Get-Content C:\rs\kg-test.txt -Encoding UTF8 -Tail 2 | % { $_.Substring(0,[Math]::Min(200,$_.Length)) }
+XX

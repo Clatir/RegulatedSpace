@@ -1,9 +1,9 @@
-2027-01-02T06:10:29.710Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2027-01-02T06:10:41.985Z ERROR 32: opis z wiersza poleceń
-2027-01-02T06:10:43.399Z INFO bilet deb9dca1d7c6446481129670104553ba, rodzaj take
-2027-01-02T06:10:46.625Z INFO bilet 891f19946efd4607bc8e604b55d38881, rodzaj take
-2027-01-02T06:10:49.738Z INFO bilet 8be3751b6c3c42858ca77e75836fe93a, rodzaj take
-2027-01-02T06:10:54.171Z INFO bilet 3442f6eac275449fa2f594b50a849b3f, rodzaj take
-2027-01-02T06:11:01.229Z INFO bilet c7518b8d2542495b9ec93c0732c5ce4e, rodzaj take
-2027-01-02T06:11:06.747Z INFO bilet 7c4ade8665ae4c37bd0065de465b8b7c, rodzaj take
-2027-01-02T06:11:12.227Z INFO bilet b7879e82d29040278ce6e1a735f5b358, rodzaj take
+2027-01-02T06:26:21.020Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2027-01-02T06:26:33.313Z ERROR 32: opis z wiersza poleceń
+2027-01-02T06:26:34.754Z INFO bilet 4e3b1170c4764ab2854965219d958837, rodzaj take
+2027-01-02T06:26:37.865Z INFO bilet 5996bfd30c694ff9872ad0432861d493, rodzaj take
+2027-01-02T06:26:40.999Z INFO bilet 8ed301eaed5642608a8f841dbfc39569, rodzaj take
+2027-01-02T06:26:45.439Z INFO bilet 18ac277629c94b5b89712a08184eab8d, rodzaj take
+2027-01-02T06:26:52.740Z INFO bilet 0fdcd323264c454a97dd304ea68aae5f, rodzaj take
+2027-01-02T06:26:58.303Z INFO bilet f34a17b7afbd45b198aeba7cc91bd471, rodzaj take
+2027-01-02T06:27:03.906Z INFO bilet ca2eb7f9663444399df2aec9f5d38801, rodzaj take

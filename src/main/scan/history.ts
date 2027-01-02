@@ -1,8 +1,11 @@
-/** The scans kept on the disk (docs/kontrakty.md 4): `<id>.rss.gz` and its summary `<id>.json`. Runs in the scan thread. */
-import { mkdirSync, promises, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+/**
+ * The scans kept on the disk (docs/kontrakty.md 4): `<id>.rss.zst` and its summary `<id>.json`. Versions before 1.2 packed them as
+ * `<id>.rss.gz`; those stay and open as before. Runs in the scan thread.
+ */
+import { existsSync, mkdirSync, promises, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { gunzipSync, gzip } from 'node:zlib'
+import { constants, gunzipSync, zstdCompress, zstdDecompressSync, type ZstdOptions } from 'node:zlib'
 import { z } from 'zod'
 import type { DamagedScan, ScanSummary } from '@shared/api'
 import { diskKey } from '@shared/scanFormat'
@@ -50,7 +53,13 @@ const summarySchema = z.object({
   balance: z.object({ usedByWindows: z.number(), files: z.number(), accounts: z.number(), unexplained: z.number(), changedDuring: z.number(), complete: z.boolean(), reasons: z.array(z.string()) })
 })
 
-const pack = promisify<Uint8Array, { level: number }, Uint8Array>(gzip)
+const pack = promisify<Uint8Array, ZstdOptions, Uint8Array>(zstdCompress)
+/** Without the sum of the content a changed byte would open as another number. */
+const PACKING: ZstdOptions = { params: { [constants.ZSTD_c_compressionLevel]: 1, [constants.ZSTD_c_checksumFlag]: 1 } }
+const PACKED = '.rss.zst'
+const PACKED_BEFORE = '.rss.gz'
+/** Parts of a few megabytes: of the usual 16 KB there are thousands, and putting them together takes as long as unpacking. */
+const UNPACK_BYTES = 4 * 1024 * 1024
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
@@ -73,10 +82,14 @@ export class ScanHistory {
   ) {
     mkdirSync(dir, { recursive: true })
     if (!clean) return
-    // `.rss.zst` is from version 1.2.0 or newer, which shows it again when it is back.
     // Left behind by a program closed in the middle of a write or of a walk of folders, or by a removal that got halfway.
     const have = new Set(readdirSync(dir))
-    for (const f of have) if (f.endsWith('.tmp') || f.endsWith('.rss') || (f.endsWith('.rss.gz') && !have.has(f.slice(0, -7) + '.json')) || (ID.test(f.slice(0, -5)) && f.endsWith('.json') && !have.has(f.slice(0, -5) + '.rss.gz') && !have.has(f.slice(0, -5) + '.rss.zst'))) drop(join(dir, f))
+    for (const f of have) {
+      const packed = [PACKED, PACKED_BEFORE].find((ext) => f.endsWith(ext))
+      const id = f.slice(0, -5)
+      const alone = packed ? !have.has(f.slice(0, -packed.length) + '.json') : f.endsWith('.json') && ID.test(id) && !have.has(id + PACKED) && !have.has(id + PACKED_BEFORE)
+      if (alone || f.endsWith('.tmp') || f.endsWith('.rss')) drop(join(dir, f))
+    }
   }
 
   private file(id: string, ext: string): string {
@@ -90,7 +103,7 @@ export class ScanHistory {
     for (const f of readdirSync(this.dir)) {
       const id = f.slice(0, -5)
       if (!f.endsWith('.json') || !ID.test(id)) continue
-      const data = statSync(this.file(id, '.rss.gz'), { throwIfNoEntry: false })
+      const data = statSync(this.file(id, PACKED), { throwIfNoEntry: false }) ?? statSync(this.file(id, PACKED_BEFORE), { throwIfNoEntry: false })
       // The rest of a removed scan: the next start of the program takes it away.
       if (!data) continue
       let text: string | null = null
@@ -119,7 +132,8 @@ export class ScanHistory {
   }
 
   read(id: string): Uint8Array {
-    return gunzipSync(readFileSync(this.file(id, '.rss.gz')))
+    const file = this.file(id, PACKED)
+    return existsSync(file) ? zstdDecompressSync(readFileSync(file), { chunkSize: UNPACK_BYTES }) : gunzipSync(readFileSync(this.file(id, PACKED_BEFORE)), { chunkSize: UNPACK_BYTES })
   }
 
   /**
@@ -137,12 +151,12 @@ export class ScanHistory {
         throw e
       }
     }
-    const packed = await pack(bytes, { level: 1 })
-    await put('.rss.gz', (to) => promises.writeFile(to, packed))
+    const packed = await pack(bytes, PACKING)
+    await put(PACKED, (to) => promises.writeFile(to, packed))
     try {
       await put('.json', (to) => writeFileSync(to, JSON.stringify(summary)))
     } catch (e) {
-      drop(this.file(summary.id, '.rss.gz'))
+      drop(this.file(summary.id, PACKED))
       throw e
     }
     const same = this.list().filter((s) => diskKey(s.volume) === diskKey(summary.volume))
@@ -157,7 +171,7 @@ export class ScanHistory {
 
   /** The bytes first: when they cannot go, the scan stays on the list whole. */
   remove(id: string): void {
-    retriedSync(() => rmSync(this.file(id, '.rss.gz'), { force: true }))
+    for (const ext of [PACKED, PACKED_BEFORE]) retriedSync(() => rmSync(this.file(id, ext), { force: true }))
     try {
       retriedSync(() => rmSync(this.file(id, '.json'), { force: true }))
     } catch {

@@ -47,6 +47,90 @@ describe('moving to another disk', () => {
       expect(Number(seen[`skrót serwera, ${what}`] ?? 0), what).toBeGreaterThan(2)
   })
 
+  // Ten folders with twenty files each on disks that take their time; what happens, happens in the reading of the hundred and eighth.
+  const crew = (what: string, threads: number): string => execFileSync('dotnet', [program, 'crew', what, String(threads)], { encoding: 'utf8' }).trim()
+
+  it('asks the disks for several things at once, and it comes out the same as with one', () => {
+    // „czytane 2/1”: every original was read twice, and every copy once, from its disk.
+    for (const what of ['nic', 'nazwy', 'długie']) expect(crew(what, 8), what).toBe('przeniesione, taka sama, czytane 2/1, naraz więcej')
+    for (const what of ['nic', 'nazwy']) expect(crew(what, 1), what).toBe('przeniesione, taka sama, czytane 2/1, naraz 1')
+  })
+
+  it('never has two names of one file open at once: each opening keeps everybody else out', () => {
+    for (const threads of [1, 2, 8, 16]) expect(crew('jeden plik', threads), String(threads)).toContain('przeniesione, taka sama, czytane 2/1')
+  })
+
+  it('stops all of them at the first trouble, leaves no piece of a copy and says which file it was', () => {
+    const disk = 'blad: Kopia różni się od oryginału: dysk D: zapisał inne dane niż te, które dostał. Sprawdź ten dysk. (Cel\\f5\\p07), naraz więcej'
+    expect(crew('uszkodzona', 8)).toBe(disk)
+    expect(crew('błąd odczytu', 8)).toBe('blad: Dysk z oryginałem zwrócił błąd. Awaria. (Cel\\f5\\p07), naraz więcej')
+    expect(crew('pełny', 8)).toBe('blad: Na dysku D: skończyło się miejsce., naraz więcej')
+    expect(crew('przerwane', 8)).toBe('anulowane, naraz więcej')
+    expect(crew('zniknął', 8)).toBe('blad: Dysk D: przestał odpowiadać. Awaria., została ~temp, naraz więcej')
+    expect(crew('zabity', 8)).toBe('zabite, została ~temp, naraz więcej')
+  })
+
+  it('sends large files one at a time where the line or the disk is slow, and small ones still several at once', () => {
+    // A wait nobody ends would be a deadlock, so it has its time.
+    const together = (what: string, threads: number): string => execFileSync('dotnet', [program, 'together', what, String(threads)], { encoding: 'utf8', timeout: 60_000 }).trim()
+    for (const threads of [2, 8, 16]) {
+      expect(together('nic', threads), String(threads)).toMatch(/^przeniesione, taka sama, mieści się, plików naraz ([2-9]|1\d)$/)
+      expect(together('przerwane', threads), String(threads)).toMatch(/^anulowane, mieści się, plików naraz ([2-9]|1\d)$/)
+      expect(together('błąd odczytu', threads), String(threads)).toMatch(/^Dysk z oryginałem zwrócił błąd\. Awaria\. \(Cel\\f2\\p16d\), mieści się/)
+    }
+    expect(together('nic', 1)).toBe('przeniesione, taka sama, mieści się, plików naraz 1')
+    const between = (sides: string): string => execFileSync('dotnet', [program, 'between', sides], { encoding: 'utf8' }).trim()
+    expect(between('serwer')).toBe('wątków 8, dużych naraz 32 MB')
+    for (const sides of ['ramię', 'serwer i ramię']) expect(between(sides), sides).toBe('wątków 1, dużych naraz 4 MB')
+    expect(between('dwa szybkie dyski')).toBe('wątków 4, dużych naraz ile się da')
+  }, 120_000)
+
+  it('has no more on its way to a slow server than gets there in about a second', () => {
+    // A server with much left to write is taken for a silent one after „Przerwij”, and a part of the copy stays there.
+    const [, same, most] = /^(.+), naraz KB: (\d+)$/.exec(execFileSync('dotnet', [program, 'line', '16', '4000'], { encoding: 'utf8' }).trim()) ?? []
+    expect(same).toBe('taka sama')
+    expect(Number(most)).toBeGreaterThan(900)
+    expect(Number(most)).toBeLessThan(5000)
+  }, 60_000)
+
+  it('copies a file again that somebody wrote to while it was one of many on their way', () => {
+    expect(crew('zmieniony', 8)).toMatch(/^przeniesione, taka sama, czytane 2 2\.67\d*\/1, naraz więcej$/)
+  })
+
+  it('names the first of two open files, whoever comes to them first', () => {
+    for (const threads of [1, 2, 8, 16]) expect(crew('dwa otwarte', threads), String(threads)).toMatch(/\(Cel\\f3\\p19\), naraz/)
+  })
+
+  it('comes through the same troubles with four threads', () => {
+    for (const kind of ['random', 'server']) {
+      const r = spawnSync('dotnet', [program, kind, '20270101', '3000', '4'], { encoding: 'utf8' })
+      expect(r.stdout + r.stderr, kind).toMatch(kind === 'random' ? /^anulowanie/ : /^atrybuty rozszerzone/)
+    }
+  }, 60_000)
+
+  it('finds out how many threads a disk is worth', () => {
+    const pace = (disk: string, start: number): string => execFileSync('dotnet', [program, 'pace', disk, String(start), '16'], { encoding: 'utf8' }).trim()
+    for (const start of [1, 4]) {
+      // One arm: whoever sends it to and fro only loses time. Started with more, it is back to one within seconds.
+      expect(pace('talerzowy', start)).toMatch(/najczęściej 1, z najlepszego wyniku 9[789]%/)
+      expect(pace('chmura', start)).toMatch(/najczęściej [24], z najlepszego wyniku (9[789]|100)%/)
+      expect(pace('szybki', start)).toMatch(/najczęściej 8, z najlepszego wyniku 9[789]%/)
+      expect(pace('serwer', start)).toMatch(/najczęściej 16, z najlepszego wyniku 9[6789]%/)
+      expect(pace('zatyka się', start)).toMatch(/najczęściej 4, z najlepszego wyniku 9[789]%/)
+    }
+    // Large files among the others go alone, so a trial of more threads tells nothing: it must not last until it does.
+    expect(pace('talerzowy z dużymi', 1)).toMatch(/najczęściej 1, z najlepszego wyniku 9[789]%/)
+  })
+
+  it('finds every stream of a file, also where a server cuts a list that does not fit and says nothing', () => {
+    const streams = (of: string, how: string, count: number): string => execFileSync('dotnet', [program, 'streams', of, how, String(count)], { encoding: 'utf8' }).trim()
+    expect(streams('dysk', 'mówi', 0)).toBe('0 z 0, lista 40 bajtów, ostatni „” ma 0')
+    for (const [of, how] of [['dysk', 'mówi'], ['serwer', 'mówi'], ['serwer', 'urywa']] as const)
+      expect(streams(of, how, 40), `${of} ${how}`).toBe('40 z 40, lista 2600 bajtów, ostatni „strumień 040” ma 400')
+    // A disk of this computer says so at any length.
+    expect(streams('dysk', 'mówi', 1000)).toContain('1000 z 1000')
+  })
+
   const net = (texts: string[]): string[] => lines(['net'], texts)
 
   it('takes nothing a server keeps for itself, and from a disk with Windows nothing of Windows', () => {

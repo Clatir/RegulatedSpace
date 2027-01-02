@@ -106,11 +106,17 @@ namespace RegulatedSpace.Files
         protected readonly bool dated;
         protected readonly int cluster;
         readonly string account;
+        readonly uint main;
 
-        /// <summary>`dated`: the handle may write attributes, so reading can leave no trace in the dates.</summary>
-        public DiskItem(SafeFileHandle handle, DiskAsk disk, bool dated, int cluster, string account)
+        /// <summary>
+        /// `dated`: the handle may write attributes, so reading can leave no trace in the dates. `main`: what this very handle may do
+        /// with the main stream, Native.FILE_READ_DATA past the memory of Windows or FILE_WRITE_DATA; 0 = neither. Each opening less
+        /// is one question less for an antivirus and for a server.
+        /// </summary>
+        public DiskItem(SafeFileHandle handle, DiskAsk disk, bool dated, int cluster, string account, uint main)
         {
             this.account = account;
+            this.main = main;
             Handle = handle;
             this.disk = disk;
             this.dated = dated;
@@ -131,7 +137,7 @@ namespace RegulatedSpace.Files
         {
             return disk.Ask(delegate
             {
-                List<DataFacts> all = FileApi.Streams(Handle, cluster);
+                List<DataFacts> all = FileApi.Streams(Handle, cluster, false);
                 foreach (DataFacts d in all) Kind(d);
                 return all;
             });
@@ -140,14 +146,14 @@ namespace RegulatedSpace.Files
         /// <summary>The kind belongs to each stream; the attributes of the file only say that one of them has it.</summary>
         protected void Kind(DataFacts d)
         {
-            SafeFileHandle h = Stream(d.Name, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, 0);
+            SafeFileHandle h = d.Name.Length == 0 ? Handle : Stream(d.Name, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, 0);
             try
             {
                 uint tag;
                 d.Sparse = (FileApi.Attributes(h, out tag) & ItemFacts.Sparse) != 0;
                 d.Compressed = FileApi.Compressed(h);
             }
-            finally { disk.Close(h); }
+            finally { if (h != Handle) disk.Close(h); }
         }
 
         /// <summary>To be asked inside disk.Ask.</summary>
@@ -163,12 +169,21 @@ namespace RegulatedSpace.Files
             return h;
         }
 
-        public IMoveData Open(string stream, bool write)
+        /// <summary>
+        /// Set for a copy on a disk without an arm: what is large is written past the memory of Windows. An arm that also has the
+        /// original under it would go to and fro with every block, and Windows gathers more before it writes.
+        /// </summary>
+        public bool Armless;
+
+        protected virtual bool Direct(bool large) { return large && Armless; }
+
+        public IMoveData Open(string stream, bool write, bool large)
         {
+            bool direct = write && Direct(large);
+            if (stream.Length == 0 && !direct && main == (write ? Native.FILE_WRITE_DATA : Native.FILE_READ_DATA)) return DataOf(Handle, false, false);
             return disk.Ask(delegate
             {
-                if (write) return DataOf(Stream(stream, Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES, Native.SHARE_ALL, FileApi.FILE_SEQUENTIAL_ONLY));
-                // Past the memory of Windows: what comes back was really on the disk. Nobody may write to the original meanwhile.
+                if (write) return DataOf(Stream(stream, Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES, Native.SHARE_ALL, direct ? FileApi.FILE_NO_INTERMEDIATE_BUFFERING : FileApi.FILE_SEQUENTIAL_ONLY), true, direct);
                 uint access = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | (dated ? Native.FILE_WRITE_ATTRIBUTES : 0);
                 SafeFileHandle h = Stream(stream, access, disk.Copy ? Native.SHARE_ALL : 1, FileApi.FILE_NO_INTERMEDIATE_BUFFERING);
                 bool ready = false;
@@ -176,13 +191,24 @@ namespace RegulatedSpace.Files
                 {
                     if (dated) disk.KeepAccessed(h);
                     ready = true;
-                    return DataOf(h);
+                    return DataOf(h, true, false);
                 }
                 finally { if (!ready) disk.Close(h); }
             });
         }
 
-        protected virtual IMoveData DataOf(SafeFileHandle h) { return new DiskData(h, disk); }
+        /// <summary>`own`: opened for the data alone, and closed with them. `direct`: for writing past the memory of Windows.</summary>
+        protected virtual IMoveData DataOf(SafeFileHandle h, bool own, bool direct) { return new DiskData(h, disk, own, direct); }
+
+        readonly int[] gives = new int[2];
+
+        /// <summary>FileApi.GivesRights of this folder of the copy, asked once: its rights stay until everything is in it.</summary>
+        public bool Gives(bool toFolders)
+        {
+            int which = toFolders ? 1 : 0;
+            if (gives[which] == 0) gives[which] = FileApi.GivesRights(Handle, toFolders) ? 1 : -1;
+            return gives[which] > 0;
+        }
 
         public void SetExtra(byte[] extra) { disk.Do(delegate { FileApi.SetExtra(Handle, extra); }); }
 
@@ -217,11 +243,14 @@ namespace RegulatedSpace.Files
     {
         protected readonly SafeFileHandle h;
         protected readonly DiskAsk disk;
+        readonly bool own, direct;
 
-        public DiskData(SafeFileHandle h, DiskAsk disk)
+        public DiskData(SafeFileHandle h, DiskAsk disk, bool own, bool direct)
         {
+            this.direct = direct;
             this.h = h;
             this.disk = disk;
+            this.own = own;
         }
 
         public virtual List<Span> Parts() { return disk.Ask(delegate { return FileApi.Parts(h); }); }
@@ -240,11 +269,24 @@ namespace RegulatedSpace.Files
             });
         }
 
-        public void Write(long at, Block from, int count) { disk.Do(delegate { FileApi.Write(h, at, from, count); }); }
+        public void Write(long at, Block from, int count)
+        {
+            disk.Do(delegate
+            {
+                // Past the memory of Windows only whole pages can be written: the last one has zeros after the data, and End cuts them off.
+                if (direct)
+                {
+                    int whole = (count + 4095) / 4096 * 4096;
+                    FileApi.Clear(from, count, whole);
+                    count = whole;
+                }
+                FileApi.Write(h, at, from, count);
+            });
+        }
 
-        public virtual void End(long size) { }
+        public virtual void End(long size) { if (direct) disk.Do(delegate { FileApi.SetEnd(h, size); }); }
 
-        public void Dispose() { disk.Close(h); }
+        public void Dispose() { if (own) disk.Close(h); }
     }
 
     class DiskSource : IMoveSource
@@ -272,7 +314,7 @@ namespace RegulatedSpace.Files
         public virtual string Link(IMoveItem folder, IMoveItem item, string below) { return null; }
         public virtual string Doubt(IMoveItem item) { return null; }
 
-        protected virtual DiskItem Item(SafeFileHandle h, bool dated) { return new DiskItem(h, disk, dated, cluster, null); }
+        protected virtual DiskItem Item(SafeFileHandle h, bool dated, uint main) { return new DiskItem(h, disk, dated, cluster, null, main); }
 
         /// <summary>What is asked for when something of the original is opened.</summary>
         protected virtual uint Reading { get { return Native.FILE_READ_DATA | FileApi.FILE_READ_EA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL; } }
@@ -286,7 +328,9 @@ namespace RegulatedSpace.Files
             SafeFileHandle root = folder == null ? top : ((DiskItem)folder).Handle, h = null;
             // An empty name opens the same file again.
             string text = folder == null ? "" : name.Name;
-            uint options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL;
+            uint options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL, main = use == Use.Read && !name.Folder ? Native.FILE_READ_DATA : 0;
+            // What is read comes from the disk itself. Nobody may write to the original meanwhile.
+            if (main != 0) options |= FileApi.FILE_NO_INTERMEDIATE_BUFFERING;
             bool dated = true;
             int status = disk.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(root, text, access | Native.FILE_WRITE_ATTRIBUTES, NtFile.FILE_OPEN, options, share, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
             if (status == NtFile.STATUS_ACCESS_DENIED)
@@ -299,9 +343,10 @@ namespace RegulatedSpace.Files
             bool ready = false;
             try
             {
-                if (dated) disk.KeepAccessed(h);
+                // Only where something is read: a file's data now, the list of a folder always.
+                if (dated && (main != 0 || name.Folder)) disk.KeepAccessed(h);
                 ready = true;
-                return Item(h, dated);
+                return Item(h, dated, main);
             }
             finally { if (!ready) disk.Close(h); }
         }
@@ -318,7 +363,7 @@ namespace RegulatedSpace.Files
                 int status = disk.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(fresh ?? ((DiskItem)folder).Handle, folder == null ? below : name.Name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out o); });
                 if (status == NtFile.STATUS_NOT_A_DIRECTORY || status == deletePending) throw disk.Problem(DiskProblem.FileNotFound);
                 if (status < 0) throw disk.Refused(status);
-                DiskItem item = Item(h, false);
+                DiskItem item = Item(h, false, 0);
                 bool same = false;
                 try
                 {
@@ -357,9 +402,12 @@ namespace RegulatedSpace.Files
         readonly SafeFileHandle chosen;
         readonly VolumeFacts volume;
         readonly string account;
+        /// <summary>Says how large files are written (DiskItem.Armless).</summary>
+        public bool Armless;
 
         public DiskTarget(SafeFileHandle chosen, VolumeFacts volume, string account)
         {
+            Armless = FileApi.Armless(volume.Letter);
             this.chosen = chosen;
             this.volume = volume;
             this.account = account;
@@ -385,7 +433,7 @@ namespace RegulatedSpace.Files
 
         SafeFileHandle Of(IMoveItem folder) { return folder == null ? chosen : ((DiskItem)folder).Handle; }
 
-        DiskItem Item(SafeFileHandle h) { return new DiskItem(h, disk, false, ClusterBytes, account); }
+        DiskItem Item(SafeFileHandle h, uint main) { return new DiskItem(h, disk, false, ClusterBytes, account, main) { Armless = Armless }; }
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use, long reference)
         {
@@ -393,11 +441,13 @@ namespace RegulatedSpace.Files
             uint access = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL | (use == Use.Remove ? Native.DELETE : FileApi.FILE_READ_EA | Native.FILE_WRITE_ATTRIBUTES | Native.WRITE_DAC);
             // Changing the compression of a folder needs it; a read-only file would refuse.
             if (use == Use.Copy && name.Folder) access |= Native.FILE_WRITE_DATA;
+            // The data is read through another handle (DiskItem.Open). An antivirus looks at the new file at this opening, and past the
+            // memory of Windows that took it twice as long.
             Func<int> open = delegate { return NtFile.Open(Of(folder), name.Name, access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); };
             int status = disk.Open(open, NtFile.STATUS_SHARING_VIOLATION);
             if (status == NtFile.STATUS_ACCESS_DENIED && use == Use.Remove && Unlock(Of(folder), name.Name, reference)) status = open();
             if (status < 0) throw disk.Refused(status);
-            if (Same(h, reference)) return Item(h);
+            if (Same(h, reference)) return Item(h, 0);
             h.Dispose();
             throw disk.Problem(DiskProblem.FileNotFound);
         }
@@ -424,12 +474,12 @@ namespace RegulatedSpace.Files
             SafeFileHandle h;
             uint access = Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | FileApi.FILE_APPEND_DATA | FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES
                 | Native.READ_CONTROL | Native.WRITE_DAC | Native.DELETE;
-            int status = NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, null, out h);
+            int status = NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE | FileApi.FILE_SEQUENTIAL_ONLY, Native.SHARE_ALL, null, out h);
             if (status < 0) throw disk.Refused(status);
-            DiskItem made = Item(h);
+            DiskItem made = Item(h, isFolder ? 0 : Native.FILE_WRITE_DATA), up = folder as DiskItem;
             try
             {
-                disk.Do(delegate { FileApi.SetWorkingRights(h, rights, account, rights != null && FileApi.GivesRights(Of(folder), isFolder)); });
+                disk.Do(delegate { FileApi.SetWorkingRights(h, rights, account, rights != null && (up == null ? FileApi.GivesRights(chosen, isFolder) : up.Gives(isFolder))); });
                 reference = made.Facts().Reference;
             }
             catch
@@ -477,7 +527,7 @@ namespace RegulatedSpace.Files
             Block b = new Block();
             b.Address = Native.VirtualAlloc(IntPtr.Zero, new UIntPtr((uint)bytes), Commit, ReadWrite);
             if (b.Address == IntPtr.Zero) throw new Refusal(Codes.Failed, "Komputerowi brakuje wolnej pamięci.");
-            all.Add(b);
+            lock (all) all.Add(b);
             return b;
         }
 

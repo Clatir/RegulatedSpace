@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace RegulatedSpace
 {
@@ -47,7 +48,12 @@ namespace RegulatedSpace
         /// <summary>Of the account this program runs as: the shell knows no other.</summary>
         public static void Empty(string letter)
         {
-            uint r = SHEmptyRecycleBin(IntPtr.Zero, letter + ":\\", NoQuestion | NoProgress | NoSound);
+            uint r = 0;
+            // The objects of the shell live in an apartment of one thread. From any other they are asked through a go-between, file after file, and that takes three times as long.
+            Thread t = new Thread(delegate() { r = SHEmptyRecycleBin(IntPtr.Zero, letter + ":\\", NoQuestion | NoProgress | NoSound); });
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+            t.Join();
             if (r != 0 && r != AlreadyEmpty) throw new IOException("SHEmptyRecycleBin " + letter + ": 0x" + r.ToString("X8"));
         }
     }

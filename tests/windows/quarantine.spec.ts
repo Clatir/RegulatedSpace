@@ -2235,6 +2235,12 @@ test('lista zadań jest po pół minucie czytana na nowo, także gdy nic się ni
   expect(r.code, r.out).toBe(0)
 })
 
+test('zadanie, które zapytane razem z innymi nie odpowiada, jest pytane jeszcze raz, samo', () => {
+  const r = run(exe('helper-test', 'rs-service'), ['selftest-tasks-again'])
+  const all = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `z${i}.exe`)
+  expect(r.out.trim()).toBe(`${all.join(' ')} wszystkie; ${all.filter((z) => z !== 'z5.exe').join(' ')} nie wszystkie`)
+})
+
 test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
   const dir = shared('Założył instalator')
   const folder = `${dir}\\Instalator\\dane`
@@ -3625,6 +3631,18 @@ test('znak powrotu ma własne miejsce na dysku, na który czeka się wtedy króc
     file('V:\\zajete.bin', statfsSync('V:\\').bfree * 4096 - (50 << 20))
     expect(await places(ids[1]!)).toBe(0)
   }, 160)
+})
+
+test('dysk czytany kilkoma odczytami naraz i z wyprzedzeniem oddaje to samo, co czytany zwyczajnie, i nic starego', async () => {
+  await smallDisk('D:\\rs-odczyt.vhd', 'V', false, async () => {
+    for (let i = 0; i < 30; i++) file(`V:\\dane ${i}.bin`, 1 << 20)
+    writeFileSync('V:\\znak.bin', 'stary'.repeat(820).slice(0, 4096))
+    await stopService(TEST)
+    ps('Write-VolumeCache -DriveLetter V')
+    await sleep(6000)
+    const r = run(exe('helper-test', 'rs-service'), ['selftest-volume', 'V'])
+    expect(r.code, r.out).toBe(0)
+  })
 })
 
 test('zanik prądu zaraz po wpisie „przywrócono” w dzienniku: rzecz jest na swoim miejscu także na innym dysku niż dziennik', async () => {

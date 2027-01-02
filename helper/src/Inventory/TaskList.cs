@@ -18,36 +18,60 @@ namespace RegulatedSpace
         static object Item(object list, int i) { return list.GetType().InvokeMember("Item", BindingFlags.GetProperty, null, list, new object[] { i }); }
         static int Count(object list) { return Convert.ToInt32(Get(list, "Count")); }
 
+        /// <summary>A task and the folder it was found in, or a gap in the list: what could not be read stays in its place.</summary>
+        sealed class Found
+        {
+            public object Task;
+            public string Folder, Gap;
+            public JObj Row;
+        }
+
         public static void Fill(JObj r)
         {
-            List<object> entries = new List<object>(), gaps = new List<object>();
+            List<Found> all = new List<Found>();
             object service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
             try
             {
                 Call(service, "Connect");
-                Folder(Call(service, "GetFolder", "\\"), entries, gaps);
+                Folder(Call(service, "GetFolder", "\\"), all);
+                Scheduler.Ask(all.Count, delegate(int i) { return Ask(all[i]); });
             }
             finally { Marshal.ReleaseComObject(service); }
+            List<object> entries = new List<object>(), gaps = new List<object>();
+            foreach (Found f in all)
+                if (f.Gap != null) gaps.Add(f.Gap);
+                else entries.Add(f.Row);
             r.Set("entries", entries).Set("gaps", gaps);
         }
 
-        static void Folder(object folder, List<object> entries, List<object> gaps)
+        static bool Ask(Found f)
+        {
+            if (f.Task == null) return true;
+            string name = null;
+            f.Gap = null;
+            try
+            {
+                name = (string)Get(f.Task, "Path");
+                f.Row = Row(f.Task);
+            }
+            catch (TargetInvocationException) { f.Gap = name == null ? Nameless(f) : "Zadanie „" + name + "” ma opis, którego nie da się odczytać."; }
+            catch (COMException) { f.Gap = Nameless(f); }
+            return f.Gap == null;
+        }
+
+        static string Nameless(Found f) { return "Jednego z zadań w folderze „" + f.Folder + "” nie da się odczytać."; }
+
+        static void Folder(object folder, List<Found> all)
         {
             string path = (string)Get(folder, "Path");
             try
             {
                 object tasks = Call(folder, "GetTasks", WithHidden);
-                for (int i = 1; i <= Count(tasks); i++)
-                {
-                    object task = Item(tasks, i);
-                    try { entries.Add(Row(task)); }
-                    catch (TargetInvocationException) { gaps.Add("Zadanie „" + Get(task, "Path") + "” ma opis, którego nie da się odczytać."); }
-                    catch (COMException) { gaps.Add("Jednego z zadań w folderze „" + path + "” nie da się odczytać."); }
-                }
+                for (int i = 1; i <= Count(tasks); i++) all.Add(new Found { Task = Item(tasks, i), Folder = path });
                 object folders = Call(folder, "GetFolders", 0);
-                for (int i = 1; i <= Count(folders); i++) Folder(Item(folders, i), entries, gaps);
+                for (int i = 1; i <= Count(folders); i++) Folder(Item(folders, i), all);
             }
-            catch (TargetInvocationException) { gaps.Add("Windows nie pozwala odczytać zadań w folderze „" + path + "”."); }
+            catch (TargetInvocationException) { all.Add(new Found { Gap = "Windows nie pozwala odczytać zadań w folderze „" + path + "”." }); }
         }
 
         /// <summary>The scheduler writes „never” as a date of 1899 or 1999.</summary>

@@ -73,17 +73,17 @@ namespace RegulatedSpace.Files
         readonly Stopwatch since = Stopwatch.StartNew();
         /// <summary>For every question together, in milliseconds from the start; 0 = no such end.</summary>
         volatile int all;
-        /// <summary>Two at most: one side of a copy writes while the other reads.</summary>
         readonly List<Question> asked = new List<Question>();
         readonly Timer timer;
         volatile bool calledOff;
         volatile int dead;
         public volatile int Patience = Quick;
 
-        /// <summary>`stop`: the user has called the whole move off, so nobody waits for long any more.</summary>
-        public MoveAsk(bool copy, Func<bool> stop) : base(copy)
+        /// <summary>`cancelled`: the user has called the whole move off, so nobody waits for long any more.</summary>
+        public MoveAsk(bool copy, Func<bool> cancelled) : base(copy)
         {
-            this.stop = stop;
+            // Nor for the answers to the other questions, once one of them has been given up.
+            stop = delegate { return dead != 0 || cancelled(); };
             timer = new Timer(delegate
             {
                 Question[] now;
@@ -98,11 +98,12 @@ namespace RegulatedSpace.Files
         /// <summary>A server may answer each question in time and still take longer for all of them than the window waits.</summary>
         public void Within(int ms) { all = ms; }
 
-        protected override T Call<T>(Func<T> what)
+        protected override T Call<T>(Func<T> what) { return Call(what, Patience); }
+
+        T Call<T>(Func<T> what, int patience)
         {
             const int timedOut = 1460;
             if (dead != 0) throw Problem(dead);
-            int patience = Patience;
             if (all != 0)
             {
                 patience = (int)Math.Min(patience, all - since.ElapsedMilliseconds);
@@ -110,9 +111,7 @@ namespace RegulatedSpace.Files
             }
             T answer = default(T);
             Exception failed = null;
-            Asker by;
-            lock (free) by = free.Count > 0 ? free.Pop() : null;
-            if (by == null) by = new Asker();
+            Asker by = Free();
             bool came = by.Do(delegate
             {
                 Question q = new Question(patience);
@@ -150,6 +149,12 @@ namespace RegulatedSpace.Files
         public volatile bool Abandoned;
 
         readonly Stack<Asker> free = new Stack<Asker>();
+
+        Asker Free()
+        {
+            lock (free) if (free.Count > 0) return free.Pop();
+            return new Asker();
+        }
 
         /// <summary>
         /// A thread that asks for another one. Some calls to a silent server cannot be called off, an opening among them; then
@@ -225,16 +230,31 @@ namespace RegulatedSpace.Files
         // ------------------------------------------------------------ closing
 
         /// <summary>
-        /// Nothing can call off a closing that waits for a silent server, so it is done beside: whoever waits for the answer
-        /// waits only as long as for any other question. Once the server is known to be silent nobody waits at all.
+        /// Nothing can call off a closing that waits for a silent server, so whoever waits for it waits only as long as for any
+        /// other question. Once the server is known to be silent nobody waits at all, and one thread closes what is left.
         /// </summary>
         public override void Close(SafeFileHandle h)
         {
             if (h.IsClosed) return;
-            Closing one = new Closing(h);
+            if (dead == 0)
+            {
+                const int timedOut = 1460;
+                int patience = Patience;
+                Asker by = Free();
+#if RS_TEST
+                object wait = waits.Begin("zamykanie", h, patience);
+#endif
+                bool came = by.Do(h.Dispose, delegate(long waited) { return waited > (stop() ? Math.Min(patience, AfterStopMs) : patience); }, delegate { });
+#if RS_TEST
+                waits.End(wait);
+#endif
+                if (came) lock (free) free.Push(by);
+                else dead = timedOut;
+                return;
+            }
             lock (closings)
             {
-                closings.Enqueue(one);
+                closings.Enqueue(h);
                 if (closings.Count == 1 && !closing)
                 {
                     closing = true;
@@ -244,34 +264,16 @@ namespace RegulatedSpace.Files
                 }
                 else Monitor.Pulse(closings);
             }
-            const int timedOut = 1460;
-            Stopwatch since = Stopwatch.StartNew();
-#if RS_TEST
-            object wait = waits.Begin("czekanie na zamknięcie", h, Patience);
-#endif
-            while (dead == 0 && !one.Done.WaitOne(TickMs))
-                if (since.ElapsedMilliseconds > (stop() ? Math.Min(Patience, AfterStopMs) : Patience)) dead = timedOut;
-#if RS_TEST
-            waits.End(wait);
-#endif
         }
 
-        sealed class Closing
-        {
-            public readonly SafeFileHandle Handle;
-            /// <summary>Left to the garbage collector: the other thread may set it long after anybody has looked.</summary>
-            public readonly ManualResetEvent Done = new ManualResetEvent(false);
-            public Closing(SafeFileHandle h) { Handle = h; }
-        }
-
-        readonly Queue<Closing> closings = new Queue<Closing>();
+        readonly Queue<SafeFileHandle> closings = new Queue<SafeFileHandle>();
         bool closing, over;
 
         void CloseAll()
         {
             for (; ; )
             {
-                Closing one;
+                SafeFileHandle one;
                 lock (closings)
                 {
                     while (closings.Count == 0 && !over) Monitor.Wait(closings);
@@ -283,10 +285,9 @@ namespace RegulatedSpace.Files
                     one = closings.Dequeue();
                 }
 #if RS_TEST
-                object wait = waits.Begin("zamykanie obok", one.Handle, 0);
+                object wait = waits.Begin("zamykanie obok", one, 0);
 #endif
-                one.Handle.Dispose();
-                one.Done.Set();
+                one.Dispose();
 #if RS_TEST
                 waits.End(wait);
 #endif
@@ -300,10 +301,15 @@ namespace RegulatedSpace.Files
         /// <summary>For a call after which the server has much to do.</summary>
         public void Slowly(Action what)
         {
-            int before = Patience;
-            Patience = Flushing;
-            try { Do(what); }
-            finally { Patience = before; }
+            try
+            {
+                Call(delegate
+                {
+                    what();
+                    return 0;
+                }, Flushing);
+            }
+            catch (Win32Exception e) { throw Failed(e.NativeErrorCode); }
         }
 
         /// <summary>For the one question that still matters after a silence, on a new connection.</summary>
@@ -351,13 +357,16 @@ namespace RegulatedSpace.Files
         public readonly NetEnd End;
         protected readonly MoveAsk ask;
 
-        public NetItem(SafeFileHandle handle, NetEnd end, bool dated) : base(handle, end.Ask, dated, end.Cluster, null)
+        public NetItem(SafeFileHandle handle, NetEnd end, bool dated, uint main) : base(handle, end.Ask, dated, end.Cluster, null, main)
         {
             End = end;
             ask = end.Ask;
         }
 
-        public override ItemFacts Facts() { return ask.Ask(delegate { return FileApi.Facts(Handle, End.Journal); }); }
+        /// <summary>How long its extended attributes are, when Facts have said it; −1 = not yet.</summary>
+        int extra = -1;
+
+        public override ItemFacts Facts() { return ask.Ask(delegate { return FileApi.Facts(Handle, End.Journal, out extra); }); }
 
         /// <summary>After List: what the folder says of the place it lies in, and all that its list said, until somebody has looked at it.</summary>
         public FolderPlace Place;
@@ -373,6 +382,8 @@ namespace RegulatedSpace.Files
                 l.Attributes = e.Attributes;
                 l.Folder = (e.Attributes & Native.ATTR_DIRECTORY) != 0;
                 if ((e.Attributes & Native.ATTR_REPARSE) != 0) l.Tag = e.ReparseTag;
+                // All ones: the number did not fit.
+                if (e.FileId != ulong.MaxValue) l.Reference = (long)e.FileId;
                 return l;
             });
         }
@@ -385,7 +396,7 @@ namespace RegulatedSpace.Files
 
         public override byte[] Extra()
         {
-            return ask.Ask(delegate { return FileApi.ExtraBytes(Handle) == 0 ? null : FileApi.Extra(Handle, MoveAsk.MostExtra); });
+            return ask.Ask(delegate { return (extra >= 0 ? extra : FileApi.ExtraBytes(Handle)) == 0 ? null : FileApi.Extra(Handle, MoveAsk.MostExtra); });
         }
 
         public override List<DataFacts> Data()
@@ -396,7 +407,7 @@ namespace RegulatedSpace.Files
                 uint attributes = FileApi.Attributes(Handle, out tag);
                 bool folder = (attributes & Native.ATTR_DIRECTORY) != 0;
                 List<DataFacts> all;
-                try { all = FileApi.Streams(Handle, cluster); }
+                try { all = FileApi.Streams(Handle, cluster, true); }
                 catch (Win32Exception e)
                 {
                     // A disk that has streams must say which; one that has none does not know the question.
@@ -412,7 +423,9 @@ namespace RegulatedSpace.Files
             });
         }
 
-        protected override IMoveData DataOf(SafeFileHandle h) { return new NetData(h, ask, null); }
+        protected override IMoveData DataOf(SafeFileHandle h, bool own, bool direct) { return new NetData(h, ask, null, own); }
+
+        protected override bool Direct(bool large) { return false; }
     }
 
     /// <summary>A copy on a server.</summary>
@@ -422,7 +435,7 @@ namespace RegulatedSpace.Files
         /// <summary>Told the date of creation the server gives it from now on.</summary>
         readonly Action<long> born;
 
-        public NetCopy(SafeFileHandle handle, NetEnd end, MoveLimits limits, Action<long> born) : base(handle, end, false)
+        public NetCopy(SafeFileHandle handle, NetEnd end, MoveLimits limits, Action<long> born, uint main) : base(handle, end, false, main)
         {
             this.limits = limits;
             this.born = born;
@@ -432,7 +445,7 @@ namespace RegulatedSpace.Files
 
         public override byte[] Extra() { return limits.Extra ? base.Extra() : null; }
 
-        protected override IMoveData DataOf(SafeFileHandle h) { return new NetData(h, ask, limits); }
+        protected override IMoveData DataOf(SafeFileHandle h, bool own, bool direct) { return new NetData(h, ask, limits, own); }
 
         public override void Finish(ItemFacts like)
         {
@@ -451,7 +464,7 @@ namespace RegulatedSpace.Files
         readonly MoveAsk ask;
         readonly MoveLimits limits;
 
-        public NetData(SafeFileHandle h, MoveAsk ask, MoveLimits limits) : base(h, ask)
+        public NetData(SafeFileHandle h, MoveAsk ask, MoveLimits limits, bool own) : base(h, ask, own, false)
         {
             this.ask = ask;
             this.limits = limits;
@@ -509,6 +522,14 @@ namespace RegulatedSpace.Files
 
         public override string Link(IMoveItem folder, IMoveItem item, string below)
         {
+            // What it has learned of the server with one folder it knows for the next one.
+            lock (links) return LinkIn(folder, item, below);
+        }
+
+        readonly object links = new object();
+
+        string LinkIn(IMoveItem folder, IMoveItem item, string below)
+        {
             NetItem i = (NetItem)item;
             List<FolderEntry> list = i.Entries;
             i.Entries = null;
@@ -518,7 +539,7 @@ namespace RegulatedSpace.Files
         /// <summary>Only Windows on the server knows who has it open.</summary>
         protected override string UsedBy(SafeFileHandle root, string text, uint options) { return ""; }
 
-        protected override DiskItem Item(SafeFileHandle h, bool dated) { return new NetItem(h, end, dated); }
+        protected override DiskItem Item(SafeFileHandle h, bool dated, uint main) { return new NetItem(h, end, dated, main); }
 
         /// <summary>Not its rights, which mean nothing here.</summary>
         protected override uint Reading { get { return Native.FILE_READ_DATA | FileApi.FILE_READ_EA | Native.FILE_READ_ATTRIBUTES; } }
@@ -553,8 +574,9 @@ namespace RegulatedSpace.Files
         public bool CanCompress { get { return false; } }
         public string Disk { get { return end.Disk; } }
         public bool SystemDisk { get { return end.Windows; } }
-        public string Reason(string name, ItemFacts facts) { return tried.Reason(name, facts); }
-        public bool Holds(long size) { return tried.Holds(size); }
+        /// <summary>One at a time: what is tried has one name there.</summary>
+        public string Reason(string name, ItemFacts facts) { lock (tried) return tried.Reason(name, facts); }
+        public bool Holds(long size) { lock (tried) return tried.Holds(size); }
         public string Doubt(IMoveItem item) { return end.Doubt(item == null ? end.Handle : ((DiskItem)item).Handle); }
 
         /// <summary>A server that does not say has room as far as anybody knows: move.check has told it.</summary>
@@ -567,20 +589,21 @@ namespace RegulatedSpace.Files
 
         SafeFileHandle Of(IMoveItem folder) { return folder == null ? end.Handle : ((DiskItem)folder).Handle; }
 
-        DiskItem Item(SafeFileHandle h, long number) { return new NetCopy(h, end, limits, delegate(long created) { if (!made[number].Contains(created)) made[number].Add(created); }); }
+        DiskItem Item(SafeFileHandle h, long number, uint main) { return new NetCopy(h, end, limits, delegate(long created) { lock (made) if (!made[number].Contains(created)) made[number].Add(created); }, main); }
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use, long reference)
         {
             SafeFileHandle h = null;
             uint access = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES | (use == Use.Remove ? Native.DELETE : limits.Extra ? FileApi.FILE_READ_EA : 0);
-            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name.Name, access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
+            uint main = use == Use.Copy && !name.Folder ? Native.FILE_READ_DATA : 0, options = Options | (main != 0 ? FileApi.FILE_NO_INTERMEDIATE_BUFFERING : 0);
+            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name.Name, access, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
             if (status < 0) throw ask.Refused(status);
             bool same = false;
             try
             {
                 same = Same(h, reference);
                 if (!same) throw ask.Problem(DiskProblem.FileNotFound);
-                return Item(h, reference);
+                return Item(h, reference, main);
             }
             finally { if (!same) ask.Close(h); }
         }
@@ -589,7 +612,7 @@ namespace RegulatedSpace.Files
         {
             ItemFacts f = ask.Ask(delegate { return FileApi.Facts(h, false); });
             List<long> dates;
-            return made.TryGetValue(number, out dates) && (!tried.Numbers || f.Reference == number) && (limits.Created == MoveLimits.Own || dates.Contains(f.Created));
+            lock (made) return made.TryGetValue(number, out dates) && (!tried.Numbers || f.Reference == number) && (limits.Created == MoveLimits.Own || dates.Contains(f.Created));
         }
 
         public IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights, out long reference)
@@ -597,18 +620,21 @@ namespace RegulatedSpace.Files
             reference = 0;
             SafeFileHandle h = null;
             uint access = Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | FileApi.FILE_APPEND_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES | Native.DELETE | (limits.Extra ? FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA : 0);
-            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, null, out o); });
+            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE | FileApi.FILE_SEQUENTIAL_ONLY, Native.SHARE_ALL, null, out o); });
             if (status < 0) throw ask.Refused(status);
             bool ready = false;
             try
             {
                 ItemFacts f = ask.Ask(delegate { return FileApi.Facts(h, false); });
-                reference = tried.Numbers ? f.Reference : ++own;
-                made[reference] = new List<long>();
-                made[reference].Add(f.Created);
+                lock (made)
+                {
+                    reference = tried.Numbers ? f.Reference : ++own;
+                    made[reference] = new List<long>();
+                    made[reference].Add(f.Created);
+                }
                 if (folder == null) top = reference;
                 ready = true;
-                return Item(h, reference);
+                return Item(h, reference, isFolder ? 0 : Native.FILE_WRITE_DATA);
             }
             finally
             {

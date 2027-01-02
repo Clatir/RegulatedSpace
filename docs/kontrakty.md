@@ -151,7 +151,7 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
 - `engine.places(paths, present)`: `present` to dyski, które są teraz w komputerze (numer seryjny i litera); skan innego dysku się nie liczy.
 - `windows.usedBefore` to stan sprzed całego skanu, także gdy dysk był czytany dwa razy (T385).
 - `src/main/scan`: wątek (`worker_threads`), w którym leżą wczytane skany, historia na dysku i rozmowa z agentem.
-- Historia: `<dane programu>\scans\<id>.rss.gz` i `<id>.json` (podsumowanie). Do 8 skanów każdego dysku: 4 ostatnie i starsze, wśród nich
+- Historia: `<dane programu>\scans\<id>.rss.zst` (zstd z sumą kontrolną; do 1.1.5 `.rss.gz`, czytane dalej) i `<id>.json` (podsumowanie). Do 8 skanów każdego dysku: 4 ostatnie i starsze, wśród nich
   zawsze jeden sprzed co najmniej 7 dni (T107).
 - Okno dostaje tylko widoczne wiersze (`limit` ≤ 500).
 - Każda funkcja procesu głównego ma własny moduł `register<Nazwa>(deps)`; `src/main/index.ts` tylko je łączy.

@@ -8,9 +8,6 @@ namespace RegulatedSpace
 {
     public static class Diagnosis
     {
-        const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400;
-        const int SeekPenaltyProperty = 7;
-
         public static void Fill(JObj r)
         {
             List<object> gaps = new List<object>();
@@ -53,15 +50,11 @@ namespace RegulatedSpace
             // On more than one disk at once (a mirror, a stripe) no single answer is true.
             if (disks.Count != 1) return null;
             int number = disks[0];
-            using (SafeFileHandle h = Native.CreateFile("\\\\.\\PhysicalDrive" + number.ToString(System.Globalization.CultureInfo.InvariantCulture), 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+            using (SafeFileHandle h = SpinningDisk.Open(number))
             {
-                if (h.IsInvalid) return null;
-                byte[] query = new byte[12], answer = new byte[12];
-                BitConverter.GetBytes(SeekPenaltyProperty).CopyTo(query, 0);
-                int got;
-                // DEVICE_SEEK_PENALTY_DESCRIPTOR: a head that has to move is a spinning disk.
-                bool said = Native.DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, query, query.Length, answer, answer.Length, out got, IntPtr.Zero) && got >= 9;
-                return new JObj().Set("id", "dysk:" + number).Set("name", Sensors.DiskName(h, number)).Set("spins", said ? (object)(answer[8] != 0) : null);
+                if (h == null) return null;
+                bool? spins = SpinningDisk.Is(h);
+                return new JObj().Set("id", "dysk:" + number).Set("name", Sensors.DiskName(h, number)).Set("spins", spins == null ? null : (object)spins.Value);
             }
         }
     }

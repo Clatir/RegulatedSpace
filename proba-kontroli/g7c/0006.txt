@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> psu [IO.File]::WriteAllBytes('C:\g\przerwij.mjs',[Convert]::FromBase64String('Ly8gbm9kZSBwcnplcndpai5tanMgPHJvdW5kcz4gPHNvdXJjZT4gPHRhcmdldCBmb2xkZXI+IDxm …  [5.9 s]
+> czekaj 25  [25.0 s]
+> ps Get-Content C:\g\p1.txt -Encoding utf8  [1.9 s]
+{"r":0,"b":"f","po":8525,"skopiowane":41943040,"koniec":"cancelled","ms":1280,"zostalo":0,"plikow":0,"MB":0,"zrodlo":true}
+> host tc -s class show dev lo | grep -A1 "1:[12] "  [0.0 s]
+class htb 1:1 root prio 0 rate 40Mbit ceil 40Mbit burst 128Kb cburst 1600b
+ Sent 120340387 bytes 3421 pkt (dropped 0, overlimits 1468 requeues 0) 
+--
+class htb 1:2 root prio 0 rate 40Mbit ceil 40Mbit burst 128Kb cburst 1600b
+ Sent 1627732 bytes 2217 pkt (dropped 0, overlimits 40 requeues 0)

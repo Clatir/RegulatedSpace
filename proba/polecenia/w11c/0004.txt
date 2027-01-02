@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\ab.txt,C:\rs\proba.txt -Encoding UTF8 -EA 0 | % { $_.Substring(0,[Math]::Min(300,$_.Length)) } | select -Last 8 | Out-String -Width 400
+XX

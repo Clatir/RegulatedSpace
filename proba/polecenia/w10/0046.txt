@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+$env:PSModulePath="$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"; foreach($i in 1,2){ $t=Get-Date; powershell -NoProfile -Command "(Get-Acl C:\rs).Sddl.Length"; "Get-Acl $(((Get-Date)-$t).TotalSeconds)" }; $t=Get-Date; powershell -NoProfile -Command "(Get-Acl T:\).Sddl.Length"; "Get-Acl T $(((Get-Date)-$t).TotalSeconds)"; [Environment]::GetEnvironmentVariable("PSModulePath","Machine"); [Environment]::GetEnvironmentVariable("PSModulePath","User"); $e=(Get-Process -Id $PID).StartInfo; gci "$env:LOCALAPPDATA\Microsoft\Windows\PowerShell" -EA 0 | ft Name,Length,LastWriteTime | Out-String
+XX

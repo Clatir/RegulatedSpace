@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content "C:\ProgramData\RegulatedSpace Test\log\service.log" -Encoding UTF8 -Tail 14 | Out-String -Width 230; Get-Date; Get-CimInstance Win32_Proc …  [0.4 s]
+2027-01-02T06:43:33.839Z INFO start 1.1.5, proces 5848
+2027-01-02T06:43:36.273Z INFO naraz: 8
+2027-01-02T06:43:37.073Z ERROR dziennik: odpowiedź zmieniona przez test
+2027-01-02T06:43:42.313Z INFO dziennik uzupełniony po przerwaniu: grupa e3199aa0df6d448d95d1d27ba61e0000, wierszy 19
+2027-01-02T06:43:43.748Z INFO naraz: 8
+
+
+sobota, 2 stycznia 2027 07:44:39
+
+Name           ProcessId CreationDate      
+----           --------- ------------      
+rs-service.exe      5848 2.01.2027 07:43:33
+raw.exe             3588 2.01.2027 07:43:44

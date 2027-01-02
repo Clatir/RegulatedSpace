@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> limit 400  [0.0 s]
+> ps $t = Get-Date; while (-not ((Get-Content C:\g\gen.txt -Raw -ea 0) -match 'KONIEC') -and ((Get-Date) - $t).TotalSeconds -lt 390) { Start-Sleep 1 } …  [4.8 s]
+{"rodzaj":"srednie","plikow":40,"bajtow":167772160,"ms":680}
+{"rodzaj":"male","plikow":5000,"bajtow":33298844,"ms":40514}
+{"rodzaj":"male","plikow":1000,"bajtow":6647148,"ms":9705}
+{"rodzaj":"male","plikow":1000,"bajtow":6647148,"ms":5517}
+{"rodzaj":"srednie","plikow":12,"bajtow":629145600,"ms":825}
+KONIEC
+> host tc qdisc add dev lo root handle 1: htb default 10 && tc class add dev lo parent 1: classid 1:10 htb rate 20gbit && tc class add dev lo parent 1: class …  [0.1 s]
+wolno
+
+[błędy] Warning: sch_htb: quantum of class 10010 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10002 is big. Consider r2q change.
+> psu cd C:\g; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c node przerwij.mjs 5 D:\g-dane\srednie-40 \\nas\dane\g\cel 2000 12000 f=C:\rs\f …  [12.0 s]

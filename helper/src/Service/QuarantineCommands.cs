@@ -1108,7 +1108,12 @@ namespace RegulatedSpace
             // That one tells of no thing.
             int oldest = lines.Count > 0 && QuarantineCut.Of(lines[0]) != null ? 1 : 0;
             QuarantineTold told = null;
-            Func<string, bool> away = delegate(string item) { return !kept.Contains(item) && (told = told ?? ToldBy(lines)).Lies(item); };
+            Func<string, bool> away = delegate(string item)
+            {
+                // A group whose description cannot be read does not tell what is in it, but its disk is here.
+                string group = QuarantineGroupId.GroupOf(item);
+                return !kept.Contains(item) && (group == null || !kept.Contains(group)) && (told = told ?? ToldBy(lines)).Lies(item);
+            };
             int text = 0;
             for (long i = lines.Count - 1 - offset; i >= oldest && entries.Count < limit && text < MostText; i--)
             {

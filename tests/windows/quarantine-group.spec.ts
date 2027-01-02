@@ -801,6 +801,9 @@ test('bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program 
   expect(page.gaps.join(' ')).not.toBe('')
   expect(readdirSync(`${entry}\\item`)).toHaveLength(11)
   const unusable = async (): Promise<void> => {
+    const lines = (await journal()).filter((e) => e.what === 'przeniesienie' && ids.includes(e.item!))
+    expect(lines).toHaveLength(11)
+    for (const e of lines) expect(e).not.toHaveProperty('away')
     expect(await restore([home])).toMatchObject([{ code: 'brak', error: 'Nie ma tej rzeczy w kwarantannie.' }])
     for (const r of await restore(ids)) expect(r).toMatchObject({ code: 'blad', error: expect.stringMatching(/^Ta rzecz leży w kwarantannie na dysku T:, ale program nie może jej użyć/) })
   }

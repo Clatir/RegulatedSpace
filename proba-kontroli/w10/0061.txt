@@ -1,0 +1,23 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg\wyniki\grupa-0-service.log -Encoding UTF8 | Select-String "06:34:4[1-9]" | Out-String -Width 260; "admin"; Get-Content C:\rs\kg\w …  [0.3 s]
+2027-01-02T06:34:41.123Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T06:34:41.327Z INFO start 1.1.5, proces 8740
+2027-01-02T06:34:41.377Z WARN pieczęć 316a3c61cd6848449f21874c17580000: brak podpisu
+2027-01-02T06:34:41.598Z WARN pieczęć 316a3c61cd6848449f21874c17580000: brak podpisu
+2027-01-02T06:34:41.619Z WARN pieczęć 316a3c61cd6848449f21874c17580000: brak podpisu
+2027-01-02T06:34:42.908Z INFO naraz: 8
+2027-01-02T06:34:43.963Z ERROR dziennik: inny program trzyma spis rzeczy przeniesionych razem
+2027-01-02T06:34:44.130Z ERROR dziennik: inny program trzyma spis rzeczy przeniesionych razem
+
+
+
+admin
+
+
+Name                Length LastWriteTime     
+----                ------ -------------     
+grupa-0-admin.log      164 2.01.2027 07:34:29
+grupa-0-service.log   2948 2.01.2027 07:34:44
+grupa-1-service.log    367 2.01.2027 07:35:25
+grupa-2-admin.log      732 2.01.2027 07:36:14
+grupa-2-service.log   7072 2.01.2027 07:36:14

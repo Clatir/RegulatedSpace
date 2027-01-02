@@ -1,0 +1,302 @@
+> bez-zrzutu   [0.0 s]
+> ps cd C:\rs\kg; git status --short | Out-String; Select-String -Path helper\src\Common\DiskLog.cs -Pattern "invalidParameter" | Out-String -Width 200 …  [0.5 s]
+ M helper/src/Admin/QuarantinePurge.cs
+ M helper/src/Common/DiskLog.cs
+ M helper/src/Common/QuarantineContent.cs
+ M helper/src/Common/QuarantineJournal.cs
+ M helper/src/Common/QuarantineMeta.cs
+ M helper/src/Common/QuarantinePoints.cs
+ M helper/src/Common/QuarantineReconcile.cs
+ M helper/src/Common/QuarantineSeal.cs
+ M helper/src/Common/QuarantineStore.cs
+ M helper/src/Common/QuarantineTold.cs
+ M helper/src/Service/QuarantineAccess.cs
+ M helper/src/Service/QuarantineCommands.cs
+ M helper/src/Service/QuarantineHomes.cs
+ M helper/src/Service/QuarantineMover.cs
+ M helper/tests/quarantine-cli/Program.cs
+ M helper/tests/quarantine-cli/quarantine-cli.csproj
+ M src/main/features.ts
+ M src/main/ipc/bin.ts
+ M src/main/quarantine/index.ts
+ M src/main/quarantine/pages.ts
+ M src/renderer/features/quarantine/store.ts
+ M src/shared/bin.ts
+ M tests/unit/bin-parts.test.ts
+ M tests/unit/quarantine-journal.test.ts
+ M tests/windows/quarantine.spec.ts
+ M tests/windows/system-czyszczenie-czas.spec.ts
+?? helper/src/Admin/QuarantineGroupPurge.cs
+?? helper/src/Common/DiskChanges.cs
+?? helper/src/Common/QuarantineGroup.cs
+?? helper/src/Common/QuarantineGroupCounter.cs
+?? helper/src/Common/QuarantineGroupStore.cs
+?? helper/src/Common/QuarantineGroupTidy.cs
+?? helper/src/Service/QuarantineGroupMover.cs
+?? helper/src/Service/QuarantineListing.cs
+?? helper/src/Service/QuarantineMemory.cs
+?? helper/src/Service/QuarantineWatch.cs
+?? helper/tests/quarantine-cli/GroupQuestions.cs
+?? helper/tests/quarantine-cli/ListQuestions.cs
+?? src/shared/binNews.ts
+?? tests/unit/bin-changes.test.ts
+?? tests/unit/quarantine-group.test.ts
+?? tests/unit/quarantine-memory.test.ts
+?? tests/web/quarantine-changes.test.ts
+?? tests/windows/quarantine-group.spec.ts
+?? tests/windows/quarantine-tools.ts
+
+
+helper\src\Common\DiskLog.cs:47:            const int entryDeleted = 1181, invalidParameter = 87, most = 1 << 20, least = 1 << 16;
+helper\src\Common\DiskLog.cs:60:                    if (e == BeingDeleted || e == NotActive || e == entryDeleted || e == invalidParameter) return null;
+
+
+
+e36634dbbcc7197fad0425920cac16d66ff2d9d3 elper/src/Admin/AdminMain.cs
+00113a72372b447f1a0d8b162040b84c1a11004e elper/src/Admin/ProcessEnd.cs
+948676895897cb1b7c13a225f6649821400c8996 elper/src/Admin/QuarantineGroupPurge.cs
+716ecf87c20df8a3abfdc8563380582055d4799f elper/src/Admin/QuarantinePurge.cs
+b46f3dcceaa36d89b7c249eaae82c40dc7e221c6 elper/src/Admin/ServiceChange.cs
+95ea8dc73b3f88745b0a12574a9a5b48dca79c79 elper/src/Admin/WindowsCleanup.cs
+554a0b484e49561fd38e5499c96489ccc5e06c19 elper/src/Agent/AgentMain.cs
+a8248da1144b195677620086ce07984a030f5968 elper/src/Agent/AgentStart.cs
+3d195654772820aafab5efd40656926dd6921f99 elper/src/Agent/DiskList.cs
+3c971cfa4bc43d95c4ac732d82b122a5e04bbd00 elper/src/Agent/FileDigest.cs
+af199e5d06b206730f1c37a5b01d308a0880af53 elper/src/Agent/HelperState.cs
+21fedcab60470ebd2de1e31630f018e720e71482 elper/src/Agent/ServiceLink.cs
+21713eea80aa275af7cdb48cec5e0d964b07d2ed elper/src/Agent/WalkCommand.cs
+822427a431333fc3e62fad44842d7bf9d156ab34 elper/src/Common/AtOnce.cs
+bf62ab0cc935306b0314f66bfd64dd667482809d elper/src/Common/BootRunTask.cs
+38bc545ee8e7819b093f580ca30ee1e91d9709a4 elper/src/Common/ChangeJournal.cs
+ed44295cb9ad3a2566ac0a0f91d2b63c0b0eb8ad elper/src/Common/ChangeRecord.cs
+cb18a5408b234bf66493f60be38a2d1a7ce93d2f elper/src/Common/CleanJournal.cs
+f0d8b9757a1eaca8c3996e44ed4e6b22486b9e9d elper/src/Common/CleanTickets.cs
+8f4541fac8d0631e53ede7192e8945aa61c3e225 elper/src/Common/CleanWords.cs
+41770afc8b98d0086e144ab20bbb6e23918c7870 elper/src/Common/Codes.cs
+22b5f7f64ec4332a0d9ac16789d1d96b9fc3d0d2 elper/src/Common/CommandLine.cs
+255d912e1cc73f674d57d149b7996ada14bd52c8 elper/src/Common/Config.cs
+e91a125dbae817dcf396ca55f7e883a4fe7ebd75 elper/src/Common/DatabaseFiles.cs
+b2a631cf8e126c428f8432bea5376f0ea62f3674 elper/src/Common/DiskChanges.cs
+7361769f26197edfa7aeb596e71f47622ae0b440 elper/src/Common/DiskFlush.cs
+79f2759c183ff95a01c8b5270a07502235220d3a elper/src/Common/DiskFull.cs
+500d4850fba8eb924a66f9ff24b844f330b0821f elper/src/Common/DiskLog.cs
+538aa875d467279d0a429de3d3a2c525c307a447 elper/src/Common/EventLogs.cs
+764e31eda1cd7d4d857d810e4a158189e402f58b elper/src/Common/ExplorerAddons.cs
+4897f9faf1a939a67ad1a90263e1bf9ea52a4e78 elper/src/Common/FileUri.cs
+9b9f374f053f29915fff7d5f25707d8a7cb6a8ac elper/src/Common/Folders.cs
+5752ee5888103d5e16b4681c87dad2d1aaf2b879 elper/src/Common/Guarded.cs
+19946d8e432a9a67ea177fd7f44c137cd761b7b1 elper/src/Common/Hardening.cs
+62970db20b066f1a4aef32d686efe2642c183267 elper/src/Common/HeldProcess.cs
+c5d7fc30a6092aed1f6e669a5397656f53b30319 elper/src/Common/HelperVersion.cs
+8a2fe3d7fa2e33fe8ee2d7bb2cb6ac9e41c9133c elper/src/Common/Hibernation.cs
+2f1dfdb2cdc6044ad809156b6b71f721c116380f elper/src/Common/HibernationState.cs
+2e6b59dbfcb35a06332500ac770d4a5f1a5dee17 elper/src/Common/Json.cs
+3b7993e81901ba66e8b17b10fbb0c8fcd86da46f elper/src/Common/Lines.cs
+409938dbea7452e8960f8ad432c6de626b2f29dc elper/src/Common/LinkTarget.cs
+d31a221f31f27c2fb4f9a7d1502a3df52a4aa793 elper/src/Common/Log.cs
+16d54f892d00717659fe10b20a0c6c1408492948 elper/src/Common/LogEvent.cs
+4efceebb5602f9376e457e0a2b52bdd62f09c097 elper/src/Common/LogRead.cs
+4f77a123f8b548e249283c01fb0d87576989810e elper/src/Common/Maker.cs
+5c5c6f24a5ff965b70220aee64327254928189dd elper/src/Common/Names.cs
+3d310da155abe71553145800fb7888d76e88d86a elper/src/Common/Native.cs
+4b455598e150d2b7897c153ee7a53a5ace0349e6 elper/src/Common/NetKept.cs
+ff6414813552f3ec3782b3778d197820220581d5 elper/src/Common/NetLetters.cs
+8e690813d8af4fa314b7338abd0eaa090f1f2441 elper/src/Common/NetMeta.cs
+ea61387d55b97e4d06a5074dc0873162220b26ee elper/src/Common/NetPlace.cs
+1d5f80452d8e29c7554bfdd86a071a41bc3d9bf9 elper/src/Common/NetRules.cs
+d5a46cdfd8abdac8855960cad03bf2bff52751dc elper/src/Common/NtFile.cs
+e173f8da7477fa40823ccc92d21f722a08801391 elper/src/Common/OfflineFiles.cs
+f7d30aa45239f830d38b8c9ce986f42dff49c50e elper/src/Common/OneByOne.cs
+cd993ca95a9830aefcfcd05bc29bfc37c7e5b1cc elper/src/Common/OtherAccounts.cs
+823108bcb9434083fe271200c55a654063ab5fd3 elper/src/Common/OwnServer.cs
+3ab70a88848dee2bf66384c6ed8c6f35553fb181 elper/src/Common/PathGuard.cs
+8e3b7ba8af0207a6ac504393bd2527599041548d elper/src/Common/PipeLink.cs
+5964f083cf86385c2ffd5a5682111e95d68684e4 elper/src/Common/Places.cs
+818d69c0f460f313907f6afd57dd9d1b7153ba32 elper/src/Common/PowerSettings.cs
+5264ccead0be9fee3b2a0df04b470d57e235cb95 elper/src/Common/PrefetchFile.cs
+ea2ae57cccbd3167611c7a1a64e2a073ea37d960 elper/src/Common/PresentMonFile.cs
+684d26e5ed6e046541ac62a8ce257e837d312816 elper/src/Common/ProcessLook.cs
+169e17af2d88ca6734c07323f4e45b24736a57dc elper/src/Common/ProcessRules.cs
+400ea212166d930e8310c7aeff3c47c0aa8aa6dd elper/src/Common/ProgramFile.cs
+2adfee58a3e51d108fd9b9d7cd1e277141da48a0 elper/src/Common/Programs.cs
+2e646b1ad3509090400966e8696b5c1cef34385b elper/src/Common/Protected.cs
+0e96e9384a69161919abfe41a894f4fa15e8bd9b elper/src/Common/PurgeSteps.cs
+a0e30d6c7a2b72fbcc5524ce3a6daffc9672703a elper/src/Common/QuarantineConsent.cs
+0c1a5cd39faa933ec66ee81a343f4d9b9ee237d3 elper/src/Common/QuarantineContent.cs
+72ff0e630a198ef37ff0bb96a37be84b716b9bcb elper/src/Common/QuarantineExit.cs
+759d60486312d3eea5e3a504c1af6fffa3d1f01a elper/src/Common/QuarantineGroup.cs
+8fd3ecb52dccd68c5006921bf6caf3b06f58608a elper/src/Common/QuarantineGroupCounter.cs
+aaa134b7b56c4a1839f54f70b4006ce1421c3592 elper/src/Common/QuarantineGroupStore.cs
+2f029426cb88d7481a763564aa9bf4a09217d85d elper/src/Common/QuarantineGroupTidy.cs
+8b3ee574a6a04b61041fae64dd8212870e6c3626 elper/src/Common/QuarantineJournal.cs
+1f627f8c58df11eda68a9f8403bfdc33c1d74b01 elper/src/Common/QuarantineMeta.cs
+98a4007e4e38053af65b6b8e5acd021dd538a911 elper/src/Common/QuarantinePoints.cs
+cc70245e1f785dddd2227038e6a5a627ee7a881f elper/src/Common/QuarantineReconcile.cs
+4fa33f74afb8986171af0e82330ccfcc06368a43 elper/src/Common/QuarantineRecord.cs
+11f9ce70a5ebdfaaecf3a5b999aa350980f4f861 elper/src/Common/QuarantineRights.cs
+2a384d501d6609926f7f72a0db685ab65e74dc57 elper/src/Common/QuarantineRules.cs
+bb27ead145dc751212beb68c53ea90de64f4d9e9 elper/src/Common/QuarantineSeal.cs
+3cb3f0f5af049c2a868af6451678b959de69cf87 elper/src/Common/QuarantineStore.cs
+8e5f5854d06c594dbeb4c15afb873fec3600112d elper/src/Common/QuarantineTexts.cs
+3efb9c03d4f9febe600e06043562072da6ea75bf elper/src/Common/QuarantineTold.cs
+45b8620787e49d1c8abcdda8349e28d874f0d7fb elper/src/Common/QuarantineVolume.cs
+939756e4c09395bf092478db9570b8c32a0d9b0f elper/src/Common/QuarantineWords.cs
+bb8a13c7c667dd699000534bc8d0c8d5eccc97fc elper/src/Common/RawKey.cs
+662ede22264d25909e04dd3f121d5bccf034cc86 elper/src/Common/RealPlace.cs
+094ecc141e17d6f0c4bb1dd0c71450b64b5a8ea2 elper/src/Common/RecycleBin.cs
+7104fa390a02dd9943010d411dec99435b80926f elper/src/Common/RegistryNames.cs
+45f5759606c0a06c214dc5e091bae7d9bff43197 elper/src/Common/Scheduler.cs
+d59dc38ef7ae331c55ce0aee9e8379c8a2316b5f elper/src/Common/ServiceControl.cs
+2de8c0af6e6ba0cc0764e0b6190d473bcd9be777 elper/src/Common/ServiceFollow.cs
+0a35a3a56a18b2f81b28ab55ef6f258b4c6f91df elper/src/Common/ServicePower.cs
+73581ec97cfc0377edfb46c97b6ff1ae4f5ae809 elper/src/Common/ServiceRules.cs
+05c4ab5200fa0e8c17ec27304fa0229aaa24c6d6 elper/src/Common/ServiceSettings.cs
+5045dbcb19c81d759a506941b2014bb00c80c567 elper/src/Common/ServiceTable.cs
+09cf5d0b9fb7122fdb6bcb51ebf6f5db750a851a elper/src/Common/SetupNotes.cs
+b229a87a574ed16a5d37097c6362baec41612474 elper/src/Common/Signature.cs
+f8eaea618f190001a102f882b591fde4f5d65a07 elper/src/Common/SleepingLock.cs
+02fffd6076f962bfe5544178af955fff1aa10d1e elper/src/Common/TaskRun.cs
+ad5633ff47165ee1faa3027cb4bbfdb3cdaed543 elper/src/Common/Tickets.cs
+67c1dc78a1589a9352f3d47a338906cc8b8638d6 elper/src/Common/Volumes.cs
+945bb2750060edfd77a0888bbf37c128f14e00a5 elper/src/Common/WakeDevices.cs
+519935f663e534c15697f01261206bd337ddf2c3 elper/src/Common/WindowsPlaces.cs
+de8a9f689094b1a781555e36e7d1ab70b2436c09 elper/src/Common/WindowsRun.cs
+fadc104ab968bc129e45ac884aea69ad62944f75 elper/src/Common/WindowsServices.cs
+c56720160ec86087e27b9e540c0e8747e04ae3bd elper/src/Common/Words.cs
+12708113740e6a8e4317bbf7b39d1e8919faa2ce elper/src/Files/CloudFiles.cs
+a52c56196a3bff3c88841b9a94313a3193f1421f elper/src/Files/DiskTree.cs
+33f44167ab0cee1d6a04239371b51278a8b4fed4 elper/src/Files/FileApi.cs
+4755cee99079d26c75e2a108cc6aa002ecd74273 elper/src/Files/HomePlaces.cs
+da6c7597cd9bdcac7184c72d9cd4a3a2673701c6 elper/src/Files/MoveCommand.cs
+24dba97005961d1fc8c57a04604f45aba6f93806 elper/src/Files/MoveJournal.cs
+7178259c3b2f55a46a42d9878469136690881218 elper/src/Files/MoveNet.cs
+bf6339ea6f5174a38a3a7eac69b8fd8bf2eaf177 elper/src/Files/MoveNetDisk.cs
+e5968a862d27fcf625de27cf47707452a49f5b10 elper/src/Files/MoveNetLinks.cs
+e5a773b19087d23647e4a990c9f50613c348e0b8 elper/src/Files/MoveNetPlace.cs
+37031e939512d77bb298ef2c03b578528ed3e7e5 elper/src/Files/MoveNetWaits.cs
+e87d8ce74f7e1609a6d13fd6d467cbb396625a2a elper/src/Files/Mover.cs
+b36b4755c0d0877b00ebad13216fbc193dd751c1 elper/src/Files/MoveRules.cs
+c2e3a755fca4e9d46c30b8e904e51de7906de6b0 elper/src/Files/MoveTree.cs
+52b01a3279b5b47a80a5ce734adabb0b2ebfc02c elper/src/Files/NetAsk.cs
+30eea92c0fb2385710d674414b8df9fb1a946289 elper/src/Files/NetCommands.cs
+2e9d5835648186ced65331d89d76daac0f0c4856 elper/src/Files/NetContent.cs
+d70fe571a824e21af1eb3d8b3d9072cc13abbabb elper/src/Files/NetDisks.cs
+a9d3ec8bfebff85ca9e3d29ff5430c7d50ac9c04 elper/src/Files/NetFile.cs
+f4a6931059c7a6e28352b77b5736a3ec5b679a48 elper/src/Files/NetList.cs
+2f38f2e5a367ef3a37f280fc157185e61c00915c elper/src/Files/NetPurge.cs
+96270ec5bc037e93d573338a6e5e7e001ff34064 elper/src/Files/NetRemoval.cs
+e76faee2e73c55737e9b028444b36fce456ed041 elper/src/Files/NetService.cs
+ba28b7c191e1e87d33ca7c963dc03147ab887903 elper/src/Files/NetStore.cs
+82b1c5982be8c31c8367d8dcbe6fbe8c3cce8221 elper/src/Inventory/AddonList.cs
+df161b726d82f7d0c7fec6487cbc0ea9178421ac elper/src/Inventory/AddonPage.cs
+4d538ffaa9cbb82e484cc5a80153a2cd771e96b4 elper/src/Inventory/Battery.cs
+5f26c0bfb9f452f44a241e2620627d0cb1439845 elper/src/Inventory/BootRun.cs
+1994b80cf31da7f3768e93cd843aacc691b6680c elper/src/Inventory/BootRunWatch.cs
+acdd064beef9bd540fbf219d6b23aa41a894c522 elper/src/Inventory/BrowserPage.cs
+ac5973baef4698533714d9fde30292ba3dad2e07 elper/src/Inventory/CardLimits.cs
+637591267e20030e75d0f2e0c7e7721996565038 elper/src/Inventory/Diagnosis.cs
+c5fef9f2e78e3483bb1b739513bc3635b28f53d5 elper/src/Inventory/DiskMeter.cs
+32608434eb2da79ab3cd44f041c9fe9c1664ca50 elper/src/Inventory/Displays.cs
+c4965355add7f0a3e6a8b40b4ad47bd94224882c elper/src/Inventory/Firmware.cs
+4786739b440c73593a58c38138a52d0c521cc50f elper/src/Inventory/FrameReader.cs
+db7991d5bbf44e51929415d95481637e822f7b96 elper/src/Inventory/FrameTrack.cs
+f69de482d74f9e7187819452c0b1a20451e493b1 elper/src/Inventory/FrontWindow.cs
+66b5047072e3ecefe05176246d30e1931d1dd9b5 elper/src/Inventory/Games.cs
+c3ebb4f0283e401c8d816fe74ef03572679b2f41 elper/src/Inventory/KnownProcesses.cs
+d4b915d521de7215f47b6ae42d55ab2cc6c4bcaf elper/src/Inventory/Nvml.cs
+73a09b5db4968fa412c11a0b348a69f66d1a5c63 elper/src/Inventory/OneProcess.cs
+6e66a1d8289affb60ba3c3c7d36b7dba9774400b elper/src/Inventory/OpenPrograms.cs
+fc38c5712508cd0c04feafbaee4068e9b9dd92a0 elper/src/Inventory/PowerMode.cs
+f0dcb9bf7d4d8c8279d3828e627dfb065e2afe7f elper/src/Inventory/ProcessSample.cs
+2a2ca4d532465b636539dc8a858af5e042a4aa50 elper/src/Inventory/ProcessState.cs
+17c0fc116e0310b2b73d3fd42e64573c45719216 elper/src/Inventory/ProcessTable.cs
+3ab3cc20ff71fd098135b01b42d41500e5e0bc07 elper/src/Inventory/ProcessTree.cs
+52bc98ee616f7b5b0c17551d99815eb6bd1940a7 elper/src/Inventory/ProgramList.cs
+3e7ea162bc800f086b3c2dbbcf06505bd28da51e elper/src/Inventory/ProgramWindows.cs
+78835cccbf3662d91f66f65051ae8698e733a92c elper/src/Inventory/Recorder.cs
+b76157dd008878ff95e71cd88f4a4a5a4af0fcd5 elper/src/Inventory/RefreshRates.cs
+27f1224eae5d85066a22f444cd3f88c65bcf15ef elper/src/Inventory/Sensors.cs
+ce0580dcc885db8754bcf872b8fd0114966296cd elper/src/Inventory/ServiceList.cs
+1930c72c48bf4948635adbf1538f3b485e80e053 elper/src/Inventory/StartupList.cs
+37a7af4220b1591f40b8615ef8e0a51d823962ae elper/src/Inventory/StartupOther.cs
+4e9ec3218ce993f6eb8990d8bf058f66decbab40 elper/src/Inventory/SystemFacts.cs
+4b8a57c704a9214f8a8e14ce1c39b12429a362e5 elper/src/Inventory/SystemRefresh.cs
+615eee638bc9ba9a4af2ade4704f1e5194f8f808 elper/src/Inventory/SystemSettings.cs
+e6fd312f4ff0fc7650678b983c74af99b98f38e1 elper/src/Inventory/TaskList.cs
+2e10beefe34b8814d593c68e2b2403efefd62e64 elper/src/Inventory/Throttle.cs
+fbce8272660e7bb88a34c167a3b2d69e84dd4481 elper/src/Inventory/TrialHolder.cs
+a7a6aceeea43ec78275dc4e60dde1481a3639977 elper/src/Inventory/TroubleEvent.cs
+c17fb0bff6a268102b45006423327f336429e247 elper/src/Inventory/TroubleList.cs
+3be5351b474d41ab3062366b2dfa04f647ca2957 elper/src/Inventory/Troubles.cs
+712194c46b326d96b93a71934b7504f4ce37d47a elper/src/Inventory/Uninstaller.cs
+94c1c8f8c3734fd3e0199bb003948f9e3f85038a elper/src/Inventory/UserPrograms.cs
+481c2a5f26d0e00c11047070d20ee2e25f4b6661 elper/src/Inventory/UserUsage.cs
+52280fe652e1ecd4eed29d93eadc2bb80d1eacdf elper/src/Inventory/VdfFile.cs
+5f40c88eda1df165eab9afc7068fed3a1af2b1ae elper/src/Ntfs/Attributes.cs
+7720ed025ea8dfea768af1a9a0129d302006e789 elper/src/Ntfs/BootSector.cs
+80edc0b33a3d8abed1a26ba493626f5373a1a37c elper/src/Ntfs/Bytes.cs
+c896a7d786c12f4a517d41108bb32cbec0d32f79 elper/src/Ntfs/Column.cs
+d64932b685d14496633a1bed21a9c4278147d38e elper/src/Ntfs/Contracts.cs
+32e02264624e11b839e2f20948dcfa5032ac891d elper/src/Ntfs/MasterFileTable.cs
+d7b37d6735c9d04cdc0cbeac8d99bce4a664045a elper/src/Ntfs/NtfsScan.cs
+e06aca73b9dc9ca74e9d092b8b51bd6370427b51 elper/src/Ntfs/RecordStore.cs
+e8cc3bf6778f542096c4a314d5ee4fd7c8d72219 elper/src/Ntfs/Runs.cs
+0300403ea75781404b26b0d09de4cfa813fdc36d elper/src/Ntfs/Scanner.cs
+9ccf58ecc875513ba2ab09894c116b1e3690d471 elper/src/Ntfs/ScanWriter.cs
+a290c34fdc9e7187791bc0224730bf6001ecb93f elper/src/Ntfs/Tree.cs
+4b6e69b04ff929e64bca3d8f80e98517842ff4b5 elper/src/Ntfs/VolumeReader.cs
+3bbd14fd2870e81da6887c9d35231456f1769b45 elper/src/Service/Commands.cs
+ad757ef3986c073cb30fb2952540c41949e160a5 elper/src/Service/FlushSelfTest.cs
+37035f387e89ee8536e0af8c66c92ef844976dca elper/src/Service/GuardSelfTest.cs
+f4c0fc9aa2572d8653d31be93e4940c7fa16336c elper/src/Service/NetTickets.cs
+7d9e291bc583e0455bb58b8a0562e5c585ccc08c elper/src/Service/PipeServer.cs
+7fd5c21d3c3d90d282232bf94406e2c64ed2cafa elper/src/Service/QuarantineAccess.cs
+bc017cd604991441370106fda5c0a534a2b05f7c elper/src/Service/QuarantineCommands.cs
+eb8499bbb4e852e07bb37abf6c719313c0f0e8aa elper/src/Service/QuarantineCrew.cs
+a3c20097c3b7978ed5cebc090c9db9e512f45948 elper/src/Service/QuarantineGames.cs
+38b2bc7819c2269b3c3b36772b9216aa362aec75 elper/src/Service/QuarantineGroupMover.cs
+37d9cd72e51069a20360b56073bae1784ad87feb elper/src/Service/QuarantineHomes.cs
+42a66f38bc97ff66ea216bdc32f50a361565369f elper/src/Service/QuarantineListing.cs
+5ff1fc10d35762ead9c87e91f466bda8b1079028 elper/src/Service/QuarantineLook.cs
+905faf8306e3c8ea00a95c11824036e9adad3651 elper/src/Service/QuarantineMemory.cs
+3e35a18bff750cb5318051f55db91d33b96aaebb elper/src/Service/QuarantineMover.cs
+006e0180b3653b46aa3f07633f06d4c8f5fe82df elper/src/Service/QuarantineNames.cs
+9fcd9940277dd3f8bdfdb54222858c9057ab349a elper/src/Service/QuarantineWatch.cs
+04dea560e7a9dbee2812815bfa9900311c6b9357 elper/src/Service/Scans.cs
+fc42f8e53348300779dddf22f82897c521135eaa elper/src/Service/ServiceHost.cs
+f8d5f47ebffce03b2c0147a5676ee86d20aa9890 elper/src/Service/ServiceMain.cs
+77b895cbb11cb0f993265ee672c248a7d8e23030 elper/src/Service/TaskWatch.cs
+e07f377837ae2271ca8f9e12fab8e7bbe79c1fe3 elper/src/Service/UsageReader.cs
+c6ee593e4b896db32968575e9e7b0e3e3c0fa568 elper/src/Service/VolumeSource.cs
+4d56a9dcb3081fce37a3e7b6740247d15bffbd17 elper/src/Service/Frames/AfterCrash.cs
+deafe083081f156475a2477791706111428c2a82 elper/src/Service/Frames/FrameCommands.cs
+30528f3317e296475bfe4f02abcd4b3305576038 elper/src/Service/Frames/FramesAccount.cs
+c1b019cd20c0ffd4c417bccea910621c953496e7 elper/src/Service/Frames/FrameTable.cs
+9c3dd9e023822020505937d575e155bc13961a69 elper/src/Service/Frames/ScreenProbe.cs
+f84879a082ffd3a459bdced3288987887d5a7f54 elper/src/Service/Frames/TraceSession.cs
+2f265ef18798b0c2df9409d2e4034ac0896a3c0e elper/src/Service/Slow/AsClient.cs
+0b451fce69ecc068da936a70a4bb35c212b782d7 elper/src/Service/Slow/BootDelays.cs
+6786c29a0757459b56745fe4eec42f6715040024 elper/src/Service/Slow/BootHistory.cs
+2c4276d6bb239f8d2984e42869fa7b7767ec237e elper/src/Service/Slow/BootRunFate.cs
+a50ab1701a31ab729c23355935f05af17ffe7591 elper/src/Service/Slow/BootRunOrders.cs
+dd6afb0861bdef09042666d2f60bdeb1370c32f3 elper/src/Service/Slow/BootStarts.cs
+537a411d750e7182e61a9c88f39f59d2d6083183 elper/src/Service/Slow/Changes.cs
+76330d782ab5bc4e699b38b30e1d229595eaf5b8 elper/src/Service/Slow/DelayEvent.cs
+1bfe4b2c40b927985b9400e6c4b9fde06a8fe0d3 elper/src/Service/Slow/DelayTask.cs
+3f0f757a49977d1a7e19e30484333985f00114a9 elper/src/Service/Slow/DiskHealth.cs
+b9f69c58b218e3a1c335be9ad08b0e18d19095ea elper/src/Service/Slow/DiskReport.cs
+a792c047d166eaa59b165aeb3aea8e9bc2a6b3ea elper/src/Service/Slow/Parts.cs
+7b73c1af006c93ced2e5e5026535601b8cb8ca2c elper/src/Service/Slow/ServiceText.cs
+52a7281b2e434ed82d8f123a78061f75ca6ca7da elper/src/Service/Slow/ShellLink.cs
+7e9e27f395a7577669039999662e8431bd6fbe33 elper/src/Service/Slow/SlowCommands.cs
+1fdb296b6e31cf754f99892afc28b9d7646b57eb elper/src/Service/Slow/StartupEntries.cs
+96d9581de784cde950dd46d8a5bbbc219d154da0 elper/src/Service/Slow/StartupImpact.cs
+31f2c96fe2b7100ca1e38f91e027130f01d8b7a3 elper/src/Service/Slow/StartupInfoFile.cs
+57259be160d0c9a5f09717b2af950a985e4dfeb8 elper/src/Service/Slow/SystemChanges.cs
+fe2c99dcf0d124bdfa408fea5d6e4235b4a6a550 elper/src/Service/Slow/SystemParts.cs
+d37de0cbc8a3de2a3665cb4e1565f37305f78088 elper/src/Setup/ServiceSetup.cs
+e2772f75d95eb6e518134b13782dec33f6b6a957 elper/src/Setup/SessionOwner.cs
+b02334bd75fcb745732ae3cd64a95dfe65b3dc5b elper/src/Setup/SetupMain.cs
+75a3b9c8f47b6a5f53b259f7c159ecf3a6ddd9ba elper/src/Walk/FolderReader.cs
+5106edcd50d5a0f4f72984d6be740c43c3af6744 elper/src/Walk/ServerLinks.cs
+610a9192b6239a72d70aeef0d8a13c14212df5a7 elper/src/Walk/WalkScan.cs

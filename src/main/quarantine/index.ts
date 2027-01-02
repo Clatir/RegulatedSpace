@@ -357,11 +357,11 @@ export function createBin(d: BinDeps): Bin {
   }
   const waits: Record<Side, Promise<void> | null> = { near: null, far: null }
   const turns: Record<Side, Promise<void>> = { near: Promise.resolve(), far: Promise.resolve() }
+  const near = createKnown((args) => d.link.service('q.list', args))
   /**
    * One after another: an older answer that comes later must not take the place of a newer one. A reading that has not begun yet
    * will see everything there is to see now, so nobody needs another.
    */
-  const near = createKnown((args) => d.link.service('q.list', args))
   const readSide = (side: Side): Promise<void> => {
     const work = async (): Promise<void> => {
       waits[side] = null

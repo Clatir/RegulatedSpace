@@ -1349,6 +1349,9 @@ test('prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają
         expect(sddl(path), path).not.toBe(was)
         await mine.since()
         expect(sddl(path), `${path} ${i}`).toBe(was)
+        // The files in it got their rights back as well, and tell of that. After it only the folder can tell of the next time.
+        await mine.since()
+        expect((await mine.since()).order, `${path} ${i}`).toBe(0)
       }
     } finally {
       closeSync(fd)
@@ -1360,12 +1363,14 @@ test('prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają
   await nothing()
 })
 
+/** The log Windows keeps of a disk. */
+const usn = (...args: string[]): string => {
+  const r = run('fsutil.exe', ['usn', ...args])
+  if (r.code !== 0) throw new Error(r.out)
+  return r.out
+}
 test('dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założony na nowo nie udaje starego', async () => {
   const v = await variety('Bez dziennika'), mine = new Mine()
-  const usn = (...args: string[]): void => {
-    const r = run('fsutil.exe', ['usn', ...args])
-    if (r.code !== 0) throw new Error(r.out)
-  }
   const aside = fresh('Na boku'), item = itemOf(v.group[3]!)
   await mine.full()
   usn('deletejournal', '/d', 'T:')
@@ -1385,6 +1390,36 @@ test('dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założ
   expect(await mine.since()).toMatchObject({ changed: 1, gone: 0, order: 1 })
   expect(await mine.since()).toMatchObject({ changed: 0, gone: 0, order: 0, list: 1 })
   await mine.right('nowy dziennik')
+  await back([...v.group, v.folder, v.file, v.named])
+  await nothing()
+})
+
+test('gdy dziennik zmian dysku zgubił początek, czytane jest wszystko', async () => {
+  const v = await variety('Krótki dziennik'), mine = new Mine()
+  const aside = fresh('Na boku'), item = itemOf(v.group[3]!)
+  /** Its first and its next number, whatever the language of Windows: after the number of the log itself. */
+  const ends = (): bigint[] => [...usn('queryjournal', 'T:').matchAll(/0x[0-9a-f]+/gi)].slice(1, 3).map(([n]) => BigInt(n))
+  usn('deletejournal', '/d', 'T:')
+  usn('createjournal', 'm=1048576', 'a=131072', 'T:')
+  try {
+    await mine.full()
+    await mine.since()
+    expect((await mine.since()).order).toBe(0)
+    const from = ends()[1]!
+    renameSync(item, `${aside}\\trzecia`)
+    for (let i = 0; ends()[0]! <= from; i++) {
+      expect(i, 'dziennik się nie skraca').toBeLessThan(200)
+      for (let k = 0; k < 500; k++) writeFileSync(`${aside}\\obok.txt`, 'x')
+      await new Promise((go) => setTimeout(go, 200))
+    }
+    expect(await mine.since()).toMatchObject({ changed: 0, gone: 1, order: 4 })
+    await mine.right('dziennik bez początku')
+    renameSync(`${aside}\\trzecia`, item)
+    expect(await mine.since()).toMatchObject({ changed: 1, gone: 0 })
+  } finally {
+    usn('deletejournal', '/d', 'T:')
+    usn('createjournal', 'm=8388608', 'a=1048576', 'T:')
+  }
   await back([...v.group, v.folder, v.file, v.named])
   await nothing()
 })

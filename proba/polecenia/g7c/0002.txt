@@ -1,0 +1,16 @@
+bez-zrzutu
+psu <<X
+mkdir C:\g -Force | Out-Null
+Set-Content C:\g\gen.cmd -Encoding ascii @'
+@echo off
+cd /d C:\g
+set ONLYGEN=1
+set BYTES=4194304
+node przen.mjs 1 srednie-40@DS,male-5000@SD,male-1000@SD,male-1000@DS
+set BYTES=52428800
+node przen.mjs 1 srednie-12@DS
+echo KONIEC
+'@
+net use
+Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c C:\g\gen.cmd > C:\g\gen.txt 2>&1'
+X

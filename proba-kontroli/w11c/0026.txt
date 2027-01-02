@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\oproznienie.txt -Encoding UTF8 -EA 0 | Out-String -Width 900  [1.4 s]
+{"round":0,"scen":"purge","build":"p120","n":5000,"cisza0":300,"put":89618,"cisza":303,"ticket":5004,"purge":32387,"oproznienie":37391,"purgeM":{"zapisy":10551,"defender":76640,"cpu":11828}}
+{"round":0,"scen":"purge","build":"p114","n":5000,"cisza0":301,"put":85477,"cisza":302,"ticket":4671,"purge":32520,"oproznienie":37191,"purgeM":{"zapisy":10492,"defender":81297,"cpu":11282}}
+{"round":1,"scen":"purge","build":"p114","n":5000,"cisza0":301,"put":84540,"cisza":7,"ticket":2922,"purge":25531,"oproznienie":28453,"purgeM":{"zapisy":7248,"defender":46594,"cpu":8578}}

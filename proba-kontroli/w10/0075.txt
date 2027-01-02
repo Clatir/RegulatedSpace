@@ -1,0 +1,26 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\kg.tgz') | Out-Null …  [0.4 s]
+292304
+> ps $d='C:\rs\kg'; $ErrorActionPreference='Continue' …  [4.6 s]
+rs-service.exe 1.1.5: zbudowany, 161 plików
+rs-admin.exe 1.1.5: zbudowany, 105 plików
+rs-agent.exe 1.1.5: zbudowany, 178 plików
+rs-setup.exe 1.1.5: zbudowany, 102 plików
+rs-service.exe 1.1.5 (test): zbudowany, 161 plików
+rs-admin.exe 1.1.5 (test): zbudowany, 105 plików
+rs-agent.exe 1.1.5 (test): zbudowany, 178 plików
+rs-setup.exe 1.1.5 (test): zbudowany, 102 plików
+169f0c4 Merge pull request #15 from Clatir/claude/inspiring-clarke-acyd98
+ M helper/src/Admin/QuarantinePurge.cs
+ M helper/src/Common/DiskLog.cs
+ M helper/src/Common/QuarantineContent.cs
+ M helper/src/Common/QuarantineJournal.cs
+ M helper/src/Common/QuarantineMeta.cs
+ M helper/src/Common/QuarantinePoints.cs
+ M helper/src/Common/QuarantineReconcile.cs
+ M helper/src/Common/QuarantineSeal.cs
+ M helper/src/Common/QuarantineStore.cs
+ M helper/src/Common/QuarantineTold.cs
+ M helper/src/Service/QuarantineAccess.cs
+ M helper/src/Service/QuarantineCommands.cs

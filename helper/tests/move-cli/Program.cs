@@ -21,6 +21,7 @@ namespace RegulatedSpace.MoveCli
                 case "journal": return Journal(args[1]);
                 case "crew": return Crew.Run(args[1], int.Parse(args[2]));
                 case "together": return Crew.Together(args[1], int.Parse(args[2]));
+                case "line": return Crew.Line(int.Parse(args[1]), int.Parse(args[2]));
                 case "between": return Crew.Between(args[1].Contains("serwer"), args[1].Contains("ramię"));
                 case "pace": return Crew.Pace(args[1], int.Parse(args[2]), int.Parse(args[3]));
                 case "streams": return Streams(args[1] == "serwer", args[2] == "urywa", int.Parse(args[3]));

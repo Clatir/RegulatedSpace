@@ -81,9 +81,17 @@ describe('moving to another disk', () => {
     expect(together('nic', 1)).toBe('przeniesione, taka sama, mieści się, plików naraz 1')
     const between = (sides: string): string => execFileSync('dotnet', [program, 'between', sides], { encoding: 'utf8' }).trim()
     expect(between('serwer')).toBe('wątków 8, dużych naraz 32 MB')
-    for (const sides of ['ramię', 'serwer i ramię']) expect(between(sides), sides).toBe('wątków 1, dużych naraz 32 MB')
+    for (const sides of ['ramię', 'serwer i ramię']) expect(between(sides), sides).toBe('wątków 1, dużych naraz 4 MB')
     expect(between('dwa szybkie dyski')).toBe('wątków 4, dużych naraz ile się da')
   }, 120_000)
+
+  it('has no more on its way to a slow server than gets there in about a second', () => {
+    // A server with much left to write is taken for a silent one after „Przerwij”, and a part of the copy stays there.
+    const [, same, most] = /^(.+), naraz KB: (\d+)$/.exec(execFileSync('dotnet', [program, 'line', '16', '4000'], { encoding: 'utf8' }).trim()) ?? []
+    expect(same).toBe('taka sama')
+    expect(Number(most)).toBeGreaterThan(900)
+    expect(Number(most)).toBeLessThan(5000)
+  }, 60_000)
 
   it('copies a file again that somebody wrote to while it was one of many on their way', () => {
     expect(crew('zmieniony', 8)).toMatch(/^przeniesione, taka sama, czytane 2 2\.67\d*\/1, naraz więcej$/)
@@ -110,6 +118,8 @@ describe('moving to another disk', () => {
       expect(pace('serwer', start)).toMatch(/najczęściej 16, z najlepszego wyniku 9[6789]%/)
       expect(pace('zatyka się', start)).toMatch(/najczęściej 4, z najlepszego wyniku 9[789]%/)
     }
+    // Large files among the others go alone, so a trial of more threads tells nothing: it must not last until it does.
+    expect(pace('talerzowy z dużymi', 1)).toMatch(/najczęściej 1, z najlepszego wyniku 9[789]%/)
   })
 
   it('finds every stream of a file, also where a server cuts a list that does not fit and says nothing', () => {

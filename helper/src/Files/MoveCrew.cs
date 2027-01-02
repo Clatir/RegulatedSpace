@@ -47,8 +47,12 @@ namespace RegulatedSpace.Files
         /// <summary>
         /// So many bytes of files at once, and a longer file alone. Several large ones share one line to a server and each of them
         /// waits for all of it, and an arm only goes to and fro between them; what is gained by several at once is the waiting of small ones.
+        /// Within it no more than was done in a second a moment ago: what is on its way to a server when the user calls the move off must
+        /// get there before the server is taken for a silent one, or a part of the copy stays.
         /// </summary>
         public long AtOnce = long.MaxValue;
+        /// <summary>For the first second, and in any.</summary>
+        const long AtFirst = 4L << 20, Least = 1L << 20;
 
         /// <summary>How much at once: `server`, one of the two sides is one; `arm`, one is a disk with an arm, or Windows does not know.</summary>
         public void Between(bool server, bool arm)
@@ -57,7 +61,7 @@ namespace RegulatedSpace.Files
             // An arm has to show first that more than one file is worth it.
             int beginning = arm ? 1 : server ? toServer : toDisk;
             Pace = delegate { return new MovePace(beginning, most); };
-            AtOnce = server || arm ? 32L << 20 : long.MaxValue;
+            AtOnce = arm ? 4L << 20 : server ? 32L << 20 : long.MaxValue;
         }
 
         /// <summary>A folder that is open, and how much of what lies in it is not finished.</summary>
@@ -112,8 +116,8 @@ namespace RegulatedSpace.Files
             /// <summary>Numbers of the files somebody is at, and their other names that wait: an opening may keep everybody else out.</summary>
             readonly Dictionary<long, Queue<KeyValuePair<Entry, Step>>> taken = new Dictionary<long, Queue<KeyValuePair<Entry, Step>>>();
             int busy;
-            /// <summary>The bytes of the files somebody is at.</summary>
-            long under;
+            /// <summary>The bytes of the files somebody is at; of those done since `since`; and how many that was in a second the last time.</summary>
+            long under, carried, since, second = AtFirst;
             /// <summary>Found already, but it has to wait until there is less under way; nothing is begun before it.</summary>
             Entry found;
             Step foundUp;
@@ -184,7 +188,7 @@ namespace RegulatedSpace.Files
                             if (found != null || Find(out found, out foundUp))
                             {
                                 size = Length(found);
-                                if (under == 0 || size <= m.AtOnce - under)
+                                if (under == 0 || size <= Room() - under)
                                 {
                                     e = found;
                                     up = foundUp;
@@ -194,6 +198,7 @@ namespace RegulatedSpace.Files
                                     if (open.Count + ready.Count > 0 && threads.Count + 1 < pace.Threads) Another();
                                     return true;
                                 }
+                                pace.Enough(clock.ElapsedMilliseconds);
                             }
                             else if (busy == 0)
                             {
@@ -201,11 +206,13 @@ namespace RegulatedSpace.Files
                                 Monitor.PulseAll(gate);
                                 return false;
                             }
-                            pace.Idle();
+                            else pace.Idle();
                         }
                         Monitor.Wait(gate);
                     }
             }
+
+            long Room() { return m.AtOnce == long.MaxValue ? m.AtOnce : Math.Min(m.AtOnce, Math.Max(Least, second)); }
 
             /// <summary>Of all its streams; 0 until it has been looked at.</summary>
             static long Length(Entry e)
@@ -361,7 +368,15 @@ namespace RegulatedSpace.Files
                     }
                     if (bad != null && (!ordered || bad is MoveCancelled)) over = m.halted = true;
                     int before = pace.Threads;
-                    pace.Tell(WorkOfOne + Interlocked.Exchange(ref m.moved, 0), clock.ElapsedMilliseconds);
+                    long now = clock.ElapsedMilliseconds;
+                    carried += size;
+                    if (now - since >= 1000)
+                    {
+                        second = carried * 1000 / (now - since);
+                        carried = 0;
+                        since = now;
+                    }
+                    pace.Tell(WorkOfOne + Interlocked.Exchange(ref m.moved, 0), now);
                     if (over || busy == 0 || found != null || pace.Threads > before) Monitor.PulseAll(gate);
                 }
             }

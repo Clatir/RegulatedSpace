@@ -104,6 +104,26 @@ namespace RegulatedSpace.MoveCli
         }
 
         /// <summary>
+        /// Sixteen files of 900 KB over one line of so many KB in a second, which all of them share: how much is on its way at once, so how
+        /// long the last of it takes when the user calls the move off.
+        /// </summary>
+        public static int Line(int threads, int rate)
+        {
+            World w = new World();
+            Made top = Folder(w);
+            for (int i = 0; i < 16; i++) top.Inside["p" + i.ToString("00")] = File(w, i, 900 << 10);
+            // Everybody else waits meanwhile.
+            w.Each = delegate { if (w.Reading != null) Thread.Sleep(900 * 1000 / rate); };
+            MadeTarget target = new MadeTarget(w);
+            Mover mover = new Mover(new MadeSource(top, w), target, new PlainMemory(), new Listed { Name = "Cel", Folder = true, Attributes = top.Attributes }, "~temp", "Cel");
+            mover.Between(true, false);
+            mover.Pace = delegate { return new MovePace(threads, threads); };
+            mover.Run();
+            Console.WriteLine((Trial.Picture(target.Root.Inside["Cel"], false) == Trial.Picture(top, false) ? "taka sama" : "inna") + ", naraz KB: " + (w.MostBytes >> 10));
+            return 0;
+        }
+
+        /// <summary>
         /// Files of very different lengths where only 300 KB may be on their way at once: as many of them as fit in it, and a longer one
         /// alone. `what` happens in the middle of a long one, while the others wait for it.
         /// </summary>
@@ -160,6 +180,7 @@ namespace RegulatedSpace.MoveCli
                 { "szybki", n => 5000 * Math.Min(n, 8) },
                 { "serwer", n => 120 * Math.Min(n, 32) },
                 { "talerzowy", n => n == 1 ? 180 : n == 2 ? 150 : 110 },
+                { "talerzowy z dużymi", n => n == 1 ? 180 : n == 2 ? 150 : 110 },
                 { "talerzowy z kolejką", n => 100 * (1 + Math.Log(n) / 6) },
                 { "zatyka się", n => n <= 4 ? 1000 * n : 4000.0 * 4 / n }
             };
@@ -180,6 +201,8 @@ namespace RegulatedSpace.MoveCli
                 if (now > whole / 6) { double s; spent.TryGetValue(n, out s); spent[n] = s + took; }
                 done += size;
                 pace.Tell((long)(size * 65536), (long)now);
+                // Another thread has found one that is too long to go beside others.
+                if (disk.EndsWith("dużymi") && random.Next(4) == 0 && pace.Threads > 1) pace.Enough((long)now);
             }
             Console.WriteLine(disk + ": najczęściej " + spent.OrderByDescending(s => s.Value).First().Key + ", z najlepszego wyniku " + (int)(100 * done / (best * whole / 1000)) + "%");
             return 0;

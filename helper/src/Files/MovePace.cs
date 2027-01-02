@@ -38,6 +38,17 @@ namespace RegulatedSpace.Files
         /// <summary>There was not enough to do for all of them: this moment says nothing of the disks.</summary>
         public void Idle() { idle = true; }
 
+        /// <summary>
+        /// The next file has to wait until there is less on its way, so more threads are of no use and nobody can tell what another number
+        /// would do. It must not stay in the meantime either.
+        /// </summary>
+        public void Enough(long now)
+        {
+            if (tried == 0) return;
+            tried = 0;
+            until = now + rest;
+        }
+
         /// <summary>So much was done since the last call; `now` in milliseconds.</summary>
         public void Tell(long amount, long now)
         {

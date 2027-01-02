@@ -1,0 +1,6 @@
+> bez-zrzutu   [0.0 s]
+> ps $p="$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"; [Environment]::SetEnvironmentVariable("PSMod …  [2.3 s]
+161
+Get-Acl 0.983425
+161
+Get-Acl 0.9627678

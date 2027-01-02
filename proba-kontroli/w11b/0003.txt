@@ -1,0 +1,3 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\ab.txt,C:\rs\proba.txt -Encoding UTF8 -EA 0 | % { $_.Substring(0,[Math]::Min(300,$_.Length)) } | select -Last 8 | Out-String -Width 400  [1.7 s]
+start 2027-01-02T09:31:41 rundy 1, n 300, p114=C:\rs\b114\build\helper p120=C:\rs\b120\build\helper grupa=C:\rs\kg\build\helper=1000

@@ -1,0 +1,16 @@
+> bez-zrzutu   [0.0 s]
+> ps cd C:\rs\kg; git log --oneline -1; "zmiany: " + (git status --short | Measure-Object).Count; (Get-FileHash build\helper-test\rs-service.exe).Hash  [0.3 s]
+5cdb4cb Testy kwarantanny: po ponownym starcie usługi pytanie idzie nowym połączeniem
+zmiany: 0
+
+[błędy] Get-FileHash : The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable pr
+ogram. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At C:\ProgramData\proba-s.ps1:2 char:95
++ ...  + (git status --short | Measure-Object).Count; (Get-FileHash build\h ...
++                                                      ~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\kg`r`nset CI=1`r`nset GITHUB_STEP_SUMMARY=`r`nrmdir /s /q C:\rs-test\programy`r`nnode node_modules\@pl …  [0.2 s]
+SUCCESS: The scheduled task "rs-testy-kg" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-kg".

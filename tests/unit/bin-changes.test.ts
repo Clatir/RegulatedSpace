@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applied, differenceOf, newestFirst } from '@shared/binNews'
 import { CH } from '@shared/channels'
 import type { HelperReply } from '@shared/protocol'
-import type { QuarantineItem } from '@shared/quarantine'
+import type { PutItem, QuarantineItem } from '@shared/quarantine'
 import { registerBin } from '../../src/main/ipc/bin'
 import { createBin } from '../../src/main/quarantine'
 import { createNetBooks } from '../../src/main/quarantine/netBooks'
@@ -71,9 +71,12 @@ let dir: string
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-bin-zmiany-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-/** A service that remembers the last two lists, as the real one; `old`: that of 1.1.5, which passes over `since`. `PAGE` things in a page. */
-const PAGE = 4
-function service(o: { old?: true; answer?: (args: Record<string, unknown>) => HelperReply | null } = {}) {
+/**
+ * A service that remembers the last two lists, as the real one; `old`: that of 1.1.5, which passes over `since`. `page`: things in a page.
+ * `asks`: happens before the list is looked at; `part`: what a part on its way to the quarantine waits for.
+ */
+function service(o: { old?: true; page?: number; answer?: (args: Record<string, unknown>) => HelperReply | null; asks?: (args: Record<string, unknown>) => Promise<void>; part?: () => Promise<void> } = {}) {
+  const { page = 4 } = o
   const ok = (r: Record<string, unknown>): HelperReply => ({ re: 1, ok: true, ...r })
   const state = { lying: [] as QuarantineItem[], gaps: [] as string[], version: 1 }
   let told: { version: string; items: QuarantineItem[] }[] = []
@@ -86,11 +89,18 @@ function service(o: { old?: true; answer?: (args: Record<string, unknown>) => He
       Object.assign(state, { lying: state.lying.filter((i) => !ids.includes(i.id)), version: state.version + 1 })
       return ok({ results })
     }
+    if (cmd === 'q.put') {
+      await o.part?.()
+      const came = (args.items as PutItem[]).map((i) => thing(i.record, { path: i.path, movedAt: Date.now() }))
+      Object.assign(state, { lying: [...state.lying, ...came].sort(newestFirst), version: state.version + 1 })
+      return ok({ results: came.map(({ id, path }) => ({ id, path })) })
+    }
     if (cmd !== 'q.list') throw new Error(cmd)
     asked.push(args)
+    await o.asks?.(args)
     const version = `${state.version}`.padStart(32, 'a')
     const was = told.find((t) => t.version === args.since)
-    const ordinary = (): HelperReply => ok({ items: state.lying.slice(args.offset as number, (args.offset as number) + PAGE), total: state.lying.length, version, gaps: state.gaps })
+    const ordinary = (): HelperReply => ok({ items: state.lying.slice(args.offset as number, (args.offset as number) + page), total: state.lying.length, version, gaps: state.gaps })
     const own = o.answer?.(args)
     if (own) return own
     if (!o.old && told[0]?.version !== version) told = [{ version, items: [...state.lying] }, ...told].slice(0, 2)
@@ -103,6 +113,7 @@ function service(o: { old?: true; answer?: (args: Record<string, unknown>) => He
     lie: (items: QuarantineItem[], gaps: string[] = []) => void Object.assign(state, { lying: [...items].sort(newestFirst), gaps, version: state.version + 1 }),
     lying: () => state.lying,
     restore: (ids: string[]) => b.restore(ids),
+    put: (items: PutItem[]) => b.putMeasured(items, 'Próba'),
     async read(): Promise<{ items: QuarantineItem[]; gaps: string[] }> {
       asked.length = 0
       const r = await b.list()
@@ -183,6 +194,41 @@ describe('a list that is known already', () => {
       minutes(2)
       await t.read()
       expect(t.asked).toEqual(whole)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is not read whole while an operation goes on: between two pages there would be another part each time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_800_000_000_000 })
+    try {
+      let waiting: (() => void) | null = null
+      const turn = (): Promise<void> => new Promise((go) => setImmediate(go))
+      /** The part that waits goes in, and the next one comes to wait. */
+      const letIn = async (): Promise<void> => {
+        const go = waiting
+        waiting = null
+        go?.()
+        for (let i = 0; i < 20 && !waiting; i++) await turn()
+      }
+      const t = service({ page: 5000, part: () => new Promise((go) => (waiting = go)), asks: async (args) => (args.offset ? letIn() : undefined) })
+      t.lie(Array.from({ length: 12_000 }, (_, n) => thing(n)))
+      await t.read()
+      vi.setSystemTime(Date.now() + 11 * 60_000)
+      let over = false
+      const put = t.put(Array.from({ length: 4000 }, (_, n) => ({ path: `C:\\y\\${n}.tmp`, record: 20_000 + n, seq: 1, bytes: 10, files: 1, stamp: 's' }))).finally(() => (over = true))
+      while (!waiting) await turn()
+      await letIn()
+      expect((await t.read()).items).toEqual(t.lying())
+      expect(t.lying().length).toBeGreaterThan(12_000)
+      expect(t.lying().length).toBeLessThan(16_000)
+      expect(t.asked).toEqual([{ offset: 0, since: expect.any(String) as string }])
+      while (!over) await letIn()
+      expect(await put).toMatchObject({ ok: true })
+      // It is owed still, and nothing stands in its way now.
+      expect((await t.read()).items).toEqual(t.lying())
+      expect(t.lying()).toHaveLength(16_000)
+      expect(t.asked).toEqual([0, 5000, 10_000, 15_000].map((offset) => ({ offset })))
     } finally {
       vi.useRealTimers()
     }

@@ -367,7 +367,8 @@ export function createBin(d: BinDeps): Bin {
   const readSide = (side: Side): Promise<void> => {
     const work = async (): Promise<void> => {
       waits[side] = null
-      const looks = side === 'near' && looked
+      // During an operation the list changes between any two pages, and the service would read all of it each time: the next reading after it does that.
+      const looks = side === 'near' && looked && !working
       if (looks) looked = false
       const r = await (side === 'near' ? near(looks) : net.list())
       last[side] = r

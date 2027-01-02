@@ -22,6 +22,8 @@ const LONG = 5 * 60_000
 let owner: Account
 let pipe: Pipe
 
+/** The process that pipe leads to. */
+let served = 0
 /** The test helper with this place of the test, running, and an open pipe to it. */
 async function ready(place = DRIVE): Promise<void> {
   rmSync(POINT, { force: true })
@@ -35,8 +37,10 @@ async function ready(place = DRIVE): Promise<void> {
     const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', place, '--test-owner', owner.sid])
     if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
   }
-  await startService(TEST)
-  if (changed || pipe.closed) pipe = await Pipe.open(TEST)
+  const { pid } = await startService(TEST)
+  // Node learns that a pipe was closed only when it waits for something, and on a quick machine nothing since the end of the last service did.
+  if (changed || pipe.closed || pid !== served) pipe = await Pipe.open(TEST)
+  served = pid
 }
 
 test.beforeAll(async () => {

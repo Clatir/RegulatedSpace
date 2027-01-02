@@ -151,8 +151,11 @@ namespace RegulatedSpace
         /// <summary>The last is ERROR_SHARING_VIOLATION.</summary>
         const int Tries = 4, WaitMs = 50, InUse = 32;
 
-        /// <summary>ERROR_CRC, ERROR_SECTOR_NOT_FOUND, ERROR_FILE_CORRUPT, ERROR_DISK_CORRUPT: what was there is lost.</summary>
-        static bool Damaged(int error) { return error == 23 || error == 27 || error == 1392 || error == 1393; }
+        /// <summary>
+        /// ERROR_CRC, ERROR_SECTOR_NOT_FOUND, ERROR_DEVICE_HARDWARE_ERROR, ERROR_IO_DEVICE, ERROR_DISK_OPERATION_FAILED, ERROR_FILE_CORRUPT,
+        /// ERROR_DISK_CORRUPT: what was there is lost.
+        /// </summary>
+        static bool Damaged(int error) { return Array.IndexOf(new[] { 23, 27, 483, 1117, 1127, 1392, 1393 }, error) >= 0; }
 
         /// <summary>A file the disk does not give back counts as one that cannot be read, like one of somebody else: that is what the second copy is for.</summary>
         byte[] Bytes(string name, long most, ref Win32Exception trouble)

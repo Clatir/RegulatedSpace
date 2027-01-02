@@ -787,6 +787,18 @@ test('spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dzien
   }
 })
 
+test('zły sektor pod spisem grupy nie odbiera drogi powrotu: inaczej niż zajęty, ten spis nie wróci', async () => {
+  for (const code of [1117, 23]) {
+    const paths = files(fresh('Zły sektor'), 12), ids = await put(paths)
+    writeFileSync(POINT, JSON.stringify({ fail: 'group.list', passes: 0, times: 1000, code }))
+    const results = await restore(ids)
+    rmSync(POINT)
+    expect(results.filter((r) => r.error), String(code)).toEqual([])
+    once(paths, String(code))
+    await nothing()
+  }
+})
+
 test('bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować', async () => {
   const dir = fresh('Bez opisów')
   const paths = files(dir, 12)

@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\kg\wyniki\grupa-0-service.log -Encoding UTF8 | Select-String "06:34:4[1-9]" | Out-String -Width 260; "admin"; Get-Content C:\rs\kg\wyniki\grupa-0-admin.log -Encoding UTF8 | Select-String "06:34:4[1-9]" | Out-String -Width 260; gci C:\rs\kg\wyniki | ft Name,Length,LastWriteTime | Out-String
+XX

@@ -1,0 +1,34 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps $ErrorActionPreference='Continue'; $ProgressPreference='SilentlyContinue'; mkdir C:\rs -Force | Out-Null …  [82.2 s]
+Microsoft Windows 11 Pro 10.0.26100 | AMD EPYC 9V74 80-Core Processor                 x 4, RAM 8 GB, node v26.15.1, Defender True
+
+99ce5f23 Merge pull request #14 from Clatir/claude/inspiring-clarke-acyd98
+rs-service.exe 1.1.4: zbudowany, 147 plików
+rs-admin.exe 1.1.4: zbudowany, 95 plików
+rs-agent.exe 1.1.4: zbudowany, 169 plików
+rs-setup.exe 1.1.4: zbudowany, 93 plików
+
+47A66ED843C651706A79A85B7052B457655C90FF2DB4A19631C72ED167AA6381
+53a64cfb Merge pull request #16 from Clatir/claude/inspiring-clarke-acyd98
+rs-service.exe 1.2.0: zbudowany, 153 plików
+rs-admin.exe 1.2.0: zbudowany, 99 plików
+rs-agent.exe 1.2.0: zbudowany, 177 plików
+rs-setup.exe 1.2.0: zbudowany, 97 plików
+
+2724ACA36CC7493D1095D1550A4734564307D859EF6AC7CA545082BADE9D9E07
+0701324c Pomocnik 1.3.0: numer i suma źródeł szybszej kwarantanny
+rs-service.exe 1.3.0: zbudowany, 162 plików
+rs-admin.exe 1.3.0: zbudowany, 105 plików
+rs-agent.exe 1.3.0: zbudowany, 182 plików
+rs-setup.exe 1.3.0: zbudowany, 102 plików
+
+6FF48E83607659BD2706CE488FDF207E49BC372E563D77204DAD451065ECCD73
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench3.mjs') | Out-Null …  [3.9 s]
+15017
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\pelna2.mjs') | Out-Null …  [1.9 s]
+13131
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\ab.ps1') | Out-Null …  [1.6 s]
+966
+> psu! Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File C:\rs\ab.ps1 -rounds 1 -n 300 -out C:\rs\proba.txt -builds `"p114=C:\ …  [11.0 s]
+ruszylo

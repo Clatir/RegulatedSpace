@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+$c=(Get-Counter "\Processor(_Total)\% Processor Time" -SampleInterval 2 -MaxSamples 2).CounterSamples | % CookedValue; "cpu $c"; Get-Process | sort CPU -desc | select -first 8 Name,Id,CPU,StartTime | ft -auto | Out-String; $t=Get-Date; powershell -NoProfile -Command "1" ; "start powershell $(((Get-Date)-$t).TotalSeconds)"; gci C:\rs\*.txt | ft Name,Length,LastWriteTime | Out-String; Get-Date; Get-Content C:\rs\mut.txt -Tail 3
+XX

@@ -1644,13 +1644,18 @@ for (const before of [0, 1]) test(`gdy dziennik zmian dysku zgubił początek, c
   const aside = fresh('Na boku'), item = itemOf(v.group[3]!)
   /** Its first and its next number, whatever the language of Windows: after the number of the log itself. */
   const ends = (): bigint[] => [...usn('queryjournal', 'T:').matchAll(/0x[0-9a-f]+/gi)].slice(1, 3).map(([n]) => BigInt(n))
-  usn('deletejournal', '/d', 'T:')
-  usn('createjournal', 'm=1048576', 'a=131072', 'T:')
   try {
-    if (before > 0) writeFileSync(`${aside}\\przedtem.txt`, 'x')
-    await mine.full()
-    await mine.since()
-    expect((await mine.since()).order).toBe(0)
+    for (let i = 0; ; i++) {
+      expect(i, 'Windows za każdym razem coś dopisuje').toBeLessThan(20)
+      usn('deletejournal', '/d', 'T:')
+      usn('createjournal', 'm=1048576', 'a=131072', 'T:')
+      if (before > 0) writeFileSync(`${aside}\\przedtem.txt`, 'x')
+      await mine.full()
+      await mine.since()
+      expect((await mine.since()).order).toBe(0)
+      // Empty after the last look as well, or that look began at a later change and this is the other case.
+      if ((ends()[1]! > 0n) === before > 0) break
+    }
     const from = ends()[1]!
     renameSync(item, `${aside}\\trzecia`)
     for (let i = 0; ends()[0]! <= from; i++) {

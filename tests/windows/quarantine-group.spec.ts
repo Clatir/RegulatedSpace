@@ -1586,7 +1586,8 @@ test('dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założ
   await nothing()
 })
 
-test('gdy dziennik zmian dysku zgubił początek, czytane jest wszystko', async () => {
+// With 0 the log has no change in it yet when the list is read for the first time.
+for (const before of [0, 1]) test(`gdy dziennik zmian dysku zgubił początek, czytane jest wszystko (zmian przed pierwszą listą: ${before})`, async () => {
   const v = await variety('Krótki dziennik'), mine = new Mine()
   const aside = fresh('Na boku'), item = itemOf(v.group[3]!)
   /** Its first and its next number, whatever the language of Windows: after the number of the log itself. */
@@ -1594,6 +1595,7 @@ test('gdy dziennik zmian dysku zgubił początek, czytane jest wszystko', async 
   usn('deletejournal', '/d', 'T:')
   usn('createjournal', 'm=1048576', 'a=131072', 'T:')
   try {
+    if (before > 0) writeFileSync(`${aside}\\przedtem.txt`, 'x')
     await mine.full()
     await mine.since()
     expect((await mine.since()).order).toBe(0)

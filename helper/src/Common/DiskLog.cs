@@ -50,6 +50,7 @@ namespace RegulatedSpace
             byte[] ask = new byte[40], b = new byte[(int)Math.Min(most, Math.Max(least, to - from + 4096))];
             BitConverter.GetBytes(uint.MaxValue).CopyTo(ask, 8);
             BitConverter.GetBytes(long.Parse(log, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture)).CopyTo(ask, 32);
+            long begin = from;
             while (from < to)
             {
                 int got;
@@ -64,6 +65,9 @@ namespace RegulatedSpace
                 if (next <= from) return null;
                 from = next;
             }
+            // Asked from 0, where a new log begins, Windows starts with the oldest change it still has and says nothing of those before.
+            // USN_JOURNAL_DATA.FirstUsn
+            if (begin == 0 && (Ask(volume, FSCTL_QUERY_USN_JOURNAL, 8) ?? 1) > 0) return null;
             return from;
         }
 

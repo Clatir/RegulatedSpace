@@ -995,6 +995,12 @@ namespace RegulatedSpace
         public void Dispose() { foreach (QuarantineVolume v in idle) v.Dispose(); }
     }
 
+    /// <summary>What is in this file nobody can say while another program holds it. That says nothing about what is in it.</summary>
+    public sealed class QuarantineFileHeld : FormatException
+    {
+        public QuarantineFileHeld(string name) : base("ktoś trzyma plik " + name) { }
+    }
+
     /// <summary>The small files beside a thing in the quarantine, by the handle of their folder.</summary>
     public static class QuarantineFile
     {
@@ -1098,7 +1104,7 @@ namespace RegulatedSpace
             if (status < 0) throw NtFile.Error(status, name);
             using (h)
             {
-                if (status == NtFile.STATUS_OPLOCK_BREAK_IN_PROGRESS) throw new FormatException("ktoś trzyma plik " + name);
+                if (status == NtFile.STATUS_OPLOCK_BREAK_IN_PROGRESS) throw new QuarantineFileHeld(name);
                 if (trusted && !OfWindows(h)) throw new FormatException("obcy właściciel pliku " + name);
                 string writer = trusted ? Folders.Writer(Folders.SecurityOf(h, Folders.OwnerAndDacl)) : null;
                 if (writer != null) throw new FormatException("plik " + name + ": " + writer);

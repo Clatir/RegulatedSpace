@@ -123,11 +123,36 @@ namespace RegulatedSpace
             Meta = QuarantineGroupMeta.Read(Id, Seal == null ? null : Seal.Meta, delegate(string name) { return Bytes(name, QuarantineGroupMeta.MostBytes, ref trouble); }, out MetaHash);
             // Not because of what is in them: it may be otherwise in a moment.
             if (Meta == null && trouble != null) throw trouble;
-            byte[] b = null;
-            try { b = Bytes(QuarantineGroupLog.File, QuarantineGroupLog.MostBytes, ref trouble); }
-            catch (FormatException e) { Log.Warn("grupa w kwarantannie " + Id + ": " + e.Message); }
+            byte[] b = List();
             log = b == null ? null : QuarantineGroupLog.Read(b);
         }
+
+        /// <summary>
+        /// null = there is none, or none of ours. One that cannot be read right now is no reason to think so: what left would seem to have gone
+        /// without this program, and a new list would take the place of a good one. There is no second copy, so whoever holds it gets a moment.
+        /// </summary>
+        byte[] List()
+        {
+            for (int i = 1; ; i++)
+            {
+                Win32Exception trouble = null;
+                try { return Bytes(QuarantineGroupLog.File, QuarantineGroupLog.MostBytes, ref trouble); }
+                catch (FormatException e)
+                {
+                    if (trouble == null) Log.Warn("grupa w kwarantannie " + Id + ": " + e.Message);
+                    // Nor will it come back from a bad place on the disk, and nothing that lies here may stay for that.
+                    if (trouble == null || Damaged(trouble.NativeErrorCode)) return null;
+                }
+                if (i == Tries) throw new Win32Exception(trouble.NativeErrorCode, "spis rzeczy przeniesionych razem nie dał się teraz odczytać (" + trouble.Message + ")");
+                System.Threading.Thread.Sleep(WaitMs);
+            }
+        }
+
+        /// <summary>The last is ERROR_SHARING_VIOLATION.</summary>
+        const int Tries = 4, WaitMs = 50, InUse = 32;
+
+        /// <summary>ERROR_CRC, ERROR_SECTOR_NOT_FOUND, ERROR_FILE_CORRUPT, ERROR_DISK_CORRUPT: what was there is lost.</summary>
+        static bool Damaged(int error) { return error == 23 || error == 27 || error == 1392 || error == 1393; }
 
         /// <summary>A file the disk does not give back counts as one that cannot be read, like one of somebody else: that is what the second copy is for.</summary>
         byte[] Bytes(string name, long most, ref Win32Exception trouble)
@@ -140,6 +165,7 @@ namespace RegulatedSpace
                 Quiet &= quiet;
                 return b;
             }
+            catch (QuarantineFileHeld e) { trouble = new Win32Exception(InUse, e.Message); }
             catch (Win32Exception e) { trouble = e; }
             catch (IOException e) { trouble = new Win32Exception(System.Runtime.InteropServices.Marshal.GetHRForException(e) & 0xFFFF, e.Message); }
             Log.Warn("grupa w kwarantannie " + Id + ": " + name + ": " + trouble.Message);

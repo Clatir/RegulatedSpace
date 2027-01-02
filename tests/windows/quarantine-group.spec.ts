@@ -714,6 +714,31 @@ test('jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pi
   }
 })
 
+test('spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny', async () => {
+  for (const rest of [0, 3]) {
+    const why = `zostaje ${rest}`, paths = files(fresh('Zajęty spis'), 12 + rest), ids = await put(paths), gone = ids.slice(rest)
+    writeFileSync(POINT, JSON.stringify({ crash: 'purge.journal' }))
+    const t = await ticket(gone)
+    expect(purge(t)).toBe(99)
+    rmSync(POINT)
+    // The journal gets its lines a few at a time, so it knows of some of them only.
+    const before = told(ids)
+    expect(before.filter((w) => w.includes('usuniecie')).length, why).toBeLessThan(12)
+    const release = await taken(`${HOLD}\\${groupOf(ids[0]!)}\\stan.jsonl`, 'None')
+    await tidied()
+    expect((await list()).gaps, why).not.toEqual([])
+    for (const r of rest ? await restore(ids.slice(0, rest)) : []) expect(r, why).toMatchObject({ error: expect.stringContaining('spis rzeczy przeniesionych razem nie dał się teraz odczytać') })
+    expect(told(ids), why).toEqual(before)
+    await release()
+    await tidied()
+    expect(told(gone), why).toEqual(gone.map(() => ['przeniesienie', 'usuniecie']))
+    expect((await list()).items.map((i) => i.path).sort(), why).toEqual(paths.slice(0, rest))
+    await back(ids.slice(0, rest))
+    expect(told(ids.slice(0, rest)), why).toEqual(ids.slice(0, rest).map(() => ['przeniesienie', 'przywrocenie']))
+    await nothing()
+  }
+})
+
 test('bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować', async () => {
   const dir = fresh('Bez opisów')
   const paths = files(dir, 12)

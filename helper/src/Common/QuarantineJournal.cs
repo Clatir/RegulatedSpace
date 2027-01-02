@@ -301,7 +301,11 @@ namespace RegulatedSpace
         /// <summary>The same for a thing of a group that is back in its place; `path` = where it is now.</summary>
         public static bool TryAddRestored(string item, string path, QuarantineSum sum)
         {
-            return Tried(delegate() { Add(Whole(Restored, item, path, sum, Tickets.NowMs(), 0)); });
+            return Tried(delegate()
+            {
+                QuarantinePoints.Asked("journal.restored");
+                Add(Whole(Restored, item, path, sum, Tickets.NowMs(), 0));
+            });
         }
 
         /// <summary>The same for a thing that is gone for good, all of it: its entry has to stay until `Save`.</summary>

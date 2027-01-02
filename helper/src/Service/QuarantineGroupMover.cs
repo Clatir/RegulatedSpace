@@ -848,7 +848,8 @@ namespace RegulatedSpace
                 QuarantinePoints.At("group.back.journal");
                 if (written && back.Count > 0) g.Over(Numbers(back));
                 if (taken) g.Unsay();
-                if (written) QuarantineGroupTidy.Drop(store, g);
+                // Of some that went before these the journal may still know nothing, and then the list here is all there is to write their lines from.
+                if (written && g.Known(new HashSet<int>())) QuarantineGroupTidy.Drop(store, g);
                 QuarantinePoints.At("group.back.done");
                 over = written;
             }

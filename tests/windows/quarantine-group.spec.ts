@@ -175,6 +175,16 @@ function files(dir: string, count: number, text = 'plik', folders = 1): string[]
   }
   return all
 }
+/** Another program opens this file and lets others do only what `share` says, until the returned function is called. */
+async function taken(path: string, share: 'None' | 'Read'): Promise<() => Promise<void>> {
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${path}', 'Open', 'Read', '${share}'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const over = new Promise<void>((go) => hold.once('exit', () => go()))
+  await Promise.race([new Promise((go) => hold.stdout.once('data', go)), over.then(() => Promise.reject(new Error(`nie dało się otworzyć: ${path}`)))])
+  return async () => {
+    hold.kill()
+    await over
+  }
+}
 const textOf = (path: string): string => path.slice(path.lastIndexOf('\\') + 1, -4)
 /** The entries on the disk; of a group its own folder. */
 const held = (hold = HOLD): string[] => (existsSync(hold) ? readdirSync(hold) : [])
@@ -466,6 +476,23 @@ test('pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w por�
   await back(kept.map((r) => r.id!))
   closeSync(reading)
   once(paths, 'po powrocie')
+  await nothing()
+})
+
+test('powrót, którego dziennik nie przyjął, jest w nim później: grupa nie znika z ostatnią rzeczą, która wróciła po innych', async () => {
+  const paths = files(fresh('Bez wierszy powrotu'), 20), ids = await put(paths)
+  const release = await taken(itemOf(ids[7]!), 'Read')
+  // The line of the first fails, and then the service waits before the one in use, which goes alone once it is free.
+  writeFileSync(POINT, JSON.stringify({ fail: 'journal.restored', passes: 0, pause: 'group.back.done', ms: 4000 }))
+  const asked = restore(ids)
+  await waitHere()
+  await release()
+  expect((await asked).filter((r) => r.error)).toEqual([])
+  await ready()
+  once(paths, 'po powrocie')
+  expect(told(ids)).toEqual(ids.map((_, i) => (i === 7 ? ['przeniesienie', 'przywrocenie'] : ['przeniesienie'])))
+  await tidied()
+  expect(told(ids)).toEqual(ids.map(() => ['przeniesienie', 'przywrocenie']))
   await nothing()
 })
 

@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\oproznienie.txt -Encoding UTF8 -EA 0 | Out-String -Width 600
+XX

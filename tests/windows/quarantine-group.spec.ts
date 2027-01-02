@@ -689,7 +689,7 @@ test('zanik prądu w połowie rzeczy administratora: bez znacznika zostaje najwy
 
 test('jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno', async () => {
   const dir = fresh('Zepsute')
-  const spoils: [string, (group: string) => void][] = [
+  const spoils: [string, (group: string) => unknown][] = [
     ['opis pusty', (g) => writeFileSync(`${HOLD}\\${g}\\meta.json`, '')],
     ['opis z inną ścieżką', (g) => writeFileSync(`${HOLD}\\${g}\\meta.json`, readFileSync(`${HOLD}\\${g}\\meta.json`, 'utf8').replace('Zepsute', 'Podrzucone'))],
     ['bez opisu', (g) => rmSync(`${HOLD}\\${g}\\meta.json`)],
@@ -698,6 +698,7 @@ test('jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pi
     ['stan z byle czym', (g) => writeFileSync(`${HOLD}\\${g}\\stan.jsonl`, Buffer.alloc(5000, 65))],
     ['stan, że wszystko wróciło', (g) => writeFileSync(`${HOLD}\\${g}\\stan.jsonl`, '\n0123456789abcdef {"s":"powrot"}\n')],
     ['bez pieczęci', (g) => rmSync(`${TEST.data}\\seals\\${g}.json`)],
+    ['pieczęć bez prawa odczytu', (g) => ps(`icacls '${TEST.data}\\seals\\${g}.json' /deny '*S-1-5-18:(RD)' | Out-Null`)],
     ['pieczęć urwana', (g) => writeFileSync(`${TEST.data}\\seals\\${g}.json`, readFileSync(`${TEST.data}\\seals\\${g}.json`).subarray(0, -40))]
   ]
   for (const [what, spoil] of spoils) {

@@ -101,7 +101,7 @@ namespace RegulatedSpace
         {
             damaged = false;
             QuarantineGroupSeal seal = new QuarantineGroupSeal(id);
-            string text;
+            string text = null, unread = null;
             try
             {
                 // Somebody may be writing its next line.
@@ -110,9 +110,11 @@ namespace RegulatedSpace
             }
             catch (FileNotFoundException) { return null; }
             catch (DirectoryNotFoundException) { return null; }
-            catch (IOException e)
+            catch (IOException e) { unread = e.Message; }
+            catch (UnauthorizedAccessException e) { unread = e.Message; }
+            if (unread != null)
             {
-                Log.Warn("pieczęć " + id + ": " + e.Message);
+                Log.Warn("pieczęć " + id + ": " + unread);
                 damaged = true;
                 return null;
             }

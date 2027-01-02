@@ -1,0 +1,35 @@
+> bez-zrzutu   [0.0 s]
+> limit 560  [0.0 s]
+> ps mkdir C:\rs -Force | Out-Null …  [64.9 s]
+
+bf412306 Samba scalona: T730–T734, lista zmian i odbiór O52
+rs-agent.exe 1.1.5: zbudowany, 173 plików
+rs-setup.exe 1.1.5: zbudowany, 97 plików
+
+2261FB8342D0A4680582996C1A98B708EE286EFE0F4B855069A003EDA8208D47
+d6e1165f Test pełnej kopii zaczyna z pustym spisem przenoszenia, lista zmian: pomiar sieci
+rs-agent.exe 1.2.0: zbudowany, 176 plików
+rs-setup.exe 1.2.0: zbudowany, 97 plików
+
+6D2C56A91DC058C093F44A7C7E9EF2058A3C90DFC8A9FE0376CECC7DD2CDC86B
+c45c25ba Przenoszenie: na serwer naraz tyle, ile przechodzi w sekundę, a przy dysku z ramieniem najwyżej 4 MB
+rs-agent.exe 1.2.0: zbudowany, 177 plików
+rs-setup.exe 1.2.0: zbudowany, 97 plików
+
+3CD93B9FB40A2466009338050D7D99837B8CC6442472D69FD1E8DBC48E09A004
+{"rodzaj":"srednie","plikow":40,"bajtow":167772160,"ms":680}
+{"rodzaj":"male","plikow":5000,"bajtow":33298844,"ms":40514}
+{"rodzaj":"male","plikow":1000,"bajtow":6647148,"ms":9705}
+{"rodzaj":"male","plikow":1000,"bajtow":6647148,"ms":5517}
+{"rodzaj":"srednie","plikow":12,"bajtow":629145600,"ms":825}
+KONIEC
+> host tc qdisc add dev lo root handle 1: htb default 10 && tc class add dev lo parent 1: classid 1:10 htb rate 20gbit && tc class add dev lo parent 1: class …  [0.2 s]
+wolno
+qdisc htb 1: root refcnt 2 r2q 10 default 0x10 direct_packets_stat 0 direct_qlen 1000
+Version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8
+7.0.0-1024-azure
+qdisc noqueue 0: root refcnt 2 
+
+[błędy] Warning: sch_htb: quantum of class 10010 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10002 is big. Consider r2q change.

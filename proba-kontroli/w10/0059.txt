@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg\wyniki\grupa-0-service.log -Encoding UTF8 -Tail 400 | Select-String "spis|stan.jsonl|dziennik uz|WARN" | select -Last 40 | Out-St …  [0.3 s]
+2027-01-02T06:34:23.155Z INFO dziennik uzupełniony po przerwaniu: grupa 138fcbb60cab44e68d75ec6cf9540000, wierszy 19
+2027-01-02T06:34:40.313Z WARN pieczęć 34d82a0f9bb942f7a2f829715c5d0000: Access to the path 'C:\ProgramData\RegulatedSpace Test\seals\34d82a0f9bb942f7a2f829715c5d0000.json' is denied.
+2027-01-02T06:34:40.537Z WARN pieczęć 34d82a0f9bb942f7a2f829715c5d0000: Access to the path 'C:\ProgramData\RegulatedSpace Test\seals\34d82a0f9bb942f7a2f829715c5d0000.json' is denied.
+2027-01-02T06:34:40.558Z WARN pieczęć 34d82a0f9bb942f7a2f829715c5d0000: Access to the path 'C:\ProgramData\RegulatedSpace Test\seals\34d82a0f9bb942f7a2f829715c5d0000.json' is denied.
+2027-01-02T06:34:41.377Z WARN pieczęć 316a3c61cd6848449f21874c17580000: brak podpisu
+2027-01-02T06:34:41.598Z WARN pieczęć 316a3c61cd6848449f21874c17580000: brak podpisu
+2027-01-02T06:34:41.619Z WARN pieczęć 316a3c61cd6848449f21874c17580000: brak podpisu
+2027-01-02T06:34:43.963Z ERROR dziennik: inny program trzyma spis rzeczy przeniesionych razem
+2027-01-02T06:34:44.130Z ERROR dziennik: inny program trzyma spis rzeczy przeniesionych razem

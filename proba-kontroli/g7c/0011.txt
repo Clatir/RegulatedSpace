@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\c1.txt -Encoding utf8; Get-Process | sort CPU -desc | select -first 8 Name,CPU | ft | Out-String  [2.3 s]
+
+Name            CPU
+----            ---
+MsMpEng    306,0625
+System   186,703125
+rs-agent  58,796875
+firefox     14,8125
+svchost       9,625
+explorer   8,515625
+Discord      8,0625
+narz       7,859375

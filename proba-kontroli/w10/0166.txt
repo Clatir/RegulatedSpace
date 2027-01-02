@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 1 test using 1 worker
+
+STARE ready(), proces 3612
+STARE ready(), proces 3612
+STARE ready(), proces 5524
+  ok 1 tests\windows\quarantine-group.spec.ts:257:1 › po ponownym starcie usługi test pyta nową, także gdy Node nie zauważył jeszcze końca starej (2.6s)
+
+  1 passed (43.5s)
+::notice title=🎭 Playwright Run Summary::  1 passed (43.5s)
+KONIEC 0

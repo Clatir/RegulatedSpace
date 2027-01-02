@@ -1,4 +1,5 @@
 /** The size of the interface (D52): the same steps as the keys, which the main process takes (src/main/windows/zoom.ts). */
+import { useRef } from 'react'
 import { zoomStep, zoomWords, type UnsavedZoom } from '@shared/zoom'
 import { Field, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -20,16 +21,28 @@ export function watchZoom(): void {
 
 export function ZoomSection() {
   const zoom = useApp((s) => s.settings?.zoom)
-  const set = (next: number) =>
+  /** Asked for and not written yet: on a busy disk the number on the page is late, and the next press counts from this one, as with the keys. */
+  const asked = useRef<{ zoom: number } | null>(null)
+  const set = (next: number) => {
+    const mine = { zoom: next }
+    asked.current = mine
     void window.rs.settings
-      .set({ zoom: next })
+      .set(mine)
       .then((settings) => useApp.setState({ settings }))
       .catch(toastError)
+      .finally(() => {
+        if (asked.current === mine) asked.current = null
+      })
+  }
+  const press = (by: 1 | -1 | 0) => {
+    const from = asked.current?.zoom ?? zoom
+    if (from !== undefined && zoomStep(from, by) !== from) set(zoomStep(from, by))
+  }
   const button = (by: 1 | -1, sign: string, name: string) => {
     const end = zoom === undefined || zoomStep(zoom, by) === zoom
     return (
       // Not `disabled`: at the last step the focus would fall off the button.
-      <button type="button" className="btn w-[34px]" aria-label={name} title={name} aria-disabled={end || undefined} onClick={() => !end && set(zoomStep(zoom, by))} data-testid={by > 0 ? 'zoom-in' : 'zoom-out'}>
+      <button type="button" className="btn w-[34px]" aria-label={name} title={name} aria-disabled={end || undefined} onClick={() => press(by)} data-testid={by > 0 ? 'zoom-in' : 'zoom-out'}>
         {sign}
       </button>
     )
@@ -42,7 +55,7 @@ export function ZoomSection() {
           {zoom === undefined ? '…' : zoomWords(zoom)}
         </span>
         {button(1, '+', 'Powiększ')}
-        <button type="button" className="btn" aria-disabled={zoom === undefined || zoom === 1 || undefined} onClick={() => zoom !== undefined && zoom !== 1 && set(1)} data-testid="zoom-reset">
+        <button type="button" className="btn" aria-disabled={zoom === undefined || zoom === 1 || undefined} onClick={() => press(0)} data-testid="zoom-reset">
           Przywróć
         </button>
       </Field>

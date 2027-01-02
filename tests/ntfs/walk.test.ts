@@ -118,6 +118,57 @@ describe('walk of folders', () => {
     expect(v.s.header.skipped.length).toBeLessThan(8)
     expect(v.summary().balance.reasons).toContain('Dysk sieciowy przestał odpowiadać.')
   })
+
+  describe('asks a server for as many folders at once as it can take (WalkPace)', () => {
+    const tree = (folders: number): string[] => Array.from({ length: folders }, (_, i) => [`D|f${i}`, file(`f${i}\\x`, 4096)]).flat()
+    /** The scan, and: how many at once at most, how many answers never came, how many of these folders were asked for again at once. */
+    const from = (lines: string[]): { v: ScanView; most: number; late: number; again: number } => {
+      const out = join(dir, 'kolejka.rss')
+      const said = execFileSync('dotnet', [program, out, 'NTFS'], { input: lines.join('\n'), encoding: 'utf8' })
+      const [most, late, again] = said.trim().split('|').map(Number)
+      return { v: new ScanView('w', readFileSync(out)), most: most!, late: late!, again: again! }
+    }
+
+    it('a slow one that answers one after another gives the whole disk, and nobody waits for a minute', () => {
+      // 5 seconds of the walk for each answer: the last of 32 would wait for 160 of them.
+      const r = from(['Q|100|1|20|0', ...tree(60)])
+      expect(r.v.s.header.skipped).toEqual([])
+      expect(r.v.summary().balance.files).toBe(60 * 4096)
+      expect([r.most, r.late]).toEqual([8, 0])
+    })
+
+    it('one so slow that even a few have to wait for a minute is asked for a few again, and gives the whole disk too', () => {
+      const r = from(['Q|180|1|20|0', ...tree(40)])
+      expect(r.v.s.header.skipped).toEqual([])
+      expect(r.v.summary().balance.files).toBe(40 * 4096)
+      expect(r.late).toBeGreaterThan(0)
+      expect(r.again).toBeLessThanOrEqual(3)
+    })
+
+    it('a quick one that gets very slow while it is asked for 32 at once gives the whole disk', () => {
+      // 7 seconds of the walk each, and it works on for those who have given up: the few that ask again stand behind all 32.
+      const r = from(['Q|0|1|20|0|150|140', ...tree(190)])
+      expect(r.v.s.header.skipped).toEqual([])
+      expect(r.v.summary().balance.files).toBe(190 * 4096)
+      expect(r.late).toBeGreaterThan(8)
+      expect(r.again).toBeLessThanOrEqual(3)
+    })
+
+    it('a quick one is soon asked for 32 at once', () => {
+      const r = from(['Q|4|64|1000|0', ...tree(400)])
+      expect(r.v.summary().balance.files).toBe(400 * 4096)
+      expect([r.most, r.late]).toEqual([32, 0])
+    })
+
+    it('one that is gone in the middle is given up after a few more questions, and every folder is told of', () => {
+      const r = from(['Q|1|64|20|100', ...tree(300)])
+      const skipped = r.v.s.header.skipped
+      expect(skipped.at(-1)).toMatchObject({ path: 'N:\\', reason: 'offline' })
+      expect(skipped.length - 1 + Number(/nie dotarł: (\d+)\.$/.exec(skipped.at(-1)!.detail)![1])).toBe(300 - 99)
+      // All that were on their way, four more times for three of them, and two that took the place of the first given up.
+      expect(r.late).toBeLessThanOrEqual(32 + 4 * 3 + 2)
+    })
+  })
 })
 
 /**

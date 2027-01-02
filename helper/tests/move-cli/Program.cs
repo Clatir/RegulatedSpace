@@ -15,14 +15,53 @@ namespace RegulatedSpace.MoveCli
         {
             switch (args[0])
             {
-                case "random": return new Trial().Run(int.Parse(args[1]), int.Parse(args[2]), false);
-                case "server": return new Trial().Run(int.Parse(args[1]), int.Parse(args[2]), true);
+                case "random": case "server": return new Trial { Threads = args.Length > 3 ? int.Parse(args[3]) : 1 }.Run(int.Parse(args[1]), int.Parse(args[2]), args[0] == "server");
                 case "net": return Net();
                 case "rules": return Rules();
                 case "journal": return Journal(args[1]);
+                case "crew": return Crew.Run(args[1], int.Parse(args[2]));
+                case "together": return Crew.Together(args[1], int.Parse(args[2]));
+                case "line": return Crew.Line(int.Parse(args[1]), int.Parse(args[2]));
+                case "between": return Crew.Between(args[1].Contains("serwer"), args[1].Contains("ramię"));
+                case "pace": return Crew.Pace(args[1], int.Parse(args[2]), int.Parse(args[3]));
+                case "streams": return Streams(args[1] == "serwer", args[2] == "urywa", int.Parse(args[3]));
                 case "again": return Again(args[1], int.Parse(args[2]));
                 default: return 2;
             }
+        }
+
+        /// <summary>A file with so many named streams, whose list Windows gives whole, or a server cuts without a word at the room it has.</summary>
+        static int Streams(bool server, bool cuts, int count)
+        {
+            List<byte[]> all = new List<byte[]>();
+            for (int i = 0; i <= count; i++)
+            {
+                string name = i == 0 ? "::$DATA" : ":strumień " + i.ToString("000") + ":$DATA";
+                byte[] one = new byte[(24 + name.Length * 2 + 7) / 8 * 8];
+                BitConverter.GetBytes(one.Length).CopyTo(one, 0);
+                BitConverter.GetBytes(name.Length * 2).CopyTo(one, 4);
+                BitConverter.GetBytes((long)i * 10).CopyTo(one, 8);
+                Encoding.Unicode.GetBytes(name).CopyTo(one, 24);
+                all.Add(one);
+            }
+            List<DataFacts> found = MoveStreams.List(delegate(byte[] into)
+            {
+                int at = 0, last = 0;
+                foreach (byte[] one in all)
+                {
+                    if (at + one.Length > into.Length)
+                    {
+                        if (!cuts) return 234;
+                        break;
+                    }
+                    one.CopyTo(into, last = at);
+                    at += one.Length;
+                }
+                BitConverter.GetBytes(0).CopyTo(into, last);
+                return 0;
+            }, server, 4096);
+            Console.WriteLine(found.Count - 1 + " z " + count + ", lista " + all.Sum(o => o.Length) + " bajtów, ostatni „" + found.Last().Name + "” ma " + found.Last().Size);
+            return 0;
         }
 
         /// <summary>
@@ -182,6 +221,22 @@ namespace RegulatedSpace.MoveCli
     sealed class Trial
     {
         Random random;
+        /// <summary>So many ask the disks at once.</summary>
+        public int Threads = 1;
+        int trial;
+
+        Mover Crew(World w, Mover m)
+        {
+            if (Threads == 1) return m;
+            w.Begun = new HashSet<int>();
+            w.Begin();
+            m.Starting = w.Begin;
+            m.Pace = delegate { return new MovePace(Threads, Threads); };
+            // In every second trial only so much of files at once, which some of them are longer than.
+            m.AtOnce = w.Together = trial % 2 == 0 ? long.MaxValue : 500;
+            return m;
+        }
+
         readonly SortedDictionary<string, int> seen = new SortedDictionary<string, int>();
 
         void Saw(string what) { int n; seen.TryGetValue(what, out n); seen[what] = n + 1; }
@@ -191,6 +246,7 @@ namespace RegulatedSpace.MoveCli
             for (int i = 0; i < count; i++)
             {
                 random = new Random(unchecked(seed * 1000003 + i));
+                trial = i;
                 string wrong;
                 try { wrong = !server ? One() : i % 8 == 7 ? Shortcuts() : i % 80 == 4 ? Holes() : Distant(); }
                 catch (Exception e) { wrong = "wyjątek: " + e; }
@@ -235,7 +291,7 @@ namespace RegulatedSpace.MoveCli
         }
 
         /// <summary>Everything that has to be the same, in one text; `exact` also what only the original keeps.</summary>
-        static string Picture(Made m, bool exact)
+        public static string Picture(Made m, bool exact)
         {
             StringBuilder sb = new StringBuilder();
             Dictionary<Made, int> numbers = new Dictionary<Made, int>();
@@ -256,7 +312,7 @@ namespace RegulatedSpace.MoveCli
             foreach (KeyValuePair<string, Made> c in m.Inside) Draw(c.Value, exact, path + "\\" + c.Key, sb, numbers);
         }
 
-        static List<Made> All(Made m, List<Made> into)
+        public static List<Made> All(Made m, List<Made> into)
         {
             into.Add(m);
             foreach (Made c in m.Inside.Values) All(c, into);
@@ -307,7 +363,7 @@ namespace RegulatedSpace.MoveCli
             target.Root.Inside["sąsiad"] = other;
 
             MadeSource source = new MadeSource(top, w);
-            Mover mover = new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
+            Mover mover = Crew(w, new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name));
             // How many operations a whole move of this tree has, from a trial run on another disk.
             World dry = new World { NextId = 5000 };
             new Mover(new MadeSource(top, dry), new MadeTarget(dry), new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name).Run();
@@ -385,6 +441,9 @@ namespace RegulatedSpace.MoveCli
             if (code == "przeniesione")
             {
                 if (moved == null || left != null) return fault + ": nie ma kopii pod nową nazwą";
+                if (w.Unsaved) return fault + ": kopia nie jest cała na dysku";
+                // One that grew meanwhile could not be reckoned with.
+                if (w.Crowded && !changed) return fault + ": za dużo naraz";
                 if (Picture(top, true) != before)
                 {
                     // Whatever comes before the last look is in the copy; in the middle of it, or in neither, and after it nobody can see it.
@@ -499,7 +558,7 @@ namespace RegulatedSpace.MoveCli
 
             MadeTarget target = disk(w);
             MadeSource source = new MadeSource(top, w) { Remote = remote };
-            Mover mover = new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
+            Mover mover = Crew(w, new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name));
             bool cancel = false, twins = false;
             mover.Cancelled = delegate { return cancel; };
             mover.Pause = delegate { };
@@ -575,6 +634,8 @@ namespace RegulatedSpace.MoveCli
             }
             if (code == "przeniesione")
             {
+                if (w.Unsaved) return bad("kopia nie jest cała na dysku");
+                if (w.Crowded && !changed) return bad("za dużo naraz");
                 if (moved == null || left != null || mover.Left != null) return bad("nie ma kopii pod nową nazwą");
                 if (remote && result.Reference != 0) return bad("numer z serwera podany jako dowód");
                 // The space comes back when every name of a file goes with it, whatever the copy could keep of them.

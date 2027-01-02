@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RegulatedSpace.Ntfs
 {
@@ -167,17 +168,26 @@ namespace RegulatedSpace.Ntfs
         /// <summary>Reads a range that <see cref="MappedFrom"/> covers; neighbouring fragments go in one read.</summary>
         internal void Read(VolumeReader volume, long offset, byte[] buffer, int index, int bytes)
         {
-            int i = Find(offset / clusterBytes);
-            while (bytes > 0)
+            foreach (KeyValuePair<long, int> part in Parts(offset, bytes))
+            {
+                volume.Read(part.Key, buffer, index, part.Value);
+                index += part.Value;
+            }
+        }
+
+        /// <summary>Where on the volume such a range lies: the offset and the length of each piece.</summary>
+        internal List<KeyValuePair<long, int>> Parts(long offset, int bytes)
+        {
+            List<KeyValuePair<long, int>> parts = new List<KeyValuePair<long, int>>();
+            for (int i = Find(offset / clusterBytes); bytes > 0; i++)
             {
                 long inside = offset - vcns[i] * clusterBytes;
                 int take = (int)Math.Min(bytes, lengths[i] * clusterBytes - inside);
-                volume.Read(lcns[i] * clusterBytes + inside, buffer, index, take);
+                parts.Add(new KeyValuePair<long, int>(lcns[i] * clusterBytes + inside, take));
                 offset += take;
-                index += take;
                 bytes -= take;
-                i++;
             }
+            return parts;
         }
     }
 }

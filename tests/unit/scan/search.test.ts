@@ -58,6 +58,8 @@ describe('looking for things in a scan', () => {
     expect(search('lodz')).toMatchObject({ found: 3, total: 3, bytes: 11 * MB })
     expect(search('*.pak')).toMatchObject({ found: 3, links: 1, bytes: 8000 * MB })
     expect(search('inna')).toMatchObject({ found: 1, bytes: 0 })
+    // The folder has the name, but does not lie in itself: it is not found, so what is in it counts on its own.
+    expect(search('lodz "2024\\"')).toMatchObject({ found: 2, bytes: 11 * MB })
   })
 
   it('an ending is one in „Rodzaje” when „Szukaj” takes it for one: another letter case, accent or way to write it', () => {
@@ -82,6 +84,8 @@ describe('looking for things in a scan', () => {
     const v = new ScanView('s', buildScan({ tree: { a: { 'zdje\u0328cie z\u0301ro\u0301dla.jpg': f(1) } } }))
     for (const text of ['zdjęcie', 'zdjecie zrodla', '*źródła.jpg', 'zdj?cie*r?dla.jpg', 'a\\zdje\u0328cie', '"cie źr"']) expect([text, v.search({ text, offset: 0, limit: 9 }).found]).toEqual([text, 1])
     for (const text of ['zdj??cie*', 'zdjecie zrodlo', '\u0301']) expect([text, v.search({ text, offset: 0, limit: 9 }).found]).toEqual([text, 0])
+    const last = new ScanView('s', buildScan({ tree: { 'cafe\u0301': f(1) } }))
+    for (const [text, found] of [['*fe', 1], ['caf?', 1], ['*é', 1], ['*f', 0], ['cafe?', 0]] as const) expect([text, last.search({ text, offset: 0, limit: 9 }).found]).toEqual([text, found])
   })
 
   it('nothing asked is nothing found, and the disk itself is no result', () => {

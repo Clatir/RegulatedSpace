@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RegulatedSpace.Ntfs
 {
@@ -23,6 +24,17 @@ namespace RegulatedSpace.Ntfs
         internal long Length
         {
             get { return length; }
+        }
+
+        /// <summary>A hint: these ranges are read next, in this order.</summary>
+        internal void Ahead(List<KeyValuePair<long, int>> ranges)
+        {
+            IReadAhead source = this.source as IReadAhead;
+            if (source == null) return;
+            // Only what `Read` passes on as it is.
+            foreach (KeyValuePair<long, int> r in ranges)
+                if (r.Key < 0 || r.Value <= 0 || r.Value > length || r.Key > length - r.Value || r.Key % sector != 0 || r.Value % sector != 0) return;
+            source.Ahead(ranges);
         }
 
         internal void Read(long offset, byte[] buffer, int index, int count)

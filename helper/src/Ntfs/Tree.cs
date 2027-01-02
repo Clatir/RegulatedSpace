@@ -381,10 +381,13 @@ namespace RegulatedSpace.Ntfs
         private int AddNode(int name, int primary)
         {
             int node = Nodes;
-            NodeName.Reach(node + 1);
-            NodeName.Touch(node);
-            NodePrimary.Reach(node + 1);
-            NodePrimary.Touch(node);
+            if ((node & (Column<int>.Size - 1)) == 0)
+            {
+                NodeName.Reach(node + 1);
+                NodeName.Touch(node);
+                NodePrimary.Reach(node + 1);
+                NodePrimary.Touch(node);
+            }
             NodeName[node] = name;
             NodePrimary[node] = primary;
             Nodes = node + 1;

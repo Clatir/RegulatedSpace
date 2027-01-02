@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -21,6 +22,8 @@ namespace RegulatedSpace
 
     public static class Scheduler
     {
+        /// <summary>It answers several questions at once, and nearly all of the time goes for waiting until it tells what a task is.</summary>
+        public const int AskedAtOnce = 4;
         const int WithHidden = 1, Create = 2, InteractiveToken = 3, OfGroup = 4, ActionExec = 0, ActionCom = 5;
         static readonly Guid Class = new Guid("0f87369f-a4e5-4cfc-bd3e-73e6154572dd");
 
@@ -112,36 +115,111 @@ namespace RegulatedSpace
         /// <summary>Of every action of an enabled task that starts a program: the name of the task, the program, its arguments and the folder it starts in, as they are written. `whole` = every task could be read.</summary>
         public static List<string[]> Commands(out bool whole)
         {
+            List<object> tasks = new List<object>();
+            Tasks(Root(), tasks);
+            return Commands(tasks, out whole);
+        }
+
+        static List<string[]> Commands(List<object> tasks, out bool whole)
+        {
+            List<string[]>[] found = new List<string[]>[tasks.Count];
+            string[] errors = new string[tasks.Count];
+            Ask(tasks.Count, delegate(int i) { return (errors[i] = Add(tasks[i], found[i] = new List<string[]>())) == null; });
             List<string[]> all = new List<string[]>();
+            foreach (List<string[]> one in found) all.AddRange(one);
             whole = true;
-            Commands(Root(), all, ref whole);
+            foreach (string error in errors)
+                if (error != null)
+                {
+                    whole = false;
+                    Log.Warn("zaplanowane zadanie: " + error);
+                }
             return all;
         }
 
-        static void Commands(object folder, List<string[]> all, ref bool whole)
+        /// <summary>`ask`: false = this one could not be read. It is asked once more, alone, so that no task is missed only because others were asked beside it.</summary>
+        public static void Ask(int count, Predicate<int> ask)
+        {
+            bool[] again = new bool[count];
+            AtOnce.Each(count, AskedAtOnce, delegate(int i) { again[i] = !ask(i); });
+            for (int i = 0; i < count; i++) if (again[i]) ask(i);
+        }
+
+        static void Tasks(object folder, List<object> all)
         {
             object tasks = Call(folder, "GetTasks", WithHidden);
-            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++)
-            {
-                object task = Do(tasks, "Item", BindingFlags.GetProperty, i);
-                try
-                {
-                    if (!Convert.ToBoolean(Get(task, "Enabled"))) continue;
-                    object actions = Get(Get(task, "Definition"), "Actions");
-                    for (int k = 1; k <= Convert.ToInt32(Get(actions, "Count")); k++)
-                    {
-                        object a = Do(actions, "Item", BindingFlags.GetProperty, k);
-                        if (Convert.ToInt32(Get(a, "Type")) == ActionExec) all.Add(new[] { (string)Get(task, "Name"), Get(a, "Path") as string ?? "", Get(a, "Arguments") as string ?? "", Get(a, "WorkingDirectory") as string ?? "" });
-                    }
-                }
-                // One that is gone, or has a definition Windows itself cannot read, does not run, and says nothing of the others.
-                catch (COMException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
-                catch (IOException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
-                catch (UnauthorizedAccessException e) { whole = false; Log.Warn("zaplanowane zadanie: " + e.Message); }
-            }
+            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++) all.Add(Do(tasks, "Item", BindingFlags.GetProperty, i));
             object folders = Call(folder, "GetFolders", 0);
-            for (int i = 1; i <= Convert.ToInt32(Get(folders, "Count")); i++) Commands(Do(folders, "Item", BindingFlags.GetProperty, i), all, ref whole);
+            for (int i = 1; i <= Convert.ToInt32(Get(folders, "Count")); i++) Tasks(Do(folders, "Item", BindingFlags.GetProperty, i), all);
         }
+
+        /// <summary>null, or why not all of it could be read.</summary>
+        static string Add(object task, List<string[]> all)
+        {
+            try
+            {
+                if (!Convert.ToBoolean(Get(task, "Enabled"))) return null;
+                object actions = Get(Get(task, "Definition"), "Actions");
+                for (int k = 1; k <= Convert.ToInt32(Get(actions, "Count")); k++)
+                {
+                    object a = Do(actions, "Item", BindingFlags.GetProperty, k);
+                    if (Convert.ToInt32(Get(a, "Type")) == ActionExec) all.Add(new[] { (string)Get(task, "Name"), Get(a, "Path") as string ?? "", Get(a, "Arguments") as string ?? "", Get(a, "WorkingDirectory") as string ?? "" });
+                }
+                return null;
+            }
+            // One that is gone, or has a definition Windows itself cannot read, does not run, and says nothing of the others.
+            catch (COMException e) { return e.Message; }
+            catch (IOException e) { return e.Message; }
+            catch (UnauthorizedAccessException e) { return e.Message; }
+        }
+
+#if RS_TEST
+        /// <summary>A task as the scheduler gives it, which does not answer the first `silent` times it is asked.</summary>
+        public sealed class SilentTask
+        {
+            public sealed class Lot
+            {
+                public object[] All;
+                public int Count { get { return All.Length; } }
+                public object this[int i] { get { return All[i - 1]; } }
+            }
+            public sealed class Of { public Lot Actions { get; set; } }
+            public sealed class Start
+            {
+                public int Type { get { return ActionExec; } }
+                public string Path { get; set; }
+                public string Arguments { get { return null; } }
+                public string WorkingDirectory { get { return null; } }
+            }
+
+            public int Silent;
+            public string Name { get; set; }
+            public bool Enabled { get { return true; } }
+            public Of Definition
+            {
+                get
+                {
+                    if (Silent-- > 0) throw new COMException("zajęty", unchecked((int)0x8001010A));
+                    return new Of { Actions = new Lot { All = new object[] { new Start { Path = Name + ".exe" } } } };
+                }
+            }
+        }
+
+        /// <summary>The programs of eight tasks: one of them answers only when asked again, one never.</summary>
+        public static string SelfTest()
+        {
+            List<object> tasks = new List<object>();
+            for (int i = 0; i < 8; i++) tasks.Add(new SilentTask { Name = "z" + i, Silent = i == 2 ? 1 : 0 });
+            bool all, some;
+            string first = Programs(Commands(tasks, out all));
+            ((SilentTask)tasks[2]).Silent = 1;
+            ((SilentTask)tasks[5]).Silent = int.MaxValue;
+            string second = Programs(Commands(tasks, out some));
+            return first + (all ? " wszystkie; " : " nie wszystkie; ") + second + (some ? " wszystkie" : " nie wszystkie");
+        }
+
+        static string Programs(List<string[]> found) { return string.Join(" ", found.ConvertAll(delegate(string[] c) { return c[1]; }).ToArray()); }
+#endif
 
         /// <summary>The file of a task by its disk, not by a letter, which means to the client whatever the client wants it to.</summary>
         public static string FileOf(string path)

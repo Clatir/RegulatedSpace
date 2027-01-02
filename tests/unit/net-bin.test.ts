@@ -567,7 +567,13 @@ describe('the journal of network disks', () => {
       const NO_SERVICE = () => no('blad', 'Usługa pomocnika nie odpowiada.', { sent: false })
       it.each([false, true])('what the agent said is gone is gone, though nobody answers afterwards („Przerwij”: %s)', async (stop) => {
         let off = false
-        const silent = () => (off ? OFF() : null)
+        let asked = 0
+        const silent = () => {
+          if (!off) return null
+          // In the middle of the asking: a press before the removal has another answer, and it would be true as well.
+          if (++asked === 5 && stop) void t.b.stop()
+          return OFF()
+        }
         const t: ReturnType<typeof computer> = computer({
           says: {
             'net.purge': () => {
@@ -581,9 +587,8 @@ describe('the journal of network disks', () => {
             volumes: silent
           }
         })
-        const work = t.b.eraseMeasured(films('a', 'b'), 'Próba')
-        if (stop) setTimeout(() => void t.b.stop(), 300)
-        const r = await late(work)
+        const r = await late(t.b.eraseMeasured(films('a', 'b'), 'Próba'))
+        expect(asked).toBeGreaterThanOrEqual(5)
         expect(r).toMatchObject({ ok: false, unsure: true, nowhere: ['Z:\\film\\b.mkv'], error: expect.stringContaining('Usunięto trwale: 1\u00a0pozycja z 2. Nie wiadomo, czy coś jeszcze zostało usunięte.') as string })
         expect(!r.ok && r.error).not.toContain('a.mkv')
       })

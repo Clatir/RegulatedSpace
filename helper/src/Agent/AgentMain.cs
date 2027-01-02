@@ -226,7 +226,11 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { Recorder.Stop(); });
                     break;
                 case "files.digest":
-                    Later(id, delegate(JObj r) { FileDigest.Fill(r, Json.Str(m, "runId"), Paths(m), Json.Bool(m, "whole", false)); });
+                    int processors = Environment.ProcessorCount;
+#if RS_TEST
+                    processors = (int)Json.Long(m, "processors", processors);
+#endif
+                    Later(id, delegate(JObj r) { FileDigest.Fill(r, Json.Str(m, "runId"), Paths(m), Json.Bool(m, "whole", false), processors); });
                     break;
                 case "files.digest.stop":
                     FileDigest.Stop(Json.Str(m, "runId"));

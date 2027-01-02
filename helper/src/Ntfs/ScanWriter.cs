@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Text;
+using System.Threading;
 
 namespace RegulatedSpace.Ntfs
 {
@@ -29,23 +31,40 @@ namespace RegulatedSpace.Ntfs
         internal List<SkippedPlace> Skipped;
     }
 
-    /// <summary>Writes RSSCAN01 (docs/kontrakty.md 2) from the start to the end, without going back.</summary>
+    /// <summary>Writes RSSCAN01 (docs/kontrakty.md 2) from the start to the end, without going back. The columns are put together by
+    /// a few threads, in parts, and each part is written in its turn, so the file is the same whatever their number.</summary>
     internal sealed class ScanWriter
     {
-        private const int BufferBytes = 1 << 20;
         private const int Blocks = 13;
+        private const int Threads = 4;
+        /// <summary>So many parts may wait for their turn: a slow disk must not fill the memory with them.</summary>
+        private const int Waiting = 2 * Threads;
+        private const int PartNodes = Column<int>.Size;
+        private static readonly int[] Width = { 8, 8, 4, 4, 4, 4, 4, 4, 4, 4, 2, 1 };
 
         private static readonly string[] AccountIds = { "mft", "logfile", "bitmap", "badclusters", "indexes", "usn", "txf", "deleted", "metadata", "reserved" };
+
+        private sealed class Part
+        {
+            internal byte[] Bytes = new byte[0];
+            internal int Used;
+            /// <summary>The number of the part that lies here ready, -1 when none does.</summary>
+            internal int Number = -1;
+        }
 
         private readonly Stream output;
         private readonly RecordStore store;
         private readonly Tree tree;
         private readonly Action<long, long> step;
         private readonly Action<long> writing;
-        private readonly byte[] buffer = new byte[BufferBytes];
-        private int used;
-        private long written;
-        private int block;
+        private readonly object gate = new object();
+        private readonly Part[] parts = new Part[Waiting];
+        /// <summary>Where the names of each part of the nodes begin, in units.</summary>
+        private uint[] namesAt;
+        private int taken;
+        private int written;
+        private bool over;
+        private Exception failed;
 
         internal ScanWriter(Stream output, RecordStore store, Tree tree, Action<long, long> step, Action<long> writing)
         {
@@ -59,9 +78,16 @@ namespace RegulatedSpace.Ntfs
         internal void Write(ScanSummary summary)
         {
             int n = tree.Nodes;
+            int each = (int)(((long)n + PartNodes - 1) / PartNodes);
+            namesAt = new uint[each + 1];
             long units = 0;
-            for (int node = 0; node < n; node++) units += store.NameLength[tree.NodeName[node]];
-            if (units > uint.MaxValue) throw new NtfsException("Na dysku jest więcej nazw plików, niż program potrafi zapisać.");
+            for (int part = 0; part < each; part++)
+            {
+                namesAt[part] = (uint)units;
+                for (int node = part * PartNodes; node < End(part); node++) units += store.NameLength[tree.NodeName[node]];
+                if (units > uint.MaxValue) throw new NtfsException("Na dysku jest więcej nazw plików, niż program potrafi zapisać.");
+            }
+            namesAt[each] = (uint)units;
             byte[] header = Encoding.ASCII.GetBytes(Header(summary));
             byte[] start = new byte[24];
             Encoding.ASCII.GetBytes("RSSCAN01", 0, 8, start, 0);
@@ -71,44 +97,13 @@ namespace RegulatedSpace.Ntfs
             writing(start.Length + header.Length + 2 * Padded(8L * n) + 8 * Padded(4L * n) + Padded(2L * n) + Padded(n) + Padded(2 * units));
             output.Write(start, 0, start.Length);
             output.Write(header, 0, header.Length);
-
-            Longs(n, delegate (int i) { return BitConverter.DoubleToInt64Bits(tree.IsMain(i) ? store.Alloc[tree.RecordOf(i)] : 0); });
-            Longs(n, delegate (int i) { return BitConverter.DoubleToInt64Bits(tree.IsOrphanFolder(i) ? 0 : store.Size[tree.RecordOf(i)]); });
-            Ints(n, delegate (int i) { return unchecked((uint)tree.ParentNode(i)); });
-            Ints(n, delegate (int i) { return unchecked((uint)tree.NodePrimary[i]); });
-            Ints(n, delegate (int i) { return (uint)tree.RecordOf(i); });
-            uint at = 0;
-            Ints(n, delegate (int i) { uint mine = at; at += store.NameLength[tree.NodeName[i]]; return mine; });
-            Ints(n, delegate (int i) { return tree.FlagsOf(i); });
-            Ints(n, delegate (int i) { return tree.IsOrphanFolder(i) ? 0 : store.Modified[tree.RecordOf(i)]; });
-            Ints(n, delegate (int i) { return tree.IsOrphanFolder(i) ? 0 : store.Accessed[tree.RecordOf(i)]; });
-            Ints(n, delegate (int i) { return tree.IsOrphanFolder(i) ? 0 : store.Created[tree.RecordOf(i)]; });
-            for (int i = 0; i < n; i++)
-            {
-                Room(i, 2);
-                int sequence = tree.IsOrphanFolder(i) ? 0 : store.Sequence[tree.RecordOf(i)];
-                buffer[used++] = (byte)sequence;
-                buffer[used++] = (byte)(sequence >> 8);
-            }
-            EndBlock();
-            for (int i = 0; i < n; i++)
-            {
-                Room(i, 1);
-                buffer[used++] = store.NameLength[tree.NodeName[i]];
-            }
-            EndBlock();
-            for (int i = 0; i < n; i++)
-            {
-                int name = tree.NodeName[i];
-                int bytes = store.NameLength[name] * 2;
-                Room(i, bytes);
-                uint from = store.NameAt[name];
-                Buffer.BlockCopy(store.Pool.Block(from), NamePool.Offset(from) * 2, buffer, used, bytes);
-                used += bytes;
-            }
-            EndBlock();
-            Flush();
+            Columns(each, n);
             step((long)Blocks * n, (long)Blocks * n);
+        }
+
+        private int End(int part)
+        {
+            return (int)Math.Min((part + 1L) * PartNodes, tree.Nodes);
         }
 
         private static long Padded(long bytes)
@@ -116,28 +111,148 @@ namespace RegulatedSpace.Ntfs
             return (bytes + 7) & ~7L;
         }
 
-        private void Longs(int n, Func<int, long> value)
+        /// <summary>This thread only writes, and says how far it is; whatever stops it stops the others first.</summary>
+        private void Columns(int each, int n)
         {
-            for (int i = 0; i < n; i++)
+            int count = Blocks * each;
+            for (int i = 0; i < parts.Length; i++) parts[i] = new Part();
+            Thread[] threads = new Thread[Math.Min(Threads, Math.Max(1, Environment.ProcessorCount))];
+            try
             {
-                Room(i, 8);
-                long v = value(i);
-                Put32(buffer, used, unchecked((uint)v));
-                Put32(buffer, used + 4, unchecked((uint)(v >> 32)));
-                used += 8;
+                for (int i = 0; i < threads.Length; i++)
+                {
+                    threads[i] = Hand(delegate () { Work(each, count); });
+                    threads[i].Start();
+                }
+                for (int number = 0; number < count; number++)
+                {
+                    step((long)(number / each) * n + (long)(number % each) * PartNodes, (long)Blocks * n);
+                    Part part = parts[number % Waiting];
+                    lock (gate)
+                    {
+                        while (part.Number != number && failed == null) Monitor.Wait(gate);
+                        if (failed != null) ExceptionDispatchInfo.Capture(failed).Throw();
+                    }
+                    output.Write(part.Bytes, 0, part.Used);
+                    lock (gate)
+                    {
+                        written = number + 1;
+                        Monitor.PulseAll(gate);
+                    }
+                }
             }
-            EndBlock();
+            finally
+            {
+                lock (gate)
+                {
+                    over = true;
+                    Monitor.PulseAll(gate);
+                }
+                foreach (Thread t in threads) if (t != null && (t.ThreadState & ThreadState.Unstarted) == 0) t.Join();
+            }
         }
 
-        private void Ints(int n, Func<int, uint> value)
+        /// <summary>A computer may have as few processors as there are of these threads: whoever works on it goes first.</summary>
+        internal static Thread Hand(ThreadStart work)
         {
-            for (int i = 0; i < n; i++)
+            Thread t = new Thread(work);
+            t.IsBackground = true;
+            t.Priority = ThreadPriority.BelowNormal;
+            return t;
+        }
+
+        private void Work(int each, int count)
+        {
+            try
             {
-                Room(i, 4);
-                Put32(buffer, used, value(i));
-                used += 4;
+                while (true)
+                {
+                    int number;
+                    lock (gate)
+                    {
+                        number = taken++;
+                        while (number >= written + Waiting && !over) Monitor.Wait(gate);
+                        if (over || number >= count) return;
+                    }
+                    Part part = parts[number % Waiting];
+                    Fill(part, number / each, number % each);
+                    lock (gate)
+                    {
+                        part.Number = number;
+                        Monitor.PulseAll(gate);
+                    }
+                }
             }
-            EndBlock();
+            catch (Exception e)
+            {
+                lock (gate)
+                {
+                    if (failed == null) failed = e;
+                    over = true;
+                    Monitor.PulseAll(gate);
+                }
+            }
+        }
+
+        private void Fill(Part part, int block, int at)
+        {
+            int from = at * PartNodes, to = End(at);
+            bool names = block == Width.Length;
+            long bytes = names ? 2L * (namesAt[at + 1] - namesAt[at]) : (long)(to - from) * Width[block];
+            long columnBytes = names ? 2L * namesAt[namesAt.Length - 1] : (long)tree.Nodes * Width[block];
+            // What fills up to the eighths stands once, after the whole column: names of a part before the last may end anywhere.
+            int room = (int)(to == tree.Nodes ? bytes + Padded(columnBytes) - columnBytes : bytes);
+            if (part.Bytes.Length < room) part.Bytes = new byte[room];
+            byte[] b = part.Bytes;
+            int used = 0;
+            switch (block)
+            {
+                case 0: for (int i = from; i < to; i++, used += 8) Put64(b, used, tree.IsMain(i) ? store.Alloc[tree.RecordOf(i)] : 0); break;
+                case 1: for (int i = from; i < to; i++, used += 8) Put64(b, used, tree.IsOrphanFolder(i) ? 0 : store.Size[tree.RecordOf(i)]); break;
+                case 2: for (int i = from; i < to; i++, used += 4) Put32(b, used, unchecked((uint)tree.ParentNode(i))); break;
+                case 3: for (int i = from; i < to; i++, used += 4) Put32(b, used, unchecked((uint)tree.NodePrimary[i])); break;
+                case 4: for (int i = from; i < to; i++, used += 4) Put32(b, used, (uint)tree.RecordOf(i)); break;
+                case 5:
+                    uint mine = namesAt[at];
+                    for (int i = from; i < to; i++, used += 4)
+                    {
+                        Put32(b, used, mine);
+                        mine += store.NameLength[tree.NodeName[i]];
+                    }
+                    break;
+                case 6: for (int i = from; i < to; i++, used += 4) Put32(b, used, tree.FlagsOf(i)); break;
+                case 7: for (int i = from; i < to; i++, used += 4) Put32(b, used, tree.IsOrphanFolder(i) ? 0 : store.Modified[tree.RecordOf(i)]); break;
+                case 8: for (int i = from; i < to; i++, used += 4) Put32(b, used, tree.IsOrphanFolder(i) ? 0 : store.Accessed[tree.RecordOf(i)]); break;
+                case 9: for (int i = from; i < to; i++, used += 4) Put32(b, used, tree.IsOrphanFolder(i) ? 0 : store.Created[tree.RecordOf(i)]); break;
+                case 10:
+                    for (int i = from; i < to; i++)
+                    {
+                        int sequence = tree.IsOrphanFolder(i) ? 0 : store.Sequence[tree.RecordOf(i)];
+                        b[used++] = (byte)sequence;
+                        b[used++] = (byte)(sequence >> 8);
+                    }
+                    break;
+                case 11: for (int i = from; i < to; i++) b[used++] = store.NameLength[tree.NodeName[i]]; break;
+                default:
+                    for (int i = from; i < to; i++)
+                    {
+                        int name = tree.NodeName[i];
+                        int length = store.NameLength[name] * 2;
+                        uint start = store.NameAt[name];
+                        Buffer.BlockCopy(store.Pool.Block(start), NamePool.Offset(start) * 2, b, used, length);
+                        used += length;
+                    }
+                    break;
+            }
+            while (used < room) b[used++] = 0;
+            part.Used = used;
+        }
+
+        private static void Put64(byte[] b, int at, long size)
+        {
+            long v = BitConverter.DoubleToInt64Bits(size);
+            Put32(b, at, unchecked((uint)v));
+            Put32(b, at + 4, unchecked((uint)(v >> 32)));
         }
 
         private static void Put32(byte[] b, int at, uint value)
@@ -146,29 +261,6 @@ namespace RegulatedSpace.Ntfs
             b[at + 1] = (byte)(value >> 8);
             b[at + 2] = (byte)(value >> 16);
             b[at + 3] = (byte)(value >> 24);
-        }
-
-        private void Room(int i, int bytes)
-        {
-            if ((i & 0xFFFF) == 0) step((long)block * tree.Nodes + i, (long)Blocks * tree.Nodes);
-            if (used + bytes > BufferBytes) Flush();
-        }
-
-        private void EndBlock()
-        {
-            while (((written + used) & 7) != 0)
-            {
-                if (used == BufferBytes) Flush();
-                buffer[used++] = 0;
-            }
-            block++;
-        }
-
-        private void Flush()
-        {
-            output.Write(buffer, 0, used);
-            written += used;
-            used = 0;
         }
 
         // ---- the header

@@ -1,6 +1,7 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { diskKey } from '@shared/scanFormat'
 import * as growth from '@scan/growth'
@@ -234,6 +235,8 @@ describe('history on the disk', () => {
     writeFileSync(join(dir, `${id(2)}.rss.gz`), 'dane')
     writeFileSync(join(dir, `${id(5)}.json`), '{}')
     writeFileSync(join(dir, `${id(3)}.rss.gz.tmp`), 'x')
+    writeFileSync(join(dir, `${id(3)}.rss.zst.tmp`), 'x')
+    writeFileSync(join(dir, `${id(6)}.rss.zst`), 'bez podsumowania')
     writeFileSync(join(dir, `${id(4)}.rss`), 'x')
     const h = new ScanHistory(dir)
     expect(h.list().map((s) => s.id)).toEqual([id(1)])
@@ -241,16 +244,35 @@ describe('history on the disk', () => {
     expect(h.damaged()).toEqual([{ id: id(2), bytes: 4, held: false }])
     h.removeDamaged()
     expect(h.damaged()).toEqual([])
-    expect(readdirSync(dir).filter((f) => f.startsWith('0')).sort()).toEqual([`${id(1)}.json`, `${id(1)}.rss.gz`])
+    expect(readdirSync(dir).filter((f) => f.startsWith('0')).sort()).toEqual([`${id(1)}.json`, `${id(1)}.rss.zst`])
     expect(readdirSync(dir).filter((f) => f.endsWith('.tmp') || f.endsWith('.rss'))).toEqual([])
   })
 
-  it('keeps a scan of a newer version, which packs it in another way, for the day that version is back', async () => {
-    await put(new ScanEngine(dir), 1, { tree: { a: MB } })
-    for (const ext of ['.json', '.rss.zst']) writeFileSync(join(dir, id(2) + ext), '{}')
-    const h = new ScanHistory(dir)
-    expect(h.list().map((s) => s.id)).toEqual([id(1)])
-    expect(readdirSync(dir).filter((f) => f.startsWith(id(2))).sort()).toEqual([`${id(2)}.json`, `${id(2)}.rss.zst`])
+  it('a scan of an older version, packed as gzip, opens, is counted and goes like the others', async () => {
+    await put(new ScanEngine(dir), 1, { tree: { a: { b: 5 * MB } } })
+    rmSync(join(dir, `${id(1)}.rss.zst`))
+    writeFileSync(join(dir, `${id(1)}.rss.gz`), gzipSync(buildScan({ tree: { a: { b: 5 * MB } } })))
+    const e = new ScanEngine(dir)
+    expect(e.list().map((s) => s.id)).toEqual([id(1)])
+    expect(e.children(id(1), 0, { sort: 'alloc', desc: true, offset: 0, limit: 10 }).rows[0]).toMatchObject({ name: 'a', alloc: 5 * MB })
+    await put(e, 2, { tree: { a: MB } })
+    expect(new ScanEngine(dir).list()).toHaveLength(2)
+    e.remove(id(1))
+    expect(readdirSync(dir).filter((f) => f.startsWith(id(1)))).toEqual([])
+  })
+
+  it('a cut or changed file is not taken for a scan', async () => {
+    await put(new ScanEngine(dir), 1, { tree: { a: { b: 5 * MB }, c: MB } })
+    const file = join(dir, `${id(1)}.rss.zst`)
+    const good = readFileSync(file)
+    const changed = Buffer.from(good)
+    changed[good.length >> 1]! ^= 4
+    for (const bad of [good.subarray(0, 0), good.subarray(0, good.length >> 1), good.subarray(0, 40), changed]) {
+      writeFileSync(file, bad)
+      expect(() => new ScanEngine(dir).overview(id(1))).toThrow()
+    }
+    writeFileSync(file, good)
+    expect(new ScanEngine(dir).overview(id(1)).balance.files).toBe(6 * MB)
   })
 
   it('waits for a summary another program holds for a moment', async () => {
@@ -367,7 +389,7 @@ describe('a disk that does not take the result', () => {
   it('an old scan that cannot be removed stays whole, and the new one is saved all the same', async () => {
     const e = new ScanEngine(dir)
     for (let i = 1; i <= KEEP_SCANS; i++) await put(e, i, { tree: { a: MB }, header: { finishedAt: i * DAY } })
-    broken.held = '.rss.gz'
+    broken.held = '.rss.zst'
     await put(e, 20, { tree: { a: MB }, header: { finishedAt: 20 * DAY } })
     broken.held = ''
     expect(e.list()).toHaveLength(KEEP_SCANS + 1)

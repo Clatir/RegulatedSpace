@@ -373,3 +373,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Programy” → zaznacz zbędną przeglądarkę i jeszcze jeden zbędny program → „Odinstaluj zaznaczone”. Potem „Czyszczenie” → opróżnij Kosz i otwórz „Kwarantanna” → „Dziennik”.
 - **Oczekiwany efekt:** Drugi deinstalator otwiera się dopiero po zamknięciu pierwszego. Profil przeglądarki jest na liście, niezaznaczony, z ostrzeżeniem o hasłach i zakładkach. Kosz ma w Dzienniku tę samą liczbę co wynik czyszczenia.
 - **Co oznacza błąd:** „Nadal zainstalowany” przy programie, którego już nie ma: napisz, który to program. Plikom nic nie grozi.
+
+### O69 Szybkość przenoszenia, skanu i Kosza (1.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → folder z wieloma małymi plikami → „Przenieś na inny dysk”, a potem z powrotem. Jeśli masz dysk talerzowy albo NAS, przenieś tam to samo. Zrób skan dysku sieciowego i opróżnij Kosz w „Czyszczeniu”.
+- **Oczekiwany efekt:** Przy wielu małych plikach wyraźnie krócej niż w 1.1.5, a na dysku talerzowym nie dłużej. Skan dysku sieciowego jest pełny, z tą samą liczbą plików co poprzedni.
+- **Co oznacza błąd:** Maszyny testowe mają tylko dyski SSD i serwer Samba. Napisz, jaki to dysk, ile było plików i ile trwało. Plikom nic nie grozi: oryginał znika dopiero po porównaniu kopii.

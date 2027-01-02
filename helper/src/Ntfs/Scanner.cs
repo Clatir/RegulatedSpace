@@ -289,14 +289,12 @@ namespace RegulatedSpace.Ntfs
 
         private void ReadRange(long from, long to)
         {
-            int perBlock = BlockBytes / boot.RecordBytes;
             long record = from;
             while (record < to)
             {
                 Table(record, to);
-                int count = (int)Math.Min(perBlock, to - record);
-                long mapped = table.Map.MappedFrom(record * boot.RecordBytes, (long)count * boot.RecordBytes) / boot.RecordBytes;
-                if (mapped == 0)
+                int count = Block(record, to);
+                if (count == 0)
                 {
                     long next = table.Map.NextMapped(record * boot.RecordBytes);
                     // A record cut by the end of a gap is lost with it.
@@ -305,12 +303,24 @@ namespace RegulatedSpace.Ntfs
                     record = first;
                     continue;
                 }
-                count = (int)mapped;
-                if (table.Read(record, count, buffer)) TakeAll((int)record, count, troubles);
+                if (table.Read(record, count, buffer))
+                {
+                    // The disk brings the next ones while these are looked at.
+                    int next = Block(record + count, to);
+                    if (next > 0) table.Ahead(record + count, next);
+                    TakeAll((int)record, count, troubles);
+                }
                 else ReadPieces((int)record, count, troubles);
                 record += count;
             }
             Table(to, to);
+        }
+
+        /// <summary>How many records from this one are read at once; 0: no fragment of the table holds it.</summary>
+        private int Block(long record, long to)
+        {
+            long count = Math.Min(BlockBytes / boot.RecordBytes, to - record);
+            return count <= 0 ? 0 : (int)(table.Map.MappedFrom(record * boot.RecordBytes, count * boot.RecordBytes) / boot.RecordBytes);
         }
 
         private void AddGap(long first, long last)

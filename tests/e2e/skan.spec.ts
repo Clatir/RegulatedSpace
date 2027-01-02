@@ -411,7 +411,7 @@ test('wynik, którego nie da się otworzyć: ponowienie, pytanie przed usunięci
   await scan(first.page)
   await first.app.close()
   const dir = join(first.userData, 'scans')
-  const file = join(dir, readdirSync(dir).find((f) => f.endsWith('.rss.gz'))!)
+  const file = join(dir, readdirSync(dir).find((f) => f.endsWith('.rss.zst'))!)
   const good = readFileSync(file)
   writeFileSync(file, good.subarray(0, 100))
 
@@ -422,7 +422,7 @@ test('wynik, którego nie da się otworzyć: ponowienie, pytanie przed usunięci
   await expect(lost).toContainText('Nie udało się otworzyć wyniku skanu.')
   await lost.getByTestId('scan-remove').click()
   await page.getByTestId('scan-remove-dialog').getByRole('button', { name: 'Anuluj' }).click()
-  expect(readdirSync(dir).filter((f) => f.endsWith('.rss.gz'))).toHaveLength(1)
+  expect(readdirSync(dir).filter((f) => f.endsWith('.rss.zst'))).toHaveLength(1)
   writeFileSync(file, good)
   await lost.getByTestId('load-again').click()
   await expect(page.getByTestId('scan-state')).toHaveText('✓ Skan pełny')

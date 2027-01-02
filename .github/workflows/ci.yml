@@ -66,8 +66,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 22.12.0 = the exact minimum (package.json „engines”), 24 = the pinned one.
-        node: ['22.12.0', '24']
+        # 22.15.0 = the exact minimum (package.json „engines”), 24 = the pinned one.
+        node: ['22.15.0', '24']
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -195,7 +195,7 @@ jobs:
           retention-days: 7
 
   node-gate:
-    name: Blokada zbyt starego Node (22.11)
+    name: Blokada zbyt starego Node (22.14)
     needs: same-tree
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
@@ -205,10 +205,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: '22.11.0'
+          node-version: '22.14.0'
       - name: npm ci stops with instructions
         run: |
-          if npm ci > npm-ci.log 2>&1; then cat npm-ci.log; echo "::error::npm ci powinno odmówić na Node 22.11."; exit 1; fi
+          if npm ci > npm-ci.log 2>&1; then cat npm-ci.log; echo "::error::npm ci powinno odmówić na Node 22.14."; exit 1; fi
           grep -q "jest za stary" npm-ci.log || { cat npm-ci.log; exit 1; }
 
   # Built once, also for a tree tested in its pull request: the release is made of it.

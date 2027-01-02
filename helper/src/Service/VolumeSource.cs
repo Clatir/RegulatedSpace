@@ -11,7 +11,7 @@ using RegulatedSpace.Ntfs;
 
 namespace RegulatedSpace
 {
-    public sealed class VolumeSource : IVolumeSource, ILiveVolume, IDisposable
+    public sealed class VolumeSource : IVolumeSource, IReadAhead, ILiveVolume, IDisposable
     {
         const uint IOCTL_DISK_GET_LENGTH_INFO = 0x7405C;
         const uint FSCTL_GET_NTFS_VOLUME_DATA = 0x90064, FSCTL_GET_NTFS_FILE_RECORD = 0x90068, FSCTL_GET_VOLUME_BITMAP = 0x9006F;
@@ -23,13 +23,52 @@ namespace RegulatedSpace
         const int BufferBytes = 1024 * 1024;
         const int Align = 4096;
 
+        /// <summary>So many reads are on their way at once: a disk that gets the next one only after the last one came spends most of the time waiting.</summary>
+        const int Lanes = 4;
+
+        /// <summary>One read of at most BufferBytes; `Lane` = where it comes to, null = it has not begun.</summary>
+        sealed class Piece
+        {
+            public long From, To;
+            public Lane Lane;
+            /// <summary>Of a read that could not even begin.</summary>
+            public int Error;
+        }
+
+        /// <summary>Memory for one read and what Windows needs for it, in one place while the read is on its way.</summary>
+        sealed class Lane : IDisposable
+        {
+            public readonly IntPtr Buffer, At;
+            public readonly ManualResetEvent Over = new ManualResetEvent(false);
+
+            public Lane()
+            {
+                // Aligned to a page, as reading without the cache requires.
+                Buffer = Native.VirtualAlloc(IntPtr.Zero, new UIntPtr(BufferBytes), 0x3000, 4);
+                if (Buffer == IntPtr.Zero) throw new OutOfMemoryException();
+                At = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(NativeOverlapped)));
+            }
+
+            public void Dispose()
+            {
+                Native.VirtualFree(Buffer, UIntPtr.Zero, 0x8000);
+                Marshal.FreeHGlobal(At);
+                Over.Dispose();
+            }
+        }
+
         readonly SafeFileHandle handle;
+        /// <summary>The same volume for reads that do not wait for each other.</summary>
+        readonly SafeFileHandle flow;
+        readonly Stack<Lane> free = new Stack<Lane>();
+        /// <summary>What is read next, in this order; the first ones are on their way.</summary>
+        readonly List<Piece> queue = new List<Piece>();
         readonly long length;
         readonly int sector;
         readonly object gate = new object();
         readonly byte[] question = new byte[40];
         byte[] answer = new byte[0];
-        IntPtr buffer;
+        bool closed;
 
         public VolumeSource(VolumeFacts v)
         {
@@ -45,9 +84,14 @@ namespace RegulatedSpace
                 throw new Win32Exception(e);
             }
             length = BitConverter.ToInt64(b, 0);
-            // Aligned to a page, as reading without the cache requires.
-            buffer = Native.VirtualAlloc(IntPtr.Zero, new UIntPtr(BufferBytes), 0x3000, 4);
-            if (buffer == IntPtr.Zero) throw new OutOfMemoryException();
+            flow = Native.CreateFile("\\\\.\\" + v.Letter + ":", Native.GENERIC_READ, 3, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_NO_BUFFERING | Native.FILE_FLAG_OVERLAPPED, IntPtr.Zero);
+            if (flow.IsInvalid)
+            {
+                int e = Marshal.GetLastWin32Error();
+                handle.Dispose();
+                throw new Win32Exception(e);
+            }
+            for (int i = 0; i < Lanes; i++) free.Push(new Lane());
         }
 
         public long Length { get { return length; } }
@@ -58,26 +102,116 @@ namespace RegulatedSpace
             if (offset < 0 || count < 0 || offset > length - count) throw new ArgumentOutOfRangeException("offset");
             lock (gate)
             {
-                if (buffer == IntPtr.Zero) throw new ObjectDisposedException("VolumeSource");
-                while (count > 0)
+                if (closed) throw new ObjectDisposedException("VolumeSource");
+                try
                 {
-                    long from = offset - offset % Align;
-                    // The end of the volume need not be a multiple of 4 KB, but always is one of the sector.
-                    long to = Math.Min(length, Math.Min(from + BufferBytes, (offset + count + Align - 1) / Align * Align));
-                    NativeOverlapped at = new NativeOverlapped();
-                    at.OffsetLow = unchecked((int)(from & 0xFFFFFFFF));
-                    at.OffsetHigh = (int)(from >> 32);
-                    int got;
-                    if (!Native.ReadFile(handle, buffer, (int)(to - from), out got, ref at)) throw new IOException("Odczyt dysku pod adresem " + from + " nie udał się: " + new Win32Exception().Message);
-                    int skip = (int)(offset - from);
-                    int take = Math.Min(count, got - skip);
-                    if (take <= 0) throw new EndOfStreamException("Dysk skończył się wcześniej, niż mówi jego rozmiar.");
-                    Marshal.Copy(IntPtr.Add(buffer, skip), target, index, take);
-                    offset += take;
-                    index += take;
-                    count -= take;
+                    while (count > 0)
+                    {
+                        long from = offset - offset % Align;
+                        long to = EndOf(from, offset + count);
+                        if (queue.Count == 0 || queue[0].From != from || queue[0].To < to)
+                        {
+                            // Nobody said that this would be next, so nothing that came before may stand for what the disk has now.
+                            Forget();
+                            Plan(offset, count);
+                        }
+                        Begin();
+                        int got = Wait(queue[0]);
+                        int skip = (int)(offset - from);
+                        int take = Math.Min(count, got - skip);
+                        if (take <= 0) throw new EndOfStreamException("Dysk skończył się wcześniej, niż mówi jego rozmiar.");
+                        Marshal.Copy(IntPtr.Add(queue[0].Lane.Buffer, skip), target, index, take);
+                        Leave(queue[0]);
+                        offset += take;
+                        index += take;
+                        count -= take;
+                    }
+                }
+                catch
+                {
+                    Forget();
+                    throw;
+                }
+                Begin();
+            }
+        }
+
+        public void Ahead(List<KeyValuePair<long, int>> ranges)
+        {
+            lock (gate)
+            {
+                if (closed) return;
+                Forget();
+                foreach (KeyValuePair<long, int> r in ranges) Plan(r.Key, r.Value);
+                Begin();
+            }
+        }
+
+        /// <summary>The end of the volume need not be a multiple of 4 KB, but always is one of the sector.</summary>
+        long EndOf(long from, long end) { return Math.Min(length, Math.Min(from + BufferBytes, (end + Align - 1) / Align * Align)); }
+
+        void Plan(long offset, int count)
+        {
+            for (long end = offset + count; offset < end; )
+            {
+                Piece p = new Piece();
+                p.From = offset - offset % Align;
+                p.To = EndOf(p.From, end);
+                queue.Add(p);
+                offset = p.To;
+            }
+        }
+
+        /// <summary>As many of the next ones as there is memory for. One that cannot begin says so when its turn comes.</summary>
+        void Begin()
+        {
+            const int pending = 997;
+            for (int i = 0; i < queue.Count && free.Count > 0; i++)
+            {
+                Piece p = queue[i];
+                if (p.Lane != null || p.Error != 0) continue;
+                Lane lane = free.Pop();
+                lane.Over.Reset();
+                NativeOverlapped at = new NativeOverlapped();
+                at.OffsetLow = unchecked((int)(p.From & 0xFFFFFFFF));
+                at.OffsetHigh = (int)(p.From >> 32);
+                at.EventHandle = lane.Over.SafeWaitHandle.DangerousGetHandle();
+                Marshal.StructureToPtr(at, lane.At, false);
+                int error = Native.ReadFile(flow, lane.Buffer, (int)(p.To - p.From), IntPtr.Zero, lane.At) ? 0 : Marshal.GetLastWin32Error();
+                if (error == 0 || error == pending) p.Lane = lane;
+                else
+                {
+                    p.Error = error;
+                    free.Push(lane);
                 }
             }
+        }
+
+        int Wait(Piece p)
+        {
+            int got = 0, error = p.Error;
+            if (error == 0 && !Native.GetOverlappedResult(flow, p.Lane.At, out got, true)) error = Marshal.GetLastWin32Error();
+            if (error != 0) throw new IOException("Odczyt dysku pod adresem " + p.From + " nie udał się: " + new Win32Exception(error).Message);
+            return got;
+        }
+
+        void Leave(Piece p)
+        {
+            queue.Remove(p);
+            if (p.Lane != null) free.Push(p.Lane);
+        }
+
+        /// <summary>A read on its way still writes to its memory, so each is waited for.</summary>
+        void Forget()
+        {
+            foreach (Piece p in queue)
+            {
+                int got;
+                if (p.Lane == null) continue;
+                Native.GetOverlappedResult(flow, p.Lane.At, out got, true);
+                free.Push(p.Lane);
+            }
+            queue.Clear();
         }
 
         // ---- ILiveVolume
@@ -185,9 +319,12 @@ namespace RegulatedSpace
         {
             lock (gate)
             {
+                if (closed) return;
+                closed = true;
+                Forget();
                 handle.Dispose();
-                if (buffer != IntPtr.Zero) Native.VirtualFree(buffer, UIntPtr.Zero, 0x8000);
-                buffer = IntPtr.Zero;
+                flow.Dispose();
+                while (free.Count > 0) free.Pop().Dispose();
             }
         }
     }

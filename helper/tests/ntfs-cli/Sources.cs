@@ -8,8 +8,18 @@ using RegulatedSpace.Ntfs;
 namespace RegulatedSpace.NtfsCli
 {
     /// <summary>An image file. Refuses what a raw volume in Windows would refuse: a read that does not match its sectors.</summary>
-    internal class FileSource : IVolumeSource, IDisposable
+    internal class FileSource : IVolumeSource, IReadAhead, IDisposable
     {
+        private sealed class Fetched
+        {
+            internal long At;
+            internal byte[] Bytes;
+            internal IOException Failed;
+        }
+
+        /// <summary>What was read when it was announced, as the source of the service does it: it is as old as the announcement.</summary>
+        private readonly Queue<Fetched> ahead = new Queue<Fetched>();
+        internal long Used, Wasted;
         private readonly FileStream file;
         private readonly int sector;
         internal long FailFrom = -1;
@@ -72,7 +82,42 @@ namespace RegulatedSpace.NtfsCli
             changes.Add(change);
         }
 
+        public void Ahead(List<KeyValuePair<long, int>> ranges)
+        {
+            Forget();
+            foreach (KeyValuePair<long, int> range in ranges)
+            {
+                Fetched f = new Fetched();
+                f.At = range.Key;
+                f.Bytes = new byte[range.Value];
+                try { Now(f.At, f.Bytes, 0, f.Bytes.Length); }
+                catch (IOException e) { f.Failed = e; }
+                ahead.Enqueue(f);
+            }
+        }
+
+        private void Forget()
+        {
+            Wasted += ahead.Count;
+            ahead.Clear();
+        }
+
         public virtual void Read(long offset, byte[] buffer, int index, int count)
+        {
+            Fetched f = ahead.Count > 0 ? ahead.Peek() : null;
+            if (f == null || f.At != offset || f.Bytes.Length != count)
+            {
+                Forget();
+                Now(offset, buffer, index, count);
+                return;
+            }
+            ahead.Dequeue();
+            Used++;
+            if (f.Failed != null) throw f.Failed;
+            Buffer.BlockCopy(f.Bytes, 0, buffer, index, count);
+        }
+
+        private void Now(long offset, byte[] buffer, int index, int count)
         {
             ReadFile(offset, buffer, index, count);
             foreach (Change change in changes)

@@ -1,0 +1,52 @@
+> bez-zrzutu   [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\usn2.ps1') | Out-Null …  [0.3 s]
+1409
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\usn2.ps1 2>&1 | Out-String -Width 200  [1.1 s]
+=== trzymane: False
+zabrana 1
+   3615865128 "rzecz0001" "Rename: old name"
+   3615865208 "rzecz0001" "Rename: new name"
+   3615865288 "rzecz0001" "Rename: new name | Close"
+oddana 1
+   3615865368 "rzecz0001" "Rename: old name"
+   3615865448 "rzecz0001" "Rename: new name"
+   3615865528 "rzecz0001" "Rename: new name | Close"
+zabrana 2
+   3615865608 "rzecz0001" "Rename: old name"
+   3615865688 "rzecz0001" "Rename: new name"
+   3615865768 "rzecz0001" "Rename: new name | Close"
+oddana 2
+   3615865848 "rzecz0001" "Rename: old name"
+   3615865928 "rzecz0001" "Rename: new name"
+   3615866008 "rzecz0001" "Rename: new name | Close"
+zabrana 3
+   3615866088 "rzecz0001" "Rename: old name"
+   3615866168 "rzecz0001" "Rename: new name"
+   3615866248 "rzecz0001" "Rename: new name | Close"
+oddana 3
+   3615866328 "rzecz0001" "Rename: old name"
+   3615866408 "rzecz0001" "Rename: new name"
+   3615866488 "rzecz0001" "Rename: new name | Close"
+zamkniete
+=== trzymane: True
+uchwyt 2836
+zabrana 1
+   3615866568 "rzecz0001" "Rename: old name"
+   3615866648 "rzecz0001" "Rename: new name"
+oddana 1
+   3615866728 "rzecz0001" "Rename: old name"
+   3615866880 "rzecz0001" "Rename: new name"
+zabrana 2
+   3615866960 "rzecz0001" "Rename: old name"
+   3615867040 "rzecz0001" "Rename: new name"
+oddana 2
+   3615867120 "rzecz0001" "Rename: old name"
+   3615867200 "rzecz0001" "Rename: new name"
+zabrana 3
+   3615867280 "rzecz0001" "Rename: old name"
+   3615867360 "rzecz0001" "Rename: new name"
+oddana 3
+   3615867440 "rzecz0001" "Rename: old name"
+   3615867520 "rzecz0001" "Rename: new name"
+zamkniete
+   3615867600 "rzecz0001" "Rename: new name | Close"

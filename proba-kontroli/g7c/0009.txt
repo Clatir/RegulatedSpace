@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> limit 400  [0.0 s]
+> ps $t = Get-Date; while (-not ((Get-Content C:\g\p2.txt -Raw -ea 0) -cmatch "KONIEC") -and ((Get-Date) - $t).TotalSeconds -lt 390) { Start-Sleep 1 } …  [94.6 s]
+{"r":0,"b":"f","po":8525,"skopiowane":41943040,"koniec":"cancelled","ms":789,"zostalo":0,"plikow":0,"MB":0,"zrodlo":true}
+{"r":0,"b":"d6","po":8525,"skopiowane":62914560,"koniec":"cancelled","ms":6374,"zostalo":33,"plikow":24,"MB":101,"zrodlo":true,"blad":"Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „\\\\nas\\dane\\g\\cel\\~RegulatedSpace bb4cdd2a08384c5aaec853fe061081df.tmp”."}
+{"r":1,"b":"d6","po":5816,"skopiowane":4194304,"koniec":"cancelled","ms":341,"zostalo":17,"plikow":8,"MB":34,"zrodlo":true,"blad":"Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „\\\\nas\\dane\\g\\cel\\~RegulatedSpace 5022a53b3b5148f1b38822880c4db940.tmp”."}
+{"r":1,"b":"f","po":5816,"skopiowane":29360128,"koniec":"cancelled","ms":628,"zostalo":0,"plikow":0,"MB":0,"zrodlo":true}
+{"r":2,"b":"f","po":10332,"skopiowane":50331648,"koniec":"cancelled","ms":657,"zostalo":0,"plikow":0,"MB":0,"zrodlo":true}
+{"r":2,"b":"d6","po":10332,"skopiowane":75497472,"koniec":"cancelled","ms":4412,"zostalo":31,"plikow":22,"MB":88,"zrodlo":true,"blad":"Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „\\\\nas\\dane\\g\\cel\\~RegulatedSpace cb223254e11a449cb3f19cff5a411476.tmp”."}
+{"r":3,"b":"d6","po":5194,"skopiowane":4194304,"koniec":"cancelled","ms":490,"zostalo":17,"plikow":8,"MB":34,"zrodlo":true,"blad":"Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „\\\\nas\\dane\\g\\cel\\~RegulatedSpace f8c7bcd6c58a45839c8f9afaba92fb1c.tmp”."}
+{"r":3,"b":"f","po":5194,"skopiowane":25165824,"koniec":"cancelled","ms":883,"zostalo":0,"plikow":0,"MB":0,"zrodlo":true}
+{"r":4,"b":"f","po":5886,"skopiowane":29360128,"koniec":"cancelled","ms":728,"zostalo":0,"plikow":0,"MB":0,"zrodlo":true}
+{"r":4,"b":"d6","po":5886,"skopiowane":4194304,"koniec":"cancelled","ms":294,"zostalo":17,"plikow":8,"MB":34,"zrodlo":true,"blad":"Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „\\\\nas\\dane\\g\\cel\\~RegulatedSpace c4803fa2272744239c9f8e2a5e352e57.tmp”."}
+== f: resztki 0 z 5, koniec po „Przerwij” 628–883 ms
+== d6: resztki 5 z 5, koniec po „Przerwij” 294–6374 ms
+KONIEC
+> host tc qdisc del dev lo root; tc qdisc show dev lo  [0.0 s]
+qdisc noqueue 0: root refcnt 2
+> psu Set-Content C:\g\czas.cmd -Encoding ascii @' …  [6.2 s]

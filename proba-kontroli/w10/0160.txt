@@ -1,0 +1,190 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 20 tests using 1 worker
+
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+q.restore: przerwania w punktach: 13
+  ok  1 tests\windows\quarantine-group.spec.ts:1266:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (21.3s)
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+q.restore: przerwania w punktach: 13
+  ok  2 tests\windows\quarantine-group.spec.ts:1266:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (21.0s)
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+q.restore: przerwania w punktach: 13
+  ok  3 tests\windows\quarantine-group.spec.ts:1266:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (21.1s)
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+q.restore: przerwania w punktach: 13
+  ok  4 tests\windows\quarantine-group.spec.ts:1266:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (20.8s)
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+q.restore: przerwania w punktach: 13
+  ok  5 tests\windows\quarantine-group.spec.ts:1266:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (20.7s)
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK nowa usługa, zamknięcie zauważone
+LICZNIK ta sama usługa
+LICZNIK nowa usługa, zamknięcie zauważone
+q.restore: przerwania w punktach: 13
+  ok  6 tests\windows\quarantine-group.spec.ts:1266:3 › usługa przerwana w każdym punkcie, gdy wiele plików wraca: każdy jest dokładnie raz (21.1s)

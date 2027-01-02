@@ -149,14 +149,28 @@ for (const { cluster, file } of DISKS) {
     pwsh('dysk-testowy.ps1', '-Zbuduj', '-Klaster', String(cluster), '-Plik', file)
     try {
       const json = `${OUT}\\drugi-${cluster}.json`
-      say(pwsh('dysk-testowy.ps1', '-Sprawdz', '-Zablokuj', '-Plik', file, '-Wynik', json).split(/\r?\n/).slice(-4).join('\n'))
-      const { view, file: result, ms } = await scan('X')
-      report(`X: ${cluster}`, view, ms)
-      // Windows changes its reservation by itself, also between the two scanners; that ours is right shows in the balance.
-      const second = JSON.parse(readFileSync(json, 'utf8')) as { konta: Record<string, { bajty: number | null }> }
-      second.konta.reserved!.bajty = null
-      writeFileSync(json, JSON.stringify(second))
-      const same = run('python', [resolve('tests/ntfs/drugi/porownaj.py'), result, json])
+      /** What the second scanner sees now. */
+      const second = (): string => {
+        say(pwsh('dysk-testowy.ps1', '-Sprawdz', '-Zablokuj', '-Plik', file, '-Wynik', json).split(/\r?\n/).slice(-4).join('\n'))
+        // Windows changes its reservation by itself, also between the two scanners; that ours is right shows in the balance.
+        const seen = JSON.parse(readFileSync(json, 'utf8')) as { konta: Record<string, { bajty: number | null }> }
+        seen.konta.reserved!.bajty = null
+        writeFileSync(json, JSON.stringify(seen))
+        return JSON.stringify(seen)
+      }
+      let view: ScanView
+      let same: ReturnType<typeof run>
+      for (let i = 1; ; i++) {
+        const before = second()
+        const ours = await scan('X')
+        view = ours.view
+        report(`X: ${cluster}`, view, ours.ms)
+        same = run('python', [resolve('tests/ntfs/drugi/porownaj.py'), ours.file, json])
+        // Windows makes folders of its own on a disk it has just been given. Only when the second scanner sees such a change itself
+        // is there a reason to compare once more; a difference that is ours stays in every round.
+        if (same.code === 0 || i === 3 || second() === before) break
+        say(`dysk zmienił się między skanerami, porównanie jeszcze raz:\n${same.out.trim()}`)
+      }
       expect(same.code, same.out).toBe(0)
       say(same.out.trim())
       // Not „≤ 0,1 %”: nothing writes to this disk, so not a byte may be left.

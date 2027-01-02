@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\c1.txt -Encoding utf8  [2.4 s]
+{"scen":"male-5000@SD","build":"base","round":0,"ms":262800,"f.start":333,"f.check":63962,"f.copy":75644,"f.compare":122860,"cpu":39,"D":{"odcz":5000,"zap":5838,"MBo":35,"MBz":81},"p.rs-agent":59515,"pliki":5000}
+{"scen":"male-5000@SD","build":"f","round":0,"ms":86694,"f.start":451,"f.check":7893,"f.copy":21936,"f.compare":56413,"cpu":87,"D":{"odcz":5003,"zap":5749,"MBo":35,"MBz":74},"p.rs-agent":54203,"pliki":5000}
+== male-5000@SD base: 262800 (262800–262800) ms, n=1; check 63962 (63962–63962), copy 75644 (75644–75644), compare 122860 (122860–122860), start 333 (333–333), cpu 39 (39–39)%
+== male-5000@SD f: 86694 (86694–86694) ms, n=1; check 7893 (7893–7893), copy 21936 (21936–21936), compare 56413 (56413–56413), start 451 (451–451), cpu 87 (87–87)%
+{"scen":"male-1000@SD","build":"f","round":0,"ms":12122,"f.start":299,"f.check":4269,"f.copy":4232,"f.compare":3322,"cpu":89,"D":{"odcz":1000,"zap":1072,"MBo":7,"MBz":14},"p.rs-agent":10109,"pliki":1000}
+{"scen":"male-1000@SD","build":"base","round":0,"ms":22966,"f.start":234,"f.check":4273,"f.copy":8342,"f.compare":10116,"cpu":38,"D":{"odcz":1000,"zap":1092,"MBo":7,"MBz":15},"p.rs-agent":9735,"pliki":1000}

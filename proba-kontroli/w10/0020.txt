@@ -1,0 +1,30 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-CimInstance Win32_Process | ? { $_.Name -match "node|powershell|rs-|icacls|python" } | select Name,ProcessId,CreationDate | ft -auto | Out-String; …  [0.4 s]
+Name           ProcessId CreationDate      
+----           --------- ------------      
+python.exe          9764 2.01.2027 07:08:16
+python.exe          4956 2.01.2027 07:08:55
+node.exe            9624 2.01.2027 07:11:25
+node.exe            6472 2.01.2027 07:11:26
+rs-service.exe      9832 2.01.2027 07:13:09
+powershell.exe      8552 2.01.2027 07:17:53
+powershell.exe      7332 2.01.2027 07:18:05
+
+
+
+
+FullName                                                                       Length LastWriteTime     
+--------                                                                       ------ -------------     
+C:\ProgramData\RegulatedSpace Test\log\service.log                                559 2.01.2027 07:16:39
+C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl                      8251 2.01.2027 07:13:13
+C:\ProgramData\RegulatedSpace Test\seals\ee0f83c4c9df47e99d336254c6b6c710.json    279 2.01.2027 07:13:13
+C:\ProgramData\RegulatedSpace Test\seals\236f1606e70742908ea3ee0960d38ca5.json    279 2.01.2027 07:13:12
+C:\ProgramData\RegulatedSpace Test\seals\19c690004b1d47e4966c54f1117c5d7a.json    279 2.01.2027 07:13:12
+
+
+
+2027-01-02T06:13:09.993Z INFO start 1.1.5, proces 9832
+2027-01-02T06:13:12.402Z INFO naraz: 8
+2027-01-02T06:14:21.849Z WARN wpis kwarantanny ee0f83c4c9df47e99d336254c6b6c710 dostaÅ‚ z powrotem swoje uprawnienia, byÅ‚o: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:15:29.533Z WARN wpis kwarantanny ee0f83c4c9df47e99d336254c6b6c710 dostaÅ‚ z powrotem swoje uprawnienia, byÅ‚o: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:16:39.875Z WARN wpis kwarantanny ee0f83c4c9df47e99d336254c6b6c710 dostaÅ‚ z powrotem swoje uprawnienia, byÅ‚o: prawo zapisu dla S-1-5-32-545

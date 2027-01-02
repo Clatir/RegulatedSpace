@@ -52,9 +52,10 @@ namespace RegulatedSpace
             lock (once)
             {
                 if (folders == null) Look();
-                // There is a folder of it all the same, only not one the program can trust.
+                // There is a folder of it all the same, its own or that of its group, only not one the program can trust.
+                string home = QuarantineGroupId.GroupOf(id);
                 for (int i = 0; i < stores.Count; i++)
-                    if (folders[i].Contains(id)) return new Refusal(Codes.Failed, "Ta rzecz leży w kwarantannie na dysku " + stores[i].Volume.Letter + ":, ale program nie może jej użyć: ktoś zmienił uprawnienia jej folderu albo jej opis jest nieczytelny.");
+                    if (folders[i].Contains(id) || (home != null && folders[i].Contains(home))) return new Refusal(Codes.Failed, "Ta rzecz leży w kwarantannie na dysku " + stores[i].Volume.Letter + ":, ale program nie może jej użyć: ktoś zmienił uprawnienia jej folderu albo jej opis jest nieczytelny.");
                 return QuarantineTold.Absent(told, id, delegate(string path) { return QuarantineRules.OtherAccount(path, accounts); });
             }
         }

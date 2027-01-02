@@ -751,10 +751,18 @@ test('bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program 
   const page = await list()
   expect(page.gaps.join(' ')).not.toBe('')
   expect(readdirSync(`${entry}\\item`)).toHaveLength(12)
-  expect((await restore(ids)).every((r) => r.error)).toBe(true)
+  const unusable = async (): Promise<void> => {
+    for (const r of await restore(ids)) expect(r).toMatchObject({ code: 'blad', error: expect.stringMatching(/^Ta rzecz leży w kwarantannie na dysku T:, ale program nie może jej użyć/) })
+  }
+  await unusable()
   expect(run(exe('helper-test', 'rs-setup'), ['remove']).code).toBe(19)
   await ready()
   for (const [i, n] of ['meta.json', 'meta.kopia.json'].entries()) writeFileSync(`${entry}\\${n}`, kept[i]!)
+  // The same when somebody else owns the folder of all of them.
+  const owned = (sid: string): string => ps(`icacls '${entry}' /setowner '*${sid}' | Out-Null`)
+  owned('S-1-5-32-544')
+  await unusable()
+  owned('S-1-5-18')
   await back(ids)
   once(paths, 'po powrocie')
   await nothing()

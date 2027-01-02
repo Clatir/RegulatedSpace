@@ -1335,6 +1335,15 @@ test('opis, który ktoś trzyma otwarty do pisania, jest czytany za każdym raze
   await nothing()
 })
 
+/** Lets everybody write in this folder, and touches nothing in it: icacls goes on to the files there, and each of them tells of its own change. */
+const letIn = (path: string): void =>
+  void ps(`
+    Add-Type -Namespace Rs -Name Folder -MemberDefinition '[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SetFileSecurity(string path, uint what, byte[] rights);'
+    $d = New-Object Security.AccessControl.RawSecurityDescriptor ((Get-Acl -LiteralPath '${path}').Sddl)
+    $d.DiscretionaryAcl.InsertAce($d.DiscretionaryAcl.Count, (New-Object Security.AccessControl.CommonAce ([Security.AccessControl.AceFlags]::None), ([Security.AccessControl.AceQualifier]::AccessAllowed), 0x1301BF, (New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-545'), $false, $null))
+    $b = New-Object byte[] $d.BinaryLength
+    $d.GetBinaryForm($b, 0)
+    if (-not [Rs.Folder]::SetFileSecurity('${path}', 4, $b)) { throw (New-Object ComponentModel.Win32Exception) }`)
 test('prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają', async () => {
   const v = await variety('Trzymany folder'), mine = new Mine()
   for (const path of [`${HOLD}\\${v.file}`, `${HOLD}\\${groupOf(v.group[0]!)}`, `${HOLD}\\${groupOf(v.group[0]!)}\\item`]) {
@@ -1344,8 +1353,7 @@ test('prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają
     try {
       await mine.full()
       for (let i = 0; i < 3; i++) {
-        // Of this folder alone: what is in it would tell of its own change.
-        ps(`icacls '${path}' /grant '*S-1-5-32-545:M'`)
+        letIn(path)
         expect(sddl(path), path).not.toBe(was)
         await mine.since()
         expect(sddl(path), `${path} ${i}`).toBe(was)

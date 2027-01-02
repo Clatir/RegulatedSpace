@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Date; gci C:\rs\*.txt | ft Name,Length,LastWriteTime | Out-String; Get-CimInstance Win32_Process | ? { $_.Name -match "node|rs-|python" } | select Name,ProcessId,CreationDate | ft -auto | Out-String; Get-Content "C:\ProgramData\RegulatedSpace Test\log\service.log" -Tail 12 -Encoding UTF8 | Out-String -Width 230
+XX

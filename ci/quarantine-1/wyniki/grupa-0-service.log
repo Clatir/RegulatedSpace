@@ -1,0 +1,903 @@
+2027-01-02T08:07:20.259Z INFO start 1.3.0, proces 5236
+2027-01-02T08:07:23.447Z INFO naraz: 8
+2027-01-02T08:07:23.561Z INFO naraz: 8
+2027-01-02T08:07:28.322Z INFO naraz: 8
+2027-01-02T08:07:28.380Z INFO naraz: 32
+2027-01-02T08:07:28.448Z INFO naraz: 8
+2027-01-02T08:07:28.624Z INFO naraz: 32
+2027-01-02T08:07:31.663Z INFO naraz: 8
+2027-01-02T08:07:33.478Z INFO naraz: 8
+2027-01-02T08:07:33.937Z INFO naraz: 8
+2027-01-02T08:07:33.986Z INFO naraz: 8
+2027-01-02T08:07:34.034Z INFO naraz: 8
+2027-01-02T08:07:34.098Z INFO naraz: 8
+2027-01-02T08:07:34.144Z INFO naraz: 8
+2027-01-02T08:07:39.542Z INFO naraz: 8
+2027-01-02T08:08:05.276Z INFO naraz: 8
+2027-01-02T08:08:09.217Z INFO naraz: 8
+2027-01-02T08:08:12.359Z INFO naraz: 8
+2027-01-02T08:08:17.075Z INFO naraz: 8
+2027-01-02T08:08:19.355Z INFO naraz: 8
+2027-01-02T08:08:19.704Z ERROR dziennik: odpowiedź zmieniona przez test
+2027-01-02T08:08:20.998Z INFO dziennik uzupełniony po przerwaniu: grupa a37f411797014657b80397dc671f0000, wierszy 19
+2027-01-02T08:08:22.241Z INFO naraz: 8
+2027-01-02T08:08:25.987Z INFO naraz: 8
+2027-01-02T08:08:29.126Z INFO naraz: 8
+2027-01-02T08:08:29.220Z WARN folder powrotu: odpowiedź zmieniona przez test
+2027-01-02T08:08:30.486Z INFO naraz: 8
+2027-01-02T08:08:30.557Z WARN cofnięcie 987f97ee52c940299e60c26497a30005: W ostatniej chwili coś się tu zmieniło
+2027-01-02T08:08:33.376Z INFO naraz: 8
+2027-01-02T08:08:34.968Z INFO naraz: 8
+2027-01-02T08:08:46.994Z INFO naraz: 8
+2027-01-02T08:08:52.921Z INFO naraz: 8
+2027-01-02T08:09:03.399Z INFO naraz: 8
+2027-01-02T08:09:03.578Z ERROR pieczęć: odpowiedź zmieniona przez test
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00001: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00002: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00003: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00004: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00005: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00006: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00007: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00008: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.590Z WARN cofnięcie 429246d5e2f149a094033d031ab00009: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.592Z WARN cofnięcie 429246d5e2f149a094033d031ab0000a: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.592Z WARN cofnięcie 429246d5e2f149a094033d031ab0000b: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:03.592Z WARN cofnięcie 429246d5e2f149a094033d031ab0000c: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:05.194Z INFO naraz: 8
+2027-01-02T08:09:07.752Z ERROR pieczęć: odpowiedź zmieniona przez test
+2027-01-02T08:09:07.762Z WARN cofnięcie 651b91eaecc744b29023591607150001: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:07.762Z WARN cofnięcie 651b91eaecc744b29023591607150002: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:07.762Z WARN cofnięcie 651b91eaecc744b29023591607150003: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:07.762Z WARN cofnięcie 651b91eaecc744b29023591607150004: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:07.764Z WARN cofnięcie 651b91eaecc744b29023591607150005: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:07.764Z WARN cofnięcie 651b91eaecc744b29023591607150006: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:07.764Z WARN cofnięcie 651b91eaecc744b29023591607150007: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:07.764Z WARN cofnięcie 651b91eaecc744b29023591607150008: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+2027-01-02T08:09:11.264Z INFO naraz: 8
+2027-01-02T08:09:15.187Z INFO start 1.3.0, proces 9832
+2027-01-02T08:09:15.293Z INFO dziennik uzupełniony po przerwaniu: grupa a19469b057684fd09d2c51a345fe0000, wierszy 8
+2027-01-02T08:09:58.057Z INFO naraz: 8
+2027-01-02T08:09:58.369Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:09:58.567Z INFO start 1.3.0, proces 8472
+2027-01-02T08:09:58.958Z INFO naraz: 8
+2027-01-02T08:09:59.265Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:09:59.465Z INFO start 1.3.0, proces 2592
+2027-01-02T08:09:59.864Z INFO naraz: 8
+2027-01-02T08:10:00.228Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:00.425Z INFO start 1.3.0, proces 2880
+2027-01-02T08:10:00.827Z INFO naraz: 8
+2027-01-02T08:10:01.148Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:01.379Z INFO start 1.3.0, proces 5628
+2027-01-02T08:10:01.798Z INFO naraz: 8
+2027-01-02T08:10:02.110Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:02.313Z INFO start 1.3.0, proces 9704
+2027-01-02T08:10:02.716Z INFO naraz: 8
+2027-01-02T08:10:03.023Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:03.216Z INFO start 1.3.0, proces 9284
+2027-01-02T08:10:03.619Z INFO naraz: 8
+2027-01-02T08:10:03.923Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:04.120Z INFO start 1.3.0, proces 4080
+2027-01-02T08:10:04.525Z INFO naraz: 8
+2027-01-02T08:10:04.837Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:05.027Z INFO start 1.3.0, proces 7268
+2027-01-02T08:10:05.422Z INFO naraz: 8
+2027-01-02T08:10:05.738Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:06.347Z INFO start 1.3.0, proces 5192
+2027-01-02T08:10:06.402Z WARN pieczęć 7aa6c7b919734178b32ba33fece30000: Access to the path 'C:\ProgramData\RegulatedSpace Test\seals\7aa6c7b919734178b32ba33fece30000.json' is denied.
+2027-01-02T08:10:06.620Z WARN pieczęć 7aa6c7b919734178b32ba33fece30000: Access to the path 'C:\ProgramData\RegulatedSpace Test\seals\7aa6c7b919734178b32ba33fece30000.json' is denied.
+2027-01-02T08:10:06.640Z WARN pieczęć 7aa6c7b919734178b32ba33fece30000: Access to the path 'C:\ProgramData\RegulatedSpace Test\seals\7aa6c7b919734178b32ba33fece30000.json' is denied.
+2027-01-02T08:10:06.746Z INFO naraz: 8
+2027-01-02T08:10:07.076Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:07.266Z INFO start 1.3.0, proces 9920
+2027-01-02T08:10:07.330Z WARN pieczęć ac7e8d7cef114f18add53aee30ea0000: brak podpisu
+2027-01-02T08:10:07.546Z WARN pieczęć ac7e8d7cef114f18add53aee30ea0000: brak podpisu
+2027-01-02T08:10:07.568Z WARN pieczęć ac7e8d7cef114f18add53aee30ea0000: brak podpisu
+2027-01-02T08:10:08.837Z INFO naraz: 8
+2027-01-02T08:10:09.360Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.413Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.464Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.518Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.518Z WARN wpis kwarantanny 5a372f3db533492286d0dcb93c9f0000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:09.538Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.589Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.641Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.692Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.692Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:09.712Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.763Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.815Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.866Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.867Z WARN wpis kwarantanny 5a372f3db533492286d0dcb93c9f0000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:09.867Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.920Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:09.972Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.023Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.023Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:10.025Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.078Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.130Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.182Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.235Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.288Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.339Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.391Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.442Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.494Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.545Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.597Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.597Z WARN wpis kwarantanny 5a372f3db533492286d0dcb93c9f0000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:10.649Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.700Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.751Z WARN grupa w kwarantannie 5a372f3db533492286d0dcb93c9f0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:10.817Z INFO dziennik uzupełniony po przerwaniu: grupa 5a372f3db533492286d0dcb93c9f0000, wierszy 8
+2027-01-02T08:10:10.847Z INFO naraz: 8
+2027-01-02T08:10:11.253Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.306Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.358Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.409Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.409Z WARN wpis kwarantanny 3f5b05a306614f239c1c87fc6f750000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:11.425Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.477Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.532Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.584Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.584Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:11.602Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.653Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.705Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.756Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.756Z WARN wpis kwarantanny 3f5b05a306614f239c1c87fc6f750000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:11.756Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.814Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.865Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.917Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.917Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:11.917Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:11.970Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.022Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.073Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.125Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.176Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.228Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.279Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.337Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.388Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.440Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.491Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.491Z WARN wpis kwarantanny 3f5b05a306614f239c1c87fc6f750000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:12.495Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.546Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.598Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.649Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.649Z WARN wpis kwarantanny 3f5b05a306614f239c1c87fc6f750001: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:12.649Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.703Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.755Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.806Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.806Z WARN wpis kwarantanny 3f5b05a306614f239c1c87fc6f750002: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:12.808Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.860Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.923Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.986Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:12.986Z WARN wpis kwarantanny 3f5b05a306614f239c1c87fc6f750003: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T08:10:12.988Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.039Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.091Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.143Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.175Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)  |    at RegulatedSpace.QuarantineGroup.List()  |    at RegulatedSpace.QuarantineGroup.Read()  |    at RegulatedSpace.QuarantineGroup.Open(SafeFileHandle store, String id, Boolean locked, String& why)  |    at RegulatedSpace.QuarantineStore.Group(String id, String& why)  |    at RegulatedSpace.QuarantineStore.Open(String id, String& why)  |    at RegulatedSpace.QuarantineStore.Open(String id)  |    at RegulatedSpace.QuarantineHomes.Of(String id)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass7a.<Restore>b__67()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:13.176Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.228Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.279Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.330Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.330Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)  |    at RegulatedSpace.QuarantineGroup.List()  |    at RegulatedSpace.QuarantineGroup.Read()  |    at RegulatedSpace.QuarantineGroup.Open(SafeFileHandle store, String id, Boolean locked, String& why)  |    at RegulatedSpace.QuarantineStore.Group(String id, String& why)  |    at RegulatedSpace.QuarantineStore.Open(String id, String& why)  |    at RegulatedSpace.QuarantineStore.Open(String id)  |    at RegulatedSpace.QuarantineHomes.Of(String id)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass7a.<Restore>b__67()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:13.330Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.384Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.445Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.497Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.497Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)  |    at RegulatedSpace.QuarantineGroup.List()  |    at RegulatedSpace.QuarantineGroup.Read()  |    at RegulatedSpace.QuarantineGroup.Open(SafeFileHandle store, String id, Boolean locked, String& why)  |    at RegulatedSpace.QuarantineStore.Group(String id, String& why)  |    at RegulatedSpace.QuarantineStore.Open(String id, String& why)  |    at RegulatedSpace.QuarantineStore.Open(String id)  |    at RegulatedSpace.QuarantineHomes.Of(String id)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass7a.<Restore>b__67()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:13.550Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.602Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.653Z WARN grupa w kwarantannie 3f5b05a306614f239c1c87fc6f750000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:13.711Z INFO dziennik uzupełniony po przerwaniu: grupa 3f5b05a306614f239c1c87fc6f750000, wierszy 6
+2027-01-02T08:10:14.960Z INFO naraz: 8
+2027-01-02T08:10:15.029Z WARN grupa w kwarantannie 858a317a2fa84f39bec533d0c3900000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:15.063Z INFO naraz: 8
+2027-01-02T08:10:15.133Z WARN grupa w kwarantannie d478f2b7c3c549369d86317f7b190000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T08:10:16.350Z INFO naraz: 8
+2027-01-02T08:10:16.463Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:16.655Z INFO start 1.3.0, proces 7972
+2027-01-02T08:10:17.039Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10000: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T08:10:18.966Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:18.970Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:18.997Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:18.999Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10001: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.017Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.023Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.023Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.023Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.023Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.023Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.025Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.025Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.025Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.025Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.027Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.027Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.027Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10002: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.043Z WARN grupa w kwarantannie fa49d2bbf7374684aacf682739d10000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.043Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10003: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.043Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10004: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.043Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10005: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.045Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10006: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.045Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10007: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.045Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10008: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.045Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d10009: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.045Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d1000a: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.045Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d1000b: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:19.047Z WARN wpis kwarantanny fa49d2bbf7374684aacf682739d1000c: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:21.516Z INFO naraz: 8
+2027-01-02T08:10:26.195Z WARN grupa w kwarantannie ce8945a163334fe09bbb73715e370000 dostała z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2027-01-02T08:10:31.731Z INFO naraz: 8
+2027-01-02T08:10:32.005Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:32.222Z INFO start 1.3.0, proces 7952
+2027-01-02T08:10:32.487Z INFO naraz: 8
+2027-01-02T08:10:32.969Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:33.160Z INFO start 1.3.0, proces 5684
+2027-01-02T08:10:34.242Z WARN wpis kwarantanny 4b644b8479774df79c8c12aebe500fc9: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.242Z WARN grupa w kwarantannie bfe14a3adc0a43e3aaca9404d4790000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.243Z WARN wpis kwarantanny bfe14a3adc0a43e3aaca9404d4790000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.243Z WARN wpis kwarantanny c54ca3c1ce1b49afa512d74e647a3c32: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.243Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-02T08:10:34.469Z WARN wpis kwarantanny 4b644b8479774df79c8c12aebe500fc9: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.471Z WARN grupa w kwarantannie bfe14a3adc0a43e3aaca9404d4790000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.471Z WARN wpis kwarantanny bfe14a3adc0a43e3aaca9404d4790000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.471Z WARN wpis kwarantanny c54ca3c1ce1b49afa512d74e647a3c32: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.471Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-02T08:10:34.551Z WARN wpis kwarantanny 4b644b8479774df79c8c12aebe500fc9: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.551Z WARN grupa w kwarantannie bfe14a3adc0a43e3aaca9404d4790000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.551Z WARN wpis kwarantanny bfe14a3adc0a43e3aaca9404d4790000: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.551Z WARN wpis kwarantanny c54ca3c1ce1b49afa512d74e647a3c32: jej folder ma zmienione uprawnienia: obcy właściciel
+2027-01-02T08:10:34.551Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2027-01-02T08:10:34.983Z INFO naraz: 8
+2027-01-02T08:10:35.391Z INFO start 1.3.0, proces 1192
+2027-01-02T08:10:35.564Z INFO dziennik uzupełniony po przerwaniu: grupa 310a8644e6d84a249de4094092b70000, wierszy 12
+2027-01-02T08:10:38.322Z INFO naraz: 8
+2027-01-02T08:10:40.452Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:40.914Z INFO start 1.3.0, proces 8176
+2027-01-02T08:10:42.165Z INFO naraz: 8
+2027-01-02T08:10:43.330Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:10:43.798Z INFO start 1.3.0, proces 9780
+2027-01-02T08:10:45.034Z INFO naraz: 8
+2027-01-02T08:10:46.520Z WARN grupa w kwarantannie 214529f60331491fbf48bfca57a40000: 2 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T08:10:47.965Z INFO naraz: 8
+2027-01-02T08:10:48.928Z WARN grupa w kwarantannie ecca5491c7774f82bb53ab52fbd30000: obcy właściciel pliku stan.jsonl
+2027-01-02T08:10:50.332Z INFO naraz: 8
+2027-01-02T08:10:53.401Z INFO naraz: 8
+2027-01-02T08:10:53.496Z INFO naraz: 8
+2027-01-02T08:10:55.480Z INFO naraz: 8
+2027-01-02T08:10:55.565Z WARN cofnięcie 5d4f29f5695547018d3451c205140001: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.565Z WARN cofnięcie 5d4f29f5695547018d3451c205140002: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.565Z WARN cofnięcie 5d4f29f5695547018d3451c205140003: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.566Z WARN cofnięcie 5d4f29f5695547018d3451c205140004: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.566Z WARN cofnięcie 5d4f29f5695547018d3451c205140005: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.566Z WARN cofnięcie 5d4f29f5695547018d3451c205140006: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.566Z WARN cofnięcie 5d4f29f5695547018d3451c205140007: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.566Z WARN cofnięcie 5d4f29f5695547018d3451c205140008: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.566Z WARN cofnięcie 5d4f29f5695547018d3451c205140009: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.566Z WARN cofnięcie 5d4f29f5695547018d3451c20514000a: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.567Z WARN cofnięcie 5d4f29f5695547018d3451c20514000b: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.567Z WARN cofnięcie 5d4f29f5695547018d3451c20514000c: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+2027-01-02T08:10:55.581Z INFO naraz: 8
+2027-01-02T08:10:55.649Z INFO naraz: 8
+2027-01-02T08:10:55.728Z WARN powrót grupy 75ec1958221845878cbb924f5dc10000: odpowiedź zmieniona przez test
+2027-01-02T08:10:55.734Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.734Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.734Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.736Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.736Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.736Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.736Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.736Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.736Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.736Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.736Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.738Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T08:10:55.758Z INFO naraz: 8
+2027-01-02T08:10:57.295Z INFO naraz: 8
+2027-01-02T08:10:57.615Z INFO dziennik uzupełniony po przerwaniu: grupa 34fc0083919b49838a65c6ab59d20000, wierszy 1
+2027-01-02T08:10:58.829Z INFO naraz: 8
+2027-01-02T08:10:59.140Z INFO dziennik uzupełniony po przerwaniu: grupa 38624971dcbd47e78b2928069f140000, wierszy 9
+2027-01-02T08:11:00.359Z INFO naraz: 8
+2027-01-02T08:11:00.645Z INFO dziennik uzupełniony po przerwaniu: grupa a2973e351e05482493e655d6287c0000, wierszy 12
+2027-01-02T08:11:01.847Z INFO naraz: 8
+2027-01-02T08:11:05.633Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:05.836Z INFO start 1.3.0, proces 1844
+2027-01-02T08:11:05.915Z WARN grupa w kwarantannie 4aefe4f63f9c4a0d888075ca5c0e0000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T08:11:07.426Z INFO naraz: 8
+2027-01-02T08:11:07.745Z INFO naraz: 8
+2027-01-02T08:11:08.485Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:08.686Z INFO start 1.3.0, proces 7976
+2027-01-02T08:11:09.010Z INFO naraz: 8
+2027-01-02T08:11:09.360Z INFO naraz: 8
+2027-01-02T08:11:10.183Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:10.415Z INFO start 1.3.0, proces 7940
+2027-01-02T08:11:10.724Z INFO naraz: 8
+2027-01-02T08:11:11.052Z INFO naraz: 8
+2027-01-02T08:11:11.857Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:12.068Z INFO start 1.3.0, proces 4064
+2027-01-02T08:11:12.398Z INFO naraz: 8
+2027-01-02T08:11:12.746Z INFO naraz: 8
+2027-01-02T08:11:13.540Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:13.751Z INFO start 1.3.0, proces 7332
+2027-01-02T08:11:14.085Z INFO naraz: 8
+2027-01-02T08:11:14.413Z INFO naraz: 8
+2027-01-02T08:11:15.076Z INFO dziennik uzupełniony po przerwanym usuwaniu: 782cfe8084164ba2919b35c0ae2a939d
+2027-01-02T08:11:15.157Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:15.357Z INFO start 1.3.0, proces 6724
+2027-01-02T08:11:16.049Z INFO naraz: 8
+2027-01-02T08:11:16.375Z INFO naraz: 8
+2027-01-02T08:11:17.103Z INFO dziennik uzupełniony po przerwaniu: usuniecie f8529f85523a4d6cbdb76812fda7890e
+2027-01-02T08:11:17.182Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:17.395Z INFO start 1.3.0, proces 2852
+2027-01-02T08:11:17.807Z INFO naraz: 8
+2027-01-02T08:11:18.110Z INFO naraz: 8
+2027-01-02T08:11:18.877Z INFO dziennik uzupełniony po przerwaniu: usuniecie 8882fee778b44511bdf91c2fd46f73f6
+2027-01-02T08:11:18.965Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:19.200Z INFO start 1.3.0, proces 3480
+2027-01-02T08:11:20.131Z INFO naraz: 8
+2027-01-02T08:11:20.491Z INFO naraz: 8
+2027-01-02T08:11:21.226Z INFO dziennik uzupełniony po przerwaniu: usuniecie 2705cdfcf099411dbbc1884c714bff41
+2027-01-02T08:11:21.323Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:21.549Z INFO start 1.3.0, proces 3216
+2027-01-02T08:11:22.029Z INFO naraz: 8
+2027-01-02T08:11:22.403Z INFO naraz: 8
+2027-01-02T08:11:23.344Z INFO dziennik uzupełniony po przerwaniu: usuniecie 3b106b0bf34442e39d8a77398d64a12f
+2027-01-02T08:11:23.436Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:23.668Z INFO start 1.3.0, proces 7632
+2027-01-02T08:11:24.264Z INFO naraz: 8
+2027-01-02T08:11:24.578Z INFO naraz: 8
+2027-01-02T08:11:25.317Z INFO dziennik uzupełniony po przerwaniu: usuniecie 10397e0ec3544c2ea20637200fd3c37e
+2027-01-02T08:11:25.337Z INFO dziennik uzupełniony po przerwaniu: grupa e68c989c6fe641ec9cc9518992ec0000, wierszy 1
+2027-01-02T08:11:25.432Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:25.680Z INFO start 1.3.0, proces 2860
+2027-01-02T08:11:26.137Z INFO naraz: 8
+2027-01-02T08:11:26.496Z INFO naraz: 8
+2027-01-02T08:11:27.254Z INFO dziennik uzupełniony po przerwaniu: usuniecie 0a0f21d3a5004e3a8d5ec60702879e0d
+2027-01-02T08:11:27.262Z INFO dziennik uzupełniony po przerwaniu: grupa 57b8040846b74b44b38d6ff6fc800000, wierszy 1
+2027-01-02T08:11:27.350Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:27.576Z INFO start 1.3.0, proces 1808
+2027-01-02T08:11:28.192Z INFO naraz: 8
+2027-01-02T08:11:28.521Z INFO naraz: 8
+2027-01-02T08:11:29.234Z INFO dziennik uzupełniony po przerwaniu: usuniecie 98a9b1572b9a4eb8b40edb09719176a6
+2027-01-02T08:11:29.246Z INFO dziennik uzupełniony po przerwaniu: grupa db749a6b644a42518d2035129f3a0000, wierszy 2
+2027-01-02T08:11:29.337Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:29.555Z INFO start 1.3.0, proces 1888
+2027-01-02T08:11:29.981Z INFO naraz: 8
+2027-01-02T08:11:30.295Z INFO naraz: 8
+2027-01-02T08:11:30.987Z INFO dziennik uzupełniony po przerwaniu: grupa 7d73213a9505495c9c4727e0ba040000, wierszy 5
+2027-01-02T08:11:31.005Z INFO dziennik uzupełniony po przerwaniu: usuniecie cb5d154f45394a76a875a46862757fbf
+2027-01-02T08:11:31.098Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:31.301Z INFO start 1.3.0, proces 7212
+2027-01-02T08:11:31.910Z INFO naraz: 8
+2027-01-02T08:11:32.210Z INFO naraz: 8
+2027-01-02T08:11:32.837Z INFO dziennik uzupełniony po przerwaniu: usuniecie 216eee6dc7b8449fab880d7686c24d9c
+2027-01-02T08:11:32.844Z INFO dziennik uzupełniony po przerwaniu: grupa 46b04e6d18fe465eb7f5ab7fa7ce0000, wierszy 8
+2027-01-02T08:11:32.932Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:33.148Z INFO start 1.3.0, proces 2008
+2027-01-02T08:11:33.755Z INFO naraz: 8
+2027-01-02T08:11:34.106Z INFO naraz: 8
+2027-01-02T08:11:34.748Z INFO dziennik uzupełniony po przerwaniu: grupa 11264af7957547dc99a6ce4a48dd0000, wierszy 11
+2027-01-02T08:11:34.769Z INFO dziennik uzupełniony po przerwaniu: usuniecie 5c5c6ff6fe044d48b954e69b94a511a4
+2027-01-02T08:11:34.852Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:35.057Z INFO start 1.3.0, proces 1564
+2027-01-02T08:11:35.626Z INFO naraz: 8
+2027-01-02T08:11:35.934Z INFO naraz: 8
+2027-01-02T08:11:36.555Z INFO dziennik uzupełniony po przerwaniu: usuniecie 63bf50183f664eb09d1342c8ca195c0c
+2027-01-02T08:11:36.565Z INFO dziennik uzupełniony po przerwaniu: grupa dda614a10b8d459085e3c12aa3b20000, wierszy 12
+2027-01-02T08:11:36.577Z INFO dziennik uzupełniony po przerwaniu: grupa fc400aa8e6e74a87ad10883689770000, wierszy 2
+2027-01-02T08:11:36.656Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:36.860Z INFO start 1.3.0, proces 1532
+2027-01-02T08:11:37.276Z INFO naraz: 8
+2027-01-02T08:11:37.549Z INFO naraz: 8
+2027-01-02T08:11:38.173Z INFO dziennik uzupełniony po przerwaniu: grupa 1ff863f8b1ef43bb8d580c0ad8160000, wierszy 5
+2027-01-02T08:11:38.183Z INFO dziennik uzupełniony po przerwaniu: grupa c83fb3b6cef04d04a9b7f751a93a0000, wierszy 12
+2027-01-02T08:11:38.193Z INFO dziennik uzupełniony po przerwaniu: usuniecie f4f01e46775e47e9ae516495b4dfc496
+2027-01-02T08:11:38.267Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:38.475Z INFO start 1.3.0, proces 8820
+2027-01-02T08:11:39.033Z INFO naraz: 8
+2027-01-02T08:11:39.328Z INFO naraz: 8
+2027-01-02T08:11:39.960Z INFO dziennik uzupełniony po przerwaniu: grupa 0fbf3e9acdca483b9541c3030aff0000, wierszy 12
+2027-01-02T08:11:39.970Z INFO dziennik uzupełniony po przerwaniu: grupa 36492accd98240c188931d47a6b30000, wierszy 8
+2027-01-02T08:11:39.982Z INFO dziennik uzupełniony po przerwaniu: usuniecie b5859c14cc1b4bd79ae940a2a5e41286
+2027-01-02T08:11:40.060Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:40.252Z INFO start 1.3.0, proces 4368
+2027-01-02T08:11:40.648Z INFO naraz: 8
+2027-01-02T08:11:40.938Z INFO naraz: 8
+2027-01-02T08:11:41.688Z INFO dziennik uzupełniony po przerwaniu: grupa 5d8099c19abd4a098a00981625470000, wierszy 10
+2027-01-02T08:11:41.692Z INFO dziennik uzupełniony po przerwaniu: grupa 5e341235469746cd94ddfdcdbd140000, wierszy 10
+2027-01-02T08:11:41.776Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:42.015Z INFO start 1.3.0, proces 6232
+2027-01-02T08:11:42.349Z INFO naraz: 8
+2027-01-02T08:11:42.726Z INFO naraz: 8
+2027-01-02T08:11:43.438Z INFO dziennik uzupełniony po przerwaniu: grupa 8a36e2a1bb0c4b069f7f292455d30000, wierszy 9
+2027-01-02T08:11:43.452Z INFO dziennik uzupełniony po przerwaniu: grupa c87298257b66438d94ca268c52ec0000, wierszy 5
+2027-01-02T08:11:43.519Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:43.718Z INFO start 1.3.0, proces 8172
+2027-01-02T08:11:44.059Z INFO naraz: 8
+2027-01-02T08:11:44.390Z INFO naraz: 8
+2027-01-02T08:11:45.116Z INFO dziennik uzupełniony po przerwaniu: grupa 1969ecad7d5640c0b456bb85fd2f0000, wierszy 8
+2027-01-02T08:11:45.133Z INFO dziennik uzupełniony po przerwaniu: grupa d90be4bca7ca4cdfaa39e5a9bffe0000, wierszy 1
+2027-01-02T08:11:45.204Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:45.417Z INFO start 1.3.0, proces 10100
+2027-01-02T08:11:45.755Z INFO naraz: 8
+2027-01-02T08:11:46.115Z INFO naraz: 8
+2027-01-02T08:11:46.880Z INFO dziennik uzupełniony po przerwaniu: grupa ead8997243f6429ba57bd137ab2c0000, wierszy 3
+2027-01-02T08:11:46.960Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:47.184Z INFO start 1.3.0, proces 10000
+2027-01-02T08:11:47.515Z INFO naraz: 8
+2027-01-02T08:11:47.881Z INFO naraz: 8
+2027-01-02T08:11:48.814Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:49.036Z INFO start 1.3.0, proces 9236
+2027-01-02T08:11:49.378Z INFO naraz: 8
+2027-01-02T08:11:49.772Z INFO naraz: 8
+2027-01-02T08:11:50.997Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:51.208Z INFO start 1.3.0, proces 8472
+2027-01-02T08:11:51.572Z INFO naraz: 8
+2027-01-02T08:11:51.964Z INFO naraz: 8
+2027-01-02T08:11:52.883Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:53.115Z INFO start 1.3.0, proces 4028
+2027-01-02T08:11:53.471Z INFO naraz: 8
+2027-01-02T08:11:53.869Z INFO naraz: 8
+2027-01-02T08:11:54.927Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:55.159Z INFO start 1.3.0, proces 9736
+2027-01-02T08:11:56.746Z INFO naraz: 8
+2027-01-02T08:11:57.248Z INFO start 1.3.0, proces 3408
+2027-01-02T08:11:57.599Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:57.823Z INFO start 1.3.0, proces 8776
+2027-01-02T08:11:58.131Z INFO naraz: 8
+2027-01-02T08:11:58.627Z INFO start 1.3.0, proces 9512
+2027-01-02T08:11:58.969Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:11:59.194Z INFO start 1.3.0, proces 4032
+2027-01-02T08:11:59.514Z INFO naraz: 8
+2027-01-02T08:12:00.036Z INFO start 1.3.0, proces 10148
+2027-01-02T08:12:00.367Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:00.587Z INFO start 1.3.0, proces 4976
+2027-01-02T08:12:00.920Z INFO naraz: 8
+2027-01-02T08:12:01.437Z INFO start 1.3.0, proces 5520
+2027-01-02T08:12:01.784Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:02.023Z INFO start 1.3.0, proces 364
+2027-01-02T08:12:02.343Z INFO naraz: 8
+2027-01-02T08:12:02.861Z INFO start 1.3.0, proces 9276
+2027-01-02T08:12:03.205Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:03.442Z INFO start 1.3.0, proces 5200
+2027-01-02T08:12:03.763Z INFO naraz: 8
+2027-01-02T08:12:04.284Z INFO start 1.3.0, proces 7064
+2027-01-02T08:12:04.613Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:04.847Z INFO start 1.3.0, proces 4120
+2027-01-02T08:12:05.161Z INFO naraz: 8
+2027-01-02T08:12:05.667Z INFO start 1.3.0, proces 4808
+2027-01-02T08:12:05.997Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:06.241Z INFO start 1.3.0, proces 9272
+2027-01-02T08:12:06.564Z INFO naraz: 8
+2027-01-02T08:12:07.072Z INFO start 1.3.0, proces 1020
+2027-01-02T08:12:07.410Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:07.655Z INFO start 1.3.0, proces 364
+2027-01-02T08:12:07.957Z INFO naraz: 8
+2027-01-02T08:12:08.472Z INFO start 1.3.0, proces 7208
+2027-01-02T08:12:08.824Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:09.057Z INFO start 1.3.0, proces 9328
+2027-01-02T08:12:09.378Z INFO naraz: 8
+2027-01-02T08:12:09.885Z INFO start 1.3.0, proces 9772
+2027-01-02T08:12:10.217Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:10.449Z INFO start 1.3.0, proces 5108
+2027-01-02T08:12:10.774Z INFO naraz: 8
+2027-01-02T08:12:11.298Z INFO start 1.3.0, proces 1628
+2027-01-02T08:12:11.631Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:11.867Z INFO start 1.3.0, proces 10224
+2027-01-02T08:12:12.173Z INFO naraz: 8
+2027-01-02T08:12:12.696Z INFO start 1.3.0, proces 8208
+2027-01-02T08:12:13.029Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:13.263Z INFO start 1.3.0, proces 3892
+2027-01-02T08:12:13.582Z INFO naraz: 8
+2027-01-02T08:12:14.094Z INFO start 1.3.0, proces 8492
+2027-01-02T08:12:14.425Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:14.657Z INFO start 1.3.0, proces 9912
+2027-01-02T08:12:14.962Z INFO naraz: 8
+2027-01-02T08:12:15.512Z INFO start 1.3.0, proces 6616
+2027-01-02T08:12:15.860Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:16.080Z INFO start 1.3.0, proces 1808
+2027-01-02T08:12:16.417Z INFO naraz: 8
+2027-01-02T08:12:16.956Z INFO start 1.3.0, proces 5104
+2027-01-02T08:12:17.283Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:17.508Z INFO start 1.3.0, proces 6140
+2027-01-02T08:12:17.843Z INFO naraz: 8
+2027-01-02T08:12:18.397Z INFO start 1.3.0, proces 9012
+2027-01-02T08:12:18.722Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:18.951Z INFO start 1.3.0, proces 9940
+2027-01-02T08:12:19.281Z INFO naraz: 8
+2027-01-02T08:12:19.839Z INFO start 1.3.0, proces 8316
+2027-01-02T08:12:20.352Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:20.596Z INFO start 1.3.0, proces 2440
+2027-01-02T08:12:20.909Z INFO naraz: 8
+2027-01-02T08:12:21.500Z INFO start 1.3.0, proces 8816
+2027-01-02T08:12:21.611Z INFO dziennik uzupełniony po przerwaniu: grupa cf2967ed348e44af95d001df223a0000, wierszy 7
+2027-01-02T08:12:21.855Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:22.089Z INFO start 1.3.0, proces 10048
+2027-01-02T08:12:22.513Z INFO naraz: 8
+2027-01-02T08:12:23.074Z INFO start 1.3.0, proces 9376
+2027-01-02T08:12:23.217Z INFO dziennik uzupełniony po przerwaniu: grupa cb8e0abb0b0d48db986ccccd8a3b0000, wierszy 12
+2027-01-02T08:12:23.442Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:23.673Z INFO start 1.3.0, proces 4476
+2027-01-02T08:12:24.104Z INFO naraz: 8
+2027-01-02T08:12:24.589Z INFO start 1.3.0, proces 6724
+2027-01-02T08:12:24.710Z INFO dziennik uzupełniony po przerwaniu: grupa 2197e0d879bd41fbafefbbab95d80000, wierszy 12
+2027-01-02T08:12:24.928Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:25.161Z INFO start 1.3.0, proces 5232
+2027-01-02T08:12:25.567Z INFO naraz: 8
+2027-01-02T08:12:26.075Z INFO start 1.3.0, proces 3056
+2027-01-02T08:12:26.192Z INFO dziennik uzupełniony po przerwaniu: grupa ff52f518c7e945b099fc663bd2a40000, wierszy 12
+2027-01-02T08:12:26.430Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:26.661Z INFO start 1.3.0, proces 2892
+2027-01-02T08:12:27.090Z INFO naraz: 8
+2027-01-02T08:12:27.588Z INFO start 1.3.0, proces 9480
+2027-01-02T08:12:27.942Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:28.163Z INFO start 1.3.0, proces 4352
+2027-01-02T08:12:28.586Z INFO naraz: 8
+2027-01-02T08:12:30.131Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:30.330Z INFO start 1.3.0, proces 6360
+2027-01-02T08:12:31.918Z INFO naraz: 8
+2027-01-02T08:12:32.374Z INFO start 1.3.0, proces 6184
+2027-01-02T08:12:32.702Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:32.907Z INFO start 1.3.0, proces 1208
+2027-01-02T08:12:33.316Z INFO naraz: 8
+2027-01-02T08:12:33.770Z INFO start 1.3.0, proces 8324
+2027-01-02T08:12:34.109Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:34.303Z INFO start 1.3.0, proces 4276
+2027-01-02T08:12:34.709Z INFO naraz: 8
+2027-01-02T08:12:35.180Z INFO start 1.3.0, proces 2848
+2027-01-02T08:12:35.507Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:35.708Z INFO start 1.3.0, proces 8120
+2027-01-02T08:12:36.118Z INFO naraz: 8
+2027-01-02T08:12:36.573Z INFO start 1.3.0, proces 8540
+2027-01-02T08:12:36.689Z INFO dziennik uzupełniony po przerwaniu: grupa 9425de49ffa04d3fbf0e61977d440000, wierszy 7
+2027-01-02T08:12:36.901Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:37.096Z INFO start 1.3.0, proces 1832
+2027-01-02T08:12:37.509Z INFO naraz: 8
+2027-01-02T08:12:37.984Z INFO start 1.3.0, proces 376
+2027-01-02T08:12:38.092Z INFO dziennik uzupełniony po przerwaniu: grupa 1ac0ef7282af4388ac7344a578270000, wierszy 12
+2027-01-02T08:12:38.292Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:38.486Z INFO start 1.3.0, proces 9900
+2027-01-02T08:12:38.799Z INFO naraz: 8
+2027-01-02T08:12:39.381Z INFO start 1.3.0, proces 6772
+2027-01-02T08:12:39.492Z INFO dziennik uzupełniony po przerwaniu: grupa 50a262fe3fe044d39dba07c915b00000, wierszy 12
+2027-01-02T08:12:39.702Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:39.897Z INFO start 1.3.0, proces 8160
+2027-01-02T08:12:40.209Z INFO naraz: 8
+2027-01-02T08:12:40.778Z INFO start 1.3.0, proces 9384
+2027-01-02T08:12:41.098Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:41.298Z INFO start 1.3.0, proces 5164
+2027-01-02T08:12:41.613Z INFO naraz: 8
+2027-01-02T08:12:42.189Z INFO start 1.3.0, proces 9048
+2027-01-02T08:12:42.514Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:42.711Z INFO start 1.3.0, proces 2436
+2027-01-02T08:12:43.028Z INFO naraz: 8
+2027-01-02T08:12:43.610Z INFO start 1.3.0, proces 7564
+2027-01-02T08:12:43.924Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:44.115Z INFO start 1.3.0, proces 6936
+2027-01-02T08:12:44.441Z INFO naraz: 8
+2027-01-02T08:12:45.028Z INFO start 1.3.0, proces 5528
+2027-01-02T08:12:45.337Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:45.530Z INFO start 1.3.0, proces 8324
+2027-01-02T08:12:45.849Z INFO naraz: 8
+2027-01-02T08:12:46.434Z INFO start 1.3.0, proces 4220
+2027-01-02T08:12:46.747Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:46.952Z INFO start 1.3.0, proces 4640
+2027-01-02T08:12:47.277Z INFO naraz: 8
+2027-01-02T08:12:47.850Z INFO start 1.3.0, proces 9932
+2027-01-02T08:12:48.174Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:48.368Z INFO start 1.3.0, proces 9056
+2027-01-02T08:12:48.683Z INFO naraz: 8
+2027-01-02T08:12:49.263Z INFO start 1.3.0, proces 2056
+2027-01-02T08:12:49.588Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:49.783Z INFO start 1.3.0, proces 8148
+2027-01-02T08:12:50.108Z INFO naraz: 8
+2027-01-02T08:12:51.752Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:51.945Z INFO start 1.3.0, proces 7576
+2027-01-02T08:12:53.649Z INFO naraz: 8
+2027-01-02T08:12:53.741Z INFO naraz: 8
+2027-01-02T08:12:53.787Z INFO naraz: 8
+2027-01-02T08:12:53.840Z INFO naraz: 8
+2027-01-02T08:12:53.898Z INFO naraz: 8
+2027-01-02T08:12:54.753Z INFO start 1.3.0, proces 7668
+2027-01-02T08:12:54.881Z INFO dziennik uzupełniony po przerwaniu: grupa fa6abce00abc4e2a8b23428a30190000, wierszy 501
+2027-01-02T08:12:55.187Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:55.389Z INFO start 1.3.0, proces 3168
+2027-01-02T08:12:56.379Z INFO naraz: 8
+2027-01-02T08:12:56.455Z INFO naraz: 8
+2027-01-02T08:12:56.505Z INFO naraz: 8
+2027-01-02T08:12:56.558Z INFO naraz: 8
+2027-01-02T08:12:56.608Z INFO naraz: 8
+2027-01-02T08:12:57.791Z INFO start 1.3.0, proces 5812
+2027-01-02T08:12:57.927Z INFO dziennik uzupełniony po przerwaniu: grupa 52c2f78799164079a8e1802f3c430000, wierszy 501
+2027-01-02T08:12:58.266Z INFO zatrzymanie na polecenie Windowsa
+2027-01-02T08:12:58.457Z INFO start 1.3.0, proces 936
+2027-01-02T08:13:00.578Z INFO naraz: 8
+2027-01-02T08:13:00.652Z INFO naraz: 8
+2027-01-02T08:13:00.701Z INFO naraz: 8
+2027-01-02T08:13:03.091Z INFO naraz: 8
+2027-01-02T08:13:03.139Z INFO naraz: 8
+2027-01-02T08:13:03.190Z INFO naraz: 8
+2027-01-02T08:13:05.387Z INFO naraz: 8
+2027-01-02T08:13:05.436Z INFO naraz: 8
+2027-01-02T08:13:05.482Z INFO naraz: 8
+2027-01-02T08:13:06.265Z INFO start 1.3.0, proces 9812
+2027-01-02T08:13:07.220Z INFO naraz: 8
+2027-01-02T08:13:07.297Z INFO naraz: 8
+2027-01-02T08:13:07.363Z INFO naraz: 8
+2027-01-02T08:13:08.388Z INFO start 1.3.0, proces 10100
+2027-01-02T08:13:09.340Z INFO naraz: 8
+2027-01-02T08:13:09.414Z INFO naraz: 8
+2027-01-02T08:13:09.462Z INFO naraz: 8
+2027-01-02T08:13:09.976Z INFO start 1.3.0, proces 10160
+2027-01-02T08:13:10.567Z INFO naraz: 8
+2027-01-02T08:13:10.653Z INFO naraz: 8
+2027-01-02T08:13:10.705Z INFO naraz: 8
+2027-01-02T08:13:11.706Z INFO start 1.3.0, proces 1264
+2027-01-02T08:13:12.667Z INFO naraz: 8
+2027-01-02T08:13:12.742Z INFO naraz: 8
+2027-01-02T08:13:12.791Z INFO naraz: 8
+2027-01-02T08:13:13.327Z INFO start 1.3.0, proces 5016
+2027-01-02T08:13:13.936Z INFO naraz: 8
+2027-01-02T08:13:14.027Z INFO naraz: 8
+2027-01-02T08:13:14.076Z INFO naraz: 8
+2027-01-02T08:13:15.176Z INFO start 1.3.0, proces 1844
+2027-01-02T08:13:16.126Z INFO naraz: 8
+2027-01-02T08:13:16.202Z INFO naraz: 8
+2027-01-02T08:13:16.254Z INFO naraz: 8
+2027-01-02T08:13:16.908Z INFO start 1.3.0, proces 8732
+2027-01-02T08:13:17.500Z INFO naraz: 8
+2027-01-02T08:13:17.586Z INFO naraz: 8
+2027-01-02T08:13:17.645Z INFO naraz: 8
+2027-01-02T08:13:18.777Z INFO start 1.3.0, proces 9012
+2027-01-02T08:13:18.960Z INFO dziennik uzupełniony po przerwaniu: grupa e7977b8499c444b0989beec512730000, wierszy 27
+2027-01-02T08:13:19.704Z INFO naraz: 8
+2027-01-02T08:13:19.783Z INFO naraz: 8
+2027-01-02T08:13:19.831Z INFO naraz: 8
+2027-01-02T08:13:20.444Z INFO start 1.3.0, proces 5452
+2027-01-02T08:13:21.062Z INFO naraz: 8
+2027-01-02T08:13:21.150Z INFO naraz: 8
+2027-01-02T08:13:21.201Z INFO naraz: 8
+2027-01-02T08:13:22.386Z INFO start 1.3.0, proces 2304
+2027-01-02T08:13:22.585Z INFO dziennik uzupełniony po przerwaniu: grupa 796cbd574c4246c59e79bead4ac60000, wierszy 561
+2027-01-02T08:13:23.138Z INFO naraz: 8
+2027-01-02T08:13:23.212Z INFO naraz: 8
+2027-01-02T08:13:23.258Z INFO naraz: 8
+2027-01-02T08:13:24.038Z INFO start 1.3.0, proces 5316
+2027-01-02T08:13:24.220Z INFO dziennik uzupełniony po przerwaniu: grupa cf2598b4d5e54becb9aa4747a6110000, wierszy 163
+2027-01-02T08:13:24.865Z INFO naraz: 8
+2027-01-02T08:13:24.948Z INFO naraz: 8
+2027-01-02T08:13:24.998Z INFO naraz: 8
+2027-01-02T08:13:26.011Z INFO start 1.3.0, proces 8556
+2027-01-02T08:13:26.997Z INFO naraz: 8
+2027-01-02T08:13:27.071Z INFO naraz: 8
+2027-01-02T08:13:27.120Z INFO naraz: 8
+2027-01-02T08:13:27.642Z INFO start 1.3.0, proces 2356
+2027-01-02T08:13:28.245Z INFO naraz: 8
+2027-01-02T08:13:28.335Z INFO naraz: 8
+2027-01-02T08:13:28.384Z INFO naraz: 8
+2027-01-02T08:13:29.461Z INFO start 1.3.0, proces 10124
+2027-01-02T08:13:30.455Z INFO naraz: 8
+2027-01-02T08:13:30.534Z INFO naraz: 8
+2027-01-02T08:13:30.585Z INFO naraz: 8
+2027-01-02T08:13:31.201Z INFO start 1.3.0, proces 2796
+2027-01-02T08:13:31.810Z INFO naraz: 8
+2027-01-02T08:13:31.897Z INFO naraz: 8
+2027-01-02T08:13:31.946Z INFO naraz: 8
+2027-01-02T08:13:32.968Z INFO start 1.3.0, proces 6800
+2027-01-02T08:13:33.940Z INFO naraz: 8
+2027-01-02T08:13:34.014Z INFO naraz: 8
+2027-01-02T08:13:34.062Z INFO naraz: 8
+2027-01-02T08:13:34.739Z INFO start 1.3.0, proces 4612
+2027-01-02T08:13:35.342Z INFO naraz: 8
+2027-01-02T08:13:35.429Z INFO naraz: 8
+2027-01-02T08:13:35.479Z INFO naraz: 8
+2027-01-02T08:13:36.681Z INFO start 1.3.0, proces 7940
+2027-01-02T08:13:36.893Z INFO dziennik uzupełniony po przerwaniu: grupa 0a40704a59464830b172544f3eca0000, wierszy 522
+2027-01-02T08:13:37.471Z INFO naraz: 8
+2027-01-02T08:13:37.547Z INFO naraz: 8
+2027-01-02T08:13:37.594Z INFO naraz: 8
+2027-01-02T08:13:38.226Z INFO start 1.3.0, proces 5116
+2027-01-02T08:13:38.823Z INFO naraz: 8
+2027-01-02T08:13:38.923Z INFO naraz: 8
+2027-01-02T08:13:38.978Z INFO naraz: 8
+2027-01-02T08:13:40.139Z INFO start 1.3.0, proces 6264
+2027-01-02T08:13:40.348Z INFO dziennik uzupełniony po przerwaniu: grupa 532413e0c9c3431db5967942b5ed0000, wierszy 183
+2027-01-02T08:13:41.087Z INFO naraz: 8
+2027-01-02T08:13:41.161Z INFO naraz: 8
+2027-01-02T08:13:41.206Z INFO naraz: 8
+2027-01-02T08:13:41.860Z INFO start 1.3.0, proces 3320
+2027-01-02T08:13:42.474Z INFO naraz: 8
+2027-01-02T08:13:42.566Z INFO naraz: 8
+2027-01-02T08:13:42.619Z INFO naraz: 8
+2027-01-02T08:13:43.701Z INFO start 1.3.0, proces 10080
+2027-01-02T08:13:44.710Z INFO naraz: 8
+2027-01-02T08:13:44.785Z INFO naraz: 8
+2027-01-02T08:13:44.835Z INFO naraz: 8
+2027-01-02T08:13:45.299Z INFO start 1.3.0, proces 2304
+2027-01-02T08:13:45.886Z INFO naraz: 8
+2027-01-02T08:13:45.972Z INFO naraz: 8
+2027-01-02T08:13:46.022Z INFO naraz: 8
+2027-01-02T08:13:47.157Z INFO start 1.3.0, proces 5640
+2027-01-02T08:13:48.158Z INFO naraz: 8
+2027-01-02T08:13:48.231Z INFO naraz: 8
+2027-01-02T08:13:48.279Z INFO naraz: 8
+2027-01-02T08:13:49.057Z INFO start 1.3.0, proces 1724
+2027-01-02T08:13:49.270Z INFO dziennik uzupełniony po przerwaniu: grupa 6318f97a44c8486ca540306608820000, wierszy 235
+2027-01-02T08:13:49.947Z INFO naraz: 8
+2027-01-02T08:13:50.035Z INFO naraz: 8
+2027-01-02T08:13:50.082Z INFO naraz: 8
+2027-01-02T08:13:51.169Z INFO start 1.3.0, proces 1312
+2027-01-02T08:13:51.395Z INFO dziennik uzupełniony po przerwaniu: grupa 115b10793c534210a4f6cb3978f80000, wierszy 273
+2027-01-02T08:13:52.092Z INFO naraz: 8
+2027-01-02T08:13:52.167Z INFO naraz: 8
+2027-01-02T08:13:52.217Z INFO naraz: 8
+2027-01-02T08:13:52.868Z INFO start 1.3.0, proces 6524
+2027-01-02T08:13:53.467Z INFO naraz: 8
+2027-01-02T08:13:53.557Z INFO naraz: 8
+2027-01-02T08:13:53.607Z INFO naraz: 8
+2027-01-02T08:13:54.617Z INFO start 1.3.0, proces 9244
+2027-01-02T08:13:55.611Z INFO naraz: 8
+2027-01-02T08:13:55.681Z INFO naraz: 8
+2027-01-02T08:13:55.729Z INFO naraz: 8
+2027-01-02T08:13:56.375Z INFO start 1.3.0, proces 5360
+2027-01-02T08:13:56.984Z INFO naraz: 8
+2027-01-02T08:13:57.075Z INFO naraz: 8
+2027-01-02T08:13:57.124Z INFO naraz: 8
+2027-01-02T08:13:58.269Z INFO start 1.3.0, proces 3492
+2027-01-02T08:13:58.500Z INFO dziennik uzupełniony po przerwaniu: grupa c336dd849a3348f5bbe4ab75bfb50000, wierszy 199
+2027-01-02T08:13:59.238Z INFO naraz: 8
+2027-01-02T08:13:59.324Z INFO naraz: 8
+2027-01-02T08:13:59.371Z INFO naraz: 8
+2027-01-02T08:14:00.035Z INFO start 1.3.0, proces 1704
+2027-01-02T08:14:00.632Z INFO naraz: 8
+2027-01-02T08:14:00.721Z INFO naraz: 8
+2027-01-02T08:14:00.803Z INFO naraz: 8
+2027-01-02T08:14:01.808Z INFO start 1.3.0, proces 3568
+2027-01-02T08:14:02.826Z INFO naraz: 8
+2027-01-02T08:14:02.902Z INFO naraz: 8
+2027-01-02T08:14:02.951Z INFO naraz: 8
+2027-01-02T08:14:03.520Z INFO start 1.3.0, proces 8540
+2027-01-02T08:14:04.106Z INFO naraz: 8
+2027-01-02T08:14:04.195Z INFO naraz: 8
+2027-01-02T08:14:04.244Z INFO naraz: 8
+2027-01-02T08:14:05.409Z INFO start 1.3.0, proces 7884
+2027-01-02T08:14:05.645Z INFO dziennik uzupełniony po przerwaniu: grupa eb25631323844300baa8a44528720000, wierszy 215
+2027-01-02T08:14:06.397Z INFO naraz: 8
+2027-01-02T08:14:06.471Z INFO naraz: 8
+2027-01-02T08:14:06.522Z INFO naraz: 8
+2027-01-02T08:14:07.163Z INFO start 1.3.0, proces 6520
+2027-01-02T08:14:07.762Z INFO naraz: 8
+2027-01-02T08:14:07.851Z INFO naraz: 8
+2027-01-02T08:14:07.901Z INFO naraz: 8
+2027-01-02T08:14:08.947Z INFO start 1.3.0, proces 7264
+2027-01-02T08:14:09.989Z INFO naraz: 8
+2027-01-02T08:14:10.072Z INFO naraz: 8
+2027-01-02T08:14:10.120Z INFO naraz: 8
+2027-01-02T08:14:10.615Z INFO start 1.3.0, proces 8924
+2027-01-02T08:14:11.200Z INFO naraz: 8
+2027-01-02T08:14:11.290Z INFO naraz: 8
+2027-01-02T08:14:11.349Z INFO naraz: 8
+2027-01-02T08:14:12.539Z INFO start 1.3.0, proces 7616
+2027-01-02T08:14:12.811Z INFO dziennik uzupełniony po przerwaniu: grupa 1855a4e7d64f4eaf9058077047320000, wierszy 456
+2027-01-02T08:14:13.489Z INFO naraz: 8
+2027-01-02T08:14:13.564Z INFO naraz: 8
+2027-01-02T08:14:13.621Z INFO naraz: 8
+2027-01-02T08:14:14.258Z INFO start 1.3.0, proces 6368
+2027-01-02T08:14:14.855Z INFO naraz: 8
+2027-01-02T08:14:14.943Z INFO naraz: 8
+2027-01-02T08:14:15.004Z INFO naraz: 8
+2027-01-02T08:14:16.145Z INFO start 1.3.0, proces 2184
+2027-01-02T08:14:16.400Z INFO dziennik uzupełniony po przerwaniu: grupa 562cc3d3e7cf42919fd9a202d60c0000, wierszy 326
+2027-01-02T08:14:17.135Z INFO naraz: 8
+2027-01-02T08:14:17.214Z INFO naraz: 8
+2027-01-02T08:14:17.261Z INFO naraz: 8
+2027-01-02T08:14:17.813Z INFO start 1.3.0, proces 6956
+2027-01-02T08:14:18.429Z INFO naraz: 8
+2027-01-02T08:14:18.517Z INFO naraz: 8
+2027-01-02T08:14:18.567Z INFO naraz: 8
+2027-01-02T08:14:19.706Z INFO start 1.3.0, proces 628
+2027-01-02T08:14:19.967Z INFO dziennik uzupełniony po przerwaniu: grupa da08a339c811445282869702d1dd0000, wierszy 182
+2027-01-02T08:14:20.743Z INFO naraz: 8
+2027-01-02T08:14:20.833Z INFO naraz: 8
+2027-01-02T08:14:20.883Z INFO naraz: 8
+2027-01-02T08:14:21.595Z INFO start 1.3.0, proces 2140
+2027-01-02T08:14:22.201Z INFO naraz: 8
+2027-01-02T08:14:22.292Z INFO naraz: 8
+2027-01-02T08:14:22.348Z INFO naraz: 8
+2027-01-02T08:14:23.477Z INFO start 1.3.0, proces 4148
+2027-01-02T08:14:23.759Z INFO dziennik uzupełniony po przerwaniu: grupa 776be5cf6d6e4212898a2a8f0e3f0000, wierszy 155
+2027-01-02T08:14:24.574Z INFO naraz: 8
+2027-01-02T08:14:24.647Z INFO naraz: 8
+2027-01-02T08:14:24.705Z INFO naraz: 8
+2027-01-02T08:14:25.235Z INFO start 1.3.0, proces 5600
+2027-01-02T08:14:25.832Z INFO naraz: 8
+2027-01-02T08:14:25.920Z INFO naraz: 8
+2027-01-02T08:14:25.971Z INFO naraz: 8
+2027-01-02T08:14:27.057Z INFO start 1.3.0, proces 3244
+2027-01-02T08:14:28.144Z INFO naraz: 8
+2027-01-02T08:14:28.219Z INFO naraz: 8
+2027-01-02T08:14:28.271Z INFO naraz: 8
+2027-01-02T08:14:28.949Z INFO start 1.3.0, proces 1832
+2027-01-02T08:14:29.542Z INFO naraz: 8
+2027-01-02T08:14:29.631Z INFO naraz: 8
+2027-01-02T08:14:29.678Z INFO naraz: 8
+2027-01-02T08:14:30.773Z INFO start 1.3.0, proces 1932
+2027-01-02T08:14:31.859Z INFO naraz: 8
+2027-01-02T08:14:31.934Z INFO naraz: 8
+2027-01-02T08:14:31.981Z INFO naraz: 8
+2027-01-02T08:14:32.747Z INFO start 1.3.0, proces 10112
+2027-01-02T08:14:33.032Z INFO dziennik uzupełniony po przerwaniu: grupa 4849be3104aa4928aafa9d7f5b960000, wierszy 101
+2027-01-02T08:14:33.700Z INFO naraz: 8
+2027-01-02T08:14:33.785Z INFO naraz: 8
+2027-01-02T08:14:33.833Z INFO naraz: 8
+2027-01-02T08:14:34.916Z INFO start 1.3.0, proces 4400
+2027-01-02T08:14:35.202Z INFO dziennik uzupełniony po przerwaniu: grupa c26c31ea329148ffa3f1efd4afdb0000, wierszy 600
+2027-01-02T08:14:35.552Z INFO naraz: 8
+2027-01-02T08:14:35.640Z INFO naraz: 8
+2027-01-02T08:14:35.702Z INFO naraz: 8
+2027-01-02T08:14:36.188Z INFO start 1.3.0, proces 6388
+2027-01-02T08:14:37.776Z INFO naraz: 8
+2027-01-02T08:14:40.241Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.241Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.294Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.346Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.346Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T08:14:40.547Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.549Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.600Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.652Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.652Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T08:14:40.858Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.860Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.911Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.963Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: meta.json: parents
+2027-01-02T08:14:40.963Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T08:14:41.753Z WARN grupa w kwarantannie 82fdfe4c4abb4c93aff337f94d370000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T08:14:43.084Z WARN wpis kwarantanny 82fdfe4c4abb4c93aff337f94d370000: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T08:14:43.385Z WARN wpis kwarantanny 82fdfe4c4abb4c93aff337f94d370000: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T08:14:43.713Z WARN wpis kwarantanny 82fdfe4c4abb4c93aff337f94d370000: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T08:14:45.479Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T08:14:46.462Z WARN wpis kwarantanny 91be5e92f4e64c36919c04a7599be8d1 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T08:14:47.445Z WARN grupa w kwarantannie 82fdfe4c4abb4c93aff337f94d370000 dostała z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T08:14:48.060Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:48.165Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:48.351Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:48.470Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:48.668Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:48.773Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:48.957Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:49.068Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:49.253Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:49.355Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:49.543Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:49.647Z WARN wpis kwarantanny aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: jej folder ma zmienione uprawnienia: uprawnienia dziedziczone
+2027-01-02T08:14:52.555Z INFO naraz: 8
+2027-01-02T08:14:56.979Z INFO naraz: 8
+2027-01-02T08:14:57.265Z INFO naraz: 8
+2027-01-02T08:14:57.544Z INFO naraz: 8
+2027-01-02T08:14:58.404Z WARN grupa w kwarantannie aaa01df408e642539e16d4bc8c190000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T08:14:59.689Z INFO naraz: 8
+2027-01-02T08:15:01.310Z INFO naraz: 8
+2027-01-02T08:15:01.581Z INFO naraz: 8
+2027-01-02T08:15:03.472Z WARN grupa w kwarantannie f995c1c775ea43a18c1cd8c21f800000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T08:15:03.668Z WARN grupa w kwarantannie d8bf13da8f284b6088f30dfd1c330000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T08:15:04.274Z INFO naraz: 8
+2027-01-02T08:15:05.957Z INFO naraz: 8
+2027-01-02T08:15:08.535Z INFO naraz: 8
+2027-01-02T08:15:08.960Z WARN krótka nazwa po przywróceniu: nazwa: 0xC0000035
+2027-01-02T08:15:09.219Z INFO naraz: 8
+2027-01-02T08:15:09.889Z WARN grupa w kwarantannie 6b16adc1a8da460e9ae098a6e2b00000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T08:15:10.739Z WARN krótka nazwa po przywróceniu: nazwa: 0xC0000035
+2027-01-02T08:15:13.461Z WARN grupa w kwarantannie ccd2d9153e634a3c8570285426430000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T08:15:13.469Z INFO naraz: 8
+2027-01-02T08:15:14.230Z WARN grupa w kwarantannie 4116d9d5cb3c44428d1e68582f0f0000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął

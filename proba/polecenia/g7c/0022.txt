@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-ChildItem C:\g\*.txt | Select-Object Name,Length,LastWriteTime | Format-Table -Auto | Out-String; Get-Content C:\g\c1.txt -Raw -ea 0; Get-Process node,rs-* -ea 0 | Select-Object Name,Id,StartTime | Format-Table | Out-String; Get-Date

@@ -1,0 +1,29 @@
+> bez-zrzutu   [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\usn3.ps1') | Out-Null …  [0.3 s]
+2878
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\usn3.ps1 2>&1 | Out-String -Width 220  [10.6 s]
+DiskPart successfully assigned the drive letter or mount point.
+Usn Journal ID   : 0x01dd9a8795927a72
+First Usn        : 0x0000000000000000
+Next Usn         : 0x0000000000000000
+Lowest Valid Usn : 0x0000000000000000
+Max Usn          : 0x00000fffffff0000
+Maximum Size     : 0x0000000000100000 (  1,0 MB)
+Allocation Delta : 0x0000000000040000 (256,0 KB)
+Minimum record version supported : 2
+Maximum record version supported : 4
+Write range tracking: Disabled
+zapytanie: 1DD9A8795927A72 0 0 0 FFFFFFF0000 100000 40000 40002 0 0
+od 158
+zaraz: nastepny 230, zapisow 3, pierwszy 158
+0 pierwszy 0 nastepny 1D8C0 najnizszy 0: od 158 nastepny 10230, zapisow 819, pierwszy 158 | 1 MB: nastepny 1D8C0, zapisow 1503, pierwszy 158
+4 pierwszy 0 nastepny 93320 najnizszy 0: od 158 nastepny 10230, zapisow 819, pierwszy 158 | 1 MB: nastepny 93320, zapisow 7503, pierwszy 158
+8 pierwszy 0 nastepny 108D70 najnizszy 0: od 158 nastepny 10230, zapisow 819, pierwszy 158 | 1 MB: nastepny 101140, zapisow 13107, pierwszy 158
+12 pierwszy 0 nastepny 17E7D0 najnizszy 0: od 158 nastepny 10230, zapisow 819, pierwszy 158 | 1 MB: nastepny 101140, zapisow 13107, pierwszy 158
+16 pierwszy 0 nastepny 1F4230 najnizszy 0: od 158 nastepny 10230, zapisow 819, pierwszy 158 | 1 MB: nastepny 101140, zapisow 13107, pierwszy 158
+20 pierwszy 0 nastepny 269C80 najnizszy 0: od 158 nastepny 10230, zapisow 819, pierwszy 158 | 1 MB: nastepny 101140, zapisow 13107, pierwszy 158
+22 pierwszy 180000 nastepny 2A49B0 najnizszy 0: od 158 blad 1181 | 1 MB: blad 1181
+23 pierwszy 180000 nastepny 2C2050 najnizszy 0: od 158 blad 1181 | 1 MB: blad 1181
+
+DiskPart successfully detached the virtual disk file.
+Microsoft Windows Server 2025 Datacenter 10.0.26100.0

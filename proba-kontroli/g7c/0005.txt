@@ -1,0 +1,19 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\p1.txt -Encoding utf8  [2.0 s]
+file:///C:/g/przerwij.mjs:25
+  const s = await ask('move.start', { path: src, to: cel }); if (!s.ok) throw new Error(b.name + ' ' + JSON.stringify(s))
+                                                                              ^
+
+Error: f {"re":2,"ok":false,"code":"odmowa","error":"W folderze docelowym jest już coś o nazwie „cel”. Program niczego nie nadpisuje."}
+    at one (file:///C:/g/przerwij.mjs:25:79)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///C:/g/przerwij.mjs:34:150
+
+Node.js v26.15.1
+KONIEC
+> host tc -s class show dev lo | grep -A1 "1:[12] "  [0.0 s]
+class htb 1:1 root prio 0 rate 40Mbit ceil 40Mbit burst 128Kb cburst 1600b
+ Sent 10998 bytes 58 pkt (dropped 0, overlimits 0 requeues 0) 
+--
+class htb 1:2 root prio 0 rate 40Mbit ceil 40Mbit burst 128Kb cburst 1600b
+ Sent 8154 bytes 42 pkt (dropped 0, overlimits 0 requeues 0)

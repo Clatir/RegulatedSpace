@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Date; gci C:\rs\*.txt | ft Name,Length,LastWriteTime | Out-String; Get-CimInstance Win32_Process | ? { $_.Name -match "node|rs-|python" } | select …  [0.5 s]
+sobota, 2 stycznia 2027 07:30:00
+
+Name        Length LastWriteTime     
+----        ------ -------------     
+kg-test.txt    395 2.01.2027 07:28:30
+mut.txt        486 2.01.2027 07:24:23
+
+
+
+
+Name           ProcessId CreationDate      
+----           --------- ------------      
+python.exe          9764 2.01.2027 07:08:16
+node.exe            8304 2.01.2027 07:24:23
+node.exe            5944 2.01.2027 07:24:24
+rs-service.exe      7776 2.01.2027 07:26:06
+
+
+
+2027-01-02T06:26:07.035Z INFO start 1.1.5, proces 7776
+2027-01-02T06:26:32.171Z INFO naraz: 8
+2027-01-02T06:26:32.281Z INFO naraz: 8
+2027-01-02T06:28:29.627Z INFO naraz: 8
+2027-01-02T06:28:29.915Z INFO naraz: 32
+2027-01-02T06:28:29.985Z INFO naraz: 8
+2027-01-02T06:28:30.367Z INFO naraz: 32

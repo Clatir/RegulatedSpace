@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.3 s]
+WYKRYTA pamiec po bledzie dziennika
+     x  1 tests\windows\quarantine-group.spec.ts:1397:1 › gdy dziennik zmian dysku zgubił początek, czytane jest wszystko (12.3s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1397:1 › gdy dziennik zmian dysku zgubił początek, czytane jest wszystko
+     Error: expect(received).toMatchObject(expected)

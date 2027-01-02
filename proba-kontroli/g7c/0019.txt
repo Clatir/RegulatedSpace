@@ -1,0 +1,4 @@
+> bez-zrzutu   [0.0 s]
+> limit 1000  [0.0 s]
+> ps $t = Get-Date; while (-not ((Get-Content C:\g\c1.txt -Raw -ea 0) -cmatch 'KONIEC') -and ((Get-Date) - $t).TotalSeconds -lt 980) { Start-Sleep 2 } …  [1032.6 s]
+BŁĄD: TimeoutError: timed out

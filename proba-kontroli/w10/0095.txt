@@ -1,0 +1,43 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 2 tests using 1 worker
+
+  ok 1 tests\windows\quarantine-group.spec.ts:1564:1 › dysk bez dziennika zmian jest czytany za każdym razem, a dziennik założony na nowo nie udaje starego (2.1s)
+  x  2 tests\windows\quarantine-group.spec.ts:1589:1 › gdy dziennik zmian dysku zgubił początek, czytane jest wszystko (5.8s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A1589%3A1 › gdy dziennik zmian dysku zgubił początek%2C czytane jest wszystko,line=1607,col=32::  1) tests\windows\quarantine-group.spec.ts:1589:1 › gdy dziennik zmian dysku zgubił początek, czytane jest wszystko %0A    Error: expect(received).toMatchObject(expected)%0A%0A    - Expected  - 2%0A    + Received  + 2%0A%0A      Object {%0A        "changed": 0,%0A    -   "gone": 1,%0A    -   "order": 4,%0A    +   "gone": 0,%0A    +   "order": 0,%0A      }%0A%0A      1605 |       await new Promise((go) => setTimeout(go, 200))%0A      1606 |     }%0A    > 1607 |     expect(await mine.since()).toMatchObject({ changed: 0, gone: 1, order: 4 })%0A           |                                ^%0A      1608 |     await mine.right('dziennik bez początku')%0A      1609 |     renameSync(`${aside}\\trzecia`, item)%0A      1610 |     expect(await mine.since()).toMatchObject({ changed: 1, gone: 0 })%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:1607:32
+
+
+  1) tests\windows\quarantine-group.spec.ts:1589:1 › gdy dziennik zmian dysku zgubił początek, czytane jest wszystko 
+
+    Error: expect(received).toMatchObject(expected)
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+        "changed": 0,
+    -   "gone": 1,
+    -   "order": 4,
+    +   "gone": 0,
+    +   "order": 0,
+      }
+
+      1605 |       await new Promise((go) => setTimeout(go, 200))
+      1606 |     }
+    > 1607 |     expect(await mine.since()).toMatchObject({ changed: 0, gone: 1, order: 4 })
+           |                                ^
+      1608 |     await mine.right('dziennik bez początku')
+      1609 |     renameSync(`${aside}\\trzecia`, item)
+      1610 |     expect(await mine.since()).toMatchObject({ changed: 1, gone: 0 })
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:1607:32
+
+    Error Context: test-results\windows\windows-quarantine-group-g-5d60c-zątek-czytane-jest-wszystko\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-group-g-5d60c-zątek-czytane-jest-wszystko\error-context.md
+
+  1 failed
+    tests\windows\quarantine-group.spec.ts:1589:1 › gdy dziennik zmian dysku zgubił początek, czytane jest wszystko 
+  1 passed (48.0s)
+::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1589:1 › gdy dziennik zmian dysku zgubił początek, czytane jest wszystko %0A  1 passed (48.0s)
+KONIEC 1

@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> limit 400  [0.0 s]
+> ps $t = Get-Date; while (-not ((Get-Content C:\g\p1.txt -Raw -ea 0) -match 'KONIEC') -and ((Get-Date) - $t).TotalSeconds -lt 390) { Start-Sleep 1 } …  [1.9 s]
+{"r":0,"b":"f","po":8525,"skopiowane":41943040,"koniec":"cancelled","ms":1280,"zostalo":0,"plikow":0,"MB":0,"zrodlo":true}
+{"r":0,"b":"d6","po":8525,"skopiowane":83886080,"koniec":"cancelled","ms":5887,"zostalo":32,"plikow":23,"MB":96,"zrodlo":true,"blad":"Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „\\\\nas\\dane\\g\\cel\\~RegulatedSpace a6f0bbb851604358ba10c9c563be73cb.tmp”."}
+{"r":1,"b":"d6","po":5816,"skopiowane":4194304,"koniec":"cancelled","ms":312,"zostalo":17,"plikow":8,"MB":34,"zrodlo":true,"blad":"Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „\\\\nas\\dane\\g\\cel\\~RegulatedSpace 629bef56eec54261b3b5e514e4230aac.tmp”."}
+> host tc qdisc del dev lo root; tc qdisc show dev lo  [0.0 s]
+qdisc noqueue 0: root refcnt 2
+> psu Set-Content C:\g\czas.cmd -Encoding ascii @' …  [8.7 s]

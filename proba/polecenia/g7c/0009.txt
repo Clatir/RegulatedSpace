@@ -1,0 +1,23 @@
+bez-zrzutu
+limit 400
+ps <<X
+$t = Get-Date; while (-not ((Get-Content C:\g\p2.txt -Raw -ea 0) -cmatch "KONIEC") -and ((Get-Date) - $t).TotalSeconds -lt 390) { Start-Sleep 1 }
+Get-Content C:\g\p2.txt -Encoding utf8
+X
+host <<Y
+tc qdisc del dev lo root; tc qdisc show dev lo
+Y
+psu <<X
+Set-Content C:\g\czas.cmd -Encoding ascii @'
+@echo off
+cd /d C:\g
+set F=f=C:\rs\f\build\helper
+set S=base=C:\rs\base\build\helper
+node przen.mjs 1 male-5000@SD %S% %F%
+node przen.mjs 2 male-1000@SD,male-1000@DS %F% %S%
+node przen.mjs 2 male-1000@SD,male-1000@DS %S% %F%
+node przen.mjs 1 male-5000@SD %F% %S%
+echo KONIEC
+'@
+Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c C:\g\czas.cmd > C:\g\c1.txt 2>&1'
+X

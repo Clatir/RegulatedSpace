@@ -139,27 +139,30 @@ test('the date of the last opening stays', async () => {
 })
 
 test('with fewer processors than threads that count, whoever works on the computer goes first', async () => {
-  const many = Array.from({ length: 8 }, (_, i) => file(`liczenie${i}.bin`, randomBytes(32 * MB)))
+  const long = Array.from({ length: 8 }, (_, i) => file(`liczenie${i}.bin`, randomBytes(32 * MB)))
+  const short = Array.from({ length: 200 }, (_, i) => file(`krótkie${i}.bin`, randomBytes(128 * 1024)))
+  // Long files are read one at a time where Windows does not say that the disk has no arm, and the machines of CI differ in that.
+  const disk = run('fsutil.exe', ['fsinfo', 'sectorinfo', DIR.slice(0, 2)]).out
   const other = Agent.open('helper-test')
   /** What the priorities of the agent's threads were while it counted, against the usual one of its process: 0 = the same, -1 = one below. */
-  const seen = async (processors: number): Promise<number[]> => {
+  const seen = async (paths: string[], processors: number): Promise<number[]> => {
     await other.ask('helper.status')
     const look = spawn('powershell.exe', ['-NoProfile', '-Command', `$p = Get-Process -Id ${other.child.pid}; $seen = @{}; $end = [DateTime]::Now.AddSeconds(5); while ([DateTime]::Now -lt $end) { $p.Refresh(); foreach ($t in $p.Threads) { try { $seen[$t.BasePriority] = 1 } catch {} } }; ($seen.Keys | ForEach-Object { $_ - $p.BasePriority } | Sort-Object) -join ' '`], { stdio: ['ignore', 'pipe', 'inherit'] })
     let said = ''
     look.stdout.on('data', (b: Buffer) => (said += b.toString()))
     const over = new Promise((done) => look.on('close', done))
     while (look.exitCode === null) {
-      const r = await other.ask('files.digest', { runId: 'test', paths: many, whole: true, processors })
+      const r = await other.ask('files.digest', { runId: 'test', paths, whole: paths === long, processors })
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
     }
     await over
     return said.trim().split(/\s+/).map(Number)
   }
   try {
-    const few = await seen(2)
-    const enough = await seen(4)
-    console.log(`liczenie, ważność wątków: 2 procesory ${few.join(' ')}, 4 procesory ${enough.join(' ')}`)
+    const [few, alone, enough] = [await seen(short, 2), await seen(long, 2), await seen(short, 4)]
+    console.log(`liczenie, ważność wątków: 2 procesory ${few.join(' ')}, długie pliki ${alone.join(' ')}, 4 procesory ${enough.join(' ')}; dysk: ${disk.trim().split(/\r?\n/).slice(-3).join(', ')}`)
     expect(few).toContain(-1)
+    expect(alone.includes(-1), disk).toBe(disk.includes('No Seek Penalty'))
     expect(enough).toContain(0)
     expect(enough).not.toContain(-1)
   } finally {

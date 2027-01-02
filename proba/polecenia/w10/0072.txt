@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content "C:\ProgramData\RegulatedSpace Test\log\service.log" -Encoding UTF8 -Tail 14 | Out-String -Width 230; Get-Date; Get-CimInstance Win32_Process | ? { $_.Name -match "raw|rs-" } | select Name,ProcessId,CreationDate | ft -auto | Out-String
+XX

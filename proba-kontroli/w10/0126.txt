@@ -1,0 +1,9 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 179 tests using 1 worker
+
+  ok   1 tests\windows\quarantine-group.spec.ts:253:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (8.1s)
+  ok   2 tests\windows\quarantine-group.spec.ts:306:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem (1.5s)
+  ok   3 tests\windows\quarantine-group.spec.ts:327:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana (5.8s)
+uchwyty usługi: 431 przed, 2354 i 2359 w trakcie, 352 po
+  ok   4 tests\windows\quarantine-group.spec.ts:346:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (4.8s)

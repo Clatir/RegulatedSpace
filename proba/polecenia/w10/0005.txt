@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 900
+ps <<XX
+$ErrorActionPreference='Continue'
+foreach($p in @('114','v1.1.4'),@('115','v1.1.5')){ git clone -q --depth 1 -b $p[1] https://github.com/Clatir/RegulatedSpace "C:\rs\b$($p[0])" 2>&1 | Out-String; cd "C:\rs\b$($p[0])"; git log --oneline -1; node scripts/build-helper.mjs 2>&1 | select -Last 4 }
+XX

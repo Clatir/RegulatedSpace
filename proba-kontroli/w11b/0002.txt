@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\proba.txt -Encoding UTF8 | select -Last 30 | Out-String -Width 400; cd C:\rs\kg; git fetch -q origin claude/w-szybko-kwarantanna; gi …  [3.8 s]
+start 2027-01-02T09:31:41 rundy 1, n 300, p114=C:\rs\b114\build\helper p120=C:\rs\b120\build\helper grupa=C:\rs\kg\build\helper=1000
+
+95397aa4 Test dziennika, który zgubił początek: wariant bez zmian sprawdza, że dziennik jest pusty

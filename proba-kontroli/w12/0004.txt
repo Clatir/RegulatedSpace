@@ -1,0 +1,47 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.2 s]
+WYKRYTA p1 grupa znika bez pytania o wiersze
+     x  1 tests\windows\quarantine-group.spec.ts:493:1 › powrót, którego dziennik nie przyjął, jest w nim później: grupa nie znika z ostatnią rzeczą, która wróciła po innych (2.8s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:493:1 › powrót, którego dziennik nie przyjął, jest w nim później: grupa nie znika z ostatnią rzeczą, kt
+     Error: expect(received).toEqual(expected) // deep equality
+WYKRYTA p2 nieudany odczyt spisu to brak spisu
+     x  1 tests\windows\quarantine-group.spec.ts:781:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny (1.8s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:781:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wiers
+     Error: zostaje 0
+WYKRYTA p3 powod rzeczy z grupy bez jej folderu
+     x  1 tests\windows\quarantine-group.spec.ts:822:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować (2.0s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:822:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie d
+     Error: expect(received).toMatchObject(expected)
+WYKRYTA p4 nieudane pytanie o grupe konczy polecenie
+     x  1 tests\windows\quarantine-group.spec.ts:1079:1 › odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty polecenia (1.4s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1079:1 › odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty
+     Error: {"re":2,"ok":false,"code":"blad","error":"Pomocnik nie wykonał polecenia: odpowiedź zmieniona przez test"}
+WYKRYTA p4 nieudany powrot grupy konczy polecenie
+     x  1 tests\windows\quarantine-group.spec.ts:1079:1 › odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty polecenia (1.5s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1079:1 › odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty
+     Error: {"re":7,"ok":false,"code":"blad","error":"Pomocnik nie wykonał polecenia: odpowiedź zmieniona przez test"}
+WYKRYTA p4 nieudane liczenie grupy konczy usuwanie
+     x  1 tests\windows\quarantine-group.spec.ts:1079:1 › odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty polecenia (1.7s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1079:1 › odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty
+     Error: expect(received).toBe(expected) // Object.is equality
+WYKRYTA p5 zajety spis zatrzymuje wszystkie grupy
+     x  1 tests\windows\quarantine-group.spec.ts:1061:1 › zajęty spis jednej grupy zatrzymuje tylko ją: druga z tej samej zgody znika (1.9s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1061:1 › zajęty spis jednej grupy zatrzymuje tylko ją: druga z tej samej zgody znika
+     Error: expect(received).toMatchObject(expected)
+WYKRYTA p6 pieczec bez prawa odczytu psuje liste
+     x  1 tests\windows\quarantine-group.spec.ts:753:1 › jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno (7.3s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:753:1 › jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno
+     Error: {"re":1,"ok":false,"code":"blad","error":"Pomocnik nie wykonał polecenia: Access to the path 'C:\\ProgramData\\RegulatedSpace Test\\seals\\b08112e544e941629d59eb0af6df0000.json' is denied."}
+WYKRYTA p7 ogladana rzecz zatrzymuje pozostale
+     x  1 tests\windows\quarantine-group.spec.ts:651:1 › rzeczy administratora, na które ktoś patrzy, nie zatrzymują powrotu pozostałych: te są na miejscu od razu (15.2s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:651:1 › rzeczy administratora, na które ktoś patrzy, nie zatrzymują powrotu pozostałych: te są na miejs
+     Error: expect(received).toBeLessThan(expected)

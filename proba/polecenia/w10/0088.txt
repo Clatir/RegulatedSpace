@@ -1,0 +1,8 @@
+bez-zrzutu
+ps <<XX
+$c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\kg`r`nset CI=1`r`nset GITHUB_STEP_SUMMARY=`r`nrmdir /s /q C:\rs-test\programy`r`nnode node_modules\@playwright\test\cli.js test -c playwright.windows.config.ts tests/windows/quarantine-group.spec.ts -g ""zgubi. pocz.tek|bez dziennika zmian"" > C:\rs\kg-test.txt 2>&1`r`necho KONIEC %errorlevel% >> C:\rs\kg-test.txt`r`n"
+[IO.File]::WriteAllText('C:\rs\kg-test.cmd', $c, (New-Object Text.UTF8Encoding $false))
+Remove-Item C:\rs\kg-test.txt -EA 0
+schtasks /create /f /tn rs-testy-kg /tr C:\rs\kg-test.cmd /sc once /st 23:59 /ru runneradmin /rl highest /it | Out-String
+schtasks /run /tn rs-testy-kg | Out-String
+XX

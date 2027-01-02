@@ -1,0 +1,29 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\proba.txt -Encoding UTF8 | select -Last 30 | Out-String -Width 400; cd C:\rs\kg; git fetch -q origin claude/w-szybko-kwarantanna; gi …  [4.0 s]
+start 2027-01-02T08:57:05 rundy 1, n 300, p114=C:\rs\b114\build\helper p120=C:\rs\b120\build\helper grupa=C:\rs\kg\build\helper=1000
+{"round":0,"scen":"small","build":"p114","n":300,"measure":394,"put":12165,"putM":{"zapisy":2077,"defender":27688,"cpu":5406},"putParts":[[40,5937],[40,2450],[40,761],[80,1410],[100,1607]],"list":206,"listFirst":206,"since":129,"sinceIsDiff":false,"restore":2127,"restoreM":{"zapisy":878,"defender":6391,"cpu":1985},"restoreParts":[[40,361],[80,519],[160,1070],[20,176]],"put2":8374,"ticket":276,"purge":2596,"oproznienie":2873,"trwale":11247,"purgeM":{"zapisy":171,"defender":5500,"cpu":468}}
+{"round":0,"scen":"small","build":"p120","n":300,"measure":534,"put":5113,"putM":{"zapisy":1794,"defender":12891,"cpu":5562},"putParts":[[40,914],[80,1011],[158,2408],[22,780]],"list":287,"listFirst":287,"since":107,"sinceIsDiff":false,"restore":2221,"restoreM":{"zapisy":894,"defender":3875,"cpu":2125},"restoreParts":[[40,326],[80,523],[160,1184],[20,188]],"put2":4176,"ticket":215,"purge":2326,"oproznienie":2541,"trwale":6718,"purgeM":{"zapisy":222,"defender":2859,"cpu":688}}
+{"round":0,"scen":"small","build":"grupa","n":300,"measure":234,"put":1361,"putM":{"zapisy":144,"defender":4375,"cpu":1046},"putParts":[[40,578],[80,206],[160,387],[20,189]],"list":55,"listFirst":55,"since":6,"sinceIsDiff":true,"restore":413,"restoreM":{"zapisy":88,"defender":719,"cpu":344},"restoreParts":[[40,96],[80,81],[160,142],[20,94]],"put2":531,"ticket":49,"purge":1554,"oproznienie":1603,"trwale":2133,"purgeM":{"zapisy":60,"defender":1219,"cpu":110}}
+node.exe : file:///C:/rs/pelna2.mjs:150
+At C:\rs\ab.ps1:8 char:24
++ ... f($only -ne 'small'){ & node C:\rs\pelna2.mjs $rounds @b 2>&1 | Out-F ...
++                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (file:///C:/rs/pelna2.mjs:150:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  const i0 = run(c.dir + '\\rs-setup.exe', ['install']); if (i0.code) throw new Error(c.name + ' ' + i0.out); installed
+(c)
+                                                                            ^
+
+Error: p114 {"code":26,"text":"Na tym komputerze jest ju┼╝ nowszy pomocnik, wi─Öc ten go nie zast─ůpi. Nic nie zosta┼éo
+ zmienione. Zaktualizuj program na tym koncie i spr├│buj jeszcze raz.","version":"1.1.4"}
+
+    at file:///C:/rs/pelna2.mjs:150:77
+    at ModuleJobSync.run (node:internal/modules/esm/module_job:679:46)
+    at node:internal/modules/run_main:199:19
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.15.1
+KONIEC 2027-01-02T08:59:36
+
+95397aa4 Test dziennika, który zgubił początek: wariant bez zmian sprawdza, że dziennik jest pusty

@@ -1,0 +1,36 @@
+> bez-zrzutu   [0.0 s]
+> ps cd C:\rs\kg; git status --short | Out-String; Select-String -Path helper\src\Common\DiskLog.cs -Pattern "invalidParameter\)" | Out-String -Width 200;  …  [0.2 s]
+[błędy] At C:\ProgramData\proba-s.ps1:2 char:371
++ ... y.SHA1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(\$t))).R ...
++                                                                  ~
+Missing ')' in method call.
+At C:\ProgramData\proba-s.ps1:2 char:371
++ ... HA1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(\$t))).Repl ...
++                                                               ~~~
+Unexpected token '\$t' in expression or statement.
+At C:\ProgramData\proba-s.ps1:2 char:371
++ ... y.SHA1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(\$t))).R ...
++                                                                  ~
+Missing closing ')' in expression.
+At C:\ProgramData\proba-s.ps1:2 char:192
++ ... String -Width 200; gci -Recurse helper\src -Filter *.cs | % { \$t=[IO ...
++                                                                 ~
+Missing closing '}' in statement block or type definition.
+At C:\ProgramData\proba-s.ps1:2 char:374
++ ... A1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(\$t))).Repla ...
++                                                                 ~
+Unexpected token ')' in expression or statement.
+At C:\ProgramData\proba-s.ps1:2 char:375
++ ... 1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(\$t))).Replac ...
++                                                                 ~
+Unexpected token ')' in expression or statement.
+At C:\ProgramData\proba-s.ps1:2 char:376
++ ... ]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(\$t))).Replace ...
++                                                                 ~
+Unexpected token ')' in expression or statement.
+At C:\ProgramData\proba-s.ps1:2 char:461
++ ... .ToLower(); \$h + " " + \$_.FullName.Substring(10).Replace("\","/") }
++                                                                         ~
+Unexpected token '}' in expression or statement.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : MissingEndParenthesisInMethodCall

@@ -1,0 +1,18 @@
+bez-zrzutu
+limit 560
+ps <<XX
+mkdir C:\rs -Force | Out-Null
+git config --system --add safe.directory '*'
+git clone -q https://github.com/Clatir/RegulatedSpace C:\rs\base 2>&1 | Out-String
+cd C:\rs\base; git checkout -q bf412306
+git worktree add --detach C:\rs\d6 d6e1165f 2>&1 | Out-Null
+git worktree add --detach C:\rs\f c45c25ba 2>&1 | Out-Null
+foreach ($n in 'base','d6','f') { cd C:\rs\$n; mkdir node_modules -Force | Out-Null; git log --oneline -1; node scripts/build-helper.mjs 2>&1 | Select-Object -Last 2 | Out-String; (Get-FileHash build\helper\rs-agent.exe).Hash }
+icacls C:\rs /grant '*S-1-5-32-545:(OI)(CI)M' /T /Q | Out-Null
+Get-Content C:\g\gen.txt
+XX
+host <<Y
+tc qdisc add dev lo root handle 1: htb default 10 && tc class add dev lo parent 1: classid 1:10 htb rate 20gbit && tc class add dev lo parent 1: classid 1:1 htb rate 40mbit burst 128k && tc class add dev lo parent 1: classid 1:2 htb rate 40mbit burst 128k && tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip dport 445 0xffff flowid 1:1 && tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip sport 445 0xffff flowid 1:2 && echo wolno
+tc qdisc show dev lo; smbd --version; uname -r
+tc qdisc del dev lo root; tc qdisc show dev lo
+Y

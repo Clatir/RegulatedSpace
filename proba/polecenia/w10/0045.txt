@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+$t=Get-Date; powershell -NoProfile -Command "(Get-Acl C:\rs).Sddl.Length"; "Get-Acl $(((Get-Date)-$t).TotalSeconds)"; $t=Get-Date; powershell -NoProfile -Command "1"; "pusty $(((Get-Date)-$t).TotalSeconds)"; $t=Get-Date; icacls C:\rs | Out-Null; "icacls $(((Get-Date)-$t).TotalSeconds)"; Get-CimInstance Win32_Process | ? { $_.Name -match "powershell" } | % { "$($_.ProcessId) $($_.CreationDate) $(if($_.CommandLine -match "EncodedCommand (\S+)"){[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])).Substring(0,[Math]::Min(400,[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])).Length))})" }; $s=Get-MpComputerStatus; "rt $($s.RealTimeProtectionEnabled)"; Get-NetTCPConnection -State SynSent -EA 0 | ft RemoteAddress,RemotePort,OwningProcess | Out-String
+XX

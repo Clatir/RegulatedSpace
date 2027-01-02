@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps $ErrorActionPreference='Continue'; cd C:\rs\kg …  [5.0 s]
+rs-service.exe 1.3.0: zbudowany, 162 plików
+rs-admin.exe 1.3.0: zbudowany, 105 plików
+rs-agent.exe 1.3.0: zbudowany, 182 plików
+rs-setup.exe 1.3.0: zbudowany, 102 plików
+rs-service.exe 1.3.0 (test): zbudowany, 162 plików
+rs-admin.exe 1.3.0 (test): zbudowany, 105 plików
+rs-agent.exe 1.3.0 (test): zbudowany, 182 plików
+rs-setup.exe 1.3.0 (test): zbudowany, 102 plików
+4a50fea Pomocnik 1.3.0: suma źródeł po uwagach drugiego przeglądu silnika

@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\c1.txt -Encoding utf8; $a=(Get-Process MsMpEng,System,rs-agent,TiWorker,MpCmdRun,MpDefenderCoreService -ea 0 | select Name,CPU); Star …  [8.6 s]
+{"scen":"male-5000@SD","build":"base","round":0,"ms":262800,"f.start":333,"f.check":63962,"f.copy":75644,"f.compare":122860,"cpu":39,"D":{"odcz":5000,"zap":5838,"MBo":35,"MBz":81},"p.rs-agent":59515,"pliki":5000}
+MpDefenderCoreService 0
+MsMpEng 8
+rs-agent 2.8
+System 3.3
+5000
+> host uptime; ss -tin "sport = :445" | tail -1 | cut -c1-200  [0.1 s]
+ 06:55:04 up 23 min,  0 users,  load average: 3.30, 2.76, 2.01
+	 cubic wscale:10,10 rto:204 rtt:3.838/2.991 ato:40 mss:65483 pmtu:65535 rcvmss:65483 advmss:65483 cwnd:10 ssthresh:121 bytes_sent:231423036 bytes_retrans:85282 bytes_acked:231337622 bytes_received:35

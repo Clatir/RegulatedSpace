@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\proba.txt -Encoding UTF8 | select -Last 30 | Out-String -Width 400; cd C:\rs\kg; git fetch -q origin claude/w-szybko-kwarantanna; git log --oneline -1 FETCH_HEAD
+XX

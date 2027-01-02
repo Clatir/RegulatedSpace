@@ -617,6 +617,37 @@ test('rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a r
   await nothing()
 })
 
+test('rzeczy administratora, na które ktoś patrzy, nie zatrzymują powrotu pozostałych: te są na miejscu od razu', async () => {
+  const dir = programFiles('Podglądane'), paths = files(dir, 20, 'biblioteka')
+  const t = await allowed(paths)
+  const ids = (asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[]).map((r) => r.id!)
+  const agreed = consented((await good('q.allowBack', { ids })) as Ticket)
+  // A handle like this keeps nobody from opening the file, so the service only finds it by asking who uses it.
+  const seen = ids.slice(0, 10).map(itemOf)
+  const hold = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-Command', `Add-Type -Namespace Rs -Name File -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CreateFile(string path, uint access, uint share, IntPtr rights, uint how, uint flags, IntPtr like);'; foreach ($f in '${seen.join("', '")}') { if ([Rs.File]::CreateFile($f, 0x80, 7, 0, 3, 0, 0) -eq -1) { exit 1 } }; 'trzymam'; Start-Sleep 120`],
+    { stdio: ['ignore', 'pipe', 'inherit'] }
+  )
+  const over = new Promise((go) => hold.once('exit', go))
+  expect(String(await Promise.race([new Promise((go) => hold.stdout.once('data', go)), over]))).toContain('trzymam')
+  const from = Date.now(), asked = good('q.restore', { ticketId: agreed.ticketId })
+  while (readdirSync(dir).length < 10 && Date.now() - from < 30_000) await sleep(5)
+  const took = Date.now() - from
+  hold.kill()
+  await over
+  const left = ((await asked).results as RestoreResult[]).filter((r) => r.error)
+  console.log(`pozostałe na miejscu po ${took} ms, trzymane dalej: ${left.length}`)
+  // A second for each of the ten, if they were waited for first.
+  expect(took).toBeLessThan(5000)
+  // Those that were asked for before the holder had gone.
+  for (const r of left) expect(r.code).toBe('uzywane')
+  ps(`icacls '${dir}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
+  await back(left.map((r) => r.id))
+  once(paths, 'po powrocie')
+  await nothing()
+})
+
 test('ktoś dostaje prawa do jednej z rzeczy administratora w trakcie ich przenoszenia: ona jedna zostaje i nie wraca za zgodą', async () => {
   const dir = programFiles('W trakcie razem')
   const paths = files(dir, 12, 'biblioteka')

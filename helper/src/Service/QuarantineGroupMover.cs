@@ -758,7 +758,7 @@ namespace RegulatedSpace
             r.Item = Item(r.Entry, who == null ? 0 : Native.SHARE_ALL, tries);
             if (QuarantineContent.ReferenceOf(r.Item) != r.Entry.Meta.Reference) throw No(QuarantineSeal.Touched);
             if (who != null) return;
-            QuarantineContent was = Untouched(r.Entry, r.Item, store);
+            QuarantineContent was = Untouched(r.Entry, r.Item, store, tries);
             r.Last = was.Last;
             r.Kept = was.Kept;
         }

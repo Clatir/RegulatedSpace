@@ -919,7 +919,7 @@ namespace RegulatedSpace
                     {
                         QuarantineVolume volume = VolumeOf(store.Volume);
                         // Before the siblings are looked at: a change after this one is seen either there or once it is in its place.
-                        QuarantineContent was = who == null ? Untouched(e, item, store) : alone ? QuarantineStore.Count(e, volume) : null;
+                        QuarantineContent was = who == null ? Untouched(e, item, store, Attempts) : alone ? QuarantineStore.Count(e, volume) : null;
                         List<Sibling> siblings = Siblings(store, volume, item, was != null && was.Shared && !e.Meta.Directory, e.Item, e.Id, volume.Log);
                         return GiveBack(store, e, item, ref parent, gone, who, back.Path, who == null ? was.Last : (long?)null, was, siblings);
                     }
@@ -1039,11 +1039,11 @@ namespace RegulatedSpace
         /// Compared once nobody else has it open: `item` keeps others from writing to it and from giving it another name, but what
         /// was opened before could still change it later, in a place only an administrator writes to.
         /// </summary>
-        QuarantineContent Untouched(QuarantineEntry e, SafeFileHandle item, QuarantineStore store)
+        QuarantineContent Untouched(QuarantineEntry e, SafeFileHandle item, QuarantineStore store, int tries)
         {
             for (int i = 1; !NtFile.Alone(item); i++)
             {
-                if (i >= Attempts) throw InUse(NtFile.Users(item));
+                if (i >= tries) throw InUse(NtFile.Users(item));
                 Thread.Sleep(WaitMs);
             }
             QuarantineContent now = NeedSeal(e, store);

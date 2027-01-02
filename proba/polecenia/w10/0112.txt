@@ -1,0 +1,8 @@
+bez-zrzutu
+limit 900
+ps <<XX
+$ErrorActionPreference='Continue'; cd C:\rs\kg
+git fetch -q --depth 1 origin claude/w-szybko-kwarantanna 2>&1 | Out-String; git checkout -q -f FETCH_HEAD; git clean -fdq -e node_modules -e build
+Remove-Item -Recurse -Force build\helper,build\helper-test -EA 0
+node scripts/build-helper.mjs 2>&1 | select -Last 4; node scripts/build-helper.mjs --test 2>&1 | select -Last 4; git log --oneline -1; git status --short | select -First 5
+XX

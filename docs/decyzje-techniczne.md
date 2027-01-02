@@ -507,6 +507,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T775 | Duży plik omija pamięć Windowsa tylko przy zapisie na dysk bez ruchomej głowicy. |
 | T776 | Przenoszenie: jedno otwarcie i jedno pytanie na plik tam, gdzie się da; ostatnie sprawdzenie nie czyta ponownie uprawnień, bo ich zmianę widać po dacie. |
 | T777 | Kopię do porównania otwierają dwa uchwyty, bo jeden bez pamięci Windowsa Defender otwiera dwa razy wolniej. |
+| T778 | Przenoszenie z serwera, na serwer i przy dysku talerzowym albo nieznanym: naraz najwyżej 32 MB plików, a dłuższy plik sam. Kilka dużych naraz dzieli jedno łącze i wolny serwer nie zdąży z żadnym. |
+| T779 | Listę strumieni pliku z serwera program czyta od razu do 16 KB, z dysku na miejscu od 1 KB: ksmbd ucina za długą listę bez błędu. |
 | T780 | Wynik skanu składa kilka wątków, a spis plików jest czytany z wyprzedzeniem; kolejność i powtórne czytanie bez zmian. |
 | T781 | Historia skanów jest w zstd z sumą kontrolną; `.rss.gz` otwiera się dalej. Budowanie i testy wymagają Node 22.15. |
 | T782 | Rodzaj pliku poznaje się po literach końcówki, bez tworzenia tekstu z każdej nazwy. |

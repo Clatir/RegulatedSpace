@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> ps schtasks /end /tn rs-testy-kg | Out-String …  [0.6 s]
+SUCCESS: The scheduled task "rs-testy-kg" has been terminated successfully.
+
+node 9820
+node 5596
+[SC] OpenService FAILED 1060:
+
+The specified service does not exist as an installed service.
+
+
+False
+False
+
+[błędy] The system cannot find the file specified.

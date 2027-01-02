@@ -4,20 +4,12 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
-- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny), 1.1.5 (01.01.2027, 23:04, poprawki po kontroli), 1.2.0 (02.01.2027, 8:43, szybkość przenoszenia, skanu, duplikatów, Kosza i startu). Otwarte: 1.3.0 (niżej).
+- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny), 1.1.5 (01.01.2027, 23:04, poprawki po kontroli), 1.2.0 (02.01.2027, 8:43, szybkość przenoszenia, skanu, duplikatów, Kosza i startu), 1.3.0 (02.01.2027, 10:49, szybkość kwarantanny). Nic otwartego.
 - **1.1.2–1.1.5:** opis i wykonawcy w `docs/archiwum/postep-1.1.5.md`. Do sprawdzenia u właściciela: O52, O62–O68.
 - **1.2.0:** PR 16, T770–T789, dowody w `docs/archiwum/gotowe-1.2.0.json`. Cztery pełne biegi padły na testach zależnych od maszyny (rodzaj dysku, zmiany Windowsa między dwoma
   skanami, „Przerwij” po stałym czasie), a jeden z czerwonych testów pokazał prawdziwy błąd: szybkie kliknięcia wielkości interfejsu. Do sprawdzenia u właściciela: O69.
-- **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T766, S.1, S.3), PR 17, kontrakt rozdz. 2, 6, 7. Trzy rundy przeglądu, 15 z 15 mutacji wykrytych, pomiar na Windows 11
-  (6 przebiegów na wersję) i pełny bieg 53275373327 (40 z 40) za nami. Zostaje bieg ostatecznego kodu i wydanie.
+- **1.3.0:** PR 17, T750–T766, dowody w `docs/archiwum/gotowe-1.3.0.json`, wykonawcy 1.2.0 i 1.3.0: `docs/archiwum/postep-1.3.0.md`. Uwagi na później w „Braki do wersji”.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
-
-## Przed etapem 1.2.0 i 1.3.0
-| Zadanie | Wykonawca | Pliki | T |
-| --- | --- | --- | --- |
-| F. Wspólny opis w kwarantannie i pełna kwarantanna (S.1, S.3), 1.3.0 | Opus xhigh | `helper/src/Common/Quarantine*`, `Service/Quarantine*`, `Admin/*`, `src/main/quarantine/*` | 750–769 |
-| G. Przenoszenie (S.2) | Opus xhigh | `helper/src/Files/Mover.cs`, `MoveTree.cs`, `MoveCommand.cs`, `DiskTree.cs`, `MoveNetDisk.cs` | 770–779 |
-| H. Skan i pozostałe (S.4, S.5) | Opus xhigh | `helper/src/Ntfs`, `Walk`, `Service/Scan*`, duplikaty, Kosz | 780–789 |
 
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |

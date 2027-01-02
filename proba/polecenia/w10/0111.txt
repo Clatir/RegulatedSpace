@@ -1,0 +1,10 @@
+bez-zrzutu
+ps <<XX
+schtasks /end /tn rs-testy-kg | Out-String
+Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'rs\\kg|playwright' -and $_.Name -eq 'node.exe' } | % { Stop-Process -Id $_.ProcessId -Force; "node $($_.ProcessId)" }
+Stop-Service RegulatedSpaceHelperTest -Force -EA 0; sc.exe delete RegulatedSpaceHelperTest | Out-String
+Get-ChildItem D:\ -Filter 'rs-*.vhd*' | % { Dismount-DiskImage -ImagePath $_.FullName -EA 0 | Out-Null; Remove-Item $_.FullName -Force -EA 0 }
+Get-ChildItem C:\ProgramData -Filter 'RegulatedSpace Test*' -Force | % { cmd /c rmdir /s /q "\\?\$($_.FullName)" }
+cmd /c rmdir /s /q 'C:\Program Files\RegulatedSpace Test'; cmd /c takeown /f C:\rs-test /r /d y '>nul' '2>&1'; cmd /c icacls C:\rs-test /reset /t /c /q '>nul' '2>&1'; cmd /c rmdir /s /q C:\rs-test
+Test-Path C:\rs-test; Test-Path 'C:\ProgramData\RegulatedSpace Test'
+XX

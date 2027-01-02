@@ -131,6 +131,12 @@ namespace RegulatedSpace
                 d.Names = names;
                 foreach (Place p in look.Places) d.Numbers[p.Number] = p;
                 if (names.Count > most) Away(disk);
+                // Nobody looks here again, so what would be kept of it would take its room for ever.
+                if (log == null)
+                {
+                    d.Names.Clear();
+                    d.Numbers.Clear();
+                }
                 return look;
             }
         }

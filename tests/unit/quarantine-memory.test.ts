@@ -98,6 +98,12 @@ describe.skipIf(!able)('what the service remembers', () => {
     expect(run(look([at(1)]), keep(1), look([at(1)], [], { look: 'd2' }), keep(1), look([at(1)]), look([at(1)], [], { look: 'd2' })).slice(2)).toEqual([known(1), known(1)])
   })
 
+  it('a disk without a log takes no room in the memory from the others, however often it is looked at', () => {
+    const bare = [1, 2].flatMap(() => [look([at(1), at(2)], [], { look: 'd2', log: null }), keep(1, { things: [id(1), id(11)] }), keep(2)])
+    const many = Array.from({ length: 500 }, () => bare).flat()
+    expect(run({ most: 5 }, ...many, look([at(3), at(4)]), keep(3), keep(4), look([at(3), at(4)])).at(-1)).toEqual(known(3, 4))
+  })
+
   it('a disk that was away is read anew, and so is everything after a failure nobody foresaw', () => {
     expect(run(look([at(1)]), keep(1), { only: ['d1'] }, look([at(1)]), { only: ['d2'] }, look([at(1)]))).toEqual([all(1), known(1), all(1)])
     expect(run(look([at(1)]), keep(1), { forget: true }, look([at(1)]))[1]).toEqual(all(1))

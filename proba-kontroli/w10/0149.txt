@@ -1,0 +1,79 @@
+> bez-zrzutu   [0.0 s]
+> ps cd C:\rs\kg; Get-ChildItem wyniki | % { "$($_.Name) $($_.Length) $($_.LastWriteTime.ToString('HH:mm:ss'))" } …  [6.7 s]
+grupa-0-admin.log 3087 09:05:02
+grupa-0-service.log 55279 09:06:31
+grupa-1-admin.log 2276 07:52:22
+grupa-1-service.log 271488 09:12:49
+grupa-2-admin.log 73 07:53:02
+grupa-2-service.log 38608 07:58:07
+grupa-3-service.log 253526 08:02:03
+== grupa-2-service.log
+2027-01-02T06:57:04.360Z INFO naraz: 8
+2027-01-02T06:57:04.858Z WARN grupa w kwarantannie ef3da8ce9b7c4a05bbd0db5d4cb30000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T06:57:05.526Z INFO naraz: 8
+2027-01-02T06:57:06.004Z WARN grupa w kwarantannie d834ec90b8e74fb5ac91a75a41260000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T06:57:06.013Z INFO naraz: 8
+2027-01-02T06:57:07.892Z INFO naraz: 8
+2027-01-02T06:57:12.162Z INFO naraz: 8
+2027-01-02T06:57:13.966Z INFO naraz: 8
+2027-01-02T06:57:14.251Z INFO naraz: 8
+2027-01-02T06:57:16.007Z INFO naraz: 8
+2027-01-02T06:57:17.133Z INFO naraz: 32
+2027-01-02T06:57:18.352Z INFO naraz: 8
+2027-01-02T06:57:18.810Z WARN grupa w kwarantannie c9bc83c83188415ab68d55155e020000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T06:57:21.033Z INFO naraz: 8
+2027-01-02T06:57:21.598Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:21.600Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:21.651Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:21.715Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:21.716Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T06:57:22.136Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:22.136Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:22.188Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:22.253Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:22.253Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T06:57:22.690Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:22.691Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:22.743Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:22.808Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: meta.json: id
+2027-01-02T06:57:22.808Z WARN wpis kwarantanny 8e9313ef4cf24dd3bfce5ff3002f214e: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T06:57:23.980Z WARN wpis kwarantanny d3cea5869c024515911c5e7cee160000: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T06:57:24.517Z WARN wpis kwarantanny d3cea5869c024515911c5e7cee160000: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T06:57:25.056Z WARN wpis kwarantanny d3cea5869c024515911c5e7cee160000: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2027-01-02T06:57:26.891Z INFO naraz: 8
+2027-01-02T06:57:30.642Z WARN wpis kwarantanny d8247dd7524d4597896238bcb3ab3f28 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:57:34.223Z WARN wpis kwarantanny d8247dd7524d4597896238bcb3ab3f28 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:57:37.792Z WARN wpis kwarantanny d8247dd7524d4597896238bcb3ab3f28 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:57:42.777Z WARN grupa w kwarantannie 57628f6b379c46c89ca0b459d6ef0000 dostała z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:57:46.316Z WARN grupa w kwarantannie 57628f6b379c46c89ca0b459d6ef0000 dostała z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:57:49.892Z WARN grupa w kwarantannie 57628f6b379c46c89ca0b459d6ef0000 dostała z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:57:54.908Z WARN grupa w kwarantannie 57628f6b379c46c89ca0b459d6ef0000 dostała z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:57:58.491Z WARN grupa w kwarantannie 57628f6b379c46c89ca0b459d6ef0000 dostała z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:58:02.051Z WARN grupa w kwarantannie 57628f6b379c46c89ca0b459d6ef0000 dostała z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-32-545
+2027-01-02T06:58:04.735Z INFO naraz: 8
+2027-01-02T06:58:05.967Z WARN grupa w kwarantannie 6fef57b3792b44cabfbd4a28fef60000: 1 rzeczy nie ma, a ten program ich nie przywrócił ani nie usunął
+2027-01-02T06:58:07.845Z INFO naraz: 8
+
+== maszyna
+start: 2027-01-02T07:05:33, teraz 2027-01-02T09:43:34, AMD EPYC 7763 64-Core Processor                 x 4, Microsoft Windows Server 2025 Datacenter
+Defender: False
+
+Name               Id        CPU StartTime         
+----               --        --- ---------         
+WindowsTerminal 10152 493,015625 2.01.2027 07:07:11
+svchost          2600 207,171875 2.01.2027 07:05:47
+System              4  122,65625 2.01.2027 07:05:34
+svchost          5768 120,734375 2.01.2027 07:06:11
+lsass             984         89 2.01.2027 07:05:43
+node             4284     62,375 2.01.2027 09:06:33
+svchost          1084     52,875 2.01.2027 07:05:45
+svchost          3496      49,75 2.01.2027 07:05:48
+python           9764   42,90625 2.01.2027 07:08:16
+dwm              8120   42,65625 2.01.2027 07:06:21
+explorer          944  41,390625 2.01.2027 07:06:25
+csrss            7972   35,59375 2.01.2027 07:06:21
+
+
+
+przerwania usuwania w punktach: 24
+  ok 173 tests\windows\quarantine.spec.ts:3827:1 › rs-admin przerwany w każdym punkcie usuwania: reszta jest cała, a usuwanie da się dokończyć (12.4s)

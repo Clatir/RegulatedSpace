@@ -1,0 +1,9 @@
+bez-zrzutu
+limit 1000
+host <<Y
+tc qdisc add dev lo root handle 1: htb default 10 && tc class add dev lo parent 1: classid 1:10 htb rate 20gbit && tc class add dev lo parent 1: classid 1:1 htb rate 40mbit burst 128k && tc class add dev lo parent 1: classid 1:2 htb rate 40mbit burst 128k && tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip dport 445 0xffff flowid 1:1 && tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip sport 445 0xffff flowid 1:2 && echo wolno
+Y
+psu <<X
+cd C:\g; node przen.mjs 1 srednie-12@DS f=C:\rs\f\build\helper 2>&1
+X
+host tc -s class show dev lo | grep -A1 "1:[12] "; tc qdisc del dev lo root; tc qdisc show dev lo

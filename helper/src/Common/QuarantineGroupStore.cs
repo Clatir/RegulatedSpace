@@ -331,7 +331,15 @@ namespace RegulatedSpace
         {
             if (writing != null) return writing;
             SafeFileHandle h;
-            int status = NtFile.OpenExact(Folder, QuarantineGroupLog.File, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_OPEN_REPARSE_POINT, 1, out h);
+            int status;
+            for (int i = 1; ; i++)
+            {
+                status = NtFile.OpenExact(Folder, QuarantineGroupLog.File, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_OPEN_REPARSE_POINT, 1, out h);
+                // As in `List`.
+                if (status != NtFile.STATUS_SHARING_VIOLATION || i == Tries) break;
+                System.Threading.Thread.Sleep(WaitMs);
+            }
+            if (status == NtFile.STATUS_SHARING_VIOLATION) throw new IOException("inny program trzyma spis rzeczy przeniesionych razem", unchecked((int)0x80070000) | InUse);
             if (status < 0) throw NtFile.IoError(status, QuarantineGroupLog.File);
             return writing = new FileStream(h, FileAccess.Write, 1, false);
         }

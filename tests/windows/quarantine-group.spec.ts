@@ -973,6 +973,24 @@ test('rzecz otwarta w programie zostaje sama i potem wraca, a gdy nie da się za
   await nothing()
 })
 
+test('zajęty spis jednej grupy zatrzymuje tylko ją: druga z tej samej zgody znika', async () => {
+  const dir = fresh('Spis zajęty'), paths = files(dir, 12)
+  const ids = await put(paths), others = await put(files(fresh('Spis wolny'), 12, 'obok'))
+  const t = await ticket([...ids, ...others])
+  const release = await taken(`${HOLD}\\${groupOf(ids[0]!)}\\stan.jsonl`, 'Read')
+  expect(purge(t)).toBe(51)
+  await release()
+  const end = await purging(t)
+  expect(end).toMatchObject({ gone: 12, files: 12 })
+  expect(end.left.map((l) => l.id)).toEqual(ids)
+  expect(new Set(end.left.map((l) => l.error))).toEqual(new Set(['inny program trzyma spis rzeczy przeniesionych razem']))
+  expect(told(others)).toEqual(others.map(() => ['przeniesienie', 'usuniecie']))
+  expect((await list()).items.map((i) => i.id).sort()).toEqual([...ids].sort())
+  await back(ids)
+  once(paths, 'po powrocie')
+  await nothing()
+})
+
 test('odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty polecenia', async () => {
   const dir = fresh('Bez odczytu'), other = fresh('Obok')
   const paths = files(dir, 12), items = await wishes(paths)

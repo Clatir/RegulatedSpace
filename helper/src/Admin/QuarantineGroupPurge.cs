@@ -111,25 +111,39 @@ namespace RegulatedSpace
         /// <summary>
         /// All groups of one disk. That they are about to go is said in each before, and is on the disk then: it is written into a file, whose
         /// content NTFS keeps in no order with what is done to other files (T761). One thread: several in one folder only wait for
-        /// each other (T753). `gone`: one of them is done.
+        /// each other (T753). A group whose list somebody holds stays, and the others go. `gone`: one of them is done.
         /// </summary>
         static void Remove(QuarantineStore s, List<List<Thing>> groups, PurgeSteps steps, Action<Thing> gone)
         {
             if (groups.Count == 0) return;
             string why = steps.Stopped ? PurgeSteps.StoppedWhy : null;
+            List<List<Thing>> said = new List<List<Thing>>();
             if (why == null)
+                foreach (List<Thing> g in groups)
+                    try
+                    {
+                        QuarantinePoints.Asked("purge.mark");
+                        g[0].Entry.Group.Say(QuarantineGroupLog.Purge, g.ConvertAll<int>(delegate(Thing x) { return x.N; }), Changed(g), false);
+                        said.Add(g);
+                    }
+                    // The others have lists of their own.
+                    catch (Exception e)
+                    {
+                        string alone = Why(e, s.Volume.Letter);
+                        Log.Warn("zostają w kwarantannie, grupa " + g[0].Of.Id + ": " + alone);
+                        foreach (Thing x in g) x.Stayed = alone;
+                    }
+            if (said.Count > 0)
                 try
                 {
-                    QuarantinePoints.Asked("purge.mark");
-                    foreach (List<Thing> g in groups) g[0].Entry.Group.Say(QuarantineGroupLog.Purge, g.ConvertAll<int>(delegate(Thing x) { return x.N; }), Changed(g), false);
                     QuarantinePoints.At("purge.said");
-                    QuarantineGroup.Settle(groups.ConvertAll<QuarantineGroup>(delegate(List<Thing> g) { return g[0].Entry.Group; }));
+                    QuarantineGroup.Settle(said.ConvertAll<QuarantineGroup>(delegate(List<Thing> g) { return g[0].Entry.Group; }));
                     QuarantinePoints.At("purge.marked");
                 }
                 catch (Exception e)
                 {
                     why = Why(e, s.Volume.Letter);
-                    Log.Warn("zostają w kwarantannie, grup " + groups.Count + ": " + why);
+                    Log.Warn("zostają w kwarantannie, grup " + said.Count + ": " + why);
                 }
             foreach (List<Thing> g in groups)
             {
@@ -138,8 +152,8 @@ namespace RegulatedSpace
                 using (QuarantineRemoval removal = new QuarantineRemoval(allowed, steps))
                     foreach (Thing x in g)
                     {
-                        if (why != null || steps.Stopped) x.Stayed = why ?? PurgeSteps.StoppedWhy;
-                        else
+                        x.Stayed = x.Stayed ?? why ?? (steps.Stopped ? PurgeSteps.StoppedWhy : null);
+                        if (x.Stayed == null)
                         {
                             x.Begun = true;
                             try { x.Stayed = removal.One(x.Entry.Place, x.Entry.Name, x.Entry.Item); }

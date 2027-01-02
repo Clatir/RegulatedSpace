@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps "pomiar: $(Get-Content C:\rs\ab.txt -Encoding UTF8 -Tail 1)".Substring(0,20)  [1.6 s]
+pomiar: KONIEC 2027-
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\bench4.mjs') | Out-Null …  [1.9 s]
+16037
+> psu! Start-Process cmd -ArgumentList '/c set N=5000&& set OUT=C:\rs\oproznienie.jsonl&& set PLACE=C:\Users\Public\rs-b&& C:\rs\b114\build\helper\rs-setup.e …  [8.0 s]
+ruszylo

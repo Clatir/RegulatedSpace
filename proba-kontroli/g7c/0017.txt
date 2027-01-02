@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\c1.txt -Encoding utf8 | select -Skip 13  [2.9 s]

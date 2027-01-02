@@ -162,6 +162,8 @@ for (const { cluster, file } of DISKS) {
       let same: ReturnType<typeof run>
       for (let i = 1; ; i++) {
         const before = second()
+        // Tymczasowe: to, co robi Windows, zrobione na pewno.
+        if (i === 1 && cluster === 4096) mkdirSync('X:\\zmiana')
         const ours = await scan('X')
         view = ours.view
         report(`X: ${cluster}`, view, ours.ms)

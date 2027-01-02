@@ -8,7 +8,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **1.1.2–1.1.5:** opis i wykonawcy w `docs/archiwum/postep-1.1.5.md`. Do sprawdzenia u właściciela: O52, O62–O68.
 - **1.2.0:** PR 16, T770–T789, dowody w `docs/archiwum/gotowe-1.2.0.json`. Cztery pełne biegi padły na testach zależnych od maszyny (rodzaj dysku, zmiany Windowsa między dwoma
   skanami, „Przerwij” po stałym czasie), a jeden z czerwonych testów pokazał prawdziwy błąd: szybkie kliknięcia wielkości interfejsu. Do sprawdzenia u właściciela: O69.
-- **1.3.0:** PR 17, T750–T766, dowody w `docs/archiwum/gotowe-1.3.0.json`, wykonawcy 1.2.0 i 1.3.0: `docs/archiwum/postep-1.3.0.md`. Uwagi na później w „Braki do wersji”.
+- **1.3.0:** PR 17, T750–T766, dowody w `docs/archiwum/gotowe-1.3.0.json`, wykonawcy 1.2.0 i 1.3.0: `docs/archiwum/postep-1.3.0.md`. Uwagi na później w „Braki do wersji”. 1.2.0 nie jest wolniejsza od 1.1.4: opróżnienie 5000 plików
+  w 10 parach, po uspokojeniu antywirusa, mediana stosunku 1,00. Maszyny pomiarowe trzeba przed każdym przebiegiem uspokoić, inaczej antywirus zawyża czas następnej wersji.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Decyzje w trybie samodzielnym

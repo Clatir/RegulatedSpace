@@ -1,1 +1,1 @@
-{ "a": [{ "nazwa": "w11a", "obraz": "53054300030", "artefakt": "obraz-baza2", "godziny": 3 }, { "nazwa": "w11b", "obraz": "53054300030", "artefakt": "obraz-baza2", "godziny": 3 }, { "nazwa": "w11c", "obraz": "53054300030", "artefakt": "obraz-baza2", "godziny": 3 }], "b": [] }
+{ "a": [], "b": [{ "nazwa": "w12", "godziny": 3 }] }

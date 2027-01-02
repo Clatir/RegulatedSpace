@@ -571,6 +571,21 @@ test('folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje nicz
   await nothing()
 })
 
+test('folder powrotu, którego po przeniesieniu nie dało się sprawdzić, nie dostaje niczego: rzeczy są znowu w kwarantannie', async () => {
+  const dir = fresh('Bez sprawdzenia')
+  const paths = files(dir, 12), ids = await put(paths)
+  writeFileSync(POINT, JSON.stringify({ fail: 'group.back.sure', passes: 0 }))
+  const results = await restore(ids)
+  rmSync(POINT)
+  for (const r of results) expect(r, r.id).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/^Po przywróceniu nie udało się sprawdzić folderu, z którego pochodzi ta rzecz .*więc wróciła do kwarantanny/) })
+  expect(readdirSync(dir)).toEqual([])
+  expect((await list()).total).toBe(12)
+  expect(told(ids)).toEqual(ids.map(() => ['przeniesienie']))
+  await back(ids)
+  once(paths, 'po powrocie')
+  await nothing()
+})
+
 test('zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie', async () => {
   const dir = fresh('W ostatniej chwili')
   const paths = files(dir, 12)

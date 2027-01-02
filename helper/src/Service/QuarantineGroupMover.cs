@@ -733,6 +733,7 @@ namespace RegulatedSpace
                 }, out failed);
             }
             finally { foreach (Returning r in all) r.LetGo(); }
+            if (failed != null) Log.Warn("powrót grupy " + g.Id + ": " + failed.Message);
             for (int i = 0; i < some.Count; i++)
             {
                 Returning r = all[i];
@@ -761,6 +762,21 @@ namespace RegulatedSpace
             QuarantineContent was = Untouched(r.Entry, r.Item, store, tries);
             r.Last = was.Last;
             r.Kept = was.Kept;
+        }
+
+        /// <summary>null = things that are in this folder now lie where they should. One that cannot be looked at is not known to be it.</summary>
+        static Refusal Unsure(Levels levels, Level to)
+        {
+            bool good = false;
+            Exception unread;
+            Went(delegate()
+            {
+                QuarantinePoints.Asked("group.back.sure");
+                good = levels.Sure(to);
+            }, out unread);
+            if (unread == null) return good ? null : Elsewhere();
+            Log.Warn("folder powrotu: " + unread.Message);
+            return No("Po przywróceniu nie udało się sprawdzić folderu, z którego pochodzi ta rzecz (" + unread.Message + "), więc wróciła do kwarantanny.");
         }
 
         static Refusal Elsewhere() { return No("Folder, z którego pochodzi ta rzecz, prowadzi teraz gdzie indziej."); }
@@ -835,19 +851,19 @@ namespace RegulatedSpace
                 }
                 QuarantinePoints.At("group.back.moved");
                 // Until the first thing came to it a folder could be empty, and an empty one can be made a link even while it is held.
-                Dictionary<Level, bool> sure = new Dictionary<Level, bool>();
+                Dictionary<Level, Refusal> looked = new Dictionary<Level, Refusal>();
                 foreach (Returning one in going)
                 {
                     Returning r = one;
                     if (!r.Out || r.Why != null) continue;
-                    bool good;
-                    if (!sure.TryGetValue(r.To, out good)) sure[r.To] = good = levels.Sure(r.To);
-                    if (good) continue;
+                    Refusal elsewhere;
+                    if (!looked.TryGetValue(r.To, out elsewhere)) looked[r.To] = elsewhere = Unsure(levels, r.To);
+                    if (elsewhere == null) continue;
                     taken = true;
                     Went(delegate()
                     {
                         TakeBack(g, r);
-                        throw Elsewhere();
+                        throw elsewhere;
                     }, out r.Why);
                 }
                 foreach (Returning r in going) r.LetGo();

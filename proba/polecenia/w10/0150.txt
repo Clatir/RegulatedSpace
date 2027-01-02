@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<XX
+cd C:\rs\kg; $l=Get-Content wyniki\grupa-0-service.log -Encoding UTF8; "wierszy $($l.Count)"; $l | select -Last 60 | Out-String -Width 400
+Get-Content C:\rs\kg-test.txt -Encoding UTF8 -Tail 3 | % { $_.Substring(0,[Math]::Min(200,$_.Length)) }
+XX

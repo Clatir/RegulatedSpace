@@ -1,0 +1,15 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'czas\.cmd|przen\.mjs|przerwij\.mjs' -or $_.ExecutablePath -like 'C:\rs\*rs-agent.exe' -or $ …  [3.8 s]
+9228 cmd.exe
+9000 node.exe
+10580 cmd.exe
+10536 node.exe
+4896 narz.exe
+7772 rs-agent.exe
+> host tc qdisc add dev lo root handle 1: htb default 10 && tc class add dev lo parent 1: classid 1:10 htb rate 20gbit && tc class add dev lo parent 1: class …  [0.0 s]
+wolno
+
+[błędy] Warning: sch_htb: quantum of class 10010 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10002 is big. Consider r2q change.
+> psu if (Test-Path \\nas\dane\g\cel) { Remove-Item \\nas\dane\g\cel -Recurse -Force } …  [6.8 s]

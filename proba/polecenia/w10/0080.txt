@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+$d=gci C:\rs\kg\wyniki -Filter *service.log | sort LastWriteTime; $d | ft Name,Length,LastWriteTime | Out-String; foreach($f in $d){ Get-Content $f.FullName -Encoding UTF8 | Select-String "zmieniona przez test" -Context 2,6 | select -First 12 | Out-String -Width 230 }
+XX

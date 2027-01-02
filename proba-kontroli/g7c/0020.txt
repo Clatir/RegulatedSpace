@@ -1,0 +1,17 @@
+> bez-zrzutu   [0.0 s]
+> limit 1000  [0.0 s]
+> host tc qdisc add dev lo root handle 1: htb default 10 && tc class add dev lo parent 1: classid 1:10 htb rate 20gbit && tc class add dev lo parent 1: class …  [0.0 s]
+wolno
+
+[błędy] Warning: sch_htb: quantum of class 10010 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10001 is big. Consider r2q change.
+Warning: sch_htb: quantum of class 10002 is big. Consider r2q change.
+> psu cd C:\g; node przen.mjs 1 srednie-12@DS f=C:\rs\f\build\helper 2>&1  [72.6 s]
+BŁĄD: TimeoutError: timed out
+> host tc -s class show dev lo | grep -A1 "1:[12] "; tc qdisc del dev lo root; tc qdisc show dev lo  [0.0 s]
+class htb 1:1 root prio 0 rate 40Mbit ceil 40Mbit burst 128Kb cburst 1600b
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+--
+class htb 1:2 root prio 0 rate 40Mbit ceil 40Mbit burst 128Kb cburst 1600b
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+qdisc noqueue 0: root refcnt 2

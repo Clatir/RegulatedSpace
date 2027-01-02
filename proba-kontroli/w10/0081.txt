@@ -1,0 +1,37 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg\wyniki\grupa-0-service.log -Encoding UTF8 -Tail 22 | Out-String -Width 230; "ADMIN"; Get-Content C:\rs\kg\wyniki\grupa-0-admin.lo …  [0.3 s]
+2027-01-02T06:50:54.222Z WARN wpis kwarantanny e001a6c562494c9fbd6993cd785c0000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T06:50:54.223Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.274Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.334Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.385Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.385Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T06:50:54.388Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.439Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.490Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.542Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.593Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.644Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.697Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.747Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.809Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.860Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.911Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.963Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:54.963Z WARN wpis kwarantanny e001a6c562494c9fbd6993cd785c0000: spis rzeczy przeniesionych razem nie dał się teraz odczytać (odpowiedź zmieniona przez test)
+2027-01-02T06:50:54.995Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:55.048Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+2027-01-02T06:50:55.099Z WARN grupa w kwarantannie e001a6c562494c9fbd6993cd785c0000: stan.jsonl: odpowiedź zmieniona przez test
+
+ADMIN
+2027-01-02T06:49:28.128Z INFO bilet fde7611f262348348185d95763e314e4, rodzaj back
+2027-01-02T06:49:35.240Z INFO bilet 08435c7f15704d1a96ebb32999c94125, rodzaj take
+2027-01-02T06:49:42.271Z INFO bilet 49740031ee09464f93e3947a230399ea, rodzaj take
+2027-01-02T06:50:37.873Z INFO bilet 9f4d53da9b5d4d68a33a61d660e52c98, rodzaj back
+
+1:
+2027-01-02T06:52:20.358Z ERROR kwarantanna: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass6e.<>c__DisplayClass73.<>c__DisplayClass76.<Restore>b__66()  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClassb.<Step>b__a()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, String disk, Action work)
+2027-01-02T06:52:20.374Z INFO naraz: 8
+2027-01-02T06:52:21.907Z INFO naraz: 8
+2027-01-02T06:52:22.209Z INFO dziennik uzupełniony po przerwaniu: grupa 16478cc359c440f08636c74a44b60000, wierszy 1
+2027-01-02T06:52:23.394Z INFO naraz: 8

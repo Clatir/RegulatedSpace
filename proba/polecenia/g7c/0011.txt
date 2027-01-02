@@ -1,0 +1,2 @@
+bez-zrzutu
+ps Get-Content C:\g\c1.txt -Encoding utf8; Get-Process | sort CPU -desc | select -first 8 Name,CPU | ft | Out-String

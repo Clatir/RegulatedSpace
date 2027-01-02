@@ -1,0 +1,13 @@
+bez-zrzutu
+ps <<X
+Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'czas\.cmd|przen\.mjs|przerwij\.mjs' -or $_.ExecutablePath -like 'C:\rs\*rs-agent.exe' -or $_.ExecutablePath -eq 'C:\g\narz.exe' } | % { "$($_.ProcessId) $($_.Name)"; Stop-Process -Id $_.ProcessId -Force -ea 0 }
+Start-Sleep 1
+Remove-Item \\nas\dane\g\cel -Recurse -Force -ea 0
+X
+host <<Y
+tc qdisc add dev lo root handle 1: htb default 10 && tc class add dev lo parent 1: classid 1:10 htb rate 20gbit && tc class add dev lo parent 1: classid 1:1 htb rate 40mbit burst 128k && tc class add dev lo parent 1: classid 1:2 htb rate 40mbit burst 128k && tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip dport 445 0xffff flowid 1:1 && tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip sport 445 0xffff flowid 1:2 && echo wolno
+Y
+psu <<X
+if (Test-Path \\nas\dane\g\cel) { Remove-Item \\nas\dane\g\cel -Recurse -Force }
+cd C:\g; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c node przerwij.mjs 5 D:\g-dane\srednie-40 \\nas\dane\g\cel 2000 12000 f=C:\rs\f\build\helper d6=C:\rs\d6\build\helper > C:\g\p2.txt 2>&1 & echo KONIEC >> C:\g\p2.txt'
+X

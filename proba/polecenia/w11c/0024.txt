@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<XX
+Get-CimInstance Win32_Process | ? { $_.Name -in "node.exe","rs-service.exe","rs-admin.exe","rs-agent.exe" } | % { "$($_.Name) $($_.ProcessId) $($_.CreationDate.ToString("HH:mm:ss")) $($_.CommandLine)" } | Out-String -Width 260
+$a=(Get-Process MsMpEng).TotalProcessorTime.TotalMilliseconds; Start-Sleep 3; "Defender ms/3s: $([math]::Round((Get-Process MsMpEng).TotalProcessorTime.TotalMilliseconds-$a))"; Get-Process | sort CPU -desc | select -First 6 Name,CPU | Out-String; (Get-ChildItem C:\Users\Public\rs-b -EA 0 | % { "$($_.Name) $((Get-ChildItem $_.FullName).Count)" }); Get-Date -Format s
+XX

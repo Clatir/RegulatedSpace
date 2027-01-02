@@ -1,0 +1,31 @@
+name: Ważność wątków (tymczasowe)
+on:
+  push:
+    branches: ['claude/w-waznosc-watkow']
+permissions:
+  contents: read
+jobs:
+  proba:
+    name: Maszyna ${{ matrix.n }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - shell: bash
+        run: node scripts/build-helper.mjs && node scripts/build-helper.mjs --test
+      - shell: pwsh
+        run: |
+          fsutil fsinfo sectorinfo C:
+          Get-PhysicalDisk | Format-Table DeviceId, FriendlyName, MediaType, BusType | Out-String
+      - run: node node_modules/@playwright/test/cli.js test -c playwright.windows.config.ts tests/windows/scan-duplikaty --grep "with fewer processors"

@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\kg\wyniki\grupa-0-service.log -Encoding UTF8 -Tail 400 | Select-String "spis|stan.jsonl|dziennik uz|WARN" | select -Last 40 | Out-String -Width 260
+XX

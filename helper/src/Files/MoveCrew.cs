@@ -44,6 +44,22 @@ namespace RegulatedSpace.Files
         /// <summary>A new one for each way through the tree: reading, writing and comparing are not the same for a disk.</summary>
         public Func<MovePace> Pace = delegate { return new MovePace(1, 1); };
 
+        /// <summary>
+        /// So many bytes of files at once, and a longer file alone. Several large ones share one line to a server and each of them
+        /// waits for all of it, and an arm only goes to and fro between them; what is gained by several at once is the waiting of small ones.
+        /// </summary>
+        public long AtOnce = long.MaxValue;
+
+        /// <summary>How much at once: `server`, one of the two sides is one; `arm`, one is a disk with an arm, or Windows does not know.</summary>
+        public void Between(bool server, bool arm)
+        {
+            const int most = 16, toServer = 8, toDisk = 4;
+            // An arm has to show first that more than one file is worth it.
+            int beginning = arm ? 1 : server ? toServer : toDisk;
+            Pace = delegate { return new MovePace(beginning, most); };
+            AtOnce = server || arm ? 32L << 20 : long.MaxValue;
+        }
+
         /// <summary>A folder that is open, and how much of what lies in it is not finished.</summary>
         sealed class Step
         {
@@ -96,6 +112,11 @@ namespace RegulatedSpace.Files
             /// <summary>Numbers of the files somebody is at, and their other names that wait: an opening may keep everybody else out.</summary>
             readonly Dictionary<long, Queue<KeyValuePair<Entry, Step>>> taken = new Dictionary<long, Queue<KeyValuePair<Entry, Step>>>();
             int busy;
+            /// <summary>The bytes of the files somebody is at.</summary>
+            long under;
+            /// <summary>Found already, but it has to wait until there is less under way; nothing is begun before it.</summary>
+            Entry found;
+            Step foundUp;
             bool over;
 
             Exception failed;
@@ -138,32 +159,43 @@ namespace RegulatedSpace.Files
             {
                 Entry e;
                 Step up;
-                while (Take(out e, out up))
+                long size;
+                while (Take(out e, out up, out size))
                 {
                     Exception bad = null;
                     try { One(e, up); }
                     catch (Exception x) { bad = x; }
-                    Back(e, bad);
+                    Back(e, size, bad);
                 }
             }
 
-            bool Take(out Entry e, out Step up)
+            /// <summary>`size`: how long it was when it was taken; it may be copied again with another length.</summary>
+            bool Take(out Entry e, out Step up, out long size)
             {
                 e = null;
                 up = null;
+                size = 0;
                 lock (gate)
                     for (; ; )
                     {
                         if (over) return false;
                         if (busy < pace.Threads)
                         {
-                            if (Find(out e, out up))
+                            if (found != null || Find(out found, out foundUp))
                             {
-                                busy++;
-                                if (open.Count + ready.Count > 0 && threads.Count + 1 < pace.Threads) Another();
-                                return true;
+                                size = Length(found);
+                                if (under == 0 || size <= m.AtOnce - under)
+                                {
+                                    e = found;
+                                    up = foundUp;
+                                    found = null;
+                                    under += size;
+                                    busy++;
+                                    if (open.Count + ready.Count > 0 && threads.Count + 1 < pace.Threads) Another();
+                                    return true;
+                                }
                             }
-                            if (busy == 0)
+                            else if (busy == 0)
                             {
                                 over = true;
                                 Monitor.PulseAll(gate);
@@ -173,6 +205,14 @@ namespace RegulatedSpace.Files
                         }
                         Monitor.Wait(gate);
                     }
+            }
+
+            /// <summary>Of all its streams; 0 until it has been looked at.</summary>
+            static long Length(Entry e)
+            {
+                long all = 0;
+                if (e.Data != null) foreach (DataFacts d in e.Data) all += d.Size;
+                return all;
             }
 
             bool Find(out Entry e, out Step up)
@@ -303,11 +343,12 @@ namespace RegulatedSpace.Files
                 }
             }
 
-            void Back(Entry e, Exception bad)
+            void Back(Entry e, long size, Exception bad)
             {
                 lock (gate)
                 {
                     busy--;
+                    under -= size;
                     Released(e);
                     if (bad != null && !(bad is Stopped) && (failed == null || Before(e, failedAt)))
                     {
@@ -321,7 +362,7 @@ namespace RegulatedSpace.Files
                     if (bad != null && (!ordered || bad is MoveCancelled)) over = m.halted = true;
                     int before = pace.Threads;
                     pace.Tell(WorkOfOne + Interlocked.Exchange(ref m.moved, 0), clock.ElapsedMilliseconds);
-                    if (over || busy == 0 || pace.Threads > before) Monitor.PulseAll(gate);
+                    if (over || busy == 0 || found != null || pace.Threads > before) Monitor.PulseAll(gate);
                 }
             }
 

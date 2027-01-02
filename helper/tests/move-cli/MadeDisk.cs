@@ -64,6 +64,28 @@ namespace RegulatedSpace.MoveCli
         public int AsideAt = -1, AsideFromAt = -1;
         public string Doubt(bool copy) { int at = copy ? AsideAt : AsideFromAt; return at >= 0 && Operations >= at ? copy ? "Kopia tylko tutaj." : "Stara kopia." : null; }
 
+        /// <summary>The copy has something that was not put on the disk yet: with its name it has to be there whole, also after a power cut.</summary>
+        public bool Unsaved;
+
+        /// <summary>Files of the original being copied or compared, without empty ones, and their bytes: now, and the most there was of both.</summary>
+        public int Files, MostFiles;
+        public long Bytes, MostBytes;
+        /// <summary>More than this at once only of one file alone; `Crowded`: it was not so.</summary>
+        public long Together = long.MaxValue;
+        public bool Crowded;
+
+        public void Goes(int files, long bytes)
+        {
+            lock (this)
+            {
+                Files += files;
+                Bytes += bytes;
+                MostFiles = Math.Max(MostFiles, Files);
+                MostBytes = Math.Max(MostBytes, Bytes);
+                Crowded |= Files > 1 && Bytes > Together;
+            }
+        }
+
         /// <summary>How many operations were going on at once; each one takes `Takes` ms, and how long it takes may depend on that.</summary>
         public int Most;
         public Func<int, int> Takes;
@@ -120,6 +142,8 @@ namespace RegulatedSpace.MoveCli
         public string Name;
         public long Longest = long.MaxValue;
         public bool Alone;
+        /// <summary>So many bytes of it are counted in World.Bytes; −1 = it is not counted.</summary>
+        public long Goes = -1;
         readonly World world;
         readonly bool copy;
         /// <summary>A server keeps only what these say, and does not say when it leaves something out.</summary>
@@ -129,7 +153,7 @@ namespace RegulatedSpace.MoveCli
         public MadeItem(Made m, World world, bool copy, MoveLimits limits) { M = m; this.world = world; this.copy = copy; this.limits = limits; }
 
         void Op() { world.Count(copy, false); }
-        void Change() { if (!copy) throw new InvalidOperationException("zmiana oryginału"); Op(); }
+        void Change() { if (!copy) throw new InvalidOperationException("zmiana oryginału"); Op(); world.Unsaved = true; }
 
         public ItemFacts Facts()
         {
@@ -232,6 +256,8 @@ namespace RegulatedSpace.MoveCli
         {
             if (Alone) Interlocked.Decrement(ref M.Alone);
             Alone = false;
+            if (Goes >= 0) world.Goes(-1, -Goes);
+            Goes = -1;
         }
     }
 
@@ -282,7 +308,7 @@ namespace RegulatedSpace.MoveCli
             }
         }
 
-        public void Shape(DataFacts like) { using (world.In()) { Op(); if (like.Size > Longest) throw new DiskProblem(true, 112, "Pełny."); d.Sparse = like.Sparse && limits.Sparse; d.Compressed = like.Compressed && !limits.Unpacks; size = like.Size; d.Bytes = new byte[like.Size]; world.Touch(item.M, true); } }
+        public void Shape(DataFacts like) { using (world.In()) { Op(); if (like.Size > Longest) throw new DiskProblem(true, 112, "Pełny."); d.Sparse = like.Sparse && limits.Sparse; d.Compressed = like.Compressed && !limits.Unpacks; size = like.Size; d.Bytes = new byte[like.Size]; world.Unsaved = true; world.Touch(item.M, true); } }
 
         public void Write(long at, Block from, int count)
         {
@@ -292,6 +318,7 @@ namespace RegulatedSpace.MoveCli
                 if (size < 0) throw new InvalidOperationException("zapis przed Shape");
                 Buffer.BlockCopy(from.Bytes, from.At, d.Bytes, (int)at, count);
                 d.Put += count;
+                world.Unsaved = true;
                 world.Touch(item.M, true);
             }
         }
@@ -392,6 +419,7 @@ namespace RegulatedSpace.MoveCli
                 if ((m.OpenElsewhere || m.Alone > 0) && use != Use.Look) throw new DiskProblem(false, DiskProblem.SharingViolation, "");
                 MadeItem item = new MadeItem(m, world, false) { Alone = use == Use.Alone && !m.Folder && !world.NoNumbers && !world.Renumbers };
                 if (item.Alone) Interlocked.Increment(ref m.Alone);
+                if (use == Use.Read && !m.Folder && m.Data[""].Bytes.Length > 0) world.Goes(1, item.Goes = m.Data[""].Bytes.Length);
                 return item;
             }
         }
@@ -470,6 +498,7 @@ namespace RegulatedSpace.MoveCli
                 if (Limits.HidesDots && name[0] == '.') m.Attributes |= ItemFacts.Hidden;
                 if (!isFolder) m.Data[""] = new MadeData();
                 up.Inside[name] = m;
+                World.Unsaved = true;
                 World.Touch(up, true);
                 if (MakesInSilence == true) throw Silence();
                 reference = m.Id;
@@ -487,6 +516,7 @@ namespace RegulatedSpace.MoveCli
                 if (Has(up, name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
                 up.Inside[name] = m;
                 m.Links++;
+                World.Unsaved = true;
                 World.Touch(m, false);
                 World.Touch(up, true);
             }
@@ -498,6 +528,7 @@ namespace RegulatedSpace.MoveCli
             {
                 World.Count(true, false);
                 if (Root.Inside.ContainsKey(name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
+                if (World.Unsaved) throw new InvalidOperationException("nazwa przed zrzutem kopii na dysk");
                 if (Busy > 0) { Busy--; throw new DiskProblem(true, DiskProblem.AccessDenied, "otwarte"); }
                 if (NamesInSilence == false) throw Silence();
                 Made m = ((MadeItem)item).M;
@@ -505,11 +536,12 @@ namespace RegulatedSpace.MoveCli
                 Root.Inside[name] = m;
                 if (NamesInSilence == true) throw Silence();
                 if (!m.Folder) m.Attributes |= ItemFacts.Archive;
+                World.Unsaved = true;
                 World.Touch(m, false);
             }
         }
 
-        public void Flush(IMoveItem item) { using (World.In()) { World.Count(true, false); } }
+        public void Flush(IMoveItem item) { using (World.In()) { World.Count(true, false); if (Root.Inside.ContainsValue(((MadeItem)item).M)) World.Unsaved = false; } }
 
         public void Remove(IMoveItem item)
         {

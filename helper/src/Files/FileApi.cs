@@ -212,38 +212,10 @@ namespace RegulatedSpace.Files
             finally { Marshal.FreeHGlobal(b); }
         }
 
-        /// <summary>Names and sizes of the streams of data. `cluster`: a size on disk that is not in whole clusters lies in the file table.</summary>
-        public static List<DataFacts> Streams(SafeFileHandle h, int cluster)
+        /// <summary>Names and sizes of the streams of data (MoveStreams.cs).</summary>
+        public static List<DataFacts> Streams(SafeFileHandle h, int cluster, bool server)
         {
-            for (int size = 1024; ; size *= 4)
-            {
-                byte[] b = new byte[size];
-                List<DataFacts> all = new List<DataFacts>();
-                if (!Native.GetFileInformationByHandleEx(h, FileStreamInfo, b, size))
-                {
-                    int error = Marshal.GetLastWin32Error();
-                    // A folder without streams.
-                    if (error == HandleEof) return all;
-                    if (error == MoreData && size < 64 << 20) continue;
-                    throw new Win32Exception(error);
-                }
-                for (int at = 0; ; )
-                {
-                    int step = BitConverter.ToInt32(b, at);
-                    string name = Encoding.Unicode.GetString(b, at + 24, BitConverter.ToInt32(b, at + 4));
-                    if (name.EndsWith(":$DATA", StringComparison.OrdinalIgnoreCase))
-                    {
-                        DataFacts d = new DataFacts();
-                        d.Name = name.Substring(1, name.Length - 7);
-                        d.Size = BitConverter.ToInt64(b, at + 8);
-                        d.Alloc = BitConverter.ToInt64(b, at + 16);
-                        if (d.Alloc % cluster != 0) d.Alloc = 0;
-                        all.Add(d);
-                    }
-                    if (step == 0) return all;
-                    at += step;
-                }
-            }
+            return MoveStreams.List(delegate(byte[] b) { return Native.GetFileInformationByHandleEx(h, FileStreamInfo, b, b.Length) ? 0 : Marshal.GetLastWin32Error(); }, server, cluster);
         }
 
         /// <summary>Free for this account where this handle is, and the size of a cluster; false = the disk does not say.</summary>

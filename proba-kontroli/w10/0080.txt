@@ -1,0 +1,53 @@
+> bez-zrzutu   [0.0 s]
+> ps $d=gci C:\rs\kg\wyniki -Filter *service.log | sort LastWriteTime; $d | ft Name,Length,LastWriteTime | Out-String; foreach($f in $d){ Get-Content $f.Fu …  [0.4 s]
+Name                Length LastWriteTime     
+----                ------ -------------     
+grupa-0-service.log  12608 2.01.2027 07:50:55
+grupa-1-service.log  14365 2.01.2027 07:52:23
+grupa-2-service.log  38608 2.01.2027 07:58:07
+
+
+
+
+  2027-01-02T06:48:13.949Z INFO naraz: 8
+  2027-01-02T06:48:16.178Z INFO naraz: 8
+> 2027-01-02T06:48:16.509Z ERROR dziennik: odpowiedź zmieniona przez test
+  2027-01-02T06:48:21.718Z INFO dziennik uzupełniony po przerwaniu: grupa 6b36655cae3746edadbe1aefd1900000, wierszy 19
+  2027-01-02T06:48:22.917Z INFO naraz: 8
+  2027-01-02T06:48:34.534Z INFO naraz: 8
+  2027-01-02T06:48:43.282Z INFO naraz: 8
+  2027-01-02T06:48:46.367Z WARN cofnięcie a233f257cffa4774b88a3635a52f0005: W ostatniej chwili coś się tu zmieniło
+  2027-01-02T06:48:49.139Z INFO naraz: 8
+  2027-01-02T06:49:13.253Z INFO naraz: 8
+  2027-01-02T06:49:31.440Z INFO naraz: 8
+> 2027-01-02T06:49:31.505Z ERROR pieczęć: odpowiedź zmieniona przez test
+> 2027-01-02T06:49:31.515Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50001: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.515Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50002: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.515Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50003: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.517Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50004: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.517Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50005: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.517Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50006: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.517Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50007: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.517Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50008: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.517Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e50009: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+> 2027-01-02T06:49:31.517Z WARN cofnięcie 6747a69576ce4da4834a7e0fc3e5000a: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odpowiedź zmieniona przez test)
+
+
+
+
+  2027-01-02T06:52:18.134Z INFO naraz: 8
+  2027-01-02T06:52:20.106Z INFO naraz: 8
+> 2027-01-02T06:52:20.188Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0001: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.188Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0002: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.188Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0003: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.188Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0004: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.188Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0005: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.188Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0006: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.190Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0007: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.190Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0008: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.190Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b0009: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.190Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b000a: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.190Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b000b: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+> 2027-01-02T06:52:20.190Z WARN cofnięcie 2f1c32ca0d3245acbdde742b1d5b000c: Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (odpowiedź zmieniona przez test)
+  2027-01-02T06:52:20.199Z INFO naraz: 8
+  2027-01-02T06:52:20.275Z INFO naraz: 8

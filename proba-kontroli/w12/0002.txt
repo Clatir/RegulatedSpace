@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps cd C:\rs\kg; git fetch -q --depth 1 origin claude/w-szybko-kwarantanna 2>&1 | Out-String; git checkout -q -f FETCH_HEAD; git log --oneline -1; git sta …  [0.6 s]
+5cdb4cb Testy kwarantanny: po ponownym starcie usługi pytanie idzie nowym połączeniem
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\mutacje-p.py') | Out-Null …  [0.2 s]
+4402
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\kg`r`nset CI=1`r`nset GITHUB_STEP_SUMMARY=`r`npython C:\rs\mutacje-p.py ""D blad"" p1 p2 p3 p4 p5 p6 p …  [0.3 s]
+SUCCESS: The scheduled task "rs-testy-mut" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-mut".

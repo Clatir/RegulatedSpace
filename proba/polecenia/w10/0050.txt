@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+$p="$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"; [Environment]::SetEnvironmentVariable("PSModulePath",$p,"Machine"); $env:PSModulePath=$p; foreach($i in 1,2){ $t=Get-Date; powershell -NoProfile -Command "(Get-Acl C:\rs).Sddl.Length"; "Get-Acl $(((Get-Date)-$t).TotalSeconds)" }
+XX

@@ -1,0 +1,6 @@
+bez-zrzutu
+limit 1000
+ps <<X
+$t = Get-Date; while (-not ((Get-Content C:\g\c1.txt -Raw -ea 0) -cmatch 'KONIEC') -and ((Get-Date) - $t).TotalSeconds -lt 980) { Start-Sleep 2 }
+Get-Content C:\g\c1.txt -Encoding utf8
+X

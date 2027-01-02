@@ -1,0 +1,38 @@
+name: Różnice listy (tymczasowe)
+on:
+  push:
+    branches: ['claude/w-test-roznic']
+permissions:
+  contents: read
+jobs:
+  proba:
+    name: Maszyna ${{ matrix.n }} ${{ matrix.ktory }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: 1, ktory: nowy }
+          - { n: 2, ktory: nowy }
+          - { n: 3, ktory: nowy }
+          - { n: 4, ktory: nowy }
+          - { n: 5, ktory: nowy }
+          - { n: 6, ktory: stary }
+          - { n: 7, ktory: stary }
+          - { n: 8, ktory: stary }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 10
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - if: matrix.ktory == 'stary'
+        run: git checkout a48c096f15a12d4977b86a147149ee24011fffd8 -- tests/windows/quarantine-group.spec.ts
+      - shell: bash
+        run: node scripts/build-helper.mjs && node scripts/build-helper.mjs --test
+      - run: node node_modules/@playwright/test/cli.js test -c playwright.windows.config.ts tests/windows/quarantine-group.spec.ts --grep "same różnice, bez pełnego odczytu" --repeat-each 15

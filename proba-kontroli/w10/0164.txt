@@ -1,0 +1,26 @@
+> bez-zrzutu   [0.0 s]
+> ps gwmi Win32_Process | ? { $_.CommandLine -match 'kg-test\.cmd' } | % { taskkill /F /T /PID $_.ProcessId } | Out-String …  [0.6 s]
+SUCCESS: The process with PID 5636 (child process of PID 6616) has been terminated.
+SUCCESS: The process with PID 9312 (child process of PID 1600) has been terminated.
+SUCCESS: The process with PID 6616 (child process of PID 1600) has been terminated.
+SUCCESS: The process with PID 1600 (child process of PID 2600) has been terminated.
+
+SUCCESS: The scheduled task "rs-testy-kg" has been terminated successfully.
+> ps schtasks /end /tn rs-testy-kg | Out-String …  [4.1 s]
+SUCCESS: The scheduled task "rs-testy-kg" has been terminated successfully.
+
+[SC] OpenService FAILED 1060:
+
+The specified service does not exist as an installed service.
+
+
+False
+False
+
+[błędy] The system cannot find the file specified.
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\kg\tests\windows\quarantine-group.spec.ts') | Out-Null …  [0.3 s]
+100441
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\kg`r`nset CI=1`r`nset GITHUB_STEP_SUMMARY=`r`nrmdir /s /q C:\rs-test\programy`r`nnode node_modules\@pl …  [0.3 s]
+SUCCESS: The scheduled task "rs-testy-kg" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-kg".

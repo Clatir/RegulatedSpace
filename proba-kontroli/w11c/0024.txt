@@ -1,0 +1,21 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-CimInstance Win32_Process | ? { $_.Name -in "node.exe","rs-service.exe","rs-admin.exe","rs-agent.exe" } | % { "$($_.Name) $($_.ProcessId) $($_.Cre …  [9.6 s]
+node.exe 5508 10:28:26 node  C:\rs\bench4.mjs 4 purge p120=C:\rs\b120\build\helper p114=C:\rs\b114\build\helper  
+rs-service.exe 7128 10:28:28 "C:\Program Files\RegulatedSpace\rs-service.exe"
+rs-agent.exe 10780 10:28:28 C:\rs\b120\build\helper\rs-agent.exe
+
+Defender ms/3s: 8406
+
+Name                  CPU
+----                  ---
+MsMpEng       7221,640625
+System        1440,609375
+SearchIndexer  559,453125
+svchost          154,8125
+svchost         148,53125
+svchost         114,09375
+
+
+
+p0-p120 0
+2027-01-02T10:35:06

@@ -12,6 +12,7 @@ Szybsze przenoszenie, skan, duplikaty i Kosz, z tym samym sprawdzaniem plików c
 - Skan dysku z milionem plików jest krótszy o jedną dziesiątą (4,4 s zamiast 4,9 s), a skan dysku sieciowego o jedną piątą do prawie połowy, zależnie
   od odległości do serwera. Wynik jest ten sam. Wolnego serwera program nie zasypuje pytaniami: przyspiesza tylko wtedy, gdy serwer nadąża.
 - Lista zadań Windowsa i pierwsza rzecz odkładana do kwarantanny po przerwie: dwa razy krócej.
+- Poprawka: szybkie kliknięcia „+” i „−” przy wielkości interfejsu liczą się po kolei także wtedy, gdy dysk jest zajęty. Wcześniej wielkość mogła wyjść inna, niż wynikało z kliknięć.
 
 ## 1.1.5
 

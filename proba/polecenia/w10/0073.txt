@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Stop-Process -Id 3588 -Force; "raw 3588"
+XX

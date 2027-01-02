@@ -218,10 +218,16 @@ function once(paths: string[], why: string): void {
 async function waitHere(): Promise<void> {
   for (const end = Date.now() + 60_000; !existsSync(`${POINT}.here`); await sleep(5)) if (Date.now() > end) throw new Error('usługa nie stanęła')
 }
+/** The next operation waits at this point until `goOn`, however slow the machine is. */
+function stopAt(point: string, more: object = {}): void {
+  rmSync(`${POINT}.here`, { force: true })
+  writeFileSync(POINT, JSON.stringify({ pause: point, ...more, held: true, ms: 120_000 }))
+}
+const goOn = (): void => rmSync(`${POINT}.here`)
 /** An operation of the account, and what somebody else does while the service waits at this point of it. */
-async function meanwhile(point: object, what: string, work: () => PutResult[]): Promise<{ results: PutResult[]; said: string }> {
-  writeFileSync(POINT, JSON.stringify({ ...point, ms: 5000 }))
-  const beside = spawn('powershell.exe', ['-NoProfile', '-Command', `while (-not (Test-Path '${POINT}.here')) { Start-Sleep -Milliseconds 20 }; ${what}`], { stdio: ['ignore', 'pipe', 'inherit'] })
+async function meanwhile(point: string, more: object, what: string, work: () => PutResult[]): Promise<{ results: PutResult[]; said: string }> {
+  stopAt(point, more)
+  const beside = spawn('powershell.exe', ['-NoProfile', '-Command', `while (-not (Test-Path '${POINT}.here')) { Start-Sleep -Milliseconds 20 }; try { ${what} } finally { Remove-Item -LiteralPath '${POINT}.here' }`], { stdio: ['ignore', 'pipe', 'inherit'] })
   let said = ''
   beside.stdout.setEncoding('utf8').on('data', (t: string) => (said += t))
   const end = new Promise((go) => beside.once('exit', go))
@@ -349,11 +355,11 @@ test('1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakci
   const before = open()
   /** What it holds in the middle of a command. */
   const during = async <T>(point: string, work: () => Promise<T>): Promise<[number, T]> => {
-    rmSync(`${POINT}.here`, { force: true })
-    writeFileSync(POINT, JSON.stringify({ pause: point, ms: 4000 }))
+    stopAt(point)
     const asked = work()
     await waitHere()
     const held = open()
+    goOn()
     const r = await asked
     rmSync(POINT, { force: true })
     return [held, r]
@@ -432,21 +438,21 @@ test('prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni,
   ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*${owner.sid}:RX' | Out-Null`)
   mine('M', ...paths)
   mine('R', paths[1]!)
-  const during = async (point: object, what: string, stamps = true): Promise<{ results: PutResult[]; said: string }> => {
+  const during = async (point: string, more: object, what: string, stamps = true): Promise<{ results: PutResult[]; said: string }> => {
     const items = (await wishes(paths.filter((p) => existsSync(p)))).map(({ stamp, ...i }) => (stamps ? { ...i, stamp } : i))
-    return meanwhile(point, what, () => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[])
+    return meanwhile(point, more, what, () => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[])
   }
   const open = (path: string): string => `try { [IO.File]::Open('${path}', 'Open', 'ReadWrite', 'None').Dispose(); 'wolny' } catch { 'zajęty'.Substring(0, 3) }`
-  const first = await during({ pause: 'group.claimed' }, `${open(paths[1]!)}; ${open(paths[2]!)}`)
+  const first = await during('group.claimed', {}, `${open(paths[1]!)}; ${open(paths[2]!)}`)
   expect(first.said.split(/\s+/)).toEqual(['wolny', 'zaj'])
   expect(first.results.filter((r) => r.error)).toMatchObject([{ path: paths[1], code: 'uprawnienia' }])
   await back(first.results.filter((r) => r.id).map((r) => r.id!))
   // Nor for a moment: it does not come to its claim, so at the third one that does, the two before are held already.
-  const moment = await during({ pause: 'group.claim', after: 2 }, `${open(paths[2]!)}; ${open(paths[3]!)}`)
+  const moment = await during('group.claim', { after: 2 }, `${open(paths[2]!)}; ${open(paths[3]!)}`)
   expect(moment.said.split(/\s+/)).toEqual(['zaj', 'wolny'])
   await back(moment.results.filter((r) => r.id).map((r) => r.id!))
   // The eighth one of them: its rights change after the first look at them. Without its mark nothing else would tell.
-  const second = await during({ pause: 'group.claim', after: 6 }, `icacls '${paths[7]}' /inheritance:r /grant:r '*S-1-5-32-544:F' '*${owner.sid}:R'`, false)
+  const second = await during('group.claim', { after: 6 }, `icacls '${paths[7]}' /inheritance:r /grant:r '*S-1-5-32-544:F' '*${owner.sid}:R'`, false)
   expect(second.results.filter((r) => r.error)).toMatchObject([1, 7].map((i) => ({ path: paths[i], code: 'uprawnienia' })))
   expect(groups()).toHaveLength(1)
   await back(second.results.filter((r) => r.id).map((r) => r.id!))
@@ -459,13 +465,14 @@ test('pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w por�
   const paths = files(dir, 40)
   const items = await wishes(paths)
   const holds = [openSync(paths[3]!, 'r'), openSync(paths[20]!, 'r')]
+  stopAt('group.journal')
   const asked = putAs(items)
-  // All the others are there long before anybody lets go.
-  const end = Date.now() + 20_000
-  while (groups().length === 0 && Date.now() < end) await sleep(5)
-  while (readdirSync(dir).length > 2 && Date.now() < end) await sleep(5)
+  await waitHere()
+  // All the others are there before anybody is waited for.
+  expect(groups()).toHaveLength(1)
   expect(readdirSync(dir).sort()).toEqual(['plik 20.txt', 'plik 3.txt'])
   closeSync(holds[0]!)
+  goOn()
   const results = await asked
   closeSync(holds[1]!)
   expect(results.filter((r) => r.error)).toMatchObject([{ path: paths[20], code: 'uzywane' }])
@@ -483,10 +490,11 @@ test('powrót, którego dziennik nie przyjął, jest w nim później: grupa nie 
   const paths = files(fresh('Bez wierszy powrotu'), 20), ids = await put(paths)
   const release = await taken(itemOf(ids[7]!))
   // The line of the first fails, and then the service waits before the one in use, which goes alone once it is free.
-  writeFileSync(POINT, JSON.stringify({ fail: 'journal.restored', passes: 0, pause: 'group.back.done', ms: 4000 }))
+  stopAt('group.back.done', { fail: 'journal.restored', passes: 0 })
   const asked = restore(ids)
   await waitHere()
   await release()
+  goOn()
   expect((await asked).filter((r) => r.error)).toEqual([])
   await ready()
   once(paths, 'po powrocie')
@@ -501,11 +509,12 @@ test('od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a 
   const target = fresh('Cel')
   const paths = files(`${dir}\\a\\b`, 12)
   const items = await wishes(paths)
-  writeFileSync(POINT, '{"pause":"group.claimed","ms":4000}')
+  stopAt('group.claimed')
   const asked = putAs(items)
   await waitHere()
   for (const what of [paths[5]!, `${dir}\\a\\b`, `${dir}\\a`]) expect(() => renameSync(what, `${what} inny`), what).toThrow(/EPERM|EBUSY|EACCES/)
   expect(() => writeFileSync(paths[5]!, 'podmiana')).toThrow(/EPERM|EBUSY|EACCES/)
+  goOn()
   const ids = (await asked).map((r) => r.id!)
   expect(groups()).toHaveLength(1)
   await ready()
@@ -518,12 +527,13 @@ test('od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a 
   expect(readdirSync(target)).toEqual([])
   rmSync(`${dir}\\a`)
   renameSync(`${dir}\\prawdziwy`, `${dir}\\a`)
-  writeFileSync(POINT, '{"pause":"group.back.mark","ms":4000}')
+  stopAt('group.back.mark')
   const returning = restore(ids)
   await waitHere()
   for (const what of [`${dir}\\a\\b`, `${dir}\\a`]) expect(() => renameSync(what, `${what} inny`), what).toThrow(/EPERM|EBUSY|EACCES/)
   // The name is taken at the last moment.
   writeFileSync(paths[2]!, 'nowy')
+  goOn()
   const results = await returning
   expect(results[2]).toEqual({ id: ids[2], path: `${dir}\\a\\b\\plik 2 (przywrócone).txt` })
   expect(results.filter((r) => r.error)).toEqual([])
@@ -538,7 +548,7 @@ test('folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje nicz
   const target = fresh('Cel powrotu')
   const paths = files(`${dir}\\pusty`, 12)
   const ids = await put(paths)
-  writeFileSync(POINT, '{"pause":"group.back.mark","ms":6000}')
+  stopAt('group.back.mark')
   const asked = restore(ids)
   await waitHere()
   // An empty folder may be made a link without renaming it, even while somebody holds it.
@@ -546,6 +556,7 @@ test('folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje nicz
     Add-Type 'using System; using System.Text; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles; public static class J { [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template); [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(SafeFileHandle h, uint code, byte[] b, int size, IntPtr o, int s, out int got, IntPtr v);
       public static int Make(string path, string target) { byte[] a = Encoding.Unicode.GetBytes("\\\\??\\\\" + target), b = new byte[20 + a.Length]; BitConverter.GetBytes(0xA0000003).CopyTo(b, 0); BitConverter.GetBytes((ushort)(a.Length + 12)).CopyTo(b, 4); BitConverter.GetBytes((ushort)a.Length).CopyTo(b, 10); BitConverter.GetBytes((ushort)(a.Length + 2)).CopyTo(b, 12); a.CopyTo(b, 16); using (SafeFileHandle h = CreateFileW(path, 0x100, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) { int n; if (h.IsInvalid) return Marshal.GetLastWin32Error(); return DeviceIoControl(h, 0x900A4, b, b.Length, IntPtr.Zero, 0, out n, IntPtr.Zero) ? 0 : Marshal.GetLastWin32Error(); } } }'
     [J]::Make('${dir}\\pusty', '${target}')`).trim()
+  goOn()
   const results = await asked
   await ready()
   console.log(`dowiązanie w trzymanym pustym folderze: ${r}`)
@@ -564,10 +575,11 @@ test('zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostał
   const dir = fresh('W ostatniej chwili')
   const paths = files(dir, 12)
   const items = await wishes(paths)
-  writeFileSync(POINT, '{"pause":"group.moved","ms":3000}')
+  stopAt('group.moved')
   const asked = putAs(items)
   await waitHere()
   writeFileSync(`${HOLD}\\${groups()[0]}\\item\\0004`, 'plik Z')
+  goOn()
   const results = await asked
   await ready()
   expect(results.filter((r) => r.error)).toEqual([{ path: paths[4], code: 'zmienione', error: `W ostatniej chwili coś się tu zmieniło, więc wszystko wróciło na miejsce: ${paths[4]}` }])
@@ -638,8 +650,8 @@ test('rzeczy administratora, na które ktoś patrzy, nie zatrzymują powrotu poz
   await over
   const left = ((await asked).results as RestoreResult[]).filter((r) => r.error)
   console.log(`pozostałe na miejscu po ${took} ms, trzymane dalej: ${left.length}`)
-  // A second for each of the ten, if they were waited for first.
-  expect(took).toBeLessThan(5000)
+  // If the ten were waited for first, each would take nine times a tenth of a second, on the fastest machine too.
+  expect(took).toBeLessThan(8500)
   // Those that were asked for before the holder had gone.
   for (const r of left) expect(r.code).toBe('uzywane')
   ps(`icacls '${dir}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
@@ -653,7 +665,7 @@ test('ktoś dostaje prawa do jednej z rzeczy administratora w trakcie ich przeno
   const paths = files(dir, 12, 'biblioteka')
   const t = await allowed(paths)
   const grant = `icacls ((Get-ChildItem -LiteralPath '${HOLD}' -Directory)[0].FullName + '\\item\\0003') /grant '*${owner.sid}:F' | Out-Null`
-  const { results } = await meanwhile({ pause: 'group.moved' }, grant, () => asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[])
+  const { results } = await meanwhile('group.moved', {}, grant, () => asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[])
   expect(results[3]).toMatchObject({ path: paths[3], code: 'zmienione', id: expect.any(String), error: expect.stringContaining('Rzecz leży w kwarantannie.') })
   const others = results.filter((_, i) => i !== 3)
   expect(others.filter((r) => r.error ?? !r.id)).toEqual([])
@@ -1110,12 +1122,14 @@ test('„Przerwij” działa między rzeczami grupy: reszta leży cała, bez śl
   const dir = fresh('Przerwane')
   const paths = files(dir, 40), ids = await put(paths)
   const t = await ticket(ids)
-  writeFileSync(POINT, JSON.stringify({ pause: 'purge.gone', after: 9, ms: 4000 }))
+  stopAt('purge.gone', { after: 9 })
   const end = purgeBeside(t)
   await waitHere()
-  await sleep(700)
-  expect(await purging(t)).toMatchObject({ state: 'usuwanie', things: 9, ofThings: 40, files: 10, ofFiles: 40 })
+  // It says how far it is three times a second, and hears the wish to end it as often.
+  await expect.poll(() => purging(t), { timeout: 30_000 }).toMatchObject({ state: 'usuwanie', things: 9, ofThings: 40, files: 10, ofFiles: 40 })
   expect(await good('q.purgeStop', { ticketId: t.ticketId })).toMatchObject({ stopping: true })
+  await sleep(3000)
+  goOn()
   expect(await end).toBe(54)
   rmSync(POINT)
   const result = await purging(t)
@@ -1265,7 +1279,10 @@ test('usługa zabita w losowej chwili 50 razy, z grupą i osobnymi rzeczami nara
   }
   let cut = 0, tries = 0, half = 0
   const took = { 'q.put': 0, 'q.restore': 0 }
-  for (let n = 0; cut < 50 && n < 140; n++) {
+  const before = Date.now()
+  run('taskkill.exe', ['/?'])
+  const start = Date.now() - before
+  for (let n = 0; cut < 50 && n < 300; n++) {
     const what = n % 2 ? 'q.restore' : 'q.put'
     const dir = fresh('Losowe razem')
     const paths = files(dir, 600, `los ${n}`, 20)
@@ -1280,7 +1297,7 @@ test('usługa zabita w losowej chwili 50 razy, z grupą i osobnymi rzeczami nara
     const from = Date.now()
     const answer = pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).then(() => Date.now() - from, () => 0)
     // The first two only measure the time; taskkill needs a moment itself.
-    const delay = n < 2 ? -1 : Math.max(0, Math.floor(random() * took[what]) - 80)
+    const delay = n < 2 ? -1 : Math.max(0, Math.floor(random() * took[what]) - start)
     if (delay >= 0) {
       tries++
       await sleep(delay)
@@ -1678,10 +1695,11 @@ for (const [point, what] of [['group.meta', 'opis jest na dysku, zanim coś się
         const ids = point === 'group.back.journal' ? (await putAs(items)).map((r) => r.id!) : []
         // What came before is on the disk by then; what comes now only if the program waits for it.
         ps('Write-VolumeCache V')
-        writeFileSync(POINT, JSON.stringify({ pause: point, ms: 15_000 }))
+        stopAt(point)
         const asked = ids.length ? pipe.ask('q.restore', { ids }, LONG) : pipe.ask('q.put', { items, reason: 'x', keep: [] }, LONG)
         await waitHere()
         const r = run(exe('helper-test', 'rs-service'), ['selftest-image', `\\\\.\\PhysicalDrive${number}`, image])
+        goOn()
         expect(r.code, r.out).toBe(0)
         group = groups(`V:\\${STORE}`)[0]!
         const answer = await asked
@@ -1721,10 +1739,11 @@ for (const [point, what] of [['purge.deleted', 'zanim zniknie pierwsza rzecz, na
         const number = ps('(Get-Partition -DriveLetter V).DiskNumber')
         const t = await ticket(ids)
         ps('Write-VolumeCache V')
-        writeFileSync(POINT, JSON.stringify({ pause: point, ms: 15_000 }))
+        stopAt(point)
         const end = purgeBeside(t)
         await waitHere()
         const r = run(exe('helper-test', 'rs-service'), ['selftest-image', `\\\\.\\PhysicalDrive${number}`, image])
+        goOn()
         expect(r.code, r.out).toBe(0)
         expect(await end).toBe(0)
       })

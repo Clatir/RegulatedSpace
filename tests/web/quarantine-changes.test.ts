@@ -14,6 +14,8 @@ let content: Outcome<BinContent> = ok([])
 const { whole, news } = createNews()
 const sent: BinNews[] = []
 let lists = 0
+/** A reading that takes a while: what it brings is what is there at its end. */
+let slow: Promise<void> | null = null
 let hear: (news: BinNews) => void = () => undefined
 /** A message that gets lost on its way. */
 let lost = false
@@ -22,7 +24,7 @@ const change = (now: Outcome<BinContent>): void => {
   if (!lost) hear(structuredClone(sent.at(-1)!))
 }
 ;(globalThis as { window?: unknown }).window = {
-  rs: { bin: { list: async () => (lists++, structuredClone(whole(content))), onChange: (cb: typeof hear) => void (hear = cb), onProgress: () => undefined } }
+  rs: { bin: { list: async () => (lists++, slow && (await slow), structuredClone(whole(content))), onChange: (cb: typeof hear) => void (hear = cb), onProgress: () => undefined } }
 }
 const { listenToBin, reloadBin, useBin } = await import('../../src/renderer/features/quarantine/store')
 const settled = async (): Promise<void> => {
@@ -101,6 +103,24 @@ describe('a change of the quarantine', () => {
     await older
     await settled()
     expect(useBin.getState().items).toEqual(many(200))
+  })
+
+  it('a list that was read after a change, and not before it, comes to the page although the change was told first', async () => {
+    let end: () => void = () => undefined
+    slow = new Promise<void>((go) => (end = go))
+    const asked = reloadBin()
+    change(ok(many(40)))
+    change({ ok: false, error: 'Usługa nie odpowiada.' })
+    expect(useBin.getState()).toMatchObject({ items: many(40), error: 'Usługa nie odpowiada.' })
+    content = ok(many(30))
+    slow = null
+    end()
+    await asked
+    expect(useBin.getState()).toMatchObject({ items: many(30), error: null })
+    // And it is the one the next difference is about.
+    change(ok(many(29)))
+    expect(useBin.getState().items).toEqual(many(29))
+    expect(lists).toBe(1)
   })
 
   it('after an error the last content stays with its sentence, and the next one comes whole', () => {

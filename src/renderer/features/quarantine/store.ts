@@ -56,12 +56,17 @@ let round = 0
 export async function reloadBin(): Promise<Listed> {
   const mine = ++round
   let next: Listed
+  let newest = false
   try {
-    next = hold(await window.rs.bin.list())
+    const r = await window.rs.bin.list()
+    const before = held
+    next = hold(r)
+    newest = held !== before
   } catch (e) {
     next = { items: null, gaps: [], error: errorText(e) }
   }
-  if (mine === round) useBin.setState(shown(next))
+  // A change may have been told meanwhile. By its number this can be newer all the same, and then nobody tells of it again.
+  if (mine === round || newest) useBin.setState(shown(next))
   return next
 }
 

@@ -6,7 +6,7 @@ Szybsza kwarantanna, „Cofnij” i trwałe usuwanie, gdy małych plików są ty
 
 - Wiele małych plików odkładanych naraz dostaje jeden wspólny opis zamiast tysięcy osobnych.
 - Ekran „Kwarantanna” z tysiącami rzeczy odświeża tylko to, co się zmieniło.
-- Po aktualizacji Windows zapyta raz o zgodę na nową wersję pomocnika.
+- Po aktualizacji kliknij „Zaktualizuj pomocnika”: to on przyspiesza kwarantannę. Windows zapyta raz o zgodę.
 
 ## 1.2.0
 

@@ -8,8 +8,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **1.1.2–1.1.5:** opis i wykonawcy w `docs/archiwum/postep-1.1.5.md`. Do sprawdzenia u właściciela: O52, O62–O68.
 - **1.2.0:** PR 16, T770–T789, dowody w `docs/archiwum/gotowe-1.2.0.json`. Cztery pełne biegi padły na testach zależnych od maszyny (rodzaj dysku, zmiany Windowsa między dwoma
   skanami, „Przerwij” po stałym czasie), a jeden z czerwonych testów pokazał prawdziwy błąd: szybkie kliknięcia wielkości interfejsu. Do sprawdzenia u właściciela: O69.
-- **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T766, S.1, S.3), kontrakt rozdz. 2, 6, 7. Kod scalony, dwie rundy przeglądu za nami; zostały runda 3
-  (tylko poprawki), pomiar na Windows 11 (obraz wygasa 4.01, 00:16 UTC), pełny bieg i wydanie.
+- **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T766, S.1, S.3), kontrakt rozdz. 2, 6, 7. Kod scalony, trzy rundy przeglądu za nami; zostały
+  pomiar na Windows 11 (obraz wygasa 4.01, 00:16 UTC), pełny bieg i wydanie.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Przed etapem 1.2.0 i 1.3.0
@@ -100,6 +100,10 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 - **1.3.0, kwarantanna:** nieudane otwarcie grupy nie jest pamiętane w trakcie polecenia, więc 1000 próśb o rzeczy z grupy, której nie da się odczytać,
   trwa ok. 158 s pod blokadą (`QuarantineStore.cs`, `Group`); czekanie przy powrocie za zgodą nie skraca się po pierwszej rzeczy trzymanej przez
   inny program, bo `patience.Lost()` nie jest tam wołane (`QuarantineMover.cs`, `Untouched`).
+  Z trzeciej rundy: powrót za zgodą, przy którym raz nie dało się sprawdzić folderu docelowego, zabiera rzeczy z powrotem ze zmienionym USN, więc następna próba
+  mówi „ktoś miał dostęp” (w `Unsure` ponawiać jak w `There`, potem dopisać `DoubtOf`); spis uznać za uszkodzony dopiero po czwartej próbie (`Damaged`); „Da się
+  cofnąć?” przy grupie chwilowo nieczytelnej ma być „nie wiadomo”; test zabicia usługi między `TakeBack` a `Unsay`.
+  Długie odkładanie, które rusza w trakcie pełnego odczytu listy, kończy go zdaniem „nie wiadomo” do końca operacji (jak w 1.1.5 przy każdym wejściu).
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

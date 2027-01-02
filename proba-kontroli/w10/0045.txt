@@ -1,0 +1,20 @@
+> bez-zrzutu   [0.0 s]
+> ps $t=Get-Date; powershell -NoProfile -Command "(Get-Acl C:\rs).Sddl.Length"; "Get-Acl $(((Get-Date)-$t).TotalSeconds)"; $t=Get-Date; powershell -NoProfi …  [26.3 s]
+Get-Acl 0.3931576
+1
+pusty 0.1925703
+icacls 0.01362
+3040 01/02/2027 07:30:51 $ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object Text.UTF8Encoding $false
+(Get-Process -Id 7776).HandleCount
+exit 0
+9344 01/02/2027 07:30:53 
+rt False
+
+
+[błędy] Get-Acl : The 'Get-Acl' command was found in the module 'Microsoft.PowerShell.Security', but the module could not be lo
+aded. For more information, run 'Import-Module Microsoft.PowerShell.Security'.
+At line:1 char:2
++ (Get-Acl C:\rs).Sddl.Length
++  ~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-Acl:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CouldNotAutoloadMatchingModule

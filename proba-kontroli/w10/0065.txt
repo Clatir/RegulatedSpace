@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\dziel2.ps1') | Out-Null …  [0.3 s]
+1277
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\dziel2.ps1 2>&1 | Out-String -Width 200  [8.9 s]
+przywilej False, flagi 0, prawo 80000000, R+D: blad 32, wszystko: blad 32
+przywilej False, flagi 0, prawo 1, R+D: blad 32, wszystko: blad 32
+przywilej False, flagi 0, prawo 20081, R+D: blad 32, wszystko: blad 32
+przywilej False, flagi 0, prawo 2, R+D: blad 32, wszystko: blad 32
+przywilej False, flagi 2000000, prawo 80000000, R+D: blad 32, wszystko: blad 32
+przywilej False, flagi 2000000, prawo 1, R+D: blad 32, wszystko: blad 32
+przywilej False, flagi 2000000, prawo 20081, R+D: blad 32, wszystko: blad 32
+przywilej False, flagi 2000000, prawo 2, R+D: blad 32, wszystko: blad 32
+przywilej 17 : 0
+przywilej 18 : 0
+przywilej True, flagi 0, prawo 80000000, R+D: blad 32, wszystko: blad 32
+przywilej True, flagi 0, prawo 1, R+D: blad 32, wszystko: blad 32
+przywilej True, flagi 0, prawo 20081, R+D: blad 32, wszystko: blad 32
+przywilej True, flagi 0, prawo 2, R+D: blad 32, wszystko: blad 32
+przywilej True, flagi 2000000, prawo 80000000, R+D: otwarte, wszystko: otwarte
+przywilej True, flagi 2000000, prawo 1, R+D: otwarte, wszystko: otwarte
+przywilej True, flagi 2000000, prawo 20081, R+D: otwarte, wszystko: otwarte
+przywilej True, flagi 2000000, prawo 2, R+D: blad 32, wszystko: blad 32

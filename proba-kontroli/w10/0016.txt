@@ -1,0 +1,28 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-CimInstance Win32_Process | ? { $_.Name -match "node|python|powershell|rs-|icacls" } | select Name,CreationDate,CommandLine | ft -auto -wrap | Out …  [0.5 s]
+Name           CreationDate       CommandLine                                                                                                                                                                               
+----           ------------       -----------                                                                                                                                                                               
+python.exe     2.01.2027 07:08:16 "C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe" proba/maszyna_b.py w10 3                                                                                                       
+python.exe     2.01.2027 07:08:55 python  C:\rs\mutacje-win.py "bledzie dziennika" "konca zapisu"                                                                                                                           
+node.exe       2.01.2027 07:11:25 node node_modules\@playwright\test\cli.js test -c playwright.windows.config.ts tests/windows/quarantine-group.spec.ts -g "prawa otwarte drugi raz"                                        
+node.exe       2.01.2027 07:11:26 "C:\Program Files\nodejs\node.exe" C:\rs\narzedzia\node_modules\playwright\lib\worker\workerProcessEntry.js                                                                               
+rs-service.exe 2.01.2027 07:13:09 "C:\Program Files\RegulatedSpace Test\rs-service.exe"                                                                                                                                     
+powershell.exe 2.01.2027 07:15:29 powershell.exe -NoProfile -OutputFormat Text -NonInteractive -ExecutionPolicy Bypass -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuA
+                                  HQAaQBuAHUAZQAnADsAIAAkAEUAcgByAG8AcgBBAGMAdABpAG8AbgBQAHIAZQBmAGUAcgBlAG4AYwBlAD0AJwBTAHQAbwBwACcAOwAgAFsAQwBvAG4AcwBvAGwAZQBdADoAOgBPAHUAdABwAHUAdABFAG4AYwBvAGQAaQBuAGcAPQBOAGUAdwAtAE8
+                                  AYgBqAGUAYwB0ACAAVABlAHgAdAAuAFUAVABGADgARQBuAGMAbwBkAGkAbgBnACAAJABmAGEAbABzAGUACgAoAEcAZQB0AC0AQQBjAGwAIAAtAEwAaQB0AGUAcgBhAGwAUABhAHQAaAAgACcAVAA6AFwAJABSAGUAZwB1AGwAYQB0AGUAZABTAHAAY
+                                  QBjAGUALgBRAHUAYQByAGEAbgB0AGkAbgBlACAAVABlAHMAdABcAGUAZQAwAGYAOAAzAGMANABjADkAZABmADQANwBlADkAOQBkADMAMwA2ADIANQA0AGMANgBiADYAYwA3ADEAMAAnACkALgBTAGQAZABsAAoAZQB4AGkAdAAgADAA           
+powershell.exe 2.01.2027 07:15:36 powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ProgramData\proba-s.ps1                                                                                            
+
+
+
+
+sobota, 2 stycznia 2027 07:15:36
+
+Name         LastWriteTime     
+----         -------------     
+konta        2.01.2027 07:12:36
+miejsce      2.01.2027 07:09:01
+programy     2.01.2027 07:11:49
+diskpart.txt 2.01.2027 07:12:37
+migawka.cs   2.01.2027 07:09:24
+migawka.exe  2.01.2027 07:09:26

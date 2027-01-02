@@ -1,0 +1,46 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 4 tests using 1 worker
+
+PROBA Error: EBUSY: resource busy or locked, open 'T:\$RegulatedSpace.Quarantine Test\36b87301dc70412db8796de66f510000\stan.jsonl'
+PROBA "T:\$RegulatedSpace.Quarantine Test\36b87301dc70412db8796de66f510000\stan.jsonl" is opened by the following process(es):
+         PID  Image Path
+        5360  C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+
+  x  1 tests\windows\quarantine-group.spec.ts:749:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny (2.6s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A749%3A1 › spis grupy%2C którego nie da się teraz odczytać%2C to nie brak spisu%3A dziennik dostaje resztę wierszy%2C gdy spis jest wolny,line=762,col=42::  1) tests\windows\quarantine-group.spec.ts:749:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny %0A    Error: zostaje 0%0A%0A    expect(received).not.toEqual(expected) // deep equality%0A%0A    Expected: not []%0A%0A%0A      760 |     { const f = `${HOLD}\\${groupOf(ids[0]!)}\\stan.jsonl`; try { console.log('PROBA czyta', readFileSync(f, 'utf8').slice(0, 300)) } catch (e) { console.log('PROBA', String(e)) } console.log('PROBA', run('fsutil.exe', ['file', 'queryprocessesusing', f]).out) }%0A      761 |     await tidied()%0A    > 762 |     expect((await list()).gaps, why).not.toEqual([])%0A          |                                          ^%0A      763 |     for (const r of rest ? await restore(ids.slice(0, rest)) : []) expect(r, why).toMatchObject({ error: expect.stringContaining('spis rzeczy przeniesionych razem nie dał się teraz odczytać') })%0A      764 |     expect(told(ids), why).toEqual(before)%0A      765 |     await release()%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:762:42
+  ok 2 tests\windows\quarantine-group.spec.ts:775:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować (4.6s)
+q.put: w chwili przerwania na miejscu 499 z 1000
+q.restore: w chwili przerwania na miejscu 501 z 1000
+  ok 3 tests\windows\quarantine-group.spec.ts:1237:1 › usługa przerwana w środku partii 1000 rzeczy, tam i z powrotem: każda jest dokładnie raz, a dziennik zna wszystkie (7.1s)
+  ok 4 tests\windows\quarantine-group.spec.ts:1463:1 › rzecz z grupy zabrana i oddana dwa razy, gdy inny program trzyma ją otwartą, za każdym razem znika z listy i wraca na nią (1.8s)
+
+
+  1) tests\windows\quarantine-group.spec.ts:749:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny 
+
+    Error: zostaje 0
+
+    expect(received).not.toEqual(expected) // deep equality
+
+    Expected: not []
+
+
+      760 |     { const f = `${HOLD}\\${groupOf(ids[0]!)}\\stan.jsonl`; try { console.log('PROBA czyta', readFileSync(f, 'utf8').slice(0, 300)) } catch (e) { console.log('PROBA', String(e)) } console.log('PROBA', run('fsutil.exe', ['file', 'queryprocessesusing', f]).out) }
+      761 |     await tidied()
+    > 762 |     expect((await list()).gaps, why).not.toEqual([])
+          |                                          ^
+      763 |     for (const r of rest ? await restore(ids.slice(0, rest)) : []) expect(r, why).toMatchObject({ error: expect.stringContaining('spis rzeczy przeniesionych razem nie dał się teraz odczytać') })
+      764 |     expect(told(ids), why).toEqual(before)
+      765 |     await release()
+        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:762:42
+
+    Error Context: test-results\windows\windows-quarantine-group-s-cf434-wierszy-gdy-spis-jest-wolny\error-context.md
+
+    Error Context: test-results\windows\windows-quarantine-group-s-cf434-wierszy-gdy-spis-jest-wolny\error-context.md
+
+  1 failed
+    tests\windows\quarantine-group.spec.ts:749:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny 
+  3 passed (1.6m)
+::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:749:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny %0A  3 passed (1.6m)
+KONIEC 1

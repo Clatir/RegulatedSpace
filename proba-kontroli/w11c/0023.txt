@@ -1,0 +1,2 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\oproznienie.txt -Encoding UTF8 -EA 0 | Out-String -Width 900  [2.3 s]

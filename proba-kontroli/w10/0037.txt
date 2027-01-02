@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.3 s]
+WYKRYTA pamiec bez konca zapisu o prawach
+     x  1 tests\windows\quarantine-group.spec.ts:1347:1 › prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają (2.8m)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1347:1 › prawa otwarte drugi raz, gdy ktoś cały czas trzyma folder, też wracają
+     Error: T:\$RegulatedSpace.Quarantine Test\1beb5eb8799b42d38b17f8b42cb39ca8 1
+0 KONIEC

@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 8 tests using 1 worker
+
+  ok 1 tests\windows\quarantine-group.spec.ts:482:1 › powrót, którego dziennik nie przyjął, jest w nim później: grupa nie znika z ostatnią rzeczą, która wróciła po innych (7.3s)
+pozostałe na miejscu po 120 ms, trzymane dalej: 0
+  ok 2 tests\windows\quarantine-group.spec.ts:620:1 › rzeczy administratora, na które ktoś patrzy, nie zatrzymują powrotu pozostałych: te są na miejscu od razu (7.2s)
+  ok 3 tests\windows\quarantine-group.spec.ts:721:1 › jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno (11.3s)
+  x  4 tests\windows\quarantine-group.spec.ts:749:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny (2.4s)
+
+::error file=tests\windows\quarantine-group.spec.ts,title=tests\windows\quarantine-group.spec.ts%3A749%3A1 › spis grupy%2C którego nie da się teraz odczytać%2C to nie brak spisu%3A dziennik dostaje resztę wierszy%2C gdy spis jest wolny,line=761,col=42::  1) tests\windows\quarantine-group.spec.ts:749:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny %0A    Error: zostaje 0%0A%0A    expect(received).not.toEqual(expected) // deep equality%0A%0A    Expected: not []%0A%0A%0A      759 |     const release = await taken(`${HOLD}\\${groupOf(ids[0]!)}\\stan.jsonl`, 'None')%0A      760 |     await tidied()%0A    > 761 |     expect((await list()).gaps, why).not.toEqual([])%0A          |                                          ^%0A      762 |     for (const r of rest ? await restore(ids.slice(0, rest)) : []) expect(r, why).toMatchObject({ error: expect.stringContaining('spis rzeczy przeniesionych razem nie dał się teraz odczytać') })%0A      763 |     expect(told(ids), why).toEqual(before)%0A      764 |     await release()%0A        at C:\rs\kg\tests\windows\quarantine-group.spec.ts:761:42

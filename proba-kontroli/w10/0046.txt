@@ -1,0 +1,13 @@
+> bez-zrzutu   [0.0 s]
+> ps $env:PSModulePath="$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"; foreach($i in 1,2){ $t=Get-Da …  [48.9 s]
+161
+Get-Acl 23.4293465
+161
+Get-Acl 0.9543657
+130
+Get-Acl T 0.9773469
+C:\\Modules\az_15.6.1;C:\Users\packer\Documents\WindowsPowerShell\Modules;C:\Program Files\WindowsPowerShell\Modules;C:\Windows\system32\WindowsPowerShell\v1.0\Modules;C:\Program Files\Microsoft SQL Server\130\Tools\PowerShell\Modules\
+
+Name                              Length LastWriteTime     
+----                              ------ -------------     
+StartupProfileData-NonInteractive     64 2.01.2027 07:32:22

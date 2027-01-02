@@ -71,7 +71,7 @@ let dir: string
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-bin-zmiany-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-/** A service that remembers the last two lists, as the real one. `PAGE` things in a page. */
+/** A service that remembers the last two lists, as the real one; `old`: that of 1.1.5, which passes over `since`. `PAGE` things in a page. */
 const PAGE = 4
 function service(o: { old?: true; answer?: (args: Record<string, unknown>) => HelperReply | null } = {}) {
   const ok = (r: Record<string, unknown>): HelperReply => ({ re: 1, ok: true, ...r })
@@ -82,13 +82,13 @@ function service(o: { old?: true; answer?: (args: Record<string, unknown>) => He
     if (cmd === 'journal.list') return ok({ entries: [], total: 0 })
     if (cmd !== 'q.list') throw new Error(cmd)
     asked.push(args)
-    const version = o.old ? state.version : `${state.version}`.padStart(32, 'a')
+    const version = `${state.version}`.padStart(32, 'a')
     const was = told.find((t) => t.version === args.since)
     const ordinary = (): HelperReply => ok({ items: state.lying.slice(args.offset as number, (args.offset as number) + PAGE), total: state.lying.length, version, gaps: state.gaps })
     const own = o.answer?.(args)
     if (own) return own
-    if (!o.old && told[0]?.version !== version) told = [{ version: version as string, items: [...state.lying] }, ...told].slice(0, 2)
-    return was && !o.old ? ok({ ...differenceOf(was.items, state.lying), since: was.version, version, gaps: state.gaps }) : ordinary()
+    if (!o.old && told[0]?.version !== version) told = [{ version, items: [...state.lying] }, ...told].slice(0, 2)
+    return was ? ok({ ...differenceOf(was.items, state.lying), since: was.version, version, gaps: state.gaps }) : ordinary()
   }
   const b = createBin({ link: { service: answer, consent: async () => ok({}), agent: async (cmd) => ok(cmd === 'volumes' ? { volumes: [], silent: [] } : { items: [], total: 0, version: 1, gaps: [] }) }, books: createNetBooks({ journal: join(dir, 'j.json'), bins: join(dir, 'b.json'), purges: join(dir, 'p.json'), moves: join(dir, 'm.json'), log: () => undefined }), engine: { items: async () => [], bin: async () => undefined } as never, settings: () => ({ keep: [], problem: undefined }), awake: (w) => w(), log: () => undefined })
   return {
@@ -133,13 +133,16 @@ describe('a list that is known already', () => {
     expect(t.asked).toHaveLength(1)
   })
 
-  it('an older service, which knows no differences, is never asked for one', async () => {
+  it('an older service, which knows no differences, gives the first page, and the reading goes on from there', async () => {
     const t = service({ old: true })
     t.lie(Array.from({ length: 6 }, (_, n) => thing(n)))
-    await t.read()
-    t.lie([thing(40)])
-    expect((await t.read()).items).toEqual([thing(40)])
-    expect(t.asked).toEqual([{ offset: 0 }])
+    expect((await t.read()).items).toEqual(t.lying())
+    for (const things of [11, 9, 1]) {
+      t.lie(Array.from({ length: things }, (_, n) => thing(n + 20)))
+      expect((await t.read()).items, `${things}`).toEqual(t.lying())
+      // Nothing is read twice: that page is the first one.
+      expect(t.asked, `${things}`).toEqual([{ offset: 0, since: expect.any(String) as string }, ...[4, 8].filter((offset) => offset < things).map((offset) => ({ offset }))])
+    }
   })
 
   it('a difference that does not fit is not believed: everything is read once more', async () => {

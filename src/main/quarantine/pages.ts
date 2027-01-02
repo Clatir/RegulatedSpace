@@ -42,7 +42,8 @@ async function pages(ask: (offset: number) => Promise<HelperReply>, first?: Help
 
 /**
  * The list of the service, read whole once and from then on by what is different (`since`, docs/kontrakty.md 6). Whatever does not fit
- * is no reason to guess: then all of it is read once more. An older service gives its versions as numbers and is not asked.
+ * is no reason to guess: then all of it is read once more. An older service passes over `since` and gives the first page, and so does one
+ * that has forgotten that list: the reading goes on from there.
  */
 export function createKnown(ask: (args: { offset: number; since?: string }) => Promise<HelperReply>): () => Promise<Outcome<BinContent>> {
   let known: { version: string; items: QuarantineItem[] } | null = null

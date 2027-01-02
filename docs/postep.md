@@ -95,7 +95,7 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   Z trzeciej rundy: powrót za zgodą, przy którym raz nie dało się sprawdzić folderu docelowego, zabiera rzeczy z powrotem ze zmienionym USN, więc następna próba
   mówi „ktoś miał dostęp” (w `Unsure` ponawiać jak w `There`, potem dopisać `DoubtOf`); spis uznać za uszkodzony dopiero po czwartej próbie (`Damaged`); „Da się
   cofnąć?” przy grupie chwilowo nieczytelnej ma być „nie wiadomo”; test zabicia usługi między `TakeBack` a `Unsay`.
-  `journal.list` dwa razy czyta od nowa opisy wszystkich grup: przy 10 000 rzeczy 0,27 s zamiast 0,03 s (100 wierszy).
+  `journal.list` dwa razy czyta od nowa opisy wszystkich grup: przy 10 000 rzeczy 0,29 s zamiast 0,03 s (100 wierszy).
   Długie odkładanie, które rusza w trakcie pełnego odczytu listy, kończy go zdaniem „nie wiadomo” do końca operacji (jak w 1.1.5 przy każdym wejściu).
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.

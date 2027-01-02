@@ -10,7 +10,7 @@ Zmierzone na Windows 11 z Defenderem dla 10 000 małych plików, mediana z sześ
 - „Cofnij”: 13 s zamiast 74 s.
 - Opróżnienie kwarantanny: 10 s zamiast 56 s.
 - „Usuń trwale” razem z odłożeniem: 28 s zamiast 216 s.
-- Odłożenie jednej rzeczy, gdy w kwarantannie leży już 10 000: 0,6 s zamiast 7,7 s (trzy przebiegi). Ekran „Kwarantanna” odświeża tylko to, co się zmieniło.
+- Odłożenie jednej rzeczy, gdy w kwarantannie leży już 10 000: 0,6 s zamiast 6,3 s. Ekran „Kwarantanna” odświeża tylko to, co się zmieniło.
 - Dziennik przy 10 000 rzeczy otwiera się za to o około 0,2 s dłużej.
 
 Na wolniejszym albo zajętym komputerze czasy będą inne, a pojedyncze przebiegi różniły się nawet kilkukrotnie.

@@ -1,26 +1,26 @@
-2027-01-02T09:03:33.843Z INFO bilet 62567ba062a64c1c9b2f527afde8cbfd, rodzaj take
-2027-01-02T09:03:38.374Z INFO bilet 583ef06a1fc341288f1e09efe7947eb4, rodzaj back
-2027-01-02T09:03:45.138Z INFO bilet 02109806e1694ea3b39b3771687446db, rodzaj take
-2027-01-02T09:03:46.723Z INFO bilet 96fd957089d54eaab643bf74be56c0d6, rodzaj back
-2027-01-02T09:03:50.848Z INFO bilet d79e8e0a6ea6458eb6379fd263568a08, rodzaj take
-2027-01-02T09:03:56.613Z INFO bilet d1b5a65fe66a4b3688ce8122002494d9, rodzaj back
-2027-01-02T09:04:02.580Z INFO bilet 663eda663d2840b491d3385adf14a08f, rodzaj take
-2027-01-02T09:04:08.392Z INFO bilet 5878c4e516914059a456eb81fd10eea1, rodzaj take
-2027-01-02T09:04:47.942Z INFO bilet b7b3bca5503f44cf8d751de45773ecf7, rodzaj back
-2027-01-02T09:05:36.942Z ERROR nie usuwam 01812688f5ce48c8b5f1b005a6cb0001: zawartość zmieniła się od pytania o zgodę
-2027-01-02T09:05:36.944Z ERROR nie usuwam 01812688f5ce48c8b5f1b005a6cb0002: zawartość zmieniła się od pytania o zgodę
-2027-01-02T09:05:36.955Z ERROR nie usuwam 01812688f5ce48c8b5f1b005a6cb0003: zawartość zmieniła się od pytania o zgodę
-2027-01-02T09:05:36.955Z ERROR nie usuwam 01812688f5ce48c8b5f1b005a6cb0004: zawartość zmieniła się od pytania o zgodę
-2027-01-02T09:05:36.956Z ERROR nie usuwam 01812688f5ce48c8b5f1b005a6cb0005: zawartość zmieniła się od pytania o zgodę
-2027-01-02T09:05:36.956Z ERROR nie usuwam 01812688f5ce48c8b5f1b005a6cb0006: nie ma tego w kwarantannie
-2027-01-02T09:05:36.956Z ERROR nie usuwam 01812688f5ce48c8b5f1b005a6cb0007: nie ma tego w kwarantannie
-2027-01-02T09:05:38.785Z ERROR nie usuwam grupy 963218c96dff4768b29c7d7d17520000, rzeczy 21: opis rzeczy przeniesionych razem zmienił się od pytania o zgodę
-2027-01-02T09:05:39.296Z WARN grupa w kwarantannie 963218c96dff4768b29c7d7d17520000: obcy właściciel pliku stan.jsonl
-2027-01-02T09:05:39.298Z ERROR nie usuwam grupy 963218c96dff4768b29c7d7d17520000, rzeczy 21: spis rzeczy przeniesionych razem jest nieczytelny
-2027-01-02T09:05:40.978Z ERROR pełny dysk: brak miejsca z testu
-2027-01-02T09:05:40.980Z WARN zostają w kwarantannie, grupa 49c570e13a7144179e90b22ae3720000: Dysk T: jest całkiem pełny i nie ma na nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz.
-2027-01-02T09:05:42.437Z WARN zostało w kwarantannie: 49c570e13a7144179e90b22ae3720006: otwarcie: 0xC0000043
-2027-01-02T09:05:44.448Z WARN zostają w kwarantannie, grupa 7f0d05dc97cb4884a668701eea2c0000: inny program trzyma spis rzeczy przeniesionych razem
-2027-01-02T09:05:46.179Z ERROR nie usuwam grupy 21017026ecb248caadb5d0bc889e0000, rzeczy 12: odpowiedź zmieniona przez test
-2027-01-02T09:05:47.716Z ERROR dziennik po usuwaniu 5947b63ddeaa43d5acc3c97676610003: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantinePoints.Asked(String point)  |    at RegulatedSpace.QuarantinePurge.Tell(Thing x, QuarantineStore s, QuarantineTables tables)
-2027-01-02T09:05:50.730Z ERROR dziennik: odpowiedź zmieniona przez test
+2027-01-02T09:29:42.220Z INFO bilet ae1071d7c7894bcaa888d1d74374910b, rodzaj take
+2027-01-02T09:29:47.096Z INFO bilet 080d3c0d99744b2cb4665d3503531921, rodzaj back
+2027-01-02T09:29:54.409Z INFO bilet 402f06b87c8947b8bf2f05cfa666d762, rodzaj take
+2027-01-02T09:29:56.130Z INFO bilet 119863f7422f426a9bb4b8ad1a894444, rodzaj back
+2027-01-02T09:30:00.509Z INFO bilet 09ac09e761cc4aa0a7b4d63d1ba9f539, rodzaj take
+2027-01-02T09:30:06.626Z INFO bilet 270ab1caa2b74e3489e8575c52495197, rodzaj back
+2027-01-02T09:30:12.811Z INFO bilet f63e44f5333a45ab94b96eac4bc2efa7, rodzaj take
+2027-01-02T09:30:19.001Z INFO bilet 9fe217973b8541748d6a4e875632de90, rodzaj take
+2027-01-02T09:31:01.492Z INFO bilet 8fc1a65416694826b882a2bf72ac552c, rodzaj back
+2027-01-02T09:31:54.047Z ERROR nie usuwam f590fa0341164ee7946274b30cba0001: zawartość zmieniła się od pytania o zgodę
+2027-01-02T09:31:54.051Z ERROR nie usuwam f590fa0341164ee7946274b30cba0002: zawartość zmieniła się od pytania o zgodę
+2027-01-02T09:31:54.065Z ERROR nie usuwam f590fa0341164ee7946274b30cba0003: zawartość zmieniła się od pytania o zgodę
+2027-01-02T09:31:54.065Z ERROR nie usuwam f590fa0341164ee7946274b30cba0004: zawartość zmieniła się od pytania o zgodę
+2027-01-02T09:31:54.065Z ERROR nie usuwam f590fa0341164ee7946274b30cba0005: zawartość zmieniła się od pytania o zgodę
+2027-01-02T09:31:54.067Z ERROR nie usuwam f590fa0341164ee7946274b30cba0006: nie ma tego w kwarantannie
+2027-01-02T09:31:54.067Z ERROR nie usuwam f590fa0341164ee7946274b30cba0007: nie ma tego w kwarantannie
+2027-01-02T09:31:55.995Z ERROR nie usuwam grupy e75603951e484dc987e394178ef20000, rzeczy 21: opis rzeczy przeniesionych razem zmienił się od pytania o zgodę
+2027-01-02T09:31:56.589Z WARN grupa w kwarantannie e75603951e484dc987e394178ef20000: obcy właściciel pliku stan.jsonl
+2027-01-02T09:31:56.591Z ERROR nie usuwam grupy e75603951e484dc987e394178ef20000, rzeczy 21: spis rzeczy przeniesionych razem jest nieczytelny
+2027-01-02T09:31:58.313Z ERROR pełny dysk: brak miejsca z testu
+2027-01-02T09:31:58.315Z WARN zostają w kwarantannie, grupa 2b089fef7ae0482c8b2e9dac6a3b0000: Dysk T: jest całkiem pełny i nie ma na nim miejsca nawet na mały zapis, którego potrzebuje kwarantanna. Opróżnij Kosz tego dysku albo usuń z niego mały plik i spróbuj jeszcze raz.
+2027-01-02T09:31:59.900Z WARN zostało w kwarantannie: 2b089fef7ae0482c8b2e9dac6a3b0006: otwarcie: 0xC0000043
+2027-01-02T09:32:02.407Z WARN zostają w kwarantannie, grupa c691ca86c5c14d4e947fc7d1d3df0000: inny program trzyma spis rzeczy przeniesionych razem
+2027-01-02T09:32:04.415Z ERROR nie usuwam grupy 36f93719b2664a3cb8e2a3b95ed60000, rzeczy 12: odpowiedź zmieniona przez test
+2027-01-02T09:32:06.134Z ERROR dziennik po usuwaniu 681fa386f6ac4ab09d03e3aa6a920005: System.IO.IOException: odpowiedź zmieniona przez test  |    at RegulatedSpace.QuarantinePoints.Asked(String point)  |    at RegulatedSpace.QuarantinePurge.Tell(Thing x, QuarantineStore s, QuarantineTables tables)
+2027-01-02T09:32:09.597Z ERROR dziennik: odpowiedź zmieniona przez test

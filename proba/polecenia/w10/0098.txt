@@ -1,0 +1,5 @@
+bez-zrzutu
+ps <<XX
+cd C:\rs\kg; git status --short | Out-String; Select-String -Path helper\src\Common\DiskLog.cs -Pattern "invalidParameter" | Out-String -Width 200
+gci -Recurse helper\src -Filter *.cs | % { $t=[IO.File]::ReadAllText($_.FullName).Replace("`r`n","`n"); $h=[BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($t))).Replace('-','').ToLower(); $h + ' ' + $_.FullName.Substring(10).Replace('\','/') }
+XX

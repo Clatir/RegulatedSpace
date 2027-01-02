@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | sls "WYKR|KONIEC|!!|^ +x|^ +ok|Error:" | Out-String -Width 400  [0.4 s]
+WYKRYTA A rzecz, ktora wrocila, lezy w zepsutej grupie
+     x  1 tests\windows\quarantine-group.spec.ts:822:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować (2.3s)
+     Error: expect(received).toMatchObject(expected)
+WYKRYTA B dysk zepsutej grupy nie jest podlaczony
+     x  1 tests\windows\quarantine-group.spec.ts:822:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować (2.2s)
+     Error: expect(received).not.toHaveProperty(path)
+WYKRYTA C 1117 to zajety spis
+     x  1 tests\windows\quarantine-group.spec.ts:810:1 › zły sektor pod spisem grupy nie odbiera drogi powrotu: inaczej niż zajęty, ten spis nie wróci (5.5s)
+     Error: 1117

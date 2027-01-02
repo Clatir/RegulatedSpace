@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\ab.jsonl -Encoding UTF8 -EA 0 | Out-String -Width 8000; "STAN " + (Get-Content C:\rs\ab.txt -Encoding UTF8 -Tail 1 -EA 0).Substring(0,40)
+XX

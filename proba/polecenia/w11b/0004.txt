@@ -1,0 +1,15 @@
+bez-zrzutu
+limit 900
+ps <<XX
+$ErrorActionPreference='Continue'; for($i=0;$i -lt 120 -and -not (Select-String -Path C:\rs\proba.txt -Pattern '^KONIEC' -Quiet -EA 0);$i++){Start-Sleep 5}; "czekalem na probe: $($i*5) s"; Get-Content C:\rs\proba.txt -Tail 1; cd C:\rs\kg; git fetch -q origin claude/w-szybko-kwarantanna 2>&1 | Out-String; git checkout -q --detach 95397aa4 2>&1 | Out-String; git log --oneline -1; node scripts/build-helper.mjs 2>&1 | Select-Object -Last 4 | Out-String
+icacls C:\rs\kg /grant '*S-1-5-32-545:(OI)(CI)M' /T /Q | Out-Null
+foreach($b in 'b114','b120','kg'){ & "C:\rs\$b\build\helper\rs-setup.exe" remove 2>&1 | Out-String }
+"sluzby: $((Get-Service *regulated*,rs-* -ErrorAction SilentlyContinue | % Name) -join ', ') | tamper/defender: $((Get-MpComputerStatus).RealTimeProtectionEnabled)"
+XX
+ps <<XX
+New-Item -ItemType Directory -Force (Split-Path 'C:\rs\ab.ps1') | Out-Null
+$m=New-Object IO.MemoryStream(,[Convert]::FromBase64String('H4sICPCuOGsCA2FiLnBzMQCVU9Fu00AQfM9XjFLDxWBHSaESamWgKilCoLYS7VOSonO8aa517szduWlaKvE1fBhfwtoOkNI+0CgPd7tzs7sz6w3ItFu4PoaxNaXOHLbGfNbo9/hXHdNS5RwWRb//MtnbHlk3Svk4quOjGeUFWXByK/n5/QfObFnI6pRUBKIiKHI5IfDLE0f8+KhMczVhmjitsqb0aFi5EX/lx60NHEgU9prmSuptHGAu8+VkhiJXF2aBTmZwsZBWai+1XkbIlfMywp6ZanUewRTWXGtF/I/QPnGlhrcLmVMbCTJbnimq2TnvahSeo2SUoomiMEJhPM1xTpmWYNjkukIvuY3FWllF3VbBl3lnqLQfB412yVbUXHU9fS8aOm+VPhsHjYiJEH9DtSyJeEiXNRTLU2P+6LOe0/mSKcNWMLDW2N2JV0YfWZqSJV1zG+2VLknsICB9uX2QBHp1PPq0uzdImiZWocOT46Sqh9hS45kYVRUDEYnuueNqohWkyWqW7mf2w3cERIhveIMbBF9w22qzF9Yj6LwnH7+TnhDvGzuXHi6EZZGWWIkVQSPQEVZ8bWY5LH28r3JC08ZAT0zGk6L001ctNe3UEyPW3Fntjwhv8BTaZLRaoZTnnr3ozs/d7ypwvD053qbYfP20f7/GblGQzv6pxXNs4HhGyKXzMFzPTOH5PlWWA0U14VwukRI0LXj9/UzqNcDaC0cTo7MIkoswxuQZw1cfTWbIcfceXl5QjW5k56eyIe6uTU1fIaqBg6qppBOkw6BTZVdzPsFmeBP3byl3dNO7DcdrNp4OT5Pxs4R9FIhd5RtEIsJhb7zD+rVrxmrxHPmy6NIVfyqW5uaSHinaXYtq5e9ZVFCu5eYdix5tTvvj4cGHwd7DW9b+T57WL6juaoj7BAAA')); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $f=[IO.File]::Create('C:\rs\ab.ps1'); $g.CopyTo($f); $f.Close(); (Get-Item 'C:\rs\ab.ps1').Length
+XX
+psu! <<XX
+Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File C:\rs\ab.ps1 -rounds 2 -n 10000 -out C:\rs\ab.txt -builds `"p114=C:\rs\b114\build\helper p120=C:\rs\b120\build\helper grupa=C:\rs\kg\build\helper=1000`"" -WindowStyle Hidden; 'ruszylo'
+XX

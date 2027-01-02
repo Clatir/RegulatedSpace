@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps $c="@echo off`r`nchcp 65001 >nul`r`ncd /d C:\rs\kg`r`nset CI=1`r`nset GITHUB_STEP_SUMMARY=`r`npython C:\rs\mutacje-win.py ""bledzie dziennika"" ""konc …  [0.3 s]
+SUCCESS: The scheduled task "rs-testy-kg" has successfully been created.
+
+SUCCESS: Attempted to run the scheduled task "rs-testy-kg".

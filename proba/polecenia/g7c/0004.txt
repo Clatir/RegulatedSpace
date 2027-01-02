@@ -1,0 +1,12 @@
+bez-zrzutu
+limit 400
+ps <<X
+$t = Get-Date; while (-not ((Get-Content C:\g\gen.txt -Raw -ea 0) -match 'KONIEC') -and ((Get-Date) - $t).TotalSeconds -lt 390) { Start-Sleep 1 }
+Get-Content C:\g\gen.txt
+X
+host <<Y
+tc qdisc add dev lo root handle 1: htb default 10 && tc class add dev lo parent 1: classid 1:10 htb rate 20gbit && tc class add dev lo parent 1: classid 1:1 htb rate 40mbit burst 128k && tc class add dev lo parent 1: classid 1:2 htb rate 40mbit burst 128k && tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip dport 445 0xffff flowid 1:1 && tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip sport 445 0xffff flowid 1:2 && echo wolno
+Y
+psu <<X
+cd C:\g; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/d /c node przerwij.mjs 5 D:\g-dane\srednie-40 \\nas\dane\g\cel 2000 12000 f=C:\rs\f\build\helper d6=C:\rs\d6\build\helper > C:\g\p1.txt 2>&1 & echo KONIEC >> C:\g\p1.txt'
+X

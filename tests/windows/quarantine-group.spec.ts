@@ -175,9 +175,9 @@ function files(dir: string, count: number, text = 'plik', folders = 1): string[]
   }
   return all
 }
-/** Another program opens this file and lets others do only what `share` says, until the returned function is called. */
-async function taken(path: string, share: 'None' | 'Read'): Promise<() => Promise<void>> {
-  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${path}', 'Open', 'Read', '${share}'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+/** Another program opens this file and lets nobody write to it or take it away, until the returned function is called. */
+async function taken(path: string): Promise<() => Promise<void>> {
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'; $s = [IO.File]::Open('${path}', 'Open', 'Read', 'Read'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
   const over = new Promise<void>((go) => hold.once('exit', () => go()))
   await Promise.race([new Promise((go) => hold.stdout.once('data', go)), over.then(() => Promise.reject(new Error(`nie dało się otworzyć: ${path}`)))])
   return async () => {
@@ -481,7 +481,7 @@ test('pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w por�
 
 test('powrót, którego dziennik nie przyjął, jest w nim później: grupa nie znika z ostatnią rzeczą, która wróciła po innych', async () => {
   const paths = files(fresh('Bez wierszy powrotu'), 20), ids = await put(paths)
-  const release = await taken(itemOf(ids[7]!), 'Read')
+  const release = await taken(itemOf(ids[7]!))
   // The line of the first fails, and then the service waits before the one in use, which goes alone once it is free.
   writeFileSync(POINT, JSON.stringify({ fail: 'journal.restored', passes: 0, pause: 'group.back.done', ms: 4000 }))
   const asked = restore(ids)
@@ -756,13 +756,16 @@ test('spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dzien
     // The journal gets its lines a few at a time, so it knows of some of them only.
     const before = told(ids)
     expect(before.filter((w) => w.includes('usuniecie')).length, why).toBeLessThan(12)
-    const release = await taken(`${HOLD}\\${groupOf(ids[0]!)}\\stan.jsonl`, 'None')
+    // No try has an answer. That another program holds the file is not enough for it: Windows lets a service with its rights read all the same.
+    writeFileSync(POINT, JSON.stringify({ fail: 'group.list', passes: 0, times: 1000 }))
     await tidied()
     expect((await list()).gaps, why).not.toEqual([])
     for (const r of rest ? await restore(ids.slice(0, rest)) : []) expect(r, why).toMatchObject({ error: expect.stringContaining('spis rzeczy przeniesionych razem nie dał się teraz odczytać') })
     expect(told(ids), why).toEqual(before)
-    await release()
+    // The fourth try has one.
+    writeFileSync(POINT, JSON.stringify({ fail: 'group.list', passes: 0, times: 3 }))
     await tidied()
+    rmSync(POINT)
     expect(told(gone), why).toEqual(gone.map(() => ['przeniesienie', 'usuniecie']))
     expect((await list()).items.map((i) => i.path).sort(), why).toEqual(paths.slice(0, rest))
     await back(ids.slice(0, rest))
@@ -792,7 +795,7 @@ test('bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program 
   for (const [i, n] of ['meta.json', 'meta.kopia.json'].entries()) writeFileSync(`${entry}\\${n}`, kept[i]!)
   // The same when somebody else owns the folder of all of them.
   const owned = (sid: string): string => ps(`icacls '${entry}' /setowner '*${sid}' | Out-Null`)
-  owned('S-1-5-32-544')
+  owned(owner.sid)
   await unusable()
   owned('S-1-5-18')
   await back(ids)
@@ -1009,7 +1012,7 @@ test('zajęty spis jednej grupy zatrzymuje tylko ją: druga z tej samej zgody zn
   const dir = fresh('Spis zajęty'), paths = files(dir, 12)
   const ids = await put(paths), others = await put(files(fresh('Spis wolny'), 12, 'obok'))
   const t = await ticket([...ids, ...others])
-  const release = await taken(`${HOLD}\\${groupOf(ids[0]!)}\\stan.jsonl`, 'Read')
+  const release = await taken(`${HOLD}\\${groupOf(ids[0]!)}\\stan.jsonl`)
   expect(purge(t)).toBe(51)
   await release()
   const end = await purging(t)
@@ -1233,6 +1236,23 @@ for (const what of ['q.put', 'q.restore'] as const)
     expect(points).toBeGreaterThanOrEqual(10)
   })
 
+test('usługa przerwana w środku partii 1000 rzeczy, tam i z powrotem: każda jest dokładnie raz, a dziennik zna wszystkie', async () => {
+  for (const [what, point] of [['q.put', 'group.half'], ['q.restore', 'group.back.half']] as const) {
+    const paths = files(fresh('Tysiąc naraz'), 1000, `${what === 'q.put' ? 'tam' : 'z powrotem'}`, 10)
+    const ids = what === 'q.restore' ? await put(paths) : []
+    const items = ids.length ? [] : await wishes(paths)
+    writeFileSync(POINT, JSON.stringify({ crash: point }))
+    await expect(pipe.ask(what, ids.length ? { ids } : { items, reason: 'x', keep: [] }, LONG), what).rejects.toThrow()
+    // More than the eight of things with an entry of their own, and not all of them (D60).
+    const there = paths.filter((p) => existsSync(p)).length
+    console.log(`${what}: w chwili przerwania na miejscu ${there} z 1000`)
+    expect(there, what).toBeGreaterThan(8)
+    expect(there, what).toBeLessThan(992)
+    await whole(paths, what)
+    if (ids.length) expect(told(ids), what).toEqual(ids.map(() => ['przeniesienie', 'przywrocenie']))
+  }
+})
+
 test('usługa zabita w losowej chwili 50 razy, z grupą i osobnymi rzeczami naraz: każdy plik jest dokładnie raz', async () => {
   test.setTimeout(30 * 60_000)
   const seed = Number(process.env.RS_SEED ?? Date.now() % 1_000_000_000)
@@ -1439,6 +1459,30 @@ test('same różnice, bez pełnego odczytu po drodze, prowadzą do tej samej lis
   await mine.since()
   await mine.right(`ziarno ${seed}, koniec`)
   await back([...mine.items.keys()])
+  await nothing()
+})
+
+test('rzecz z grupy zabrana i oddana dwa razy, gdy inny program trzyma ją otwartą, za każdym razem znika z listy i wraca na nią', async () => {
+  const ids = await put(files(fresh('Trzymana rzecz'), 12)), item = itemOf(ids[5]!), away = `${fresh('Na boku')}\\piąta`
+  const mine = new Mine()
+  await mine.full()
+  const fd = openSync(item, 'r')
+  try {
+    // Without a full reading in between: that would not need to be told of anything.
+    for (const n of [1, 2]) {
+      renameSync(item, away)
+      expect(await mine.since(), `zabrana ${n}`).toMatchObject({ gone: 1, changed: 0 })
+      expect(mine.items.has(ids[5]!)).toBe(false)
+      renameSync(away, item)
+      expect(await mine.since(), `oddana ${n}`).toMatchObject({ gone: 0, changed: 1 })
+      expect(mine.items.has(ids[5]!)).toBe(true)
+    }
+  } finally {
+    closeSync(fd)
+  }
+  await mine.since()
+  await mine.right('po wszystkim')
+  await back(ids)
   await nothing()
 })
 

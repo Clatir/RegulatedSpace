@@ -159,13 +159,13 @@ namespace RegulatedSpace
         {
             try
             {
+                if (name == QuarantineGroupLog.File) QuarantinePoints.Asked("group.list");
                 if (!locked) return QuarantineFile.Read(Folder, name, most);
                 bool quiet;
                 byte[] b = QuarantineFile.Read(Folder, name, most, out quiet);
                 Quiet &= quiet;
                 return b;
             }
-            catch (QuarantineFileHeld e) { trouble = new Win32Exception(InUse, e.Message); }
             catch (Win32Exception e) { trouble = e; }
             catch (IOException e) { trouble = new Win32Exception(System.Runtime.InteropServices.Marshal.GetHRForException(e) & 0xFFFF, e.Message); }
             Log.Warn("grupa w kwarantannie " + Id + ": " + name + ": " + trouble.Message);

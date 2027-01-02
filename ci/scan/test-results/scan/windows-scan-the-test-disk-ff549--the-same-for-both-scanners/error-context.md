@@ -6,25 +6,19 @@
 
 # Test info
 
-- Name: windows\scan.spec.ts >> the test disk with clusters of 4096 B is the same for both scanners
+- Name: windows\scan.spec.ts >> the test disk with clusters of 65536 B is the same for both scanners
 - Location: tests\windows\scan.spec.ts:148:3
 
 # Error details
 
 ```
-Error: \System Volume Information\EDP\Recovery
-    główny skaner: 0 B, długość 0, nazwa główna
-    drugi skaner:  nie ma
-\System Volume Information\EDP
-    główny skaner: 0 B, długość 0, nazwa główna
-    drugi skaner:  nie ma
-folder \System Volume Information\EDP\Recovery
-    główny skaner: 0 B, plików 0
-    drugi skaner:  nie ma
-folder \System Volume Information\EDP
-    główny skaner: 0 B, plików 0
-    drugi skaner:  nie ma
-Różnice: 4, błędy formatu: 0
+Error: konto „usn”
+    główny skaner: 2621440 B
+    drugi skaner:  3670016 B
+zajęte według mapy
+    główny skaner: 408354816 B
+    drugi skaner:  409403392 B
+Różnice: 2, błędy formatu: 0
 
 
 expect(received).toBe(expected) // Object.is equality
@@ -137,7 +131,7 @@ Received: 1
   158 |       writeFileSync(json, JSON.stringify(second))
   159 |       const same = run('python', [resolve('tests/ntfs/drugi/porownaj.py'), result, json])
 > 160 |       expect(same.code, same.out).toBe(0)
-      |                                   ^ Error: \System Volume Information\EDP\Recovery
+      |                                   ^ Error: konto „usn”
   161 |       say(same.out.trim())
   162 |       // Not „≤ 0,1 %”: nothing writes to this disk, so not a byte may be left.
   163 |       expect(view.summary().balance).toMatchObject({ unexplained: 0, complete: true })

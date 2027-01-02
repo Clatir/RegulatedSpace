@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> psu mkdir C:\g -Force | Out-Null …  [12.3 s]
+Nowe połączenia zostaną zapamiętane.
+
+
+Stan       Lokalny     Zdalny                    Sieć
+
+-------------------------------------------------------------------------------
+OK           N:        \\nas\dane                Microsoft Windows Network
+Polecenie zostało wykonane pomyślnie.

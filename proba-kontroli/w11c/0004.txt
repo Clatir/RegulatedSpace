@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\ab.txt,C:\rs\proba.txt -Encoding UTF8 -EA 0 | % { $_.Substring(0,[Math]::Min(300,$_.Length)) } | select -Last 8 | Out-String -Width 400  [10.5 s]
+
+    at file:///C:/rs/pelna2.mjs:150:77
+    at ModuleJobSync.run (node:internal/modules/esm/module_job:679:46)
+    at node:internal/modules/run_main:199:19
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.15.1
+KONIEC 2027-01-02T08:59:36

@@ -1,0 +1,10 @@
+> bez-zrzutu   [0.0 s]
+> ps schtasks /end /tn rs-testy-kg | Out-String …  [3.5 s]
+SUCCESS: The scheduled task "rs-testy-kg" has been terminated successfully.
+
+node 6104
+node 2000
+[SC] DeleteService SUCCESS
+
+False
+False

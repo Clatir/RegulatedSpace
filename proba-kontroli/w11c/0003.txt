@@ -1,0 +1,22 @@
+> bez-zrzutu   [0.0 s]
+> limit 900  [0.0 s]
+> ps $ErrorActionPreference='Continue'; cd C:\rs\kg; git fetch -q origin claude/w-szybko-kwarantanna 2>&1 | Out-String; git checkout -q --detach 95397aa4 2 …  [13.1 s]
+
+
+95397aa4 Test dziennika, który zgubił początek: wariant bez zmian sprawdza, że dziennik jest pusty
+rs-service.exe 1.3.0: zbudowany, 162 plików
+rs-admin.exe 1.3.0: zbudowany, 105 plików
+rs-agent.exe 1.3.0: zbudowany, 182 plików
+rs-setup.exe 1.3.0: zbudowany, 102 plików
+
+{"code":0,"text":"Gotowe.","version":"1.1.4"}
+
+{"code":0,"text":"Gotowe.","version":"1.2.0"}
+
+{"code":0,"text":"Gotowe.","version":"1.3.0"}
+
+sluzby:  | tamper/defender: True
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\ab.ps1') | Out-Null …  [2.0 s]
+1275
+> psu! Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File C:\rs\ab.ps1 -rounds 2 -n 10000 -out C:\rs\ab.txt -builds `"p114=C:\r …  [6.5 s]
+ruszylo

@@ -1,0 +1,31 @@
+> bez-zrzutu   [0.0 s]
+> ps $c=(Get-Counter "\Processor(_Total)\% Processor Time" -SampleInterval 2 -MaxSamples 2).CounterSamples | % CookedValue; "cpu $c"; Get-Process | sort CP …  [6.2 s]
+cpu 59.1953549032526 57.0964890787069
+
+Name               Id       CPU StartTime         
+----               --       --- ---------         
+WindowsTerminal 10152 33,640625 2.01.2027 07:07:11
+svchost          5768 21,765625 2.01.2027 07:06:11
+System              4 16,984375 2.01.2027 07:05:34
+explorer          944         9 2.01.2027 07:06:25
+MsMpEng          5976   6,84375 2.01.2027 07:16:13
+svchost          6300   5,46875 2.01.2027 07:06:00
+services          956  4,859375 2.01.2027 07:05:43
+Registry          132  4,671875 2.01.2027 07:05:32
+
+
+
+1
+start powershell 0.2425085
+
+Name    Length LastWriteTime     
+----    ------ -------------     
+mut.txt    424 2.01.2027 07:11:24
+
+
+
+
+sobota, 2 stycznia 2027 07:17:07
+     1 failed
+     ::notice title=ðŸŽ­ Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:1397:1 â€º gdy dziennik zmian dysku zgubiÅ‚ poczÄ…tek, czytane jest wszystko
+     Error: expect(received).toMatchObject(expected)

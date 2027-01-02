@@ -762,10 +762,11 @@ test('spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dzien
     expect((await list()).gaps, why).not.toEqual([])
     for (const r of rest ? await restore(ids.slice(0, rest)) : []) expect(r, why).toMatchObject({ error: expect.stringContaining('spis rzeczy przeniesionych razem nie dał się teraz odczytać') })
     expect(told(ids), why).toEqual(before)
-    // The fourth try has one.
-    writeFileSync(POINT, JSON.stringify({ fail: 'group.list', passes: 0, times: 3 }))
+    // The fourth try has one. The request reads the list once itself, and the next look at the quarantine is the one that writes the lines.
+    writeFileSync(POINT, JSON.stringify({ fail: 'group.list', passes: 1, times: 3 }))
     await tidied()
     rmSync(POINT)
+    expect((await list()).gaps, why).toEqual([])
     expect(told(gone), why).toEqual(gone.map(() => ['przeniesienie', 'usuniecie']))
     expect((await list()).items.map((i) => i.path).sort(), why).toEqual(paths.slice(0, rest))
     await back(ids.slice(0, rest))
@@ -1082,7 +1083,8 @@ test('po przerwanym rs-admin dziennik mówi, ile było w rzeczy, gdy znikała, a
   writeFileSync(POINT, JSON.stringify({ crash: 'purge.journal' }))
   expect(purge(t)).toBe(99)
   rmSync(POINT)
-  expect(told(ids)[0]).toEqual(['przeniesienie', 'usuniecie'])
+  // Eight at once write them, so any of the first eight may be the one that got through.
+  expect(told(ids.slice(0, 8)).flat()).toContain('usuniecie')
   expect(told([ids[grown]!, ids[named]!])).toEqual([['przeniesienie'], ['przeniesienie']])
   await tidied()
   const gone = (await journal()).filter((e) => e.what === 'usuniecie' && ids.includes(e.item!))

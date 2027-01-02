@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\kg\wyniki\grupa-0-service.log -Encoding UTF8 -Tail 22 | Out-String -Width 230; "ADMIN"; Get-Content C:\rs\kg\wyniki\grupa-0-admin.log -Encoding UTF8 -Tail 4 | Out-String -Width 230; "1:"; Get-Content C:\rs\kg\wyniki\grupa-1-service.log -Encoding UTF8 -Tail 5 | Out-String -Width 230
+XX

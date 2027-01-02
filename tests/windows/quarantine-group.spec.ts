@@ -1491,7 +1491,13 @@ test('same różnice, bez pełnego odczytu po drodze, prowadzą do tej samej lis
   const dir = fresh('Różnice'), aside = fresh('Na boku')
   const mine = new Mine()
   await mine.full()
-  const away: [string, string][] = []
+  let away: [string, string][] = []
+  /** The place of a thing goes with the last one that lies in it; then there is nowhere to put this one back. */
+  const home = (): void => {
+    for (const [from, to] of away) if (existsSync(dirname(to))) renameSync(from, to)
+    away = []
+  }
+  console.log(`ziarno ${seed}`)
   for (let n = 0; n < 60; n++) {
     const ids = [...mine.items.keys()], some = ids.length ? ids[random(ids.length)]! : ''
     const what = ids.length < 20 ? 0 : random(7)
@@ -1503,11 +1509,11 @@ test('same różnice, bez pełnego odczytu po drodze, prowadzą do tej samej lis
     else if (what === 5) {
       away.push([`${aside}\\${n}`, itemOf(some)])
       renameSync(itemOf(some), away.at(-1)![0])
-    } else for (const [from, to] of away.splice(0)) renameSync(from, to)
+    } else home()
     await mine.since()
     if (n % 6 === 5) await mine.right(`ziarno ${seed}, krok ${n}, ${what}`)
   }
-  for (const [from, to] of away) renameSync(from, to)
+  home()
   await mine.since()
   await mine.right(`ziarno ${seed}, koniec`)
   await back([...mine.items.keys()])

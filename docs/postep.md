@@ -92,6 +92,8 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   RegulatedSpace po „Nie” w oknie zgody: wiersz kolejki jest prawdziwy, ale „Sprawdź foldery” odpowiada błędem; dysk sieciowy: gdy inny komputer przywróci
   rzecz w chwili trwałego usuwania, a pomocnik padnie bez odpowiedzi, Dziennik mówi „usunięto”, choć rzecz wróciła na miejsce (`settle` w `net.ts`); serwer, który straci prąd w chwili próby przed
   przeniesieniem pliku od 4 GB, może zachować w folderze próbnym plik `f` tej wielkości (ścieżka idzie do logu).
+- **1.2.0, przenoszenie:** przycięcie końcówki kopii kończy się odmową, gdy ktoś (antywirus) ma plik zmapowany (1224); gdy zabraknie pamięci na kawałki,
+  całość się przerywa zamiast iść dalej z mniejszą liczbą plików; zamknięcie pliku próbnego na serwerze ma 120 s zamiast 600 s.
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

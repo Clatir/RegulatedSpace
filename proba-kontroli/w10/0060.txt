@@ -1,0 +1,12 @@
+> bez-zrzutu   [0.0 s]
+> ps New-Item -ItemType Directory -Force (Split-Path 'C:\rs\dziel.ps1') | Out-Null …  [0.3 s]
+543
+> ps powershell -NoProfile -ExecutionPolicy Bypass -File C:\rs\dziel.ps1 2>&1 | Out-String -Width 200  [13.1 s]
+None : Read/ReadWrite, Delete 80070020
+None : Read/Read 80070020
+None : Write/ReadWrite, Delete 80070020
+None : Write/Read 80070020
+Read : Read/ReadWrite, Delete otwarte
+Read : Read/Read otwarte
+Read : Write/ReadWrite, Delete 80070020
+Read : Write/Read 80070020

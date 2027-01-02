@@ -1,0 +1,7 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\mut.txt -Encoding UTF8 | Out-String -Width 400  [0.3 s]
+WYKRYTA A rzecz, ktora wrocila, lezy w zepsutej grupie
+     x  1 tests\windows\quarantine-group.spec.ts:822:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować (2.3s)
+     1 failed
+     ::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests\windows\quarantine-group.spec.ts:822:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie d
+     Error: expect(received).toMatchObject(expected)

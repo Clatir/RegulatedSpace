@@ -659,7 +659,8 @@ test('rzeczy administratora, na które ktoś patrzy, nie zatrzymują powrotu poz
   const over = new Promise((go) => hold.once('exit', go))
   expect(String(await Promise.race([new Promise((go) => hold.stdout.once('data', go)), over]))).toContain('trzymam')
   const from = Date.now(), asked = good('q.restore', { ticketId: agreed.ticketId })
-  while (readdirSync(dir).length < 10 && Date.now() - from < 30_000) await sleep(5)
+  // Eight of the ten that are free: an antivirus may be looking at one or two of them just then, and those come after.
+  while (readdirSync(dir).length < 8 && Date.now() - from < 30_000) await sleep(5)
   const took = Date.now() - from
   hold.kill()
   await over

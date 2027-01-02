@@ -1,0 +1,8 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+[błędy] Get-Content : Cannot find path 'C:\rs\kg-test.txt' because it does not exist.
+At C:\ProgramData\proba-s.ps1:2 char:1
++ Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\rs\kg-test.txt:String) [Get-Content], ItemNotFoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand

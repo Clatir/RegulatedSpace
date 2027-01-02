@@ -96,6 +96,9 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   całość się przerywa zamiast iść dalej z mniejszą liczbą plików; zamknięcie pliku próbnego na serwerze ma 120 s zamiast 600 s.
   Na łączu ok. 1 MB/s „Przerwij” czasem zostawia resztkę (w modelu 1–2 na 8, w 1.1.5 zero): `second` w `MoveCrew.cs` skacze, bo pliki kończą się
   razem; zaczynać od 2 MB i brać mniejszą z dwóch ostatnich sekund.
+- **1.3.0, kwarantanna:** nieudane otwarcie grupy nie jest pamiętane w trakcie polecenia, więc 1000 próśb o rzeczy z grupy, której nie da się odczytać,
+  trwa ok. 158 s pod blokadą (`QuarantineStore.cs`, `Group`); czekanie przy powrocie za zgodą nie skraca się po pierwszej rzeczy trzymanej przez
+  inny program, bo `patience.Lost()` nie jest tam wołane (`QuarantineMover.cs`, `Untouched`).
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

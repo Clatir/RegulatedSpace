@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { createNews } from '@shared/binNews'
 import { PICK_DAYS } from '@shared/catalog'
 import { CH, type Channel } from '@shared/channels'
 import { MOST_PICKED } from '@shared/clean'
@@ -27,7 +28,8 @@ const ProgramId = z.string().min(1).max(1024)
 
 export function registerBin(d: BinIpcDeps): void {
   const { bin, programs, clean, files } = d
-  d.handle(CH.binList, z.tuple([]), () => bin.list())
+  const { whole, news } = createNews()
+  d.handle(CH.binList, z.tuple([]), async () => whole(await bin.list()))
   d.handle(CH.binPut, z.tuple([ScanId, Nodes]), (id, nodes) => bin.put(id, nodes))
   d.handle(CH.binPutMeasured, z.tuple([Measured, z.string().min(1).max(200)]), (items, reason) => bin.putMeasured(items, reason))
   d.handle(CH.binRestore, z.tuple([Ids, z.array(z.string().max(32767).nullable()).max(200_000).optional()]), (ids, expect) => bin.restore(ids, expect))
@@ -63,6 +65,6 @@ export function registerBin(d: BinIpcDeps): void {
   programs.onQueue((rows) => d.send(CH.programsQueueChanged, rows))
   d.handle(CH.binStop, z.tuple([]), () => bin.stop())
   clean.onStep((s) => d.send(CH.cleanStep, s))
-  bin.onChange((now) => d.send(CH.binChanged, now))
+  bin.onChange((now) => d.send(CH.binChanged, news(now)))
   bin.onProgress((p) => d.send(CH.binProgress, p))
 }

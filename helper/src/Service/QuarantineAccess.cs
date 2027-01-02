@@ -28,6 +28,13 @@ namespace RegulatedSpace
             return Asked(delegate(ClientAccount who) { return May(who, one, Native.DELETE) || May(who, above, DeleteChild); });
         }
 
+        /// <summary>
+        /// The same two questions one by one, about rights that were read before: whether the client may delete a thing with these, and
+        /// whatever lies in a folder with these. Nothing but the client and these bytes decides, so the answer may be remembered for a command.
+        /// </summary>
+        public bool MayDelete(byte[] thing) { return Asked(delegate(ClientAccount who) { return May(who, thing, Native.DELETE); }); }
+        public bool MayDeleteIn(byte[] folder) { return Asked(delegate(ClientAccount who) { return May(who, folder, DeleteChild); }); }
+
         /// <summary>Whether the client could make a file, or a folder, in this one.</summary>
         public bool MayPut(SafeFileHandle folder, bool directory)
         {
@@ -79,7 +86,8 @@ namespace RegulatedSpace
             return may;
         }
 
-        static byte[] Binary(SafeFileHandle h)
+        /// <summary>All that decides about the rights to what is open here. The handle needs READ_CONTROL.</summary>
+        public static byte[] Binary(SafeFileHandle h)
         {
             System.Security.AccessControl.RawSecurityDescriptor sd = Folders.SecurityOf(h, Everything);
             byte[] b = new byte[sd.BinaryLength];

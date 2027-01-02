@@ -12,6 +12,7 @@ import { F } from '../../src/shared/scanFormat'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
+import { ADMIN, attach, buildTool, detach, diskpart, purge, purgeArgs, purgeBeside, snap, TOOL, type Purging, type TicketLine } from './quarantine-tools'
 import { PLACE, PROGRAMS, Pipe, agentAs, REAL, ROOT, SHARED, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
@@ -19,7 +20,6 @@ test.skip(process.platform !== 'win32', 'tylko Windows')
 const DRIVE = 'T:\\'
 const DISK = 'D:\\rs-kwarantanna.vhdx'
 const HOLD = `${DRIVE}$RegulatedSpace.Quarantine Test`
-const TOOL = `${ROOT}\\migawka.exe`
 const POINT = `${TEST.data}\\test-point.json`
 
 let owner: Account
@@ -33,97 +33,6 @@ const say = (text: string): void => {
 const raw = (path: string): string => `\\\\?\\${path}`
 
 // ------------------------------------------------------------------ the machine
-
-function diskpart(lines: string[]): void {
-  writeFileSync(`${ROOT}\\diskpart.txt`, lines.join('\r\n'))
-  const r = run('diskpart.exe', ['/s', `${ROOT}\\diskpart.txt`])
-  if (r.code !== 0) throw new Error(r.out)
-}
-function detach(file: string): void {
-  if (!existsSync(file)) return
-  try { diskpart([`select vdisk file=${file}`, 'detach vdisk']) } catch { /* it was not attached */ }
-  rmSync(file, { force: true })
-}
-function attach(file: string, letter: string, fs: string): void {
-  detach(file)
-  diskpart([`create vdisk file=${file} maximum=900 type=expandable`, `select vdisk file=${file}`, 'attach vdisk', 'create partition primary', `format fs=${fs} quick label=RSTEST`, `assign letter=${letter}`])
-  // As on the disk with Windows: without it nobody could tell a change from dates that were put back.
-  if (fs !== 'ntfs') return
-  const r = run('fsutil.exe', ['usn', 'createjournal', 'm=8388608', 'a=1048576', `${letter}:`])
-  if (r.code !== 0) throw new Error(r.out)
-}
-
-/** Everything Windows knows about each thing of a folder except the time of the last look, one line per thing. */
-const SOURCE = String.raw`
-using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Runtime.InteropServices; using System.Security.AccessControl; using System.Text; using Microsoft.Win32.SafeHandles;
-static class Tool {
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
-  [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int what, byte[] b, int size);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetKernelObjectSecurity(SafeFileHandle h, uint what, byte[] b, int size, out int needed);
-  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Found { public uint Attributes; public long A, B, C; public uint High, Low, R0, R1; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string Short; }
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr FindFirstFileW(string path, byte[] data);
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool FindNextFileW(IntPtr h, byte[] data);
-  [DllImport("kernel32.dll")] static extern bool FindClose(IntPtr h);
-  [DllImport("ntdll.dll")] static extern int RtlAdjustPrivilege(int privilege, bool enable, bool thread, out bool before);
-  static string Text(byte[] b, int at, int most) { StringBuilder s = new StringBuilder(); for (int i = 0; i < most; i++) { char c = (char)BitConverter.ToUInt16(b, at + i * 2); if (c == 0) break; s.Append(c); } return s.ToString(); }
-  static string Plain(string t) { StringBuilder s = new StringBuilder(); foreach (char c in t) if (c < 127) s.Append(c); else s.Append("\\u" + ((int)c).ToString("x4")); return s.ToString(); }
-  static void One(string full, string shown, string shortName) {
-    using (SafeFileHandle h = CreateFileW(full, 0x20080, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
-      if (h.IsInvalid) { Console.WriteLine(Plain(shown) + " | BŁĄD " + Marshal.GetLastWin32Error()); return; }
-      byte[] basic = new byte[40], standard = new byte[24], id = new byte[24], streams = new byte[65536], sd = new byte[65536]; int n;
-      GetFileInformationByHandleEx(h, 0, basic, 40); GetFileInformationByHandleEx(h, 1, standard, 24); GetFileInformationByHandleEx(h, 18, id, 24); GetKernelObjectSecurity(h, 7, sd, sd.Length, out n);
-      List<string> all = new List<string>();
-      if (GetFileInformationByHandleEx(h, 7, streams, streams.Length)) for (int at = 0; ; ) { all.Add(Encoding.Unicode.GetString(streams, at + 24, BitConverter.ToInt32(streams, at + 4)) + "=" + BitConverter.ToInt64(streams, at + 8) + "/" + BitConverter.ToInt64(streams, at + 16)); int step = BitConverter.ToInt32(streams, at); if (step == 0) break; at += step; }
-      all.Sort(StringComparer.Ordinal);
-      Console.WriteLine(Plain(shown + " | " + BitConverter.ToUInt32(basic, 32).ToString("x") + " | " + BitConverter.ToInt64(basic, 0) + " " + BitConverter.ToInt64(basic, 16) + " " + BitConverter.ToInt64(basic, 24) + " | " + shortName + " | " + BitConverter.ToUInt32(standard, 16) + " | " + BitConverter.ToString(id, 8).Replace("-", "") + " | " + new RawSecurityDescriptor(sd, 0).GetSddlForm(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group) + " | " + string.Join(" ", all.ToArray())));
-    }
-  }
-  static void Walk(string folder, string shown) {
-    byte[] d = new byte[592]; IntPtr h = FindFirstFileW(folder + "\\*", d); if (h == new IntPtr(-1)) return;
-    List<string[]> below = new List<string[]>();
-    do { string name = Text(d, 44, 260); if (name == "." || name == "..") continue; uint a = BitConverter.ToUInt32(d, 0); below.Add(new[] { name, Text(d, 564, 14), (a & 0x10) != 0 && (a & 0x400) == 0 ? "d" : "" }); } while (FindNextFileW(h, d));
-    FindClose(h); below.Sort(delegate(string[] x, string[] y) { return string.CompareOrdinal(x[0], y[0]); });
-    foreach (string[] b in below) { One(folder + "\\" + b[0], shown + "\\" + b[0], b[1]); if (b[2] == "d") Walk(folder + "\\" + b[0], shown + "\\" + b[0]); }
-  }
-  [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(SafeFileHandle h, uint code, byte[] input, int inputSize, byte[] output, int outputSize, out int got, IntPtr overlapped);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetKernelObjectSecurity(SafeFileHandle h, uint what, byte[] sd);
-  static SafeFileHandle Open(string path, uint access) { SafeFileHandle h = CreateFileW("\\\\?\\" + path, access, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero); if (h.IsInvalid) throw new System.ComponentModel.Win32Exception(); return h; }
-  static long Asked(SafeFileHandle h, uint code, int at) { byte[] b = new byte[1024]; int n; if (!DeviceIoControl(h, code, null, 0, b, b.Length, out n, IntPtr.Zero)) throw new System.ComponentModel.Win32Exception(); return BitConverter.ToInt64(b, at); }
-  static long Usn(SafeFileHandle h) { return Asked(h, 0x900eb, 24); }
-  static string Hash(byte[] b, int most) { using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(b)).Replace("-", "").ToLowerInvariant().Substring(0, most); }
-  // The mark of one file as the helper counts it (QuarantineContent.Trace): anybody can.
-  static string Stamp(string path) {
-    using (SafeFileHandle h = Open(path, 0x80)) {
-      byte[] basic = new byte[40], standard = new byte[24], id = new byte[24];
-      GetFileInformationByHandleEx(h, 0, basic, 40); GetFileInformationByHandleEx(h, 1, standard, 24); GetFileInformationByHandleEx(h, 18, id, 24);
-      long[] numbers = { BitConverter.ToInt64(id, 8), BitConverter.ToInt64(basic, 0), BitConverter.ToInt64(basic, 16), BitConverter.ToInt64(basic, 24), Usn(h), BitConverter.ToUInt32(basic, 32), 0, BitConverter.ToInt64(standard, 0), BitConverter.ToUInt32(standard, 16), 0 };
-      List<byte> all = new List<byte>(); foreach (long n in numbers) all.AddRange(BitConverter.GetBytes(n));
-      return Hash(all.ToArray(), 16) + Hash(new byte[0], 32);
-    }
-  }
-  static void Rights(SafeFileHandle h, string sddl) { RawSecurityDescriptor sd = new RawSecurityDescriptor(sddl); byte[] b = new byte[sd.BinaryLength]; sd.GetBinaryForm(b, 0); if (!SetKernelObjectSecurity(h, 4, b)) throw new System.ComponentModel.Win32Exception(); }
-  static int Main(string[] a) {
-    if (a[0] == "stamp") { Console.WriteLine(Stamp(a[1])); return 0; }
-    // Backup: also what an administrator has no right to look at.
-    bool before; RtlAdjustPrivilege(17, true, false, out before);
-    if (a[0] == "half") { using (SafeFileHandle h = CreateFileW("\\\\?\\" + a[1] + "\\pol\ud800znaku.txt", 0x40000000, 0, IntPtr.Zero, 1, 0x80, IntPtr.Zero)) return h.IsInvalid ? Marshal.GetLastWin32Error() : 0; }
-    string path = "\\\\?\\" + a[1]; byte[] d = new byte[592]; IntPtr f = FindFirstFileW(path, d); if (f == new IntPtr(-1)) { Console.WriteLine("nie ma"); return 0; } FindClose(f);
-    One(path, ".", Text(d, 564, 14)); if ((BitConverter.ToUInt32(d, 0) & 0x410) == 0x10) Walk(path, "."); return 0;
-  }
-}`
-
-function buildTool(): void {
-  if (existsSync(TOOL)) return
-  writeFileSync(`${ROOT}\\migawka.cs`, `\ufeff${SOURCE}`)
-  const r = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/nowarn:0649,0169', `/out:${TOOL}`, `${ROOT}\\migawka.cs`])
-  if (r.code !== 0) throw new Error(r.out)
-}
-function snap(path: string): string[] {
-  const { out } = run(TOOL, ['snap', path])
-  // Two equal errors would look like two equal files.
-  if (/\| B.{1,2}D \d+/.test(out)) throw new Error(out)
-  return out.trim().split(/\r?\n/)
-}
 
 /** The test helper with this place of the test, running, and an open pipe to it. */
 async function ready(place = DRIVE): Promise<void> {
@@ -232,17 +141,7 @@ const page = async (offset = 0): Promise<Page> => (await good('q.list', { offset
 const list = async (): Promise<QuarantineItem[]> => (await page()).items
 const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
 
-interface TicketLine {
-  ticketId: string
-  files: number
-  bytes: number
-  paths: string[]
-  summary: string
-}
 const ticket = async (...ids: string[]): Promise<TicketLine> => (await good('q.ticket', { ids })) as unknown as TicketLine
-const ADMIN = `${TEST.programs}\\rs-admin.exe`
-const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
-const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
 
 /** One command of the service, sent by the agent on the ordinary account the helper works for. */
 const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
@@ -300,6 +199,12 @@ function fresh(name: string): string {
 }
 function file(path: string, size: number | string = 5000): string {
   writeFileSync(raw(path), typeof size === 'string' ? size : Buffer.alloc(size, 7))
+  return path
+}
+/** A folder with one file, `w.txt`: many of them in one command go each alone, and many files do not (quarantine-group.spec.ts). */
+function box(path: string, size?: number | string): string {
+  mkdirSync(path)
+  file(`${path}\\w.txt`, size)
   return path
 }
 /** The entries on the disk, also those the list does not show. */
@@ -2788,22 +2693,7 @@ test('plik, którego nie da się usunąć, zostaje w kwarantannie i można go pr
   expect(await list()).toEqual([])
 })
 
-interface Purging {
-  state: string
-  things: number
-  ofThings: number
-  files: number
-  ofFiles: number
-  gone: number
-  bytes: number
-  left: { id: string; path?: string; error: string }[]
-}
 const purging = async (t: { ticketId: string }): Promise<Purging> => (await good('q.purging', { ticketId: t.ticketId })) as unknown as Purging
-/** rs-admin beside the test, so that the service can be asked meanwhile. */
-function purgeBeside(t: TicketLine): Promise<number | null> {
-  const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
-  return new Promise((go) => child.once('exit', go))
-}
 
 test('jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zostało i dlaczego', async () => {
   const dir = fresh('Reszta')
@@ -3322,14 +3212,14 @@ interface Victims {
   paths: string[]
   texts: string[]
 }
-function victims(name: string, folders: number, files: number, mark: string): Victims {
+/** `plain`: every third one is a single file; ten of these in one command share one entry (quarantine-group.spec.ts). */
+function victims(name: string, folders: number, files: number, mark: string, plain = true): Victims {
   const dir = fresh(name)
   const v: Victims = { dir, paths: [], texts: [] }
   for (let i = 0; i < folders; i++) {
     const path = `${dir}\\f${i}`
     v.paths.push(path)
-    // Every third one is a single file.
-    if (i % 3 === 2) {
+    if (plain && i % 3 === 2) {
       v.texts.push(`${mark}-${i}`)
       writeFileSync(path, v.texts.at(-1)!)
       continue
@@ -3365,13 +3255,15 @@ test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zal
   test.setTimeout(10 * 60_000)
   const dir = fresh('Naraz')
   const single = Array.from({ length: 40 }, (_, i) => file(`${dir}\\p${i}.txt`, `treść ${i}`))
+  // Those go together, and each of these alone.
+  const boxes = Array.from({ length: 30 }, (_, i) => box(`${dir}\\pudło ${i}`, `w pudle ${i}`))
   const names = [file(`${dir}\\pierwsza.txt`, 'dwie nazwy'), `${dir}\\druga.txt`]
   linkSync(names[0]!, names[1]!)
   for (const f of ['d', 'e']) mkdirSync(`${dir}\\${f}`)
   const inside = file(`${dir}\\d\\w.txt`, 'z folderu d')
   const hidden = file(`${dir}\\e\\w.txt`, 'z folderu e')
   file(`${dir}\\d\\zostaje.txt`, 'zostaje')
-  const order = [...single.slice(0, 15), ...names, inside, `${dir}\\d`, ...single.slice(15), `${dir}\\e`, hidden, single[0]!]
+  const order = [...single.slice(0, 15), ...boxes.slice(0, 10), ...names, inside, `${dir}\\d`, ...single.slice(15), ...boxes.slice(10), `${dir}\\e`, hidden, single[0]!]
   const items = new Map((await measure(...new Set(order))).map((m) => [m.path, exact(m)]))
   const results = await putAs(order.map((p) => items.get(p)!))
   expect(results.map((r) => r.path)).toEqual(order)
@@ -3379,9 +3271,11 @@ test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zal
   expect(results.filter((r) => !r.id)).toMatchObject([{ path: `${dir}\\d`, code: 'zmienione' }, { path: hidden, code: 'brak' }, { path: single[0], code: 'brak' }])
   const gone = results.filter((r) => r.id)
   expect(gone.filter((r) => r.error)).toEqual([])
-  expect(held().sort()).toEqual(gone.map((r) => r.id!).sort())
+  const together = new Set(gone.filter((r) => single.includes(r.path)).map((r) => `${r.id!.slice(0, 28)}0000`))
+  expect(together.size).toBe(1)
+  expect(held().sort()).toEqual([...together, ...gone.filter((r) => !single.includes(r.path)).map((r) => r.id!)].sort())
   expect((await list()).map((i) => i.path).sort()).toEqual(gone.map((r) => r.path).sort())
-  const lines = (await journal(100)).slice(0, gone.length)
+  const lines = (await journal(200)).slice(0, gone.length)
   expect(lines.map((e) => [e.what, e.path, (e.undo as { id: string } | null)?.id]).sort()).toEqual(gone.map((r) => ['przeniesienie', r.path, r.id]).sort())
 
   // The folder they came from is gone as well: the first one that goes back makes it, the others find it.
@@ -3389,6 +3283,7 @@ test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zal
   const returning = await restore(...gone.map((r) => r.id!))
   expect(returning).toEqual(gone.map((r) => ({ id: r.id, path: r.path })))
   for (const [i, f] of single.entries()) expect(readFileSync(f, 'utf8')).toBe(`treść ${i}`)
+  for (const [i, f] of boxes.entries()) expect(readFileSync(`${f}\\w.txt`, 'utf8')).toBe(`w pudle ${i}`)
   expect(statSync(names[0]!).ino).toBe(statSync(names[1]!).ino)
   expect(readFileSync(hidden, 'utf8')).toBe('z folderu e')
   expect(held()).toEqual([])
@@ -3396,28 +3291,30 @@ test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zal
   // Two of the same place, among many: the first of them gets its name back, as when they go alone.
   const twice: string[] = []
   for (const text of ['starszy', 'nowszy']) twice.push((await put(file(`${dir}\\ten sam.txt`, text)))[0]!.id!)
-  const rest = (await put(...single)).map((r) => r.id!)
+  const rest = (await put(...boxes, ...single)).map((r) => r.id!)
   const both = await restore(...rest.slice(0, 20), ...twice, ...rest.slice(20))
   expect(both.filter((r) => r.error)).toEqual([])
+  expect(both.map((r) => r.id)).toEqual([...rest.slice(0, 20), ...twice, ...rest.slice(20)])
   expect(both.slice(20, 22).map((r) => r.path)).toEqual([`${dir}\\ten sam.txt`, `${dir}\\ten sam (przywrócone).txt`])
   expect(readFileSync(`${dir}\\ten sam.txt`, 'utf8')).toBe('starszy')
 })
 
-test('wiele rzeczy naraz przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz', async () => {
-  const dir = fresh('Naraz obok obcego')
-  const paths = Array.from({ length: 40 }, (_, i) => file(`${dir}\\${i}.txt`, String(i)))
-  const items = (await measure(...paths)).map(exact)
-  expect(existsSync(HOLD)).toBe(false)
-  expect(psAs(owner, `New-Item -ItemType Directory '${HOLD}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
-  const before = strange()
-  const results = await moved(items)
-  const aside = strange().filter((n) => !before.includes(n))
-  expect(aside).toHaveLength(1)
-  expect(readdirSync(DRIVE + aside[0]!)).toEqual([])
-  expect(held().sort()).toEqual(results.map((r) => r.id!).sort())
-  await back(...results.map((r) => r.id!))
-  rmSync(DRIVE + aside[0]!, { recursive: true })
-})
+for (const together of [true, false])
+  test(`wiele ${together ? 'plików razem' : 'folderów naraz'} przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz`, async () => {
+    const dir = fresh('Naraz obok obcego')
+    const paths = Array.from({ length: 40 }, (_, i) => (together ? file(`${dir}\\${i}.txt`, String(i)) : box(`${dir}\\${i}`, String(i))))
+    const items = (await measure(...paths)).map(exact)
+    expect(existsSync(HOLD)).toBe(false)
+    expect(psAs(owner, `New-Item -ItemType Directory '${HOLD}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
+    const before = strange()
+    const results = await moved(items)
+    const aside = strange().filter((n) => !before.includes(n))
+    expect(aside).toHaveLength(1)
+    expect(readdirSync(DRIVE + aside[0]!)).toEqual([])
+    expect(held().sort()).toEqual(together ? [`${results[0]!.id!.slice(0, 28)}0000`] : results.map((r) => r.id!).sort())
+    await back(...results.map((r) => r.id!))
+    rmSync(DRIVE + aside[0]!, { recursive: true })
+  })
 
 test('po przerwanym rs-admin następne przenoszenie najpierw sprząta, choć przed chwilą wszystko było przejrzane', async () => {
   const dir = fresh('Po obcym')
@@ -3861,7 +3758,7 @@ test('wątki, które czekają na swoją kolej przy zapisie, śpią, a nie zajmuj
 
 test('liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis', async () => {
   const dir = fresh('Watki')
-  const paths = Array.from({ length: 12 }, (_, i) => file(`${dir}\\${i}.txt`, 100))
+  const paths = Array.from({ length: 12 }, (_, i) => box(`${dir}\\${i}`, 100))
   const said = (): string[] => readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split('\n').flatMap((l) => /naraz: (\d+)/.exec(l)?.[1] ?? [])
   await measure(...paths)
   expect(said().at(-1)).toBe('8')
@@ -3869,10 +3766,10 @@ test('liczenie przed usunięciem nie bierze tylu wątków, co czekanie na zapis'
   expect(said().at(-1)).toBe('32')
 })
 
-test('usługa przerwana w środku wielu rzeczy: w połowie jest najwyżej osiem, każda cała', async () => {
+test('usługa przerwana w środku wielu osobnych rzeczy: w połowie jest najwyżej osiem, każda cała', async () => {
   const most = 8
   for (const [what, n] of [['q.put', 200], ['q.put', 330], ['q.restore', 150], ['q.restore', 260]] as const) {
-    const v = victims('Wiele w polowie', 80, 1, `${what}${n}`)
+    const v = victims('Wiele w polowie', 80, 1, `${what}${n}`, false)
     const items = (await measure(...v.paths)).map(exact)
     const ids = what === 'q.restore' ? (await moved(items)).map((r) => r.id!) : []
     writeFileSync(POINT, JSON.stringify({ crash: n }))

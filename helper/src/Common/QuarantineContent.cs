@@ -52,7 +52,7 @@ namespace RegulatedSpace
         /// <summary>The latest date of coming to be or of change among everything counted, the thing itself included (FILETIME).</summary>
         public long NewestDate;
 
-        const int StampTop = 16, StampBelow = 32;
+        internal const int StampTop = 16, StampBelow = 32;
         string now, top, kept, inside;
         long except;
         System.Security.Cryptography.SHA256 below = System.Security.Cryptography.SHA256.Create(), rest = System.Security.Cryptography.SHA256.Create();
@@ -73,11 +73,16 @@ namespace RegulatedSpace
             long written = f.Written, changed = f.Changed;
             if (open != null) Dates(open, out written, out changed);
             NewestDate = Math.Max(NewestDate, Math.Max(f.Created, written));
+            return TraceOf(f, reference, path, written, changed);
+        }
+
+        internal static byte[] TraceOf(RecordFacts f, long reference, string path, long written, long changed)
+        {
             return Joined(path, reference, f.Created, written, changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length);
         }
 
         /// <summary>What a rename leaves as it is. The date of its creation is not there: a new name may take that over from the file that had it before.</summary>
-        static byte[] Lasting(RecordFacts f, long reference, SafeFileHandle folder)
+        internal static byte[] Lasting(RecordFacts f, long reference, SafeFileHandle folder)
         {
             const uint archive = 0x20;
             long written = f.Written, changed;
@@ -111,7 +116,7 @@ namespace RegulatedSpace
             Newest = Math.Max(Newest, f.Usn);
         }
 
-        static string Hex(byte[] hash) { return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant(); }
+        internal static string Hex(byte[] hash) { return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant(); }
 
         static string Mark(byte[] of)
         {
@@ -397,6 +402,35 @@ namespace RegulatedSpace
     }
 
     /// <summary>
+    /// The marks of a file with one name as `QuarantineContent` has them, from its record alone: to open it and to count it as a thing of
+    /// its own takes many times longer, and of a group there are a thousand. One thread at a time.
+    /// </summary>
+    public sealed class QuarantineMarks : IDisposable
+    {
+        readonly System.Security.Cryptography.SHA256 hash = System.Security.Cryptography.SHA256.Create();
+        /// <summary>A file has nothing below it, and this is the mark of nothing.</summary>
+        static readonly string Nothing = Below();
+
+        static string Below()
+        {
+            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) return QuarantineContent.Hex(h.ComputeHash(new byte[0])).Substring(0, QuarantineContent.StampBelow);
+        }
+
+        /// <summary>A whole mark from the part that says something, the only one a seal of a group has.</summary>
+        public static string Whole(string top) { return top + Nothing; }
+        public static string Top(string whole) { return whole.Substring(0, QuarantineContent.StampTop); }
+
+        string Of(byte[] trace) { return Whole(QuarantineContent.Hex(hash.ComputeHash(trace)).Substring(0, QuarantineContent.StampTop)); }
+
+        /// <summary>`Stamp`: with the dates an open handle says.</summary>
+        public string Stamp(RecordFacts f, long reference, long written, long changed) { return Of(QuarantineContent.TraceOf(f, reference, "", written, changed)); }
+        public string Seal(RecordFacts f, long reference) { return Stamp(f, reference, f.Written, f.Changed); }
+        public string Kept(RecordFacts f, long reference) { return Of(QuarantineContent.Lasting(f, reference, null)); }
+
+        public void Dispose() { ((IDisposable)hash).Dispose(); }
+    }
+
+    /// <summary>
     /// One removal. A disk answers to many questions at once, so several threads take the files of the folders, always from the
     /// folder that was entered last: few of them are open at a time. A folder goes when the last thing in it is done.
     /// </summary>
@@ -445,6 +479,16 @@ namespace RegulatedSpace
             // Only now: while others were at the last things, a thread with nothing to do could not know whether they would end them.
             if (steps.Stopped && open.Count > 0) Stay("", PurgeSteps.StoppedWhy);
             return stayed;
+        }
+
+        /// <summary>One of many files of the same folder: what each of them waits for one in use counts together. null = it is gone.</summary>
+        public string One(SafeFileHandle parent, string name, long reference)
+        {
+            stayed = null;
+            Folder f = Enter(null, parent, name, reference, false);
+            if (f == null) return stayed;
+            f.Handle.Dispose();
+            return "to już folder, a nie plik";
         }
 
         public void Dispose() { foreach (Folder f in open) f.Handle.Dispose(); }

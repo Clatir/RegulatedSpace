@@ -27,14 +27,15 @@ namespace RegulatedSpace
         public QuarantineStore Of(string id)
         {
             QuarantineStore found = null;
-            bool over = false;
+            bool over = false, lost = false;
             foreach (QuarantineStore s in stores)
                 using (QuarantineEntry e = s.Open(id))
                 {
                     if (e == null || e.State == QuarantineState.Unknown) continue;
                     if (!e.Kept)
                     {
-                        over = true;
+                        if (e.State == QuarantineState.Lost) lost = true;
+                        else over = true;
                         continue;
                     }
                     if (found != null) throw new Refusal(Codes.Refused, "Ta sama kwarantanna jest na dyskach " + found.Volume.Letter + ": i " + s.Volume.Letter + ":, bo jeden jest kopią drugiego. Odłącz jeden z nich i spróbuj jeszcze raz.");
@@ -42,6 +43,7 @@ namespace RegulatedSpace
                 }
             if (found != null) return found;
             if (over) throw QuarantineTold.Over();
+            if (lost) throw new Refusal(QuarantineExit.Unknown, "Nie wiadomo, gdzie jest ta rzecz: była w kwarantannie, ale zniknęła stamtąd bez udziału tego programu.");
             throw Missing(id);
         }
 
@@ -50,9 +52,12 @@ namespace RegulatedSpace
             lock (once)
             {
                 if (folders == null) Look();
-                // There is a folder of it all the same, only not one the program can trust.
+                // Its group may lie here still, with others in it and no description to tell which.
+                if (told != null && told.Ended(id)) return QuarantineTold.Over();
+                // There is a folder of it all the same, its own or that of its group, only not one the program can trust.
+                string home = QuarantineGroupId.GroupOf(id);
                 for (int i = 0; i < stores.Count; i++)
-                    if (folders[i].Contains(id)) return new Refusal(Codes.Failed, "Ta rzecz leży w kwarantannie na dysku " + stores[i].Volume.Letter + ":, ale program nie może jej użyć: ktoś zmienił uprawnienia jej folderu albo jej opis jest nieczytelny.");
+                    if (folders[i].Contains(id) || (home != null && folders[i].Contains(home))) return new Refusal(Codes.Failed, "Ta rzecz leży w kwarantannie na dysku " + stores[i].Volume.Letter + ":, ale program nie może jej użyć: ktoś zmienił uprawnienia jej folderu albo jej opis jest nieczytelny.");
                 return QuarantineTold.Absent(told, id, delegate(string path) { return QuarantineRules.OtherAccount(path, accounts); });
             }
         }

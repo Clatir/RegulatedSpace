@@ -1,5 +1,6 @@
 /** `window.rs.bin`: the quarantine, permanent removal and the journal (docs/kontrakty.md 6). */
 import type { Outcome, Page } from './api'
+import type { BinNews } from './binNews'
 import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from './quarantine'
 
 /** A place that is no longer where the scans made before `movedAt` saw it. */
@@ -65,6 +66,8 @@ export interface BinContent {
   gapsOf?: { share: string; text: string; others?: true }[]
   /** Why nothing of the disks of this computer could be read; `gaps` says so as well. */
   unread?: string
+  /** In the window: which list this is, for a difference to it. */
+  version?: number
 }
 
 /**
@@ -104,8 +107,8 @@ export const NOTED = 'uwaga'
 export interface BinApi {
   /** The content of every disk's quarantine, newest first. */
   list(): Promise<Outcome<BinContent>>
-  /** With what was read after the change. */
-  onChange(cb: (now: Outcome<BinContent>) => void): () => void
+  /** With what was read after the change, or only what is different from the list the window has. */
+  onChange(cb: (now: BinNews) => void): () => void
   /** Moves places of a scan; one refused does not stop the others. */
   put(scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>>
   /** Moves folders the program itself has just measured (what an uninstalled program left). */

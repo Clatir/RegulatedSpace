@@ -363,7 +363,7 @@ describe('the quarantine', () => {
         clock.mockRestore()
       }
     }
-    expect(await sizes(things(700))).toEqual([40, 80, 160, 200, 200, 20])
+    expect(await sizes(things(4000))).toEqual([40, 80, 160, 320, 640, 1000, 1000, 760])
     // 20 ms for each: a part for about two seconds, so that „Przerwij” does not wait long.
     expect(await sizes(things(300), (n) => n * 20)).toEqual([40, 80, 100, 80])
     expect(await sizes(things(200), (n) => n * 500)).toEqual([40, 40, 40, 40, 40])

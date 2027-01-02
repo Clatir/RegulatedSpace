@@ -790,7 +790,8 @@ test('spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dzien
 test('bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować', async () => {
   const dir = fresh('Bez opisów')
   const paths = files(dir, 12)
-  const ids = await put(paths)
+  const [home, ...ids] = (await put(paths)) as [string, ...string[]]
+  await back([home])
   const entry = `${HOLD}\\${groupOf(ids[0]!)}`
   const kept = ['meta.json', 'meta.kopia.json'].map((n) => readFileSync(`${entry}\\${n}`))
   for (const n of ['meta.json', 'meta.kopia.json']) writeFileSync(`${entry}\\${n}`, 'zepsuty')
@@ -798,8 +799,9 @@ test('bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program 
   await ready()
   const page = await list()
   expect(page.gaps.join(' ')).not.toBe('')
-  expect(readdirSync(`${entry}\\item`)).toHaveLength(12)
+  expect(readdirSync(`${entry}\\item`)).toHaveLength(11)
   const unusable = async (): Promise<void> => {
+    expect(await restore([home])).toMatchObject([{ code: 'brak', error: 'Nie ma tej rzeczy w kwarantannie.' }])
     for (const r of await restore(ids)) expect(r).toMatchObject({ code: 'blad', error: expect.stringMatching(/^Ta rzecz leży w kwarantannie na dysku T:, ale program nie może jej użyć/) })
   }
   await unusable()

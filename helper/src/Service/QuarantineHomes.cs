@@ -52,6 +52,8 @@ namespace RegulatedSpace
             lock (once)
             {
                 if (folders == null) Look();
+                // Its group may lie here still, with others in it and no description to tell which.
+                if (told != null && told.Ended(id)) return QuarantineTold.Over();
                 // There is a folder of it all the same, its own or that of its group, only not one the program can trust.
                 string home = QuarantineGroupId.GroupOf(id);
                 for (int i = 0; i < stores.Count; i++)

@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-CimInstance Win32_Process | ? { $_.Name -match "node|python|powershell|rs-|icacls" } | select Name,CreationDate,CommandLine | ft -auto -wrap | Out-String -Width 220; Get-Date; gci C:\rs-test -EA 0 | ft Name,LastWriteTime | Out-String
+XX

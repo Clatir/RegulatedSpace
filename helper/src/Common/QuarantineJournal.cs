@@ -109,12 +109,15 @@ namespace RegulatedSpace
         /// What was done on the disk of this entry is there for good, so a line on another disk (`On`) may tell of it; `mark` = a small
         /// file of the entry, for the wait. false = it may not be, and QuarantineReconcile writes the line later.
         /// </summary>
-        public static bool Settled(QuarantineEntry e, string mark)
+        public static bool Settled(QuarantineEntry e, string mark) { return Settled(delegate() { QuarantineFile.Settle(e.Folder, mark); }); }
+
+        /// <summary>The same with any other wait for that disk.</summary>
+        public static bool Settled(Action wait)
         {
             return Tried(delegate()
             {
                 QuarantinePoints.Asked("journal.settle");
-                QuarantineFile.Settle(e.Folder, mark);
+                wait();
             });
         }
 
@@ -295,6 +298,16 @@ namespace RegulatedSpace
             return Tried(delegate() { Add(Whole(Moved, m.Id, path, QuarantineSum.Came(m), m.MovedAtMs, 0)); });
         }
 
+        /// <summary>The same for a thing of a group that is back in its place; `path` = where it is now.</summary>
+        public static bool TryAddRestored(string item, string path, QuarantineSum sum)
+        {
+            return Tried(delegate()
+            {
+                QuarantinePoints.Asked("journal.restored");
+                Add(Whole(Restored, item, path, sum, Tickets.NowMs(), 0));
+            });
+        }
+
         /// <summary>The same for a thing that is gone for good, all of it: its entry has to stay until `Save`.</summary>
         public static bool TryAddPurged(string item, string path, QuarantineSum sum, long movedAtMs)
         {
@@ -341,23 +354,22 @@ namespace RegulatedSpace
             return now.Exists && now.Length >= MostBytes;
         }
 
-        /// <summary>The older half goes when the file is full.</summary>
+        /// <summary>The older half goes when the file is full, and the first line says so (QuarantineCut).</summary>
         static void Shorten()
         {
             if (!Full()) return;
             Leave();
-            byte[] all = File.ReadAllBytes(File_);
-            int from = Array.IndexOf(all, (byte)'\n', all.Length / 2) + 1;
+            byte[] half = QuarantineCut.Half(File.ReadAllBytes(File_), Tickets.NowMs());
             string tmp = File_ + ".new";
             using (FileStream f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                f.Write(all, from, all.Length - from);
+                f.Write(half, 0, half.Length);
                 f.Flush(true);
             }
             if (!Native.MoveFileEx(tmp, File_, Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) throw new System.ComponentModel.Win32Exception();
         }
 
-        /// <summary>Whole lines, the oldest first.</summary>
+        /// <summary>Whole lines, the oldest first; the very first one can be that of QuarantineCut.</summary>
         public static List<string> Read()
         {
             List<string> all = new List<string>();

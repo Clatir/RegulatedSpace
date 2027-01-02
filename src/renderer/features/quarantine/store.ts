@@ -6,6 +6,7 @@
 import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
 import { STOPPED, UNKNOWN, type BinContent, type BinProgress, type RemovedTotals } from '@shared/bin'
+import { applied } from '@shared/binNews'
 import { counted, formatSize } from '@shared/format'
 import { onNetwork } from '@shared/net'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
@@ -44,17 +45,28 @@ type Listed = Pick<BinState, 'items' | 'error' | 'gaps'>
 const listed = (r: Outcome<BinContent>): Listed => (r.ok ? { items: r.value.items, gaps: r.value.gaps, error: null } : { items: null, gaps: [], error: r.error })
 /** A failed reading takes nothing from the page but the certainty. */
 const shown = (n: Listed): Partial<BinState> => (n.error === null ? { ...n, readAt: Date.now() } : { error: n.error })
+/** The newest list that came, for the difference to it: also one that came too late for the page. */
+let held: { version: number; items: QuarantineItem[] } | null = null
+const hold = (r: Outcome<BinContent>): Listed => {
+  if (r.ok && r.value.version !== undefined && r.value.version > (held?.version ?? 0)) held = { version: r.value.version, items: r.value.items }
+  return listed(r)
+}
 let round = 0
 /** Gives what was read also when a newer reading has the word on the page: after an error nothing, whatever the page still shows. */
 export async function reloadBin(): Promise<Listed> {
   const mine = ++round
   let next: Listed
+  let newest = false
   try {
-    next = listed(await window.rs.bin.list())
+    const r = await window.rs.bin.list()
+    const before = held
+    next = hold(r)
+    newest = held !== before
   } catch (e) {
     next = { items: null, gaps: [], error: errorText(e) }
   }
-  if (mine === round) useBin.setState(shown(next))
+  // A change may have been told meanwhile. By its number this can be newer all the same, and then nobody tells of it again.
+  if (mine === round || newest) useBin.setState(shown(next))
   return next
 }
 
@@ -64,9 +76,17 @@ export function listenToBin(): void {
   if (started) return
   started = true
   // The change brings what was read after it, and both come to the page at once: whoever counts by `changes` has the content too.
-  window.rs.bin.onChange((now) => {
+  window.rs.bin.onChange((news) => {
+    let now: Listed
+    if ('since' in news) {
+      const items = held?.version === news.since ? applied(held.items, news) : null
+      // A message got lost, or a reading is still on its way.
+      if (!items) return void reloadBin().then(() => useBin.setState((s) => ({ changes: s.changes + 1 })))
+      held = { version: news.version, items }
+      now = { items, gaps: news.rest.gaps, error: null }
+    } else now = hold(news)
     round++
-    useBin.setState((s) => ({ changes: s.changes + 1, ...shown(listed(now)) }))
+    useBin.setState((s) => ({ changes: s.changes + 1, ...shown(now) }))
   })
   window.rs.bin.onProgress((progress) => useBin.setState({ progress }))
   // The agent and the helper come after the window: ask again when they do.

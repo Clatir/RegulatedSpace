@@ -1,6 +1,7 @@
 // The only place where the program removes anything for good (docs/kontrakty.md 6): things in the quarantine, those the
 // ticket names, and of them each one the disk still holds exactly as the ticket and the consent window said. One that has
-// changed since stays with its reason, and the rest goes: that is less than what was agreed to, never more.
+// changed since stays with its reason, and the rest goes: that is less than what was agreed to, never more. What is different with
+// things that came together is in QuarantineGroupPurge.cs.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -8,11 +9,12 @@ using System.IO;
 
 namespace RegulatedSpace
 {
-    public static class QuarantinePurge
+    public static partial class QuarantinePurge
     {
         public const string Kind = "purge";
         /// <summary>The service holds the lock for as long as one part of a move takes.</summary>
         const int WaitMs = 60000;
+        const string Other = "zawartość zmieniła się od pytania o zgodę", None = "nie ma tego w kwarantannie";
         const int Few = AtOnce.Few, Threads = 8;
         /// <summary>A folder with so many files goes alone, and its files several at a time.</summary>
         const long Big = 2000;
@@ -29,6 +31,10 @@ namespace RegulatedSpace
             public HashSet<long> Allowed;
             /// <summary>Open from the count until the end: nobody but Windows and administrators can change it, and they wait for the lock.</summary>
             public QuarantineEntry Entry;
+            /// <summary>Of a thing of a group: what the ticket says of it; null = it has an entry of its own.</summary>
+            public QuarantineGroupTicket Of;
+            public int N;
+
             /// <summary>It has its mark, so something of it may be gone.</summary>
             public bool Begun;
             /// <summary>All of it is gone and the journal has its line.</summary>
@@ -85,8 +91,9 @@ namespace RegulatedSpace
                 }
                 // Everything is counted again before the first thing goes: a file with several names counts by all of them.
                 steps.Phase(PurgeSteps.Counts, things.Count);
+                foreach (List<Thing> together in Groups(things.FindAll(Left))) Check(stores[together[0].Letter], together, steps);
                 using (QuarantineTables tables = new QuarantineTables())
-                    Every(things.FindAll(Left), delegate(Thing x)
+                    Every(things.FindAll(delegate(Thing x) { return Left(x) && x.Of == null; }), delegate(Thing x)
                     {
                         if (steps.Stopped) x.Stayed = PurgeSteps.StoppedWhy;
                         else Check(stores[x.Letter], x, tables);
@@ -139,17 +146,22 @@ namespace RegulatedSpace
                     if (x.Begun && !apart.Contains(s)) Tell(x, s, tables);
                 };
                 List<Thing> small = new List<Thing>();
-                foreach (Thing x in good)
+                foreach (Thing x in good.FindAll(delegate(Thing x) { return x.Of == null; }))
                     if (x.Files < Big) small.Add(x);
                     else remove(x, Threads);
                 bool alone = small.Count < Few;
                 Every(small, delegate(Thing x) { remove(x, alone && x.Files > Some ? Threads : 1); });
+                List<List<Thing>> groups = Groups(good);
+                foreach (QuarantineStore s in stores.Values)
+                    if (s != null) Remove(s, groups.FindAll(delegate(List<Thing> g) { return stores[g[0].Letter] == s; }), steps, delegate(Thing x) { if (!apart.Contains(s)) Tell(x, s, tables); });
                 foreach (QuarantineStore s in apart)
                 {
                     List<Thing> begun = good.FindAll(delegate(Thing x) { return x.Begun && stores[x.Letter] == s; });
-                    if (begun.Count > 0 && QuarantineJournal.Settled(begun[0].Entry, QuarantineMeta.Purging)) Every(begun, delegate(Thing x) { Tell(x, s, tables); });
+                    if (begun.Count > 0 && (begun[0].Of == null ? QuarantineJournal.Settled(begun[0].Entry, QuarantineMeta.Purging) : QuarantineJournal.Settled(begun[0].Entry.Group.Settle))) Every(begun, delegate(Thing x) { Tell(x, s, tables); });
                 }
-                if (QuarantineJournal.Save()) Every(good.FindAll(delegate(Thing x) { return x.Told; }), delegate(Thing x) { Clear(stores[x.Letter], x); });
+                if (!QuarantineJournal.Save()) return;
+                Every(good.FindAll(delegate(Thing x) { return x.Told && x.Of == null; }), delegate(Thing x) { Clear(stores[x.Letter], x); });
+                foreach (List<Thing> g in groups) Clear(stores[g[0].Letter], g);
             }
         }
 
@@ -176,6 +188,13 @@ namespace RegulatedSpace
                 bytes += x.Bytes;
                 things.Add(x);
             }
+            foreach (Thing x in Together(t))
+            {
+                if (!seen.Add(x.Id)) throw new Stop(ExitCode.NotFromService, "zawartość biletu");
+                files += x.Files;
+                bytes += x.Bytes;
+                things.Add(x);
+            }
             if (things.Count == 0) throw new Stop(ExitCode.NotFromService, "pusty bilet");
             // The consent window has shown the sum, so it has to be the sum of these.
             if (files != Json.Long(t.Body, "files", -1) || bytes != Json.Long(t.Body, "bytes", -1)) throw new Stop(QuarantineExit.OtherContent, "suma w bilecie");
@@ -188,14 +207,16 @@ namespace RegulatedSpace
             try
             {
                 x.Entry = s.Open(x.Id);
-                if (x.Entry == null || !x.Entry.Kept) x.Stayed = "nie ma tego w kwarantannie";
+                if (x.Entry == null || !x.Entry.Kept) x.Stayed = None;
+                // The ticket says that it has an entry of its own.
+                else if (x.Entry.Group != null) x.Stayed = Other;
                 else
                 {
                     x.Path = x.Letter + ":" + x.Entry.Meta.Path;
                     HashSet<long> came = QuarantineStore.ContentOf(x.Entry);
                     QuarantineContent now = tables.Count(s, x.Entry);
                     if (!now.References.IsSubsetOf(came)) x.Stayed = "przybyło tu plików, których nie było przy przeniesieniu";
-                    else if (now.Files != x.Files || now.Bytes != x.Bytes) x.Stayed = "zawartość zmieniła się od pytania o zgodę";
+                    else if (now.Files != x.Files || now.Bytes != x.Bytes) x.Stayed = Other;
                     // Nothing that comes after this moment may go either, not even one that was here once.
                     x.Allowed = now.References;
                     x.Names = now.Names;
@@ -235,6 +256,7 @@ namespace RegulatedSpace
         {
             try
             {
+                QuarantinePoints.Asked("purge.journal.line");
                 if (x.Stayed == null) x.Told = QuarantineJournal.TryAddPurged(x.Id, x.Path, x.Was, x.Entry.Meta.MovedAtMs);
                 else
                 {

@@ -9,7 +9,7 @@ import type { Identity } from '@shared/identity'
 import type { DataRoot } from '@shared/leftovers'
 import { join } from 'node:path'
 import { createAwake } from './awake'
-import { createBin } from './quarantine'
+import { createBin, type Bin } from './quarantine'
 import { createNetBooks } from './quarantine/netBooks'
 import { createDoubles } from './doubles'
 import { createClean } from './clean'
@@ -63,7 +63,7 @@ export type UpdatesFeature = RsApi['updates'] & Feature
 export type ScanFeature = RsApi['scan'] & Feature
 export type SlowFeature = RsApi['slow'] & Feature
 
-export type BinFeature = RsApi['bin'] & Feature
+export type BinFeature = Omit<RsApi['bin'], 'onChange'> & Pick<Bin, 'onChange'> & Feature
 export type DoublesFeature = RsApi['doubles'] & Feature
 export type CleanFeature = RsApi['clean'] & Feature
 export type FilesFeature = RsApi['files'] & Feature

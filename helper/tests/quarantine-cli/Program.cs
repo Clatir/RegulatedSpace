@@ -1,11 +1,11 @@
-// One question per line of stdin (JSON), one answer per line: tests/unit/quarantine-rules.test.ts, quarantine-journal.test.ts and quarantine-record.test.ts.
+// One question per line of stdin (JSON), one answer per line: tests/unit/quarantine-rules.test.ts, quarantine-group.test.ts, quarantine-journal.test.ts and quarantine-record.test.ts.
 using System;
 using System.Collections.Generic;
 using System.IO;
 
 namespace RegulatedSpace.QuarantineCli
 {
-    static class Program
+    static partial class Program
     {
         static int Main()
         {
@@ -36,7 +36,7 @@ namespace RegulatedSpace.QuarantineCli
                 case "summary": a.Set("text", QuarantineWords.Summary(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0))); break;
                 case "meta":
                     QuarantineMeta m = QuarantineMeta.Parse(Json.Str(q, "json"), Json.Str(q, "id"));
-                    a.Set("json", m.ToJson()).Set("name", m.Name).Set("expired", m.Expired(Json.Long(q, "now", 0)));
+                    a.Set("json", m.ToJson()).Set("name", m.Name).Set("expired", Json.Long(q, "now", 0) >= m.Ends);
                     break;
                 case "content":
                     List<long> numbers = new List<long>();
@@ -91,13 +91,16 @@ namespace RegulatedSpace.QuarantineCli
                     a.Set("proof", NetMeta.Proof(stamps)).Set("valid", NetMeta.ValidProof(NetMeta.Proof(stamps)));
                     break;
                 case "told": Told(new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), q, a); break;
+                case "cut": a.Set("text", new System.Text.UTF8Encoding(false).GetString(QuarantineCut.Half(new System.Text.UTF8Encoding(false).GetBytes(Json.Str(q, "text")), Json.Long(q, "now", 0)))); break;
                 case "absent":
                     Refusal why = QuarantineTold.Absent(q["lines"] == null ? null : new QuarantineTold(Texts(q, "lines")), Json.Str(q, "item"), delegate(string path) { return Json.Bool(q, "others", false); });
                     a.Set("code", why.Code).Set("text", why.Message);
                     break;
                 case "cleaned": a.Set("asked", CleanWords.Asked(Json.Str(q, "kind"), Texts(q, "letters"))).Set("text", CleanWords.Done(Json.Str(q, "kind"), Texts(q, "letters"), (int)Json.Long(q, "exit", 0))).Set("ok", CleanWords.Well((int)Json.Long(q, "exit", 0))); break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
-                default: throw new FormatException(of);
+                default:
+                    if (!Group(of, q, a) && !List(of, q, a)) throw new FormatException(of);
+                    break;
             }
         }
 
@@ -125,6 +128,7 @@ namespace RegulatedSpace.QuarantineCli
             QuarantineSum first = QuarantineSum.From(Json.Obj(q, "first")), now = QuarantineSum.From(Json.Obj(q, "now")), gone;
             bool owes = told.Owes(item, first, now, out gone);
             a.Set("lies", told.Lies(item)).Set("ended", told.Ended(item)).Set("kept", told.Kept().Contains(item)).Set("path", told.PathOf(item)).Set("rest", Sum(told.Rest(item, first))).Set("owes", owes).Set("gone", Sum(gone));
+            a.Set("short", told.Short).Set("settled", told.Settled(item, Json.Long(q, "movedAt", 0)));
         }
 
         static void Said(JObj a, string text) { a.Set("text", text).Set("valid", QuarantineWords.Valid(text)); }

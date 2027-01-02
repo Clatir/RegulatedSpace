@@ -1,5 +1,22 @@
 # Zmiany
 
+## 1.3.0
+
+Kwarantanna, „Cofnij” i trwałe usuwanie są kilka do kilkunastu razy szybsze, gdy małych plików są tysiące. Każdy plik jest sprawdzany tak samo jak dotąd.
+
+Zmierzone na Windows 11 z Defenderem dla 10 000 małych plików, mediana z sześciu przebiegów, na przemian z wersjami 1.1.4 i 1.2.0. Po „zamiast” stoi czas szybszej z nich:
+
+- Odłożenie do kwarantanny: 18 s zamiast 161 s.
+- „Cofnij”: 13 s zamiast 74 s.
+- Opróżnienie kwarantanny: 10 s zamiast 56 s.
+- „Usuń trwale” razem z odłożeniem: 28 s zamiast 216 s.
+- Odłożenie jednej rzeczy, gdy w kwarantannie leży już 10 000: 0,6 s zamiast 7,7 s (trzy przebiegi). Ekran „Kwarantanna” odświeża tylko to, co się zmieniło.
+- Dziennik przy 10 000 rzeczy otwiera się za to o około 0,2 s dłużej.
+
+Na wolniejszym albo zajętym komputerze czasy będą inne, a pojedyncze przebiegi różniły się nawet kilkukrotnie.
+
+Po aktualizacji kliknij „Zaktualizuj pomocnika”: to on przyspiesza kwarantannę. Windows zapyta raz o zgodę.
+
 ## 1.2.0
 
 Szybsze przenoszenie, skan, duplikaty i Kosz, z tym samym sprawdzaniem plików co dotąd. Czasy zmierzone na maszynach testowych, na przemian ze starą wersją.

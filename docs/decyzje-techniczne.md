@@ -499,6 +499,23 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T747 | Dziennik pisze „nie wiadomo” tylko tam, gdzie nikt nie policzył; policzone zero to „0 B”, a przerwane usunięcie to „usunięto część” z liczbą tego, co zniknęło i zostało. |
 | T748 | O rzeczy z kodem `nie-wiadomo` żadne okno nie mówi, gdzie leży. |
 | T749 | Deinstalator usuwa `move.json` tylko pusty: niepusty wskazuje niedokończone kopie. |
+| T750 | Co najmniej 10 zwykłych plików z jednego polecenia leży w kwarantannie jako grupa: jeden opis, jeden plik stanu, jedna pieczęć, rzeczy pod numerami. Zmienia T614 i T616 (D60). Zmierzone prototypem na Windows 11: 10 000 plików 154 s → 10,6 s. |
+| T751 | Partia okna rośnie do 1000 zamiast 200 (zmienia T613); grupa nie jest większa niż partia. |
+| T752 | Numer rzeczy w grupie to numer grupy i numer rzeczy, więc protokół, dziennik i bilety nie zmieniają kształtu. |
+| T753 | Zmiany nazw i usuwanie w jednej grupie robi jeden wątek, z jednym zrzutem po wszystkich. |
+| T754 | Rzeczy z miejsc administratora idą w grupie po osiem, żeby zanik prądu nadal odbierał automatyczny powrót najwyżej ośmiu. |
+| T755 | Plik otwarty w programie od razu wypada z grupy i czeka po niej osobno, żeby pozostałe nie były w tym czasie zajęte. |
+| T756 | Stan grupy to dopisywane wiersze ze skrótem, z miejscem na dysku zajętym z góry; opis nigdy się nie zmienia. |
+| T757 | Folder rzeczy i folder powrotu są sprawdzane raz na polecenie i trzymane otwarte, a prawa pliku rozpoznaje numer z tablicy plików. |
+| T758 | Listę kwarantanny usługa trzyma w pamięci, a dziennik zmian dysku mówi, co przeczytać od nowa. |
+| T759 | Dziennika zmian nie włączamy na dysku, który go nie ma: to ustawienie właściciela; tam lista czyta wszystko. |
+| T760 | Okno dostaje z usługi samą różnicę listy i porównuje liczbę pozycji (zmienia T624). |
+| T761 | Przy trwałym usuwaniu grupy wiersz „trwa usuwanie” zawsze czeka na dysk (wyjątek od T617). |
+| T762 | Starych wpisów nie przerabiamy na grupy, a wersja do 1.2.0 nad grupą niczego nie rusza, więc blokady powrotu do starszej wersji nie ma. |
+| T763 | Grupa ma drugą kopię opisu: jeden uszkodzony plik nie może odebrać drogi powrotu tysiącu rzeczy. Kosztuje jeden mały plik na grupę. |
+| T764 | Skrócony dziennik pamięta, sprzed jakiej chwili brakujących wierszy się nie uzupełnia. |
+| T765 | Wiersz „trwa usuwanie” niesie pliki i bajty tych rzeczy, które są inne niż w opisie, żeby dziennik podał prawdziwą liczbę także po przerwaniu. |
+| T766 | Lista kwarantanny jest czytana z dysku w całości co najmniej co 10 minut, gdy ktoś na nią patrzy; w trakcie operacji czeka to na jej koniec. |
 | T770 | Przenoszenie: kilka plików naraz, najwyżej 16; start od 4, z serwerem od 8, a przy dysku talerzowym albo nieznanym od 1; zostaje liczba, która w trakcie okazała się szybsza. |
 | T771 | Porównanie kopii z oryginałem zostaje osobnym przejściem po całości i czyta kopię z dysku, a nie z pamięci. |
 | T772 | Pierwszy kłopot zatrzymuje wszystkie przenoszone pliki, a przy kilku zajętych wynik podaje pierwszy według nazw. |

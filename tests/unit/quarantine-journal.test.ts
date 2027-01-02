@@ -77,6 +77,34 @@ describe.skipIf(!able)('the journal of the quarantine', () => {
     expect(absent(null)).toMatchObject({ code: 'nie-wiadomo', text: expect.stringMatching(/^Nie wiadomo, gdzie jest ta rzecz: .*dziennika nie da się teraz odczytać\. /) })
   })
 
+  it('a shortened journal says up to when its lines may be missing, so that they are not written again and again', () => {
+    const cut = (lines: string[], now = 9999): string[] => (tool.ask({ of: 'cut', text: lines.map((l) => `${l}\n`).join(''), now })[0]!.text as string).split('\n').slice(0, -1)
+    const settled = (lines: string[], movedAt: number, item = 'z'): unknown => tool.ask({ of: 'told', item, lines, movedAt })[0]!.settled
+    const came = Array.from({ length: 20 }, (_, i) => line('przeniesienie', { item: `i${i}`, at: 1000 + i }))
+    // A journal that has all its lines: one that is missing is to be written, whenever the thing came.
+    expect(tool.ask({ of: 'told', item: 'z', lines: came, movedAt: 1 })[0]).toMatchObject({ short: false, settled: false })
+    expect(settled(came, 1003, 'i3')).toBe(true)
+
+    const half = cut(came)
+    expect(half).toEqual(['{"cutUntil":1010}', ...came.slice(11)])
+    expect(tool.ask({ of: 'told', item: 'i3', lines: half, movedAt: 1003 })[0]).toMatchObject({ short: true, settled: true, lies: false, ended: false, path: null })
+    // What came at that very moment may have lost its line as well; what came later has not.
+    expect([1010, 1011].map((at) => settled(half, at))).toEqual([true, false])
+    // „Nie wiadomo”, and not that it is gone.
+    expect(tool.ask({ of: 'absent', item: 'i3', lines: half })[0]).toMatchObject({ code: 'nie-wiadomo' })
+
+    // A second time: the first line goes, and what it said stays true also when nothing came since.
+    expect(cut([half[0]!, ...Array.from({ length: 9 }, () => line('usuniecie', { at: 5000 }))])[0]).toBe('{"cutUntil":1010}')
+    expect(cut(half)[0]).toBe('{"cutUntil":1015}')
+    // Lines are not always in the order of their moments: one may have been written after an interruption. Other things do not count.
+    expect(cut([line('przeniesienie', { at: 700 }), line('przeniesienie', { at: 300 }), line('czyszczenie', { at: 900, item: undefined }), ...came.slice(0, 4)])[0]).toBe('{"cutUntil":1000}')
+    expect(cut(Array.from({ length: 9 }, () => line('przywrocenie', { at: 5000 })))[0]).toBe(line('przywrocenie', { at: 5000 }))
+    // The clock was wrong then: lines missing from now on are still written.
+    expect(cut([line('przeniesienie', { at: 8_000_000 }), ...came.slice(0, 3)], 2000)[0]).toBe('{"cutUntil":2000}')
+    // Cut off in the middle, or written by nobody: no line at all.
+    expect(cut(['{"what":"przen', 'nic', '{"cutUntil":', ...came.slice(0, 4)])[0]).toMatch(/^\{"cutUntil":100\d\}$/)
+  })
+
   it('a cleaning of Windows is told as it ended', () => {
     const cleaned = (kind: string, exit: number, letters = ['C']): Answer => tool.ask({ of: 'cleaned', kind, exit, letters })[0]!
     const [ok, unexpected, still] = [0, 1, 68]

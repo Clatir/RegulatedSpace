@@ -4,11 +4,12 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
-- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny), 1.1.5 (01.01.2027, 23:04, poprawki po kontroli). Otwarte: 1.2.0 (niżej).
+- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny), 1.1.5 (01.01.2027, 23:04, poprawki po kontroli), 1.2.0 (02.01.2027, 8:43, szybkość przenoszenia, skanu, duplikatów, Kosza i startu). Otwarte: 1.3.0 (niżej).
 - **1.1.2–1.1.5:** opis i wykonawcy w `docs/archiwum/postep-1.1.5.md`. Do sprawdzenia u właściciela: O52, O62–O68.
-- **1.2.0 (od 01.01.2027):** szybkość, D59–D61. Właściciel poprosił o wydanie od razu, więc idzie to, co gotowe: przenoszenie (T770–T777) oraz skan, duplikaty,
-  Kosz i start (T780–T789). Punkty S.2, S.4, S.5 w `docs/gotowe.json`.
-- **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T769, S.1, S.3), gałąź `claude/w-szybko-kwarantanna`, kontrakt rozdz. 2, 6, 7.
+- **1.2.0:** PR 16, T770–T789, dowody w `docs/archiwum/gotowe-1.2.0.json`. Cztery pełne biegi padły na testach zależnych od maszyny (rodzaj dysku, zmiany Windowsa między dwoma
+  skanami, „Przerwij” po stałym czasie), a jeden z czerwonych testów pokazał prawdziwy błąd: szybkie kliknięcia wielkości interfejsu. Do sprawdzenia u właściciela: O69.
+- **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T766, S.1, S.3), PR 17, kontrakt rozdz. 2, 6, 7. Trzy rundy przeglądu, 15 z 15 mutacji wykrytych, pomiar na Windows 11
+  (6 przebiegów na wersję) i pełny bieg 53275373327 (40 z 40) za nami. Zostaje bieg ostatecznego kodu i wydanie.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Przed etapem 1.2.0 i 1.3.0
@@ -96,6 +97,14 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   całość się przerywa zamiast iść dalej z mniejszą liczbą plików; zamknięcie pliku próbnego na serwerze ma 120 s zamiast 600 s.
   Na łączu ok. 1 MB/s „Przerwij” czasem zostawia resztkę (w modelu 1–2 na 8, w 1.1.5 zero): `second` w `MoveCrew.cs` skacze, bo pliki kończą się
   razem; zaczynać od 2 MB i brać mniejszą z dwóch ostatnich sekund.
+- **1.3.0, kwarantanna:** nieudane otwarcie grupy nie jest pamiętane w trakcie polecenia, więc 1000 próśb o rzeczy z grupy, której nie da się odczytać,
+  trwa ok. 158 s pod blokadą (`QuarantineStore.cs`, `Group`); czekanie przy powrocie za zgodą nie skraca się po pierwszej rzeczy trzymanej przez
+  inny program, bo `patience.Lost()` nie jest tam wołane (`QuarantineMover.cs`, `Untouched`).
+  Z trzeciej rundy: powrót za zgodą, przy którym raz nie dało się sprawdzić folderu docelowego, zabiera rzeczy z powrotem ze zmienionym USN, więc następna próba
+  mówi „ktoś miał dostęp” (w `Unsure` ponawiać jak w `There`, potem dopisać `DoubtOf`); spis uznać za uszkodzony dopiero po czwartej próbie (`Damaged`); „Da się
+  cofnąć?” przy grupie chwilowo nieczytelnej ma być „nie wiadomo”; test zabicia usługi między `TakeBack` a `Unsay`.
+  `journal.list` dwa razy czyta od nowa opisy wszystkich grup: przy 10 000 rzeczy 0,27 s zamiast 0,03 s (100 wierszy).
+  Długie odkładanie, które rusza w trakcie pełnego odczytu listy, kończy go zdaniem „nie wiadomo” do końca operacji (jak w 1.1.5 przy każdym wejściu).
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

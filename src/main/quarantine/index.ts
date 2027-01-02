@@ -5,6 +5,7 @@
  */
 import type { Outcome, Settings } from '@shared/api'
 import { ALLOWED, LEFT, NOTED, STOPPED, UNANSWERED, UNKNOWN, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erasure, type LeftBehind, type Purged, type Purging, type RemovedTotals, type Waiting } from '@shared/bin'
+import { newestFirst } from '@shared/binNews'
 import { counted, formatNumber, formatSize } from '@shared/format'
 import { onNetwork, type NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
@@ -15,7 +16,7 @@ import type { RemoteEngine } from '../scan/engine'
 import { fateOf, noProof, torn, type Fate } from './fates'
 import { createNet } from './net'
 import type { NetBooks } from './netBooks'
-import { allPages, said, type Fail } from './pages'
+import { createKnown, said, type Fail } from './pages'
 import { aboutDisk, atWork, backUnknown, began, earliest, foundBack, foundThere, NOBODY, putUnknown, unanswered, type Began } from './unanswered'
 
 /**
@@ -24,7 +25,7 @@ import { aboutDisk, atWork, backUnknown, began, earliest, foundBack, foundThere,
  * PART_MS: the window has something to count, and „Przerwij” does not wait long. The network keeps to BATCH.
  */
 const BATCH = 40
-const MOST = 200
+const MOST = 1000
 const PART_MS = 2000
 /** But only as many as have so many letters in their paths (one message holds 1 MB) and so many files inside. */
 const PART_LETTERS = 100_000
@@ -138,6 +139,8 @@ interface Ties {
 type Erasing = Erasure & { held?: LeftBehind[] }
 
 export interface Bin extends BinApi {
+  /** With everything that was read; the window hears only what is different (src/main/ipc/bin.ts). */
+  onChange(cb: (now: Outcome<BinContent>) => void): () => void
   moved(): AwayPlace[]
   /** `ask` = false: what needs a consent stays with the code `uprawnienia`, for whoever asks once for several such calls. */
   putMeasured(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
@@ -350,10 +353,13 @@ export function createBin(d: BinDeps): Bin {
       return r.ok ? r.value.gaps : [`${NOT_READ[side]} ${r.error}`]
     }
     const netGaps = missing('far')
-    return { ok: true, value: { items: [near, far].flatMap((r) => (r.ok ? r.value.items : [])).sort((a, b) => b.movedAt - a.movedAt), gaps: [...missing('near'), ...netGaps], ...(netGaps.length && { netGaps }), ...(!near.ok && { unread: near.error }) } }
+    return { ok: true, value: { items: [near, far].flatMap((r) => (r.ok ? r.value.items : [])).sort(newestFirst), gaps: [...missing('near'), ...netGaps], ...(netGaps.length && { netGaps }), ...(!near.ok && { unread: near.error }) } }
   }
   const waits: Record<Side, Promise<void> | null> = { near: null, far: null }
   const turns: Record<Side, Promise<void>> = { near: Promise.resolve(), far: Promise.resolve() }
+  const near = createKnown((args) => d.link.service('q.list', args))
+  /** Somebody waits for the list itself, and not for what an operation has changed. */
+  let looked = false
   /**
    * One after another: an older answer that comes later must not take the place of a newer one. A reading that has not begun yet
    * will see everything there is to see now, so nobody needs another.
@@ -361,7 +367,10 @@ export function createBin(d: BinDeps): Bin {
   const readSide = (side: Side): Promise<void> => {
     const work = async (): Promise<void> => {
       waits[side] = null
-      const r = await (side === 'near' ? allPages((offset) => d.link.service('q.list', { offset })) : net.list())
+      // During an operation the list changes between any two pages, and the service would read all of it each time: the next reading after it does that.
+      const looks = side === 'near' && looked && !working
+      if (looks) looked = false
+      const r = await (side === 'near' ? near(looks) : net.list())
       last[side] = r
       if (r.ok) lying[side] = r.value.items
     }
@@ -389,6 +398,7 @@ export function createBin(d: BinDeps): Bin {
     return whole()
   }
   const list = async (): Promise<Outcome<BinContent>> => {
+    looked = true
     const far = readSide('far')
     await readSide('near')
     await within(far, FAR_MS, () => void mark(false).then(say))

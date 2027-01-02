@@ -1,0 +1,26 @@
+{
+  "etap": "1.2.0 – szybkość przenoszenia, skanu, duplikatów, Kosza i startu",
+  "items": [
+    {
+      "id": "S.2",
+      "opis": "Przenoszenie wielu plików na inny dysk i na serwer oraz z serwera szybciej od 1.1.4; kopia nadal porównana z oryginałem prawdziwym odczytem",
+      "test": "tests/windows/system-przenoszenie*.spec.ts, pomiar",
+      "passes": true,
+      "dowod": "Windows, na przemian ze starą wersją: 30 000 małych plików 14 s zamiast 29 s, Windows 11 z Defenderem 139 s zamiast 178 s, 5000 z serwera Samba 79 s zamiast 192 s; po T778 osobno na Sambie 4.23: 5000 z serwera 87 s wobec 263 s (1 runda), 1000 z serwera 8–12 s wobec 23–31 s (2 rundy), 1000 na serwer 20 s wobec 31–37 s; porównanie bajt po bajcie bez zmian (tests/windows/system-przenoszenie*.spec.ts, tests/ntfs/przenoszenie.test.ts 31/31); pełny bieg 53265348827 (40 z 40) i wydanie 53267463324, 02.01.2027; prawdziwy NAS i dysk talerzowy: O69"
+    },
+    {
+      "id": "S.4",
+      "opis": "Skan i zapis wyniku szybsze, wynik bajt w bajt ten sam",
+      "test": "tests/windows/scan.spec.ts, pomiar",
+      "passes": true,
+      "dowod": "Skan miliona plików 4,4 s zamiast 4,9 s, skan sieci krótszy o jedną piątą do prawie połowy, otwarcie i zapis wyniku dwa razy szybsze; wynik ten sam, tests/windows/scan.spec.ts; pełny bieg 53265348827 (40 z 40) i wydanie 53267463324, 02.01.2027"
+    },
+    {
+      "id": "S.5",
+      "opis": "Pozostałe operacje (Kosz, duplikaty, start zgody, listy, resztki) zmierzone, a przyspieszone tam, gdzie pomiar pokazuje zysk",
+      "test": "pomiar",
+      "passes": true,
+      "dowod": "Kosz 10 000 plików 2 s zamiast 6 s, duplikaty 4 × 1 GB z SSD 11 s zamiast 21 s, start 1,1 s zamiast 1,8 s, zadania Windowsa i pierwsze odłożenie po przerwie dwa razy krócej; pełny bieg 53265348827 (40 z 40) i wydanie 53267463324, 02.01.2027"
+    }
+  ]
+}

@@ -4,10 +4,10 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
-- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny), 1.1.5 (01.01.2027, 23:04, poprawki po kontroli). Otwarte: 1.2.0 (niżej).
+- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56), 1.1.2 (29.12, szybkość), 1.1.3 (31.12, trwałe usuwanie i krótsze czekanie), 1.1.4 (01.01.2027, szybkość kwarantanny), 1.1.5 (01.01.2027, 23:04, poprawki po kontroli), 1.2.0 (02.01.2027, 8:43, szybkość przenoszenia, skanu, duplikatów, Kosza i startu). Otwarte: 1.3.0 (niżej).
 - **1.1.2–1.1.5:** opis i wykonawcy w `docs/archiwum/postep-1.1.5.md`. Do sprawdzenia u właściciela: O52, O62–O68.
-- **1.2.0 (od 01.01.2027):** szybkość, D59–D61. Właściciel poprosił o wydanie od razu, więc idzie to, co gotowe: przenoszenie (T770–T777) oraz skan, duplikaty,
-  Kosz i start (T780–T789). Punkty S.2, S.4, S.5 w `docs/gotowe.json`.
+- **1.2.0:** PR 16, T770–T789, dowody w `docs/archiwum/gotowe-1.2.0.json`. Cztery pełne biegi padły na testach zależnych od maszyny (rodzaj dysku, zmiany Windowsa między dwoma
+  skanami, „Przerwij” po stałym czasie), a jeden z czerwonych testów pokazał prawdziwy błąd: szybkie kliknięcia wielkości interfejsu. Do sprawdzenia u właściciela: O69.
 - **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T769, S.1, S.3), gałąź `claude/w-szybko-kwarantanna`, kontrakt rozdz. 2, 6, 7.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 

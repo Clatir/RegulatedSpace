@@ -1,0 +1,11 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\oproznienie.txt -Encoding UTF8 -EA 0 | Out-String -Width 900  [0.4 s]
+{"round":0,"scen":"purge","build":"p120","n":5000,"cisza0":300,"put":89618,"cisza":303,"ticket":5004,"purge":32387,"oproznienie":37391,"purgeM":{"zapisy":10551,"defender":76640,"cpu":11828}}
+{"round":0,"scen":"purge","build":"p114","n":5000,"cisza0":301,"put":85477,"cisza":302,"ticket":4671,"purge":32520,"oproznienie":37191,"purgeM":{"zapisy":10492,"defender":81297,"cpu":11282}}
+{"round":1,"scen":"purge","build":"p114","n":5000,"cisza0":301,"put":84540,"cisza":7,"ticket":2922,"purge":25531,"oproznienie":28453,"purgeM":{"zapisy":7248,"defender":46594,"cpu":8578}}
+{"round":1,"scen":"purge","build":"p120","n":5000,"cisza0":7,"put":80334,"cisza":14,"ticket":3022,"purge":23637,"oproznienie":26659,"purgeM":{"zapisy":6579,"defender":43687,"cpu":7688}}
+{"round":2,"scen":"purge","build":"p120","n":5000,"cisza0":21,"put":78770,"cisza":7,"ticket":2578,"purge":23609,"oproznienie":26186,"purgeM":{"zapisy":5882,"defender":44563,"cpu":7593}}
+{"round":2,"scen":"purge","build":"p114","n":5000,"cisza0":10,"put":80179,"cisza":7,"ticket":2569,"purge":22611,"oproznienie":25180,"purgeM":{"zapisy":6350,"defender":42078,"cpu":7515}}
+{"round":3,"scen":"purge","build":"p114","n":5000,"cisza0":68,"put":77718,"cisza":7,"ticket":2754,"purge":23261,"oproznienie":26016,"purgeM":{"zapisy":6541,"defender":43672,"cpu":7937}}
+{"round":3,"scen":"purge","build":"p120","n":5000,"cisza0":45,"put":78536,"cisza":7,"ticket":2763,"purge":22578,"oproznienie":25340,"purgeM":{"zapisy":6690,"defender":42375,"cpu":7687}}
+KONIEC

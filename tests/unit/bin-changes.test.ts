@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applied, differenceOf, newestFirst } from '@shared/binNews'
 import { CH } from '@shared/channels'
 import type { HelperReply } from '@shared/protocol'
@@ -80,6 +80,12 @@ function service(o: { old?: true; answer?: (args: Record<string, unknown>) => He
   const asked: Record<string, unknown>[] = []
   const answer = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
     if (cmd === 'journal.list') return ok({ entries: [], total: 0 })
+    if (cmd === 'q.restore') {
+      const ids = args.ids as string[]
+      const results = state.lying.filter((i) => ids.includes(i.id)).map(({ id, path }) => ({ id, path }))
+      Object.assign(state, { lying: state.lying.filter((i) => !ids.includes(i.id)), version: state.version + 1 })
+      return ok({ results })
+    }
     if (cmd !== 'q.list') throw new Error(cmd)
     asked.push(args)
     const version = `${state.version}`.padStart(32, 'a')
@@ -96,6 +102,7 @@ function service(o: { old?: true; answer?: (args: Record<string, unknown>) => He
     forget: () => void (told = []),
     lie: (items: QuarantineItem[], gaps: string[] = []) => void Object.assign(state, { lying: [...items].sort(newestFirst), gaps, version: state.version + 1 }),
     lying: () => state.lying,
+    restore: (ids: string[]) => b.restore(ids),
     async read(): Promise<{ items: QuarantineItem[]; gaps: string[] }> {
       asked.length = 0
       const r = await b.list()
@@ -142,6 +149,42 @@ describe('a list that is known already', () => {
       expect((await t.read()).items, `${things}`).toEqual(t.lying())
       // Nothing is read twice: that page is the first one.
       expect(t.asked, `${things}`).toEqual([{ offset: 0, since: expect.any(String) as string }, ...[4, 8].filter((offset) => offset < things).map((offset) => ({ offset }))])
+    }
+  })
+
+  it('is read whole by whoever comes to look at it, when that was last done ten minutes ago, and not after an operation', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_800_000_000_000 })
+    try {
+      const minutes = (n: number): void => void vi.setSystemTime(Date.now() + n * 60_000)
+      const t = service(), whole = [{ offset: 0 }, { offset: 4 }], difference = [{ offset: 0, since: expect.any(String) as string }]
+      t.lie(Array.from({ length: 8 }, (_, n) => thing(n)))
+      await t.read()
+      expect(t.asked).toEqual(whole)
+      minutes(9)
+      await t.read()
+      expect(t.asked).toEqual(difference)
+      minutes(2)
+      t.asked.length = 0
+      expect(await t.restore([thing(7).id])).toMatchObject({ ok: true })
+      expect(t.asked.length).toBeGreaterThan(0)
+      for (const a of t.asked) expect([a]).toEqual(difference)
+      await t.read()
+      expect(t.asked).toEqual(whole)
+      await t.read()
+      expect(t.asked).toEqual(difference)
+      // The clock of the computer was put right.
+      minutes(-60)
+      await t.read()
+      expect(t.asked).toEqual(whole)
+      // A page that came because the service had forgotten the list may be from its memory as well.
+      minutes(9)
+      t.forget()
+      await t.read()
+      minutes(2)
+      await t.read()
+      expect(t.asked).toEqual(whole)
+    } finally {
+      vi.useRealTimers()
     }
   })
 

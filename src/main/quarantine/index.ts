@@ -358,6 +358,8 @@ export function createBin(d: BinDeps): Bin {
   const waits: Record<Side, Promise<void> | null> = { near: null, far: null }
   const turns: Record<Side, Promise<void>> = { near: Promise.resolve(), far: Promise.resolve() }
   const near = createKnown((args) => d.link.service('q.list', args))
+  /** Somebody waits for the list itself, and not for what an operation has changed. */
+  let looked = false
   /**
    * One after another: an older answer that comes later must not take the place of a newer one. A reading that has not begun yet
    * will see everything there is to see now, so nobody needs another.
@@ -365,7 +367,9 @@ export function createBin(d: BinDeps): Bin {
   const readSide = (side: Side): Promise<void> => {
     const work = async (): Promise<void> => {
       waits[side] = null
-      const r = await (side === 'near' ? near() : net.list())
+      const looks = side === 'near' && looked
+      if (looks) looked = false
+      const r = await (side === 'near' ? near(looks) : net.list())
       last[side] = r
       if (r.ok) lying[side] = r.value.items
     }
@@ -393,6 +397,7 @@ export function createBin(d: BinDeps): Bin {
     return whole()
   }
   const list = async (): Promise<Outcome<BinContent>> => {
+    looked = true
     const far = readSide('far')
     await readSide('near')
     await within(far, FAR_MS, () => void mark(false).then(say))

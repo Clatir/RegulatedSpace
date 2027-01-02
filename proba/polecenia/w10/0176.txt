@@ -1,0 +1,4 @@
+bez-zrzutu
+ps <<XX
+Get-Content C:\rs\mut.txt -Encoding UTF8 | sls "WYKR|KONIEC|!!|^ +x|^ +ok|Error:" | Out-String -Width 400
+XX

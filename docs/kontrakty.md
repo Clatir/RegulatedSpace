@@ -325,14 +325,14 @@ Typy: `src/shared/quarantine.ts`.
   ukryty, właściciel i dostęp: SYSTEM i Administratorzy, DACL chroniony. Zastany cudzy folder albo dowiązanie dostaje inną nazwę, nie jest używany.
   Folder znika z ostatnią rzeczą, więc jego obecność znaczy „coś tu leży”: widzi ją każde konto (pyta o nią deinstalator), a zawartość
   tylko administrator.
-- **Grupa** (1.2.0, D60, T750): co najmniej 10 zwykłych plików z jedną nazwą z jednego `q.put` na jednym dysku trafia razem do
+- **Grupa** (1.3.0, D60, T750): co najmniej 10 zwykłych plików z jedną nazwą z jednego `q.put` na jednym dysku trafia razem do
   `<28 losowych>0000\`, najwyżej 1000: folder `item` z rzeczami pod numerami `0000`…, `meta.json` z `version: 2` (wspólny opis, zapisany raz, nigdy
   nie zmieniany), jego druga kopia `meta.kopia.json` i `stan.jsonl` (tylko dopisywany, 4096 bajtów zajętych z góry). `id` rzeczy = te 28 znaków i numer rzeczy
   plus 1 (cztery cyfry szesnastkowe). Wszystko inne (pojedyncza rzecz, mniej niż 10 plików, folder, plik z kilkoma nazwami) ma wpis z `version: 1`. Oba
-  formaty leżą obok siebie i żaden nie jest przerabiany. 1.1.x grupy nie rusza: mówi, że jej opis jest nieczytelny, i nie daje się odinstalować.
+  formaty leżą obok siebie i żaden nie jest przerabiany. Wersja do 1.2.0 grupy nie rusza: mówi, że jej opis jest nieczytelny, i nie daje się odinstalować.
   Opis, którego nie da się odczytać albo który nie zgadza się z pieczęcią, zastępuje druga kopia pod tym samym warunkiem (T763).
 - **Stan rzeczy w grupie** wynika z dysku: jest w `item` = w kwarantannie. Nie ma jej: ostatni wiersz `stan.jsonl` mówi, czy wróciła (`powrot`, z nazwą
-  docelową), czy została usunięta (`usuwanie`), a `koniec`, że dziennik już to wie. Bez wiersza, znacznika i wpisu w dzienniku = nigdy nie przyszła; bez
+  docelową), czy została usunięta (`usuwanie`, a w `was` pliki i bajty tej, która jest inna niż w opisie, T765), a `koniec`, że dziennik już to wie. Bez wiersza, znacznika i wpisu w dzienniku = nigdy nie przyszła; bez
   wiersza, ale ze znacznikiem albo wpisem = „nie wiadomo”. Wiersz: `\n`, 16 znaków SHA-256 treści, spacja, treść, `\n`; urwany nic nie znaczy.
 - **Kolejność w grupie**: opis i kopia na dysku → zmiany nazw (jeden wątek) → porównanie → pieczęć na dysku → dziennik na dysku. Wiersz `powrot` i
   `usuwanie` jest na dysku przed pierwszą zmianą, której dotyczy. Po zaniku prądu w połowie może być cała grupa, ale każda rzecz jest cała, w jednym
@@ -472,7 +472,9 @@ okno zaczyna od zera. Usługa trzyma listę w pamięci i przed każdym użyciem 
 czyta od nowa (T758). Wszystko czyta po starcie, przy pierwszej stronie bez `since`, gdy dziennik zmian jest inny albo sięga za krótko, gdy dysk zniknął i wrócił
 oraz po błędzie dysku. Na dysku bez dziennika zmian czyta grupy i wpisy za każdym razem. Operacja na rzeczy zawsze sprawdza ją na dysku.
 Z `since` = `version` poprzedniej listy odpowiedź jest samą różnicą: `{version, since, changed: QuarantineItem[], gone: string[], total, gaps}`. Gdy usługa tej
-wersji nie pamięta albo różnica się nie mieści: zwykła pierwsza strona, bez `since`. Okno porównuje liczbę pozycji z `total`; niezgodność = pełny odczyt. `gaps` = zdania o tym, czego nie dało się odczytać (wpis bez czytelnego opisu, zmienione uprawnienia, zablokowany
+wersji nie pamięta albo różnica się nie mieści: zwykła pierwsza strona, bez `since`. Zły `since` albo `since` z `offset` > 0: `argument`. Okno porównuje liczbę pozycji z
+`total`; niezgodność = pełny odczyt. Dziennik zmian nie wie o tym, co zrobiono dyskowi z zewnątrz (naprawa, inny system), więc gdy ktoś otwiera ekran, a od pełnego
+odczytu minęło 10 minut, okno pyta bez `since` (T766). Odświeżenie po własnej operacji tego nie robi, a w jej trakcie pełny odczyt czeka na pierwsze czytanie po niej. `gaps` = zdania o tym, czego nie dało się odczytać (wpis bez czytelnego opisu, zmienione uprawnienia, zablokowany
 dysk, kopia kwarantanny na drugim dysku, rzeczy innego konta, folder `.obcy-*`): na którym dysku i że rzecz nadal tam leży. Takiej pozycji
 nie ma w `items` ani w `total`.
 

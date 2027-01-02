@@ -8,7 +8,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **1.1.2–1.1.5:** opis i wykonawcy w `docs/archiwum/postep-1.1.5.md`. Do sprawdzenia u właściciela: O52, O62–O68.
 - **1.2.0:** PR 16, T770–T789, dowody w `docs/archiwum/gotowe-1.2.0.json`. Cztery pełne biegi padły na testach zależnych od maszyny (rodzaj dysku, zmiany Windowsa między dwoma
   skanami, „Przerwij” po stałym czasie), a jeden z czerwonych testów pokazał prawdziwy błąd: szybkie kliknięcia wielkości interfejsu. Do sprawdzenia u właściciela: O69.
-- **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T769, S.1, S.3), gałąź `claude/w-szybko-kwarantanna`, kontrakt rozdz. 2, 6, 7.
+- **1.3.0:** kwarantanna i trwałe usuwanie wielu małych plików (T750–T766, S.1, S.3), kontrakt rozdz. 2, 6, 7. Kod scalony, dwie rundy przeglądu za nami; zostały runda 3
+  (tylko poprawki), pomiar na Windows 11 (obraz wygasa 4.01, 00:16 UTC), pełny bieg i wydanie.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Przed etapem 1.2.0 i 1.3.0

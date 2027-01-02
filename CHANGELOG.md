@@ -1,5 +1,13 @@
 # Zmiany
 
+## 1.3.0
+
+Szybsza kwarantanna, „Cofnij” i trwałe usuwanie, gdy małych plików są tysiące. Każdy plik jest sprawdzany tak samo jak dotąd.
+
+- Wiele małych plików odkładanych naraz dostaje jeden wspólny opis zamiast tysięcy osobnych.
+- Ekran „Kwarantanna” z tysiącami rzeczy odświeża tylko to, co się zmieniło.
+- Po aktualizacji Windows zapyta raz o zgodę na nową wersję pomocnika.
+
 ## 1.2.0
 
 Szybsze przenoszenie, skan, duplikaty i Kosz, z tym samym sprawdzaniem plików co dotąd. Czasy zmierzone na maszynach testowych, na przemian ze starą wersją.

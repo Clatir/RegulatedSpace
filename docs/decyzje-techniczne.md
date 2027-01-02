@@ -511,9 +511,11 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T759 | Dziennika zmian nie włączamy na dysku, który go nie ma: to ustawienie właściciela; tam lista czyta wszystko. |
 | T760 | Okno dostaje z usługi samą różnicę listy i porównuje liczbę pozycji (zmienia T624). |
 | T761 | Przy trwałym usuwaniu grupy wiersz „trwa usuwanie” zawsze czeka na dysk (wyjątek od T617). |
-| T762 | Starych wpisów nie przerabiamy na grupy, a 1.1.x nad grupą niczego nie rusza, więc blokady powrotu do starszej wersji nie ma. |
+| T762 | Starych wpisów nie przerabiamy na grupy, a wersja do 1.2.0 nad grupą niczego nie rusza, więc blokady powrotu do starszej wersji nie ma. |
 | T763 | Grupa ma drugą kopię opisu: jeden uszkodzony plik nie może odebrać drogi powrotu tysiącu rzeczy. Kosztuje jeden mały plik na grupę. |
 | T764 | Skrócony dziennik pamięta, sprzed jakiej chwili brakujących wierszy się nie uzupełnia. |
+| T765 | Wiersz „trwa usuwanie” niesie pliki i bajty tych rzeczy, które są inne niż w opisie, żeby dziennik podał prawdziwą liczbę także po przerwaniu. |
+| T766 | Lista kwarantanny jest czytana z dysku w całości co najmniej co 10 minut, gdy ktoś na nią patrzy; w trakcie operacji czeka to na jej koniec. |
 | T770 | Przenoszenie: kilka plików naraz, najwyżej 16; start od 4, z serwerem od 8, a przy dysku talerzowym albo nieznanym od 1; zostaje liczba, która w trakcie okazała się szybsza. |
 | T771 | Porównanie kopii z oryginałem zostaje osobnym przejściem po całości i czyta kopię z dysku, a nie z pamięci. |
 | T772 | Pierwszy kłopot zatrzymuje wszystkie przenoszone pliki, a przy kilku zajętych wynik podaje pierwszy według nazw. |

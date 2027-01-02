@@ -1,0 +1,43 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\rs\kg-test.txt -Encoding UTF8 | Out-String -Width 8000  [0.3 s]
+Running 175 tests using 1 worker
+
+  ok   1 tests\windows\quarantine-group.spec.ts:247:1 › 300 plików leży w kwarantannie razem i wraca takie same: numer, daty, strumienie, prawa, atrybuty, krótkie nazwy (8.2s)
+  ok   2 tests\windows\quarantine-group.spec.ts:300:1 › mniej niż dziesięć plików, foldery i pliki z kilkoma nazwami idą osobno, a reszta z tego samego polecenia razem (1.5s)
+  ok   3 tests\windows\quarantine-group.spec.ts:321:1 › foldery, których już nie ma, powstają na nowo ze swoimi prawami, a zajęta nazwa nie jest nadpisywana (5.7s)
+uchwyty usługi: 510 przed, 2354 i 2399 w trakcie, 357 po
+  ok   4 tests\windows\quarantine-group.spec.ts:340:1 › 1000 plików, każdy w swoim folderze: foldery są trzymane tylko w trakcie, a potem usługa oddaje wszystkie uchwyty (12.0s)
+  ok   5 tests\windows\quarantine-group.spec.ts:379:1 › w środku wielu plików odmowa jest tylko dla tego, którego dotyczy, i taka sama jak dla pojedynczego (31.3s)
+  ok   6 tests\windows\quarantine-group.spec.ts:428:1 › prawo do pliku jest pytane także wtedy, gdy nikt inny już go nie zmieni, a cudzego pliku nikt przez to nie trzyma (27.6s)
+  ok   7 tests\windows\quarantine-group.spec.ts:457:1 › pliki otwarte w programie nie zatrzymują pozostałych, a zwolniony w porę idzie po nich (2.5s)
+  ok   8 tests\windows\quarantine-group.spec.ts:482:1 › powrót, którego dziennik nie przyjął, jest w nim później: grupa nie znika z ostatnią rzeczą, która wróciła po innych (7.0s)
+  ok   9 tests\windows\quarantine-group.spec.ts:499:1 › od zajęcia do zmiany nazw nikt nie podmieni pliku ani folderu nad nim, a zmieniony tuż przedtem zostaje sam (11.9s)
+dowiązanie w trzymanym pustym folderze: 0
+  ok  10 tests\windows\quarantine-group.spec.ts:536:1 › folder powrotu, który w trakcie stał się dowiązaniem, nie dostaje niczego: rzeczy zostają w kwarantannie (8.5s)
+  ok  11 tests\windows\quarantine-group.spec.ts:563:1 › zmieniony zaraz po przeniesieniu wraca sam, z nową treścią, a pozostałe zostają w kwarantannie (5.5s)
+  ok  12 tests\windows\quarantine-group.spec.ts:585:1 › rzeczy z miejsca administratora: razem za jedną zgodą w obie strony, a ruszona w kwarantannie nie wraca (17.2s)
+pozostałe na miejscu po 94 ms, trzymane dalej: 0
+  ok  13 tests\windows\quarantine-group.spec.ts:620:1 › rzeczy administratora, na które ktoś patrzy, nie zatrzymują powrotu pozostałych: te są na miejscu od razu (7.0s)
+  ok  14 tests\windows\quarantine-group.spec.ts:651:1 › ktoś dostaje prawa do jednej z rzeczy administratora w trakcie ich przenoszenia: ona jedna zostaje i nie wraca za zgodą (18.5s)
+  ok  15 tests\windows\quarantine-group.spec.ts:669:1 › gdy pieczęci grupy nie da się zapisać, rzeczy wracają na miejsce i jest powód (8.5s)
+  ok  16 tests\windows\quarantine-group.spec.ts:690:1 › zanik prądu w połowie rzeczy administratora: bez znacznika zostaje najwyżej osiem, reszta wraca za zgodą (1.0m)
+  ok  17 tests\windows\quarantine-group.spec.ts:721:1 › jeden zepsuty plik grupy niczego nie zabiera: druga kopia opisu, stan i pieczęć, każde osobno (11.3s)
+  ok  18 tests\windows\quarantine-group.spec.ts:749:1 › spis grupy, którego nie da się teraz odczytać, to nie brak spisu: dziennik dostaje resztę wierszy, gdy spis jest wolny (6.4s)
+  ok  19 tests\windows\quarantine-group.spec.ts:778:1 › bez obu kopii opisu nic nie znika: lista mówi, że coś leży, a program niczego nie rusza i nie daje się odinstalować (4.4s)
+  ok  20 tests\windows\quarantine-group.spec.ts:807:1 › prawa zmienione przez „Kontynuuj” wracają, a opis, który konto mogło poprawić, nie wstawia pliku tam, gdzie pisze tylko administrator (17.4s)
+  ok  21 tests\windows\quarantine-group.spec.ts:830:1 › pełny dziennik traci starszą połowę raz: rzeczy, które dalej leżą w kwarantannie, nie zapełniają go od nowa (5.7s)
+  ok  22 tests\windows\quarantine-group.spec.ts:890:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na innym dysku niż dziennik: liczby jak na liście, a dziennik zna każdą rzecz (3.3s)
+  ok  23 tests\windows\quarantine-group.spec.ts:890:3 › trwałe usunięcie części grupy razem z folderem, a potem reszty, na dysku z dziennikiem: liczby jak na liście, a dziennik zna każdą rzecz (4.3s)
+  ok  24 tests\windows\quarantine-group.spec.ts:923:1 › rzecz zmieniona po pytaniu o zgodę zostaje z powodem, a reszta tej samej grupy znika (3.5s)
+  ok  25 tests\windows\quarantine-group.spec.ts:954:1 › inny opis grupy niż przy pytaniu o zgodę zatrzymuje całą grupę, a jedna zepsuta kopia niczego (2.4s)
+  ok  26 tests\windows\quarantine-group.spec.ts:983:1 › rzecz otwarta w programie zostaje sama i potem wraca, a gdy nie da się zapisać, że usuwanie trwa, nie znika nic (3.0s)
+  ok  27 tests\windows\quarantine-group.spec.ts:1012:1 › zajęty spis jednej grupy zatrzymuje tylko ją: druga z tej samej zgody znika (2.0s)
+  ok  28 tests\windows\quarantine-group.spec.ts:1030:1 › odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty polecenia (1.8s)
+  ok  29 tests\windows\quarantine-group.spec.ts:1060:1 › wiersz dziennika o usuniętej rzeczy, którego nie dało się zapisać, dochodzi z grupy, więc ona nie znika przed nim (1.5s)
+  ok  30 tests\windows\quarantine-group.spec.ts:1072:1 › po przerwanym rs-admin dziennik mówi, ile było w rzeczy, gdy znikała, a nie gdy przyszła (1.5s)
+  ok  31 tests\windows\quarantine-group.spec.ts:1097:1 › dysk rzeczy nie potwierdza zapisu: dziennik na innym dysku milczy o usunięciu, a następne polecenie to dopisuje (1.5s)
+  ok  32 tests\windows\quarantine-group.spec.ts:1109:1 › „Przerwij” działa między rzeczami grupy: reszta leży cała, bez śladu usuwania, i wraca (6.1s)
+rs-admin przerwany (punkt, ile zostało z 23): [["group.drop.item",0],["group.drop.meta.json",0],["group.drop.meta.kopia.json",0],["group.drop.stan.jsonl",0],[1,23],[2,22],[3,22],[4,22],[5,22],[6,21],[7,21],[8,20],[14,17],[20,14],[26,11],[32,8],[38,5],[44,2],[50,0],[56,0],[62,0],[68,0],[74,0],[80,0],[86,0]]
+  ok  33 tests\windows\quarantine-group.spec.ts:1140:1 › rs-admin przerwany w każdym punkcie usuwania dwóch grup i osobnego pliku: nic nie wraca do życia i nic nie ginie bez śladu (50.6s)
+q.put: przerwania w punktach: 22
+  ok  34 tests\windows\quarantine-group.spec.ts:1214:3 › usługa przerwana w każdym punkcie, gdy wiele plików idzie do kwarantanny: każdy jest dokładnie raz (33.2s)

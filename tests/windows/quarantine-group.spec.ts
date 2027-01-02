@@ -973,6 +973,36 @@ test('rzecz otwarta w programie zostaje sama i potem wraca, a gdy nie da się za
   await nothing()
 })
 
+test('odczyt dysku, który nie udał się dla całej grupy, daje powód każdej rzeczy i nie kończy reszty polecenia', async () => {
+  const dir = fresh('Bez odczytu'), other = fresh('Obok')
+  const paths = files(dir, 12), items = await wishes(paths)
+  const failing = async <T>(fail: string, work: () => Promise<T>): Promise<T> => {
+    writeFileSync(POINT, JSON.stringify({ fail, passes: 0 }))
+    try { return await work() } finally { rmSync(POINT) }
+  }
+  const moved = await failing('group.touched', () => putAs(items))
+  expect(moved).toHaveLength(12)
+  for (const r of moved) expect(r).toMatchObject({ code: 'blad', error: expect.stringMatching(/^Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz .*więc wszystko wróciło na miejsce/) })
+  once(paths, 'po nieudanym przeniesieniu')
+  expect(held()).toEqual([])
+
+  // Each group has its own answer: only the first of them cannot be read.
+  const ids = await put(paths), more = await put(files(other, 12, 'obok'))
+  const results = await failing('group.back.levels', () => restore([...ids, ...more]))
+  expect(results.map((r) => !r.error)).toEqual([...ids.map(() => false), ...more.map(() => true)])
+  expect(readdirSync(dir)).toEqual([])
+  expect(readdirSync(other)).toHaveLength(12)
+
+  const again = await put(readdirSync(other).map((n) => `${other}\\${n}`)), t = await ticket([...ids, ...again])
+  expect(await failing('purge.counter', () => Promise.resolve(purge(t)))).toBe(51)
+  const end = await purging(t)
+  expect(end).toMatchObject({ gone: 12, files: 12 })
+  expect(end.left).toHaveLength(12)
+  expect([...ids, ...again].filter((id) => existsSync(itemOf(id)))).toHaveLength(12)
+  await back([...ids, ...again].filter((id) => existsSync(itemOf(id))))
+  await nothing()
+})
+
 test('wiersz dziennika o usuniętej rzeczy, którego nie dało się zapisać, dochodzi z grupy, więc ona nie znika przed nim', async () => {
   const ids = await put(files(fresh('Bez wiersza'), 12))
   const t = await ticket(ids)

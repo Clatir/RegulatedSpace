@@ -55,6 +55,7 @@ namespace RegulatedSpace
         {
             string all = null;
             QuarantineGroup g = null;
+            QuarantineGroupCounter counter = null;
             try
             {
                 g = s.Group(things[0].Of.Id);
@@ -62,6 +63,11 @@ namespace RegulatedSpace
                 // Nobody can say then which of the files is the one that was agreed to.
                 else if (g.MetaHash != things[0].Of.Meta) all = "opis rzeczy przeniesionych razem zmienił się od pytania o zgodę";
                 else if (!g.Lists) all = "spis rzeczy przeniesionych razem jest nieczytelny";
+                else
+                {
+                    QuarantinePoints.Asked("purge.counter");
+                    counter = new QuarantineGroupCounter(s);
+                }
             }
             catch (Exception e) { all = Why(e, null); }
             if (all != null)
@@ -74,7 +80,7 @@ namespace RegulatedSpace
                 }
                 return;
             }
-            using (QuarantineGroupCounter counter = new QuarantineGroupCounter(s))
+            using (counter)
                 foreach (Thing x in things)
                 {
                     if (steps.Stopped) x.Stayed = PurgeSteps.StoppedWhy;

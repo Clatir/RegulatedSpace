@@ -552,7 +552,14 @@ namespace RegulatedSpace
                         if (!near) failed = Written(c, store.Volume.Letter, g.Settle);
                         QuarantinePoints.At("group.flushed");
                         part.RemoveAll(delegate(Arriving a) { return !a.Moved; });
-                        bool touched = log != null && g.Touched;
+                        bool touched = false;
+                        Exception unsure;
+                        Went(delegate()
+                        {
+                            QuarantinePoints.Asked("group.touched");
+                            touched = log != null && g.Touched;
+                        }, out unsure);
+                        if (unsure != null) foreach (Arriving a in part) a.Failed = a.Failed ?? Unread(unsure.Message);
                         foreach (Arriving a in part) Compare(a, volume, marks, log, items, touched);
                         if (seal != null && failed == null) failed = Written(c, OfSeals, delegate()
                         {
@@ -699,33 +706,40 @@ namespace RegulatedSpace
 
         void RestoreGroup(QuarantineStore store, QuarantineGroup g, List<QuarantineWayBack> back, List<int> some, QuarantineAccess who, int tries, QuarantineOutcome[] done, List<int> later)
         {
-            List<Returning> all = new List<Returning>();
+            List<Returning> all = some.ConvertAll<Returning>(delegate { return new Returning(); });
+            Exception failed;
             try
             {
-                using (Levels levels = new Levels(store.Volume, VolumeOf(store.Volume), false))
+                Went(delegate()
                 {
-                    Asking rights = new Asking(who);
-                    foreach (int i in some)
+                    QuarantinePoints.Asked("group.back.levels");
+                    using (Levels levels = new Levels(store.Volume, VolumeOf(store.Volume), false))
                     {
-                        Returning r = new Returning();
-                        QuarantineWayBack way = back[i];
-                        all.Add(r);
-                        Went(delegate() { Ready(r, store, way, who, levels, rights, tries); }, out r.Why);
+                        Asking rights = new Asking(who);
+                        for (int i = 0; i < some.Count; i++)
+                        {
+                            Returning r = all[i];
+                            QuarantineWayBack way = back[some[i]];
+                            Went(delegate() { Ready(r, store, way, who, levels, rights, tries); }, out r.Why);
+                        }
+                        // After all of them were looked at, so that no folder is made for things that do not come.
+                        foreach (Returning one in all)
+                        {
+                            Returning r = one;
+                            if (r.Why == null && r.Gone.Count > 0) Went(delegate() { r.To = MadeAgain(r, levels, who, rights); }, out r.Why);
+                        }
+                        GiveBack(store, g, all, levels, who);
                     }
-                    // After all of them were looked at, so that no folder is made for things that do not come.
-                    foreach (Returning one in all)
-                    {
-                        Returning r = one;
-                        if (r.Why == null && r.Gone.Count > 0) Went(delegate() { r.To = MadeAgain(r, levels, who, rights); }, out r.Why);
-                    }
-                    GiveBack(store, g, all, levels, who);
-                }
+                }, out failed);
             }
             finally { foreach (Returning r in all) r.LetGo(); }
             for (int i = 0; i < some.Count; i++)
             {
-                if (later != null && all[i].Why is QuarantineBusy) later.Add(some[i]);
-                else done[some[i]] = new QuarantineOutcome { Path = all[i].Path, Why = all[i].Why };
+                Returning r = all[i];
+                // What is wrong with all of them is no answer about one that is in its place already.
+                if (r.Why == null && !r.Out) r.Why = failed;
+                if (later != null && r.Why is QuarantineBusy) later.Add(some[i]);
+                else done[some[i]] = new QuarantineOutcome { Path = r.Path, Why = r.Why };
             }
         }
 

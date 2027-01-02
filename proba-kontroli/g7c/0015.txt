@@ -1,0 +1,5 @@
+> bez-zrzutu   [0.0 s]
+> ps Get-Content C:\g\c1.txt -Encoding utf8 | select -Skip 10  [7.0 s]
+{"scen":"male-1000@DS","build":"f","round":0,"ms":20046,"f.start":329,"f.check":4532,"f.copy":7490,"f.compare":7695,"cpu":65,"D":{"odcz":3000,"zap":20,"MBo":21,"MBz":0},"p.rs-agent":11359,"pliki":1000}
+{"scen":"male-1000@DS","build":"base","round":0,"ms":30541,"f.start":301,"f.check":195,"f.copy":14458,"f.compare":15587,"cpu":36,"D":{"odcz":2000,"zap":0,"MBo":14,"MBz":0},"p.rs-agent":9625,"pliki":1000}
+{"scen":"male-1000@DS","build":"base","round":1,"ms":37012,"f.start":345,"f.check":223,"f.copy":14536,"f.compare":21907,"cpu":51,"D":{"odcz":2000,"zap":0,"MBo":14,"MBz":0},"p.rs-agent":10687,"pliki":1000}
